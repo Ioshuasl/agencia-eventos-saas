@@ -1,0 +1,71 @@
+import { Router } from 'express';
+import FornecedorController from '../controller/FornecedorController';
+import { authenticateToken } from '../middlewares/authMiddleware';
+import { can } from '../middlewares/authorization';
+import { validate } from '../middlewares/validationMiddleware';
+import { createFornecedorSchema, updateFornecedorSchema } from '../schemas/FornecedorSchema';
+
+const fornecedorRoutes = Router();
+
+fornecedorRoutes.post(
+  '/fornecedores',
+  authenticateToken,
+  can('fornecedor:criar'),
+  validate(createFornecedorSchema),
+  async (req, res) => {
+    const resultado = await FornecedorController.createFornecedor(req.body);
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(201).json(resultado);
+  }
+);
+
+fornecedorRoutes.get(
+  '/fornecedores',
+  authenticateToken,
+  can('fornecedor:listar'),
+  async (req, res) => {
+    const resultado = await FornecedorController.findAllFornecedores();
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+fornecedorRoutes.get(
+  '/fornecedores/:id',
+  authenticateToken,
+  can('fornecedor:visualizar'),
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const resultado = await FornecedorController.findFornecedorById(id);
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    if (!resultado) return res.status(404).json({ message: 'Fornecedor não encontrado' });
+    return res.status(200).json(resultado);
+  }
+);
+
+fornecedorRoutes.put(
+  '/fornecedores/:id',
+  authenticateToken,
+  can('fornecedor:editar'),
+  validate(updateFornecedorSchema),
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const resultado = await FornecedorController.updateFornecedor(id, req.body);
+    if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+fornecedorRoutes.delete(
+  '/fornecedores/:id',
+  authenticateToken,
+  can('fornecedor:deletar'),
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const resultado = await FornecedorController.deleteFornecedor(id);
+    if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+export default fornecedorRoutes;

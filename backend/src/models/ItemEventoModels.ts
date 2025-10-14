@@ -1,0 +1,59 @@
+import { DataTypes, Model } from 'sequelize';
+import sequelize from '../config/database';
+import { ItemEventoInterface, ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface'; 
+import Evento from './EventoModels'; 
+
+class ItemEvento extends Model<ItemEventoInterface, ItemEventoCreationInterface> implements ItemEventoInterface { 
+  public id!: number;
+  public evento_id!: number; 
+  public descricao!: string;
+  public tipo_unidade!: string;
+  public quantidade!: number;
+  public valor_unitario!: number;
+  public readonly valor_total!: number;
+}
+
+ItemEvento.init(
+  {
+    id: {
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
+    },
+    evento_id: { 
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: Evento, 
+        key: 'id',
+      },
+    },
+    descricao: {
+      type: new DataTypes.STRING(300),
+      allowNull: false,
+    },
+    tipo_unidade: {
+      type: new DataTypes.STRING(50),
+      allowNull: false,
+    },
+    quantidade: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    valor_unitario: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: false,
+    },
+    valor_total: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+    },
+  },
+  {
+    sequelize,
+    tableName: 'item_evento', 
+    timestamps: false,
+  }
+);
+
+export default ItemEvento; 
