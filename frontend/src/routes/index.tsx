@@ -1,0 +1,48 @@
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from '../hooks/Auth/useAuth';
+import LoginPage from '../pages/Auth/LoginPage';
+import AdminLayout from '../layouts/AdminLayout';
+import ProtectedRoute from './ProtectedRoute';
+
+// Crie componentes de página de exemplo para as rotas
+const DashboardPage = () => <div><h1>Dashboard</h1></div>;
+const EventosPage = () => <div><h1>Eventos</h1></div>;
+const ClientesPage = () => <div><h1>Clientes</h1></div>;
+const PromotoraDashboardPage = () => <div><h1>Dashboard da Promotora</h1></div>;
+const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
+
+
+const AppRoutes = () => {
+  const { isAuthenticated } = useAuth();
+
+  return (
+    <Routes>
+      {/* Rota de Login (Pública) */}
+      <Route path="/login" element={isAuthenticated ? <Navigate to="/" /> : <LoginPage />} />
+      <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+      {/* Rotas Protegidas para Administradores */}
+      <Route element={<ProtectedRoute allowedUserType="admin" />}>
+        <Route element={<AdminLayout />}>
+          <Route path="/" element={<Navigate to="/dashboard" />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/eventos" element={<EventosPage />} />
+          <Route path="/clientes" element={<ClientesPage />} />
+          {/* Adicione outras rotas do admin aqui */}
+        </Route>
+      </Route>
+      
+      {/* Rotas Protegidas para Promotoras */}
+      <Route element={<ProtectedRoute allowedUserType="promotora" />}>
+        {/* Você pode criar um PromotoraLayout aqui se precisar */}
+        <Route path="/promotora/dashboard" element={<PromotoraDashboardPage />} />
+        {/* Adicione outras rotas da promotora aqui */}
+      </Route>
+
+      {/* Rota para redirecionar caso nenhuma outra corresponda */}
+      <Route path="*" element={<Navigate to="/" />} />
+    </Routes>
+  );
+};
+
+export default AppRoutes;
