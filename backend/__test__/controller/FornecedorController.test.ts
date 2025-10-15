@@ -1,6 +1,6 @@
-import FornecedorController from '../src/controller/FornecedorController';
-import { Fornecedor, Endereco, Avaliacao } from '../src/models';
-import sequelize from '../src/config/database';
+import FornecedorController from '../../src/controller/FornecedorController';
+import { Fornecedor, Endereco, Avaliacao } from '../../src/models';
+import sequelize from '../../src/config/database';
 
 // --- Mocking da Transação ---
 const mockCommit = jest.fn();

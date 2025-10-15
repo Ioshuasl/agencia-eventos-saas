@@ -10,7 +10,7 @@ export interface RegistroPontoInterface {
   evento_id: number;
   hora_registro: Date;
   tipo_registro: TipoRegistroEnum;
-  localizacao: string | null;
+  localizacao: string;
   data_criacao: Date;
 }
 

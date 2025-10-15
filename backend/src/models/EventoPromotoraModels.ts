@@ -11,8 +11,6 @@ class EventoPromotora extends Model<EventoPromotoraInterface, EventoPromotoraCre
   public cache!: number | null;
   public gastos_extras!: number;
   public descontos!: number;
-  public fotos!: string | null;
-  public relatorio!: string | null;
   public readonly valor_pago!: number; // readonly pois é gerado
   public data_pagamento!: Date | null;
 }
@@ -51,14 +49,6 @@ EventoPromotora.init(
     descontos: {
       type: DataTypes.DECIMAL(12, 2),
       defaultValue: 0.00,
-    },
-    fotos: {
-      type: DataTypes.TEXT,
-      allowNull: true,
-    },
-    relatorio: {
-      type: DataTypes.TEXT,
-      allowNull: true,
     },
     valor_pago: {
       type: DataTypes.DECIMAL(12, 2),

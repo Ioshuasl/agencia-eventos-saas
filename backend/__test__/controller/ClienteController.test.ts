@@ -1,6 +1,6 @@
-import ClienteController from '../src/controller/ClienteController';
-import { Cliente, Endereco, Avaliacao } from '../src/models';
-import sequelize from '../src/config/database';
+import ClienteController from '../../src/controller/ClienteController';
+import { Cliente, Endereco, Avaliacao } from '../../src/models';
+import sequelize from '../../src/config/database';
 
 // --- Mocking da Transação ---
 const mockCommit = jest.fn();

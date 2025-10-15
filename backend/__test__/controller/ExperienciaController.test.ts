@@ -1,6 +1,6 @@
-import ExperienciaController from '../src/controller/ExperienciaController';
-import { Experiencia } from '../src/models';
-import sequelize from '../src/config/database';
+import ExperienciaController from '../../src/controller/ExperienciaController';
+import { Experiencia } from '../../src/models';
+import sequelize from '../../src/config/database';
 
 describe('ExperienciaController - Testes Unitários', () => {
 

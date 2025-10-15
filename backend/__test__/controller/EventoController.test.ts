@@ -1,7 +1,7 @@
-import EventoController from '../src/controller/EventoController';
-import { Evento, ItemEvento, EventoPromotora } from '../src/models';
-import sequelize from '../src/config/database';
-import { EventoStatusEnum } from '../src/interfaces/EventoStatusEnum';
+import EventoController from '../../src/controller/EventoController';
+import { Evento, ItemEvento, EventoPromotora } from '../../src/models';
+import sequelize from '../../src/config/database';
+import { EventoStatusEnum } from '../../src/interfaces/EventoStatusEnum';
 
 // --- Mocking da Transação ---
 const mockCommit = jest.fn();

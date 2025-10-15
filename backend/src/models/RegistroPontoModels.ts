@@ -11,7 +11,7 @@ class RegistroPonto extends Model<RegistroPontoInterface, RegistroPontoCreationI
   public evento_id!: number;
   public hora_registro!: Date;
   public tipo_registro!: TipoRegistroEnum;
-  public localizacao!: string | null;
+  public localizacao!: string;
   public readonly data_criacao!: Date;
 }
 
@@ -48,7 +48,7 @@ RegistroPonto.init(
     },
     localizacao: {
       type: new DataTypes.STRING(150),
-      allowNull: true,
+      allowNull: false,
     },
     data_criacao: {
       type: DataTypes.DATE,
@@ -60,9 +60,7 @@ RegistroPonto.init(
     tableName: 'registro_ponto',
     timestamps: true,
     createdAt: 'data_criacao',
-    updatedAt: false, // Não há coluna updatedAt
-    // Nota: A restrição UNIQUE complexa com DATE(hora_registro) no SQL 
-    // será garantida pelo banco de dados.
+    updatedAt: false,
   }
 );
 

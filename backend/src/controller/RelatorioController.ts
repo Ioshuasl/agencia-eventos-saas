@@ -283,9 +283,9 @@ class RelatorioController {
           fim: dataFim.toISOString().split('T')[0],
         },
         realizado: {
-          total_recebido: totalRecebido || 0,
-          total_pago: totalPago || 0,
-          saldo_do_periodo: (totalRecebido || 0) - (totalPago || 0),
+          total_recebido: totalRecebido,
+          total_pago: totalPago,
+          saldo_do_periodo: (totalRecebido) - (totalPago),
         },
         pendente: {
           total_a_receber: totalAReceber,

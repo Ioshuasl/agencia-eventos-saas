@@ -1,6 +1,6 @@
-import PermissaoController from '../src/controller/PermissaoController';
-import { Permissao } from '../src/models';
-import sequelize from '../src/config/database';
+import PermissaoController from '../../src/controller/PermissaoController';
+import { Permissao } from '../../src/models';
+import sequelize from '../../src/config/database';
 
 describe('PermissaoController - Testes Unitários', () => {
 

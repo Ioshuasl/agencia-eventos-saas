@@ -1,6 +1,6 @@
-import UsuarioController from '../src/controller/UsuarioController';
-import { Usuario, Permissao, UsuarioPermissao } from '../src/models';
-import sequelize from '../src/config/database';
+import UsuarioController from '../../src/controller/UsuarioController';
+import { Usuario, Permissao, UsuarioPermissao } from '../../src/models';
+import sequelize from '../../src/config/database';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 

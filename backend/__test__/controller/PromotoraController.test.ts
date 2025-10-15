@@ -1,6 +1,6 @@
-import PromotoraController from '../src/controller/PromotoraController';
-import { Promotora, Endereco, PromotoraExperiencia, Avaliacao } from '../src/models';
-import sequelize from '../src/config/database';
+import PromotoraController from '../../src/controller/PromotoraController';
+import { Promotora, Endereco, PromotoraExperiencia, Avaliacao } from '../../src/models';
+import sequelize from '../../src/config/database';
 import bcrypt from 'bcrypt';
 
 // --- Mocking das Dependências Externas e Transação ---
