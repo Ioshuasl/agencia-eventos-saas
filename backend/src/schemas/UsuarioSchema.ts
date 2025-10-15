@@ -3,27 +3,12 @@ import { z } from 'zod';
 // Schema para a criação de um novo usuário
 export const createUserSchema = z.object({
   body: z.object({
-    nome: z
-      .string()
-      .min(1, { message: 'O nome é obrigatório.' })
-      .min(3, { message: 'O nome deve ter no mínimo 3 caracteres.' }),
-    email: z
-      .string()
-      .min(1, { message: 'O e-mail é obrigatório.' })
-      .email({ message: 'Formato de e-mail inválido.' }),
-    username: z
-      .string()
-      .min(1, { message: 'O username é obrigatório.' })
-      .min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
-    senha: z
-      .string()
-      .min(1, { message: 'A senha é obrigatória.' })
-      .min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),
-    cpf: z
-      .string()
-      .length(11, { message: 'O CPF deve ter exatamente 11 dígitos.' })
-      .optional()
-      .nullable(), // Permite que o campo seja nulo ou não enviado
+    nome: z.string().min(1, { message: 'O nome é obrigatório.' }),
+    email: z.string().email({ message: 'Formato de e-mail inválido.' }),
+    username: z.string().min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
+    senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),
+    cpf: z.string().length(11, { message: 'O CPF deve ter 11 dígitos.' }).optional().nullable(),
+    permissoes: z.array(z.number().int().positive()).optional(),
   }),
 });
 

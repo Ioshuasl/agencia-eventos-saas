@@ -17,8 +17,11 @@ import promotoraRoutes from './PromotoraRoutes';
 import registroPontoRoutes from './RegistroPontoRoutes';
 import relatorioRoutes from './RelatorioRoutes';
 import usuarioRoutes from './UsuarioRoutes';
+import cors from 'cors'
 
 const router = Router();
+
+router.use(cors())
 
 // Use todas as rotas importadas
 router.use(avaliacaoRoutes);

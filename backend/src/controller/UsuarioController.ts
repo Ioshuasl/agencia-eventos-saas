@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { Usuario, Permissao, UsuarioPermissao } from '../models'; // Importa models do index
+import { Usuario, Permissao, UsuarioPermissao } from '../models'; 
+import sequelize from '../config/database';
 import { type UsuarioInterfaceCreationAttributes } from '../interfaces/UsuarioInterface';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
@@ -12,23 +13,40 @@ class UsuarioController {
    * @param data Dados para a criação do usuário.
    * @returns O objeto do usuário criado (sem a senha).
    */
-  async createUser(data: UsuarioInterfaceCreationAttributes) {
+  async createUser(data: UsuarioInterfaceCreationAttributes & { permissoes?: number[] }) {
+    const t = await sequelize.transaction(); // Inicia a transação
     try {
-      // 1. Nunca salve senhas em texto puro. Criptografe-a.
+      const { permissoes, ...dadosUsuario } = data;
+
+      // 1. Criptografa a senha
       const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(data.senha!, salt);
+      const hashedPassword = await bcrypt.hash(dadosUsuario.senha!, salt);
 
-      // 2. Cria o usuário no banco com a senha criptografada
+      // 2. Cria o usuário dentro da transação
       const novoUsuario = await Usuario.create({
-        ...data,
+        ...dadosUsuario,
         senha: hashedPassword,
-      });
+      }, { transaction: t });
 
-      // 3. Retorna o usuário sem o campo da senha por segurança
+      // 3. Se um array de permissões foi fornecido, associa-as ao usuário
+      if (permissoes && permissoes.length > 0) {
+        const associacoes = permissoes.map(permissaoId => ({
+          usuario_id: novoUsuario.id,
+          permissao_id: permissaoId,
+        }));
+        await UsuarioPermissao.bulkCreate(associacoes, { transaction: t });
+      }
+
+      // 4. Se tudo deu certo, commita a transação
+      await t.commit();
+
+      // 5. Retorna o usuário sem o campo da senha por segurança
       const { senha, ...usuarioSemSenha } = novoUsuario.get({ plain: true });
       return usuarioSemSenha;
 
     } catch (error: any) {
+      // 6. Se algo deu errado, desfaz tudo (rollback)
+      await t.rollback();
       console.error("Erro ao criar usuário:", error);
       return { error: true, message: error.message };
     }

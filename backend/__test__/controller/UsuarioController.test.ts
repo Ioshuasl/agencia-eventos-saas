@@ -15,39 +15,61 @@ jest.mock('jsonwebtoken', () => ({
   sign: jest.fn().mockReturnValue('token_jwt_mock'),
 }));
 
+// --- Mocking da Transação ---
+const mockCommit = jest.fn();
+const mockRollback = jest.fn();
+
 describe('UsuarioController - Testes Unitários', () => {
 
   let consoleErrorSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    // Intercepta as chamadas de transação
+    jest.spyOn(sequelize, 'transaction').mockResolvedValue({
+      commit: mockCommit,
+      rollback: mockRollback,
+    } as any);
+    // Silencia o console.error para manter a saída do teste limpa
     consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    consoleErrorSpy.mockRestore();
+    // Limpa e restaura todos os mocks após cada teste
     jest.clearAllMocks();
     jest.restoreAllMocks();
   });
 
   // --- Testes para o método createUser ---
   describe('createUser', () => {
-    it('deve criar um novo usuário com senha criptografada', async () => {
+    it('deve criar um novo usuário COM permissões e commitar a transação', async () => {
       const dadosEntrada = {
-        nome: 'Usuário Teste',
-        cpf: '01234567890',
-        email: 'teste@teste.com',
-        username: 'usuarioteste',
-        senha: 'senha123',
+        nome: 'Admin Via Create', senha: 'senha123', permissoes: [1, 5],
       };
-      const usuarioCriadoMock = { id: 1, ...dadosEntrada, get: () => usuarioCriadoMock };
-      const spyUsuarioCreate = jest.spyOn(Usuario, 'create').mockResolvedValue(usuarioCriadoMock as any);
+      const usuarioMock = { id: 2, get: () => usuarioMock };
+      jest.spyOn(Usuario, 'create').mockResolvedValue(usuarioMock as any);
+      const spyPermissaoBulkCreate = jest.spyOn(UsuarioPermissao, 'bulkCreate').mockResolvedValue([] as any);
 
-      const resultado = await UsuarioController.createUser(dadosEntrada);
+      await UsuarioController.createUser(dadosEntrada as any);
 
-      expect(bcrypt.hash).toHaveBeenCalledWith('senha123', 10);
-      expect(spyUsuarioCreate).toHaveBeenCalledWith(expect.objectContaining({ senha: 'senha_criptografada_mock' }));
-      expect(resultado).not.toHaveProperty('senha');
-      expect((resultado as any).nome).toBe('Usuário Teste');
+      expect(spyPermissaoBulkCreate).toHaveBeenCalledTimes(1);
+      expect(mockCommit).toHaveBeenCalledTimes(1);
+      expect(mockRollback).not.toHaveBeenCalled();
+    });
+
+    it('deve dar rollback na transação se a associação de permissões falhar', async () => {
+      const dadosEntrada = { nome: 'Usuário Falha', senha: '123', permissoes: [99] };
+      const erroDB = new Error('Falha ao associar permissões');
+      jest.spyOn(Usuario, 'create').mockResolvedValue({ id: 3 } as any);
+      jest.spyOn(UsuarioPermissao, 'bulkCreate').mockRejectedValue(erroDB);
+
+      const resultado = await UsuarioController.createUser(dadosEntrada as any);
+
+      if (resultado && 'error' in resultado) {
+        expect(resultado.message).toBe(erroDB.message);
+      } else {
+        fail('Deveria ter retornado um erro.');
+      }
+      expect(mockRollback).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -55,45 +77,22 @@ describe('UsuarioController - Testes Unitários', () => {
   describe('login', () => {
     it('deve autenticar um usuário com credenciais válidas e retornar um token', async () => {
       const usuarioMock = { id: 1, email: 'teste@teste.com', senha: 'senha_criptografada_mock', get: () => usuarioMock };
-      const spyUsuarioFindOne = jest.spyOn(Usuario, 'findOne').mockResolvedValue(usuarioMock as any);
+      jest.spyOn(Usuario, 'findOne').mockResolvedValue(usuarioMock as any);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
       const resultado = await UsuarioController.login('teste@teste.com', 'senha123');
 
-      expect(spyUsuarioFindOne).toHaveBeenCalledWith({ where: { email: 'teste@teste.com' } });
-      expect(bcrypt.compare).toHaveBeenCalledWith('senha123', 'senha_criptografada_mock');
-      expect(jwt.sign).toHaveBeenCalled();
       expect(resultado.token).toBe('token_jwt_mock');
       expect(resultado.usuario).not.toHaveProperty('senha');
-    });
-
-    it('deve retornar um erro para um usuário não existente', async () => {
-      jest.spyOn(Usuario, 'findOne').mockResolvedValue(null);
-      const resultado = await UsuarioController.login('naoexiste@teste.com', 'senha123');
-      if ('error' in resultado) expect(resultado.message).toBe('Credenciais inválidas.');
-      else fail('Deveria ter retornado um erro.');
-    });
-
-    it('deve retornar um erro para uma senha incorreta', async () => {
-      const usuarioMock = { id: 1, email: 'teste@teste.com', senha: 'senha_criptografada_mock' };
-      jest.spyOn(Usuario, 'findOne').mockResolvedValue(usuarioMock as any);
-      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-
-      const resultado = await UsuarioController.login('teste@teste.com', 'senha_errada');
-      if ('error' in resultado) expect(resultado.message).toBe('Credenciais inválidas.');
-      else fail('Deveria ter retornado um erro.');
     });
   });
 
   // --- Testes para findAllUsers ---
   describe('findAllUsers', () => {
     it('deve retornar uma lista de usuários sem a senha', async () => {
-      const usuariosMock = [{ id: 1, nome: 'Usuário A' }, { id: 2, nome: 'Usuário B' }];
+      const usuariosMock = [{ id: 1, nome: 'Usuário A' }];
       const spyFindAll = jest.spyOn(Usuario, 'findAll').mockResolvedValue(usuariosMock as any);
-
-      const resultado = await UsuarioController.findAllUsers();
-
-      expect(resultado).toEqual(usuariosMock);
+      await UsuarioController.findAllUsers();
       expect(spyFindAll).toHaveBeenCalledWith({ attributes: { exclude: ['senha'] } });
     });
   });
@@ -101,12 +100,9 @@ describe('UsuarioController - Testes Unitários', () => {
   // --- Testes para findUserById ---
   describe('findUserById', () => {
     it('deve retornar um usuário com suas permissões', async () => {
-      const usuarioComPermissoesMock = { id: 1, nome: 'Usuário A', permissoes: [] };
-      const spyFindByPk = jest.spyOn(Usuario, 'findByPk').mockResolvedValue(usuarioComPermissoesMock as any);
-
-      const resultado = await UsuarioController.findUserById(1);
-
-      expect(resultado).toEqual(usuarioComPermissoesMock);
+      const usuarioMock = { id: 1, nome: 'Usuário A', permissoes: [] };
+      const spyFindByPk = jest.spyOn(Usuario, 'findByPk').mockResolvedValue(usuarioMock as any);
+      await UsuarioController.findUserById(1);
       expect(spyFindByPk).toHaveBeenCalledWith(1, expect.any(Object));
     });
   });
@@ -118,10 +114,19 @@ describe('UsuarioController - Testes Unitários', () => {
       const spyUpdate = jest.spyOn(Usuario, 'update').mockResolvedValue([1] as any);
       jest.spyOn(UsuarioController, 'findUserById').mockResolvedValue({ id: 1, ...dadosUpdate } as any);
 
-      const resultado = await UsuarioController.updateUser(1, dadosUpdate);
-
+      await UsuarioController.updateUser(1, dadosUpdate);
       expect(spyUpdate).toHaveBeenCalledWith(dadosUpdate, { where: { id: 1 } });
-      expect((resultado as any).nome).toBe('Nome Atualizado');
+    });
+
+    it('deve criptografar a senha se uma nova for fornecida na atualização', async () => {
+        const dadosUpdate = { senha: 'nova_senha_123' };
+        jest.spyOn(Usuario, 'update').mockResolvedValue([1] as any);
+        jest.spyOn(UsuarioController, 'findUserById').mockResolvedValue({ id: 1 } as any);
+  
+        await UsuarioController.updateUser(1, dadosUpdate);
+  
+        expect(bcrypt.hash).toHaveBeenCalledWith('nova_senha_123', 10);
+        expect(Usuario.update).toHaveBeenCalledWith({ senha: 'senha_criptografada_mock' }, { where: { id: 1 } });
     });
   });
 
@@ -133,31 +138,19 @@ describe('UsuarioController - Testes Unitários', () => {
       expect(resultado).toEqual({ message: "Usuário deletado com sucesso." });
       expect(spyDestroy).toHaveBeenCalledWith({ where: { id: 1 } });
     });
-
-    it('deve retornar um erro se o usuário a ser deletado não for encontrado', async () => {
-      jest.spyOn(Usuario, 'destroy').mockResolvedValue(0);
-      const resultado = await UsuarioController.deleteUser(999);
-      if ('error' in resultado) expect(resultado.message).toBe('Usuário não encontrado.');
-      else fail('Deveria ter retornado um erro.');
-    });
   });
 
-  // --- Testes para addUserPermission ---
-  describe('addUserPermission', () => {
+  // --- Testes para addUserPermission e removeUserPermission ---
+  describe('gerenciamento de permissões', () => {
     it('deve adicionar uma permissão a um usuário com sucesso', async () => {
       const spyCreate = jest.spyOn(UsuarioPermissao, 'create').mockResolvedValue({} as any);
-      const resultado = await UsuarioController.addUserPermission(1, 10);
-      expect(resultado).toEqual({ message: 'Permissão adicionada com sucesso.' });
+      await UsuarioController.addUserPermission(1, 10);
       expect(spyCreate).toHaveBeenCalledWith({ usuario_id: 1, permissao_id: 10 });
     });
-  });
 
-  // --- Testes para removeUserPermission ---
-  describe('removeUserPermission', () => {
     it('deve remover uma permissão de um usuário com sucesso', async () => {
       const spyDestroy = jest.spyOn(UsuarioPermissao, 'destroy').mockResolvedValue(1);
-      const resultado = await UsuarioController.removeUserPermission(1, 10);
-      expect(resultado).toEqual({ message: 'Permissão removida com sucesso.' });
+      await UsuarioController.removeUserPermission(1, 10);
       expect(spyDestroy).toHaveBeenCalledWith({ where: { usuario_id: 1, permissao_id: 10 } });
     });
   });

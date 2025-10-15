@@ -43,6 +43,40 @@ describe('Testes de Integração para /api/usuarios e /api/login', () => {
       expect(response.body).not.toHaveProperty('senha'); // Garante que a senha não é retornada
     });
 
+    it('deve criar um novo usuário E associar suas permissões com sucesso', async () => {
+      // 1. Arrange: Crie algumas permissões no banco de dados para podermos usar seus IDs.
+      const permissao1 = await Permissao.create({ acao: 'teste:criar' });
+      const permissao2 = await Permissao.create({ acao: 'teste:deletar' });
+
+      const novoUsuarioComPermissoes = {
+        nome: 'Admin com Permissões',
+        email: 'admin.perm@teste.com',
+        username: 'adminperm',
+        senha: 'senha_forte_123',
+        permissoes: [permissao1.id, permissao2.id], // Enviamos os IDs das permissões
+      };
+
+      // 2. Act: Faz a chamada à API com o novo corpo da requisição.
+      const response = await request(app)
+        .post('/api/usuarios')
+        .send(novoUsuarioComPermissoes);
+
+      // 3. Assert (Verificação)
+      expect(response.statusCode).toBe(201);
+      expect(response.body.email).toBe(novoUsuarioComPermissoes.email);
+      
+      // Vamos verificar diretamente no banco de dados se as associações foram criadas.
+      const associacoes = await UsuarioPermissao.findAll({
+        where: { usuario_id: response.body.id },
+      });
+
+      expect(associacoes).toHaveLength(2); // Garante que 2 registros foram criados na tabela de junção.
+      // Converte os IDs encontrados em um Set para facilitar a verificação
+      const idsDePermissaoAssociados = new Set(associacoes.map(a => a.permissao_id));
+      expect(idsDePermissaoAssociados).toContain(permissao1.id);
+      expect(idsDePermissaoAssociados).toContain(permissao2.id);
+    });
+
     it('deve retornar erro 400 se dados de validação estiverem faltando', async () => {
       const usuarioInvalido = { nome: 'Usuário Inválido' }; // Falta email, username, senha
 
@@ -104,10 +138,10 @@ describe('Testes de Integração para /api/usuarios e /api/login', () => {
       // Cria o usuário admin
       await request(app).post('/api/usuarios').send({ nome: 'Admin', email: 'admin@teste.com', username: 'admin', senha: 'admin123' });
       const admin = await Usuario.findOne({ where: { email: 'admin@teste.com' } });
-      
+
       // Cria o usuário comum
       await request(app).post('/api/usuarios').send({ nome: 'Comum', email: 'comum@teste.com', username: 'comum', senha: 'comum123' });
-      
+
       // Associa a permissão ao admin
       await UsuarioPermissao.create({ usuario_id: admin!.id, permissao_id: permissao.id });
 
