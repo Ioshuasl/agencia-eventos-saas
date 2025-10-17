@@ -1,24 +1,31 @@
+'use client';
+
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
 import { getClientes, deleteCliente } from '../../../api/Cliente/ClienteService';
 
-// Importa os componentes que criamos
+// Componentes
 import ClienteList from './components/ClienteList';
 import ClienteFormModal from './components/ClienteFormModal';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
 
 const ClientesPage = () => {
-  // --- Estados do Componente ---
+  // --- Estados ---
   const [clientes, setClientes] = useState<ClienteInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Estados para controlar o modal
+  // Modal de criação/edição
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCliente, setEditingCliente] = useState<ClienteInterface | null>(null);
 
-  // --- Funções de Busca de Dados ---
+  // Modal de confirmação
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [clienteToDelete, setClienteToDelete] = useState<ClienteInterface | null>(null);
+
+  // --- Funções ---
   const fetchClientes = async () => {
     setIsLoading(true);
     setError(null);
@@ -34,78 +41,98 @@ const ClientesPage = () => {
     }
   };
 
-  // useEffect para buscar os dados quando a página carrega
   useEffect(() => {
     fetchClientes();
   }, []);
 
-  // --- Funções de Manipulação do Modal ---
+  // Abrir modal de criação
   const handleOpenCreateModal = () => {
-    setEditingCliente(null); // Garante que estamos em modo de criação
+    setEditingCliente(null);
     setIsModalOpen(true);
   };
 
+  // Abrir modal de edição
   const handleOpenEditModal = (cliente: ClienteInterface) => {
-    setEditingCliente(cliente); // Passa os dados do cliente para o modal
+    setEditingCliente(cliente);
     setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setEditingCliente(null); // Limpa o estado de edição ao fechar
+    setEditingCliente(null);
   };
 
-  // --- Funções de Ação (CRUD) ---
-  const handleDeleteCliente = async (id: number) => {
-    // Adiciona uma confirmação antes de deletar
-    if (window.confirm('Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita.')) {
-      try {
-        await deleteCliente(id);
-        toast.success('Cliente excluído com sucesso!');
-        fetchClientes(); // Atualiza a lista após a exclusão
-      } catch (err) {
-        const errorMessage = 'Erro ao excluir o cliente.';
-        setError(errorMessage);
-        toast.error(errorMessage);
-      }
+  // Abrir modal de confirmação
+  const confirmDelete = (id: number) => {
+  const cliente = clientes.find((c) => c.id === id);
+  if (!cliente) return;
+  setClienteToDelete(cliente);
+  setIsConfirmModalOpen(true);
+};
+
+
+  // Confirmação de exclusão
+  const handleDeleteCliente = async () => {
+    if (!clienteToDelete) return;
+
+    try {
+      await deleteCliente(clienteToDelete.id);
+      setClientes((prev) =>
+        prev.filter((cliente) => cliente.id !== clienteToDelete.id)
+      );
+      toast.success('Cliente excluído com sucesso!');
+    } catch (err) {
+      toast.error('Erro ao excluir o cliente.');
+    } finally {
+      setIsConfirmModalOpen(false);
+      setClienteToDelete(null);
     }
   };
 
-  // Função que será chamada pelo modal após uma operação bem-sucedida
-  const handleSuccess = () => {
-    fetchClientes(); // Simplesmente recarrega a lista de clientes
+  const handleCancelDelete = () => {
+    setIsConfirmModalOpen(false);
+    setClienteToDelete(null);
   };
 
+  const handleSuccess = () => {
+    fetchClientes();
+  };
+
+  // --- JSX ---
   return (
     <div className="container mx-auto p-4">
       <header className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">
-          Gestão de Clientes
-        </h1>
-        <Button onClick={handleOpenCreateModal}>
-          Novo Cliente
-        </Button>
+        <title>Clientes</title>
+        <h1 className="text-3xl font-bold text-gray-800">Gestão de Clientes</h1>
+        <Button onClick={handleOpenCreateModal}>Novo Cliente</Button>
       </header>
 
-      {/* Renderização Condicional do Conteúdo */}
       <main>
         {isLoading && <p className="text-center text-gray-500">Carregando clientes...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
         {!isLoading && !error && (
-          <ClienteList 
-            clientes={clientes} 
-            onEdit={handleOpenEditModal} 
-            onDelete={handleDeleteCliente} 
+          <ClienteList
+            clientes={clientes}
+            onEdit={handleOpenEditModal}
+            onDelete={confirmDelete}
           />
         )}
       </main>
 
-      {/* O Modal de Formulário */}
+      {/* Modal de criação/edição */}
       <ClienteFormModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onSuccess={handleSuccess}
         clienteToEdit={editingCliente}
+      />
+
+      {/* Modal de confirmação de exclusão */}
+      <ConfirmModal
+        isOpen={isConfirmModalOpen}
+        message="Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita."
+        onConfirm={handleDeleteCliente}
+        onCancel={handleCancelDelete}
       />
     </div>
   );

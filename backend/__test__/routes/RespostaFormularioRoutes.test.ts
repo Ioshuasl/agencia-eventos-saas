@@ -41,7 +41,7 @@ describe('Testes de Integração para Respostas de Formulário', () => {
     sampleEventoId = evento.id;
     
     const promotora = await Promotora.create({
-        nome: 'Promotora Responde', cpf: '123', username: 'responde', senha: '123',
+        nome: 'Promotora Responde', cpf: '123', instagram: '@promotora_responde1', username: 'responde', senha: '123',
         telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id
     });
     samplePromotoraId = promotora.id;

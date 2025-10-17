@@ -33,7 +33,7 @@ describe('Testes de Integração para Registros de Ponto', () => {
     // Cria entidades de apoio
     const endereco = await Endereco.create({ logradouro: 'Rua', numero: '1', bairro: 'B', cidade: 'C', estado: 'GO', cep: '123' } as any);
     const promotora = await Promotora.create({
-      nome: 'Promotora Pontual', cpf: '123', username: 'pontual', senha: '123',
+      nome: 'Promotora Pontual', cpf: '123', instagram:'@promotora_pontual', username: 'pontual', senha: '123',
       telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id
     });
     samplePromotoraId = promotora.id;
@@ -83,7 +83,7 @@ describe('Testes de Integração para Registros de Ponto', () => {
     it('deve retornar 400 se a promotora não estiver associada ao evento', async () => {
       // Cria uma segunda promotora que NÃO está no evento
       const outraPromotora = await Promotora.create({
-        nome: 'Promotora Intrusiva', cpf: '456', username: 'intrusa', senha: '123',
+        nome: 'Promotora Intrusiva', cpf: '456',instagram:'@promotora_intrusiva', username: 'intrusa', senha: '123',
         telefone: '456', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '456', endereco_id: 1
       });
 

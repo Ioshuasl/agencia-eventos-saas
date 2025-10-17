@@ -29,7 +29,7 @@ describe('Testes de Integração para /api/eventos/:id/fotos', () => {
     // Cria entidades de apoio
     const endereco = await Endereco.create({ logradouro: 'Rua', numero: '1', bairro: 'B', cidade: 'C', estado: 'GO', cep: '123' } as any);
     const promotora = await Promotora.create({
-      nome: 'Promotora Fotografa', cpf: '123', username: 'fotografa', senha: '123',
+      nome: 'Promotora Fotografa', cpf: '123', username: 'fotografa', senha: '123', instagram: '@promotora1',
       telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id
     });
     promotoraId = promotora.id;

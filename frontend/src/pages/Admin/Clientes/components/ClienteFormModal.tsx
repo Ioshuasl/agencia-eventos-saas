@@ -21,39 +21,32 @@ interface ClienteFormModalProps {
 const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: ClienteFormModalProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
 
-  // Determina se o modal está em modo de edição
   const isEditing = !!clienteToEdit;
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm<ClienteFormData>({
     resolver: zodResolver(clienteSchema),
   });
 
-  // useEffect para popular o formulário quando estiver em modo de edição
   useEffect(() => {
     if (isEditing && clienteToEdit) {
-      // O 'reset' do react-hook-form preenche o formulário com os dados fornecidos
       reset(clienteToEdit);
     } else {
-      // Limpa o formulário quando o modal é aberto para criação
       reset();
     }
   }, [isOpen, isEditing, clienteToEdit, reset]);
 
-  // Função chamada ao submeter o formulário
   const onSubmit = async (data: any) => {
     setApiError(null);
     try {
       if (isEditing) {
-        // Modo de Edição: chama o serviço de atualização
         await updateCliente(clienteToEdit!.id, data);
         toast.success('Cliente atualizado com sucesso!');
       } else {
-        // Modo de Criação: chama o serviço de criação
         await createCliente(data);
         toast.success('Cliente criado com sucesso!');
       }
-      onSuccess(); // Informa a página pai que a operação foi bem-sucedida
-      onClose();   // Fecha o modal
+      onSuccess();
+      onClose(); 
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar o cliente. Tente novamente.';
       setApiError(errorMessage);
@@ -61,28 +54,24 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
     }
   };
   
-  // Se o modal não estiver aberto, não renderiza nada
   if (!isOpen) {
     return null;
   }
 
   return (
-    // Overlay do modal
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-      {/* Conteúdo do modal */}
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 animate-fade-in">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[90vh] flex flex-col">
         <header className="px-6 py-4 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-800">
             {isEditing ? 'Editar Cliente' : 'Novo Cliente'}
           </h2>
         </header>
 
-        {/* Formulário com scroll interno */}
         <form onSubmit={handleSubmit(onSubmit)} className="flex-1 overflow-y-auto p-6">
           <div className="space-y-6">
             {/* Seção de Dados da Empresa */}
             <section>
-              <h3 className="text-lg font-medium text-gray-700 mb-4 border-b pb-2">Dados da Empresa</h3>
+              <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados da Empresa</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input id="nome_fantasia" label="Nome Fantasia *" {...register('nome_fantasia')} error={errors.nome_fantasia?.message} />
                 <Input id="razao_social" label="Razão Social" {...register('razao_social')} error={errors.razao_social?.message} />
@@ -95,7 +84,7 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
 
             {/* Seção de Dados do Representante */}
             <section>
-              <h3 className="text-lg font-medium text-gray-700 mb-4 border-b pb-2">Dados do Representante</h3>
+              <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados do Representante</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input id="representante" label="Nome do Representante *" {...register('representante')} error={errors.representante?.message} />
                 <Input id="cpf_representante" label="CPF do Representante" {...register('cpf_representante')} error={errors.cpf_representante?.message} />
@@ -105,7 +94,7 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
 
             {/* Seção de Endereço */}
             <section>
-              <h3 className="text-lg font-medium text-gray-700 mb-4 border-b pb-2">Endereço</h3>
+              <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Endereço</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
                   <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} />

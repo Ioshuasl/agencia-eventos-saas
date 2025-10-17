@@ -25,7 +25,7 @@ describe('Testes de Integração para /api/participacoes-evento', () => {
 
     // Cria a Promotora A e faz login para obter seu token
     const promotoraA = await Promotora.create({
-      nome: 'Promotora A', cpf: '11111111111', username: 'promotora.a', senha: 'senha_correta_A',
+      nome: 'Promotora A', cpf: '11111111111', instagram:'@promotora_a', username: 'promotora.a', senha: 'senha_correta_A',
       telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '111', endereco_id: endereco.id
     });
     const loginA = await request(app).post('/api/promotoras/login').send({ username: 'promotora.a', senha: 'senha_correta_A' });
@@ -33,7 +33,7 @@ describe('Testes de Integração para /api/participacoes-evento', () => {
 
     // Cria a Promotora B e faz login para obter seu token
     const promotoraB = await Promotora.create({
-      nome: 'Promotora B', cpf: '22222222222', username: 'promotora.b', senha: 'senha_correta_B',
+      nome: 'Promotora B', cpf: '22222222222', instagram:'@promotora_b', username: 'promotora.b', senha: 'senha_correta_B',
       telefone: '456', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '222', endereco_id: endereco.id
     });
     const loginB = await request(app).post('/api/promotoras/login').send({ username: 'promotora.b', senha: 'senha_correta_B' });

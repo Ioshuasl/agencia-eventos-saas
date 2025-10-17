@@ -13,6 +13,7 @@ export interface PromotoraInterface {
   id: number;
   nome: string;
   cpf: string;
+  instagram: string;
   telefone: string;
   username: string;
   possui_carro: boolean;

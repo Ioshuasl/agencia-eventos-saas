@@ -38,7 +38,7 @@ describe('Testes de Integração para a rota de Fechamento Financeiro', () => {
       tipo_evento: 'Evento Para Fechar', valor: 1000 
     });
     samplePromotora = await Promotora.create({ 
-      nome: 'Promotora a Receber', cpf: '123', username: 'recebe', senha: '123', 
+      nome: 'Promotora a Receber', cpf: '123', username: 'recebe', senha: '123', instagram: '@promotora_teste1', 
       telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id 
     });
 

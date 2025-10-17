@@ -34,7 +34,7 @@ describe('Testes de Integração para /api/avaliacoes', () => {
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Avaliado', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
     sampleClienteId = cliente.id;
     
-    const promotora = await Promotora.create({ nome: 'Promotora Avaliada', cpf: '123', username: 'aval', senha: '123', telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id });
+    const promotora = await Promotora.create({ nome: 'Promotora Avaliada', cpf: '123',instagram:'@promotora_avaliada1', username: 'aval', senha: '123', telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id });
     samplePromotoraId = promotora.id;
     
     const fornecedor = await Fornecedor.create({ nome: 'Fornecedor Avaliado', cnpj: '456', telefone: '456', endereco_id: endereco.id });

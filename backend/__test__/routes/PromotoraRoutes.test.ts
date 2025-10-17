@@ -81,6 +81,7 @@ describe('Testes de Integração para /api/promotoras', () => {
     const promotoraData = {
       nome: 'Promotora Integration Test',
       cpf: '55566677788',
+      instagram: '@promotora_teste1',
       username: 'promo.integracao',
       senha: 'senha_super_segura_123',
       telefone: '62911112222',
