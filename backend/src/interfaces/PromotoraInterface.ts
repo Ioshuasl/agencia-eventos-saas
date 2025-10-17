@@ -5,6 +5,7 @@ export interface PromotoraInterface {
   id: number;
   nome: string;
   cpf: string;
+  instagram: string;
   telefone: string;
   username: string;
   senha?: string;

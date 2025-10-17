@@ -3,11 +3,12 @@ import { useAuth } from '../hooks/Auth/useAuth';
 import LoginPage from '../pages/Auth/LoginPage';
 import AdminLayout from '../layouts/AdminLayout';
 import ProtectedRoute from './ProtectedRoute';
+import { ToastContainer } from 'react-toastify';
+import ClientesPage from '@/pages/Admin/Clientes';
 
 // Crie componentes de página de exemplo para as rotas
 const DashboardPage = () => <div><h1>Dashboard</h1></div>;
 const EventosPage = () => <div><h1>Eventos</h1></div>;
-const ClientesPage = () => <div><h1>Clientes</h1></div>;
 const PromotoraDashboardPage = () => <div><h1>Dashboard da Promotora</h1></div>;
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
 
@@ -16,6 +17,7 @@ const AppRoutes = () => {
   const { isAuthenticated } = useAuth();
 
   return (
+    <>
     <Routes>
       {/* Rota de Login (Pública) */}
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" /> : <LoginPage />} />
@@ -42,6 +44,20 @@ const AppRoutes = () => {
       {/* Rota para redirecionar caso nenhuma outra corresponda */}
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
+
+    <ToastContainer
+        position="top-right"
+        autoClose={3000}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+        theme="colored"
+      />
+    </>
   );
 };
 

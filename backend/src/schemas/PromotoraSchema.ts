@@ -10,6 +10,7 @@ const experienciaSchema = z.object({
 const createPromotoraBodySchema = z.object({
   nome: z.string().min(1, { message: 'O nome é obrigatório.' }),
   cpf: z.string().length(11, { message: 'O CPF deve ter 11 dígitos.' }),
+  instagram: z.string().nullable().optional(),
   telefone: z.string().min(10, { message: 'O telefone é obrigatório.' }),
   username: z.string().min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
   senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),

@@ -8,6 +8,7 @@ class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> im
   public id!: number;
   public nome!: string;
   public cpf!: string;
+  public instagram!: string;
   public telefone!: string;
   public username!: string;
   public senha!: string;
@@ -37,6 +38,11 @@ Promotora.init(
     telefone: {
       type: new DataTypes.STRING(20),
       allowNull: false,
+    },
+    instagram: {
+      type: new DataTypes.STRING(20),
+      allowNull: false,
+      unique: true,
     },
     username: { // <-- ADICIONADO
       type: new DataTypes.STRING(100),
