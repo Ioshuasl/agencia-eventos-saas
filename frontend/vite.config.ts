@@ -12,6 +12,11 @@ export default defineConfig({
     },
   },
   server: {
+    allowedHosts: [
+      'duly-organographic-nylah.ngrok-free.dev',
+    ],
+    host: true,
+    port: 5173,
     open: true
   }
 })

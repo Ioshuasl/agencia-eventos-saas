@@ -9,9 +9,10 @@ export interface EventoInterface {
   codigo: string | null;
   status: EventoStatusEnum;
   cliente_id: number;
+  usuario_id: number;
   data: string;
   data_inicio: string;
-  data_fim: string | null;
+  data_fim: string;
   tipo_evento: string;
   valor: number;
   valor_recebido: number | null;

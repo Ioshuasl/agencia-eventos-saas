@@ -34,6 +34,7 @@ type AssociacaoPromotoraPayload = {
  */
 export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
   const response = await api.get('/eventos', { params: { status } });
+  console.log("eventos", response.data)
   return response.data;
 };
 
@@ -54,7 +55,16 @@ export const getEventoById = async (id: number): Promise<EventoInterface> => {
  * @param data Os dados do novo evento e seus itens.
  * @returns Uma Promise que resolve com o objeto do evento recém-criado.
  */
-export const createEvento = async (data: EventoCreationData): Promise<EventoInterface> => {
+
+export type EventoApiPayload = Omit<EventoInterface, 'id' | 'cliente' | 'itens' | 'promotoras' | 'fornecedores' | 'data' | 'data_inicio' | 'data_fim' | 'previsao_recebimento' | 'previsao_pagamento'> & {
+  data_inicio: string; // Obrigatório como string
+  data_fim?: string | null; // Opcional string ou null
+  previsao_recebimento?: string | null;
+  previsao_pagamento?: string | null;
+  itens?: ItemEventoCreationPayload[];
+};
+
+export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
   const response = await api.post('/eventos', data);
   return response.data;
 };
@@ -67,7 +77,7 @@ export const createEvento = async (data: EventoCreationData): Promise<EventoInte
  * @param data Os dados a serem modificados (campos opcionais).
  * @returns Uma Promise que resolve com o objeto do evento atualizado.
  */
-export const updateEvento = async (id: number, data: EventoUpdateData): Promise<EventoInterface> => {
+export const updateEvento = async (id: number, data: Partial<EventoApiPayload>): Promise<EventoInterface> => {
   const response = await api.put(`/eventos/${id}`, data);
   return response.data;
 };

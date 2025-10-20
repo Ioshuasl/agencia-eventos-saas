@@ -8,10 +8,12 @@ import ClientesPage from '@/pages/Admin/Clientes';
 import FornecedoresPage from '@/pages/Admin/Fornecedores';
 import PromotorasPage from '@/pages/Admin/Promotoras';
 import UsuariosPage from '@/pages/Admin/Usuarios';
+import EventosPage from '@/pages/Admin/Eventos';
+import NovoEventoPage from '@/pages/Admin/Eventos/novo';
 
 // Crie componentes de página de exemplo para as rotas
 const DashboardPage = () => <div><h1>Dashboard</h1></div>;
-const EventosPage = () => <div><h1>Eventos</h1></div>;
+//const EventosPage = () => <div><h1>Eventos</h1></div>;
 const PromotoraDashboardPage = () => <div><h1>Dashboard da Promotora</h1></div>;
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
 
@@ -36,6 +38,7 @@ const AppRoutes = () => {
           <Route path="/" element={<Navigate to="/dashboard" />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/eventos" element={<EventosPage />} />
+          <Route path="/eventos/novo" element={<NovoEventoPage />} />
           <Route path="/clientes" element={<ClientesPage />} />
           <Route path="/fornecedores" element={<FornecedoresPage />} />
           <Route path="/promotoras" element={<PromotorasPage />} />
