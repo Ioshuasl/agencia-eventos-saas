@@ -5,6 +5,9 @@ import AdminLayout from '../layouts/AdminLayout';
 import ProtectedRoute from './ProtectedRoute';
 import { ToastContainer } from 'react-toastify';
 import ClientesPage from '@/pages/Admin/Clientes';
+import FornecedoresPage from '@/pages/Admin/Fornecedores';
+import PromotorasPage from '@/pages/Admin/Promotoras';
+import UsuariosPage from '@/pages/Admin/Usuarios';
 
 // Crie componentes de página de exemplo para as rotas
 const DashboardPage = () => <div><h1>Dashboard</h1></div>;
@@ -14,7 +17,11 @@ const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
 
 
 const AppRoutes = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div>Carregando...</div>;
+  }
 
   return (
     <>
@@ -30,7 +37,9 @@ const AppRoutes = () => {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/eventos" element={<EventosPage />} />
           <Route path="/clientes" element={<ClientesPage />} />
-          {/* Adicione outras rotas do admin aqui */}
+          <Route path="/fornecedores" element={<FornecedoresPage />} />
+          <Route path="/promotoras" element={<PromotorasPage />} />
+          <Route path="/usuarios" element={<UsuariosPage />} />
         </Route>
       </Route>
       

@@ -3,7 +3,7 @@ import { TipoChavePixEnum } from "../../enum/TipoChavePixEnum";
 export interface ExperienciaAssociada {
   id: number;
   descricao: string;
-  promotora_experiencia: {
+  PromotoraExperiencia: {
     tempo_em_meses: number;
   }
 }

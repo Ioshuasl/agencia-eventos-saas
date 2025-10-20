@@ -35,7 +35,8 @@ describe('Testes de Integração para a rota de Fechamento Financeiro', () => {
       cliente_id: cliente.id, 
       status: EventoStatusEnum.Finalizado, // Um evento pronto para ser fechado
       data: new Date(), data_inicio: new Date(), 
-      tipo_evento: 'Evento Para Fechar', valor: 1000 
+      tipo_evento: 'Evento Para Fechar', valor: 1000,
+      usuario_id: 1
     });
     samplePromotora = await Promotora.create({ 
       nome: 'Promotora a Receber', cpf: '123', username: 'recebe', senha: '123', instagram: '@promotora_teste1', 

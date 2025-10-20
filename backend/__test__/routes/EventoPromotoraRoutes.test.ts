@@ -41,7 +41,7 @@ describe('Testes de Integração para /api/participacoes-evento', () => {
     
     // Cria um cliente e um evento
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Evento', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Teste', valor: 1000 });
+    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Teste', valor: 1000, usuario_id: 1 });
 
     // Cria a participação específica da Promotora A no evento
     const participacaoA = await EventoPromotora.create({

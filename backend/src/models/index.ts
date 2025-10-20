@@ -118,6 +118,29 @@ Avaliacao.belongsTo(Cliente, { foreignKey: 'entidade_id', constraints: false, as
 Avaliacao.belongsTo(Fornecedor, { foreignKey: 'entidade_id', constraints: false, as: 'fornecedor' });
 Avaliacao.belongsTo(Promotora, { foreignKey: 'entidade_id', constraints: false, as: 'promotora' });
 
+// Relação N-1: Um Evento pertence a um Cliente
+Evento.belongsTo(Cliente, {
+  foreignKey: 'cliente_id', // A coluna em 'evento' que faz a ligação
+  as: 'cliente'            // O alias que você usa no 'include'
+});
+
+// Relação 1-N: Um Cliente pode ter muitos Eventos
+Cliente.hasMany(Evento, {
+  foreignKey: 'cliente_id',
+  as: 'eventos'
+});
+
+// Relação N-1: Um Evento é criado por um Usuário
+Evento.belongsTo(Usuario, {
+  foreignKey: 'usuario_id',
+  as: 'usuario' // Este 'as' deve bater com o do findEventoById
+});
+// Relação 1-N: Um Usuário pode criar muitos Eventos
+Usuario.hasMany(Evento, {
+  foreignKey: 'usuario_id',
+  as: 'eventos_criados' // 'as' pode ser qualquer nome
+});
+
 // Relação 1-N: Um Evento tem muitos Itens.
 Evento.hasMany(ItemEvento, {
   foreignKey: 'evento_id',

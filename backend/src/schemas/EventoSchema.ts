@@ -12,6 +12,7 @@ const itemEventoSchema = z.object({
 // Schema para o corpo da requisição de criação de um evento (que pode ser um orçamento)
 const createEventoBodySchema = z.object({
   cliente_id: z.number().positive({ message: 'O ID do cliente é obrigatório.' }),
+  usuario_id: z.number().positive({ message: 'O ID do usuário é obrigatório.' }),
   status: z.enum(EventoStatusEnum).optional(), // Opcional, o controller definirá 'orçamento' como padrão
   data: z.coerce.date({ message: 'A data deve estar em um formato válido.' }),
   data_inicio: z.coerce.date(),

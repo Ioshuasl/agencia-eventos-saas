@@ -1,29 +1,50 @@
 import { createContext, useState, useEffect, type ReactNode } from 'react';
 import type { AuthContextType, AuthResponse, User } from '../types/Auth/AuthInterface';
-import api from '../api/api';
+
 
 // Cria o contexto com um valor padrão inicial
 export const AuthContext = createContext<AuthContextType | null>(null);
 
-// Cria o "Provedor" do contexto, que é o componente que vai envolver nossa aplicação
+// Cria o "Provedor" do contexto
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem('oppus_token'));
+  const [token, setToken] = useState<string | null>(null); // Inicia como null
+  const [isLoading, setIsLoading] = useState<boolean>(true); // <-- ADICIONADO
 
-  // useEffect para carregar os dados do usuário se um token existir ao recarregar a página
+  // useEffect para carregar os dados do usuário se um token existir
+  // Este useEffect agora só roda UMA VEZ no carregamento inicial
   useEffect(() => {
-    if (token) {
-      // O token é adicionado automaticamente pelo interceptor do Axios
-      // Aqui precisaríamos de um endpoint "GET /me" para buscar os dados do usuário logado
-      // Por enquanto, vamos simular a persistência
-      const storedUser = localStorage.getItem('oppus_user');
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
-      }
-    }
-  }, [token]);
+    try {
+      const storedToken = localStorage.getItem('oppus_token');
 
-  // Função de login que será chamada pela nossa página de login
+      if (storedToken) {
+        const storedUser = localStorage.getItem('oppus_user');
+
+        if (storedUser) {
+          setUser(JSON.parse(storedUser));
+          setToken(storedToken);
+        } else {
+          // Token existe mas usuário não? Limpa tudo.
+          localStorage.removeItem('oppus_token');
+          localStorage.removeItem('oppus_user');
+          setUser(null);
+          setToken(null);
+        }
+      }
+    } catch (error) {
+      // Se houver erro no JSON.parse ou algo assim
+      console.error("Falha ao carregar sessão:", error);
+      localStorage.removeItem('oppus_token');
+      localStorage.removeItem('oppus_user');
+      setUser(null);
+      setToken(null);
+    } finally {
+      // Independente do resultado, o carregamento inicial terminou
+      setIsLoading(false);
+    }
+  }, []); // <-- Dependência vazia, só roda na montagem
+
+  // Função de login
   const login = (data: AuthResponse, userType: 'admin' | 'promotora') => {
     const loggedUser = userType === 'admin' ? data.usuario : data.promotora;
     const userToStore = { ...loggedUser, userType };
@@ -45,7 +66,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const isAuthenticated = !!token;
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isAuthenticated,
+        isLoading,
+        login,
+        logout
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

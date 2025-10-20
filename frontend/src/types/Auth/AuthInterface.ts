@@ -1,4 +1,4 @@
-import { type UsuarioInterface } from '../User/UsuarioInterface';
+import { type UsuarioInterface } from '../Usuario/UsuarioInterface';
 import { type PromotoraInterface } from '../Promotora/PromotoraInterface';
 import { z } from 'zod';
 import { loginSchema } from '../../schemas/AuthSchema';
@@ -14,10 +14,12 @@ export interface AuthResponse {
 }
 
 // O que nosso AuthContext vai fornecer para a aplicação
+
 export interface AuthContextType {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   login: (data: AuthResponse, userType: 'admin' | 'promotora') => void;
   logout: () => void;
 }

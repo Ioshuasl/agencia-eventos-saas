@@ -9,6 +9,7 @@ export interface EventoInterface {
   codigo: string | null;
   status: EventoStatusEnum;
   cliente_id: number;
+  usuario_id: number;
   data: Date;
   data_inicio: Date;
   data_fim: Date | null;

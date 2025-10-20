@@ -31,7 +31,7 @@ describe('Testes de Integração para /api/formularios/:id/campos e /api/campos/
     // Cria entidades de apoio (Evento e Formulário "pai")
     const endereco = await Endereco.create({ logradouro: 'Rua', numero: '1', bairro: 'B', cidade: 'C', estado: 'GO', cep: '123' } as any);
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Campo', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Campo', valor: 1000 });
+    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Campo', valor: 1000, usuario_id:1 });
     const formulario = await Formulario.create({ evento_id: evento.id, titulo: 'Formulário Pai' });
     sampleFormularioId = formulario.id;
   });

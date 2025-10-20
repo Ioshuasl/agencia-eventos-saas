@@ -3,12 +3,14 @@ import sequelize from '../config/database';
 import { EventoInterface, EventoCreationInterface } from '../interfaces/EventoInterface';
 import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
 import Cliente from './ClienteModels';
+import Usuario from './UsuarioModels';
 
 class Evento extends Model<EventoInterface, EventoCreationInterface> implements EventoInterface {
   public id!: number;
   public codigo!: string | null;
   public status!: EventoStatusEnum;
   public cliente_id!: number;
+  public usuario_id!: number;
   public data!: Date;
   public data_inicio!: Date;
   public data_fim!: Date | null;
@@ -43,6 +45,14 @@ Evento.init(
       allowNull: false,
       references: {
         model: Cliente,
+        key: 'id',
+      },
+    },
+    usuario_id: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: Usuario,
         key: 'id',
       },
     },

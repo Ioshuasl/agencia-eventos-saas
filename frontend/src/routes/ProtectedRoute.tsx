@@ -6,21 +6,22 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ allowedUserType }: ProtectedRouteProps) => {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isLoading } = useAuth();
 
-  // 1. Verifica se o usuário está autenticado
+  if (isLoading) {
+    return <div>Carregando...</div>;
+  }
+
+  // Agora só roda DEPOIS que isLoading é false
   if (!isAuthenticated) {
-    // Se não estiver, redireciona para a página de login
     return <Navigate to="/login" replace />;
   }
   
-  // 2. Opcional: Verifica se o tipo de usuário tem permissão para acessar a rota
+  // Agora só roda DEPOIS que isLoading é false e o 'user' está populado
   if (allowedUserType && user?.userType !== allowedUserType) {
-    // Se o tipo de usuário for errado (ex: promotora tentando acessar rota de admin), redireciona
-    return <Navigate to="/unauthorized" replace />; // Ou para uma página de "não autorizado"
+    return <Navigate to="/unauthorized" replace />;
   }
 
-  // 3. Se estiver tudo certo, renderiza o conteúdo da rota (usando <Outlet>)
   return <Outlet />;
 };
 

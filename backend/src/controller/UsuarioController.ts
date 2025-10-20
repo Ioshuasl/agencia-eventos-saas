@@ -93,7 +93,12 @@ class UsuarioController {
   async findAllUsers() {
     try {
       const usuarios = await Usuario.findAll({
-        attributes: { exclude: ['senha'] } // Exclui o campo 'senha' da consulta
+        attributes: { exclude: ['senha'] },
+        include: [{
+          model: Permissao,
+          as: 'permissoes',
+          through: { attributes: [] } // Não inclui os dados da tabela de junção
+        }]
       });
       return usuarios;
     } catch (error: any) {

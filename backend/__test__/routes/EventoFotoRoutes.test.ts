@@ -35,7 +35,7 @@ describe('Testes de Integração para /api/eventos/:id/fotos', () => {
     promotoraId = promotora.id;
 
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Foto', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento com Foto', valor: 1000 });
+    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento com Foto', valor: 1000, usuario_id: 1 });
     eventoId = evento.id;
 
     // Associa a promotora ao evento
@@ -97,7 +97,7 @@ describe('Testes de Integração para /api/eventos/:id/fotos', () => {
 
     it('deve retornar 400 se a promotora não estiver associada ao evento', async () => {
       // Cria um segundo evento ao qual a promotora NÃO está associada
-      const outroEvento = await Evento.create({ cliente_id: 1, data: new Date(), data_inicio: new Date(), tipo_evento: 'Outro Evento', valor: 500 });
+      const outroEvento = await Evento.create({ cliente_id: 1, data: new Date(), data_inicio: new Date(), tipo_evento: 'Outro Evento', valor: 500, usuario_id: 1 });
 
       const response = await request(app)
         .post(`/api/eventos/${outroEvento.id}/fotos`)

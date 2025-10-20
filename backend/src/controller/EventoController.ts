@@ -38,19 +38,46 @@ class EventoController {
    * Cria um novo Evento (iniciando como 'orçamento') e seus itens associados.
    */
   async createEvento(data: EventoCompletoCreation) {
+    const { itens, promotoras, fornecedores, ...dadosEvento } = data;
+
+    // 1. Verifica se o cliente existe ANTES de iniciar a transação.
+    try {
+      const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
+      if (!cliente) {
+        return {
+          error: true,
+          message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.`
+        };
+      }
+    } catch (error: any) {
+      return { error: true, message: "Erro ao verificar cliente: " + error.message };
+    }
+
+    try {
+      const usuario = await Usuario.findByPk(dadosEvento.usuario_id); 
+      if (!usuario) {
+        return {
+          error: true,
+          // @ts-ignore
+          message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.`
+        };
+      }
+    } catch (error: any) {
+      return { error: true, message: "Erro ao verificar usuário: " + error.message };
+    }
+
+    // Se o cliente foi encontrado, continua com a transação
     const t = await sequelize.transaction();
     try {
-      const { itens, promotoras, fornecedores, ...dadosEvento } = data;
-
       // Garante que o status inicial seja 'orçamento' se não for especificado
       if (!dadosEvento.status) {
         dadosEvento.status = EventoStatusEnum.Orcamento;
       }
 
-      // 1. Cria o cabeçalho do Evento
+      // 2. Cria o cabeçalho do Evento (agora de forma segura)
       const novoEvento = await Evento.create(dadosEvento, { transaction: t });
 
-      // 2. Cria os itens do evento/orçamento, se houver
+      // 3. Cria os itens do evento/orçamento, se houver
       if (itens && itens.length > 0) {
         const itensParaCriar = itens.map(item => ({
           ...item,

@@ -35,7 +35,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
     }
   }, [isOpen, isEditing, fornecedorToEdit, reset]);
 
-  const onSubmit = async (data: FornecedorFormData) => {
+  const onSubmit = async (data: any) => {
     setApiError(null);
     try {
       if (isEditing) {

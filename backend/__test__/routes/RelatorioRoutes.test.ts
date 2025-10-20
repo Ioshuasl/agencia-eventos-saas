@@ -36,7 +36,7 @@ describe('Testes de Integração para Relatórios', () => {
     // Cria entidades de apoio
     const endereco = await Endereco.create({ logradouro: 'Rua', numero: '1', bairro: 'B', cidade: 'C', estado: 'GO', cep: '123' } as any);
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Relatório', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    sampleEvento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Tipo A', valor: 10000 });
+    sampleEvento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Tipo A', valor: 10000, usuario_id: 1 });
     samplePromotora = await Promotora.create({ nome: 'Promotora Relatório', cpf: '123', instagram:'@promotora_relatorio', username: 'rel', senha: '123', telefone: '123', possui_carro: false, possui_moto: false, tipo_chave_pix: TipoChavePixEnum.CPF, chave_pix: '123', endereco_id: endereco.id });
   });
 
@@ -92,7 +92,7 @@ describe('Testes de Integração para Relatórios', () => {
     it('deve retornar 200 e a lista de clientes ranqueados por receita', async () => {
       // Cria mais um cliente e eventos para testar o ranking
       const clienteB = await Cliente.create({ nome_fantasia: 'Cliente B', cnpj: '456', telefone_empresa: '456', representante: 'RepB', telefone_representante: '456', endereco_id: 1 } as any);
-      await Evento.create({ cliente_id: clienteB.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento Caro', valor: 20000 });
+      await Evento.create({ cliente_id: clienteB.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento Caro', valor: 20000, usuario_id: 1 });
 
       const response = await request(app)
         .get('/api/relatorios/analise-clientes')

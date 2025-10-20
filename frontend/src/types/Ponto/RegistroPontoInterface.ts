@@ -9,3 +9,5 @@ export interface RegistroPontoInterface {
   localizacao: string | null;
   data_criacao: string;
 }
+
+export type RegistroPontoCreationData = Omit<RegistroPontoInterface, 'id'>;

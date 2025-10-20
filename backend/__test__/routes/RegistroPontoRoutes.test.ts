@@ -39,7 +39,7 @@ describe('Testes de Integração para Registros de Ponto', () => {
     samplePromotoraId = promotora.id;
 
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Ponto', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Ponto', valor: 1000 });
+    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Ponto', valor: 1000, usuario_id: 1 });
     sampleEventoId = evento.id;
 
     // Associa a promotora ao evento

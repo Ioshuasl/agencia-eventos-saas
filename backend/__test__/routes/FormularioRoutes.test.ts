@@ -32,7 +32,7 @@ describe('Testes de Integração para /api/formularios', () => {
     // Cria entidades de apoio
     const endereco = await Endereco.create({ logradouro: 'Rua', numero: '1', bairro: 'B', cidade: 'C', estado: 'GO', cep: '123' } as any);
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Form', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    sampleEvento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Formulário', valor: 1000 });
+    sampleEvento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Formulário', valor: 1000, usuario_id: 1 });
   });
 
   afterAll(async () => {

@@ -37,7 +37,7 @@ describe('Testes de Integração para Respostas de Formulário', () => {
     // Cria entidades de apoio
     const endereco = await Endereco.create({ logradouro: 'Rua', numero: '1', bairro: 'B', cidade: 'C', estado: 'GO', cep: '123' } as any);
     const cliente = await Cliente.create({ nome_fantasia: 'Cliente Resp', cnpj: '123', telefone_empresa: '123', representante: 'Rep', telefone_representante: '123', endereco_id: endereco.id });
-    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Resposta', valor: 1000 });
+    const evento = await Evento.create({ cliente_id: cliente.id, data: new Date(), data_inicio: new Date(), tipo_evento: 'Evento de Resposta', valor: 1000, usuario_id: 1 });
     sampleEventoId = evento.id;
     
     const promotora = await Promotora.create({
