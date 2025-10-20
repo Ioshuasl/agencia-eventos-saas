@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-// Controller ainda é usado para os Comboboxes
+// Adicionado 'watch' e 'setValue'
 import { useForm, useFieldArray, Controller, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, TrashIcon, CalendarIcon } from 'lucide-react';
+import { CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, TrashIcon } from 'lucide-react'; // Removido CalendarIcon
 import { format } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema';
 import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum';
 import { type EventoInterface } from '../../../../types/Evento/EventoInterface';
@@ -36,7 +35,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { Calendar } from "@/components/ui/calendar";
+// Removido Calendar
 import { toast } from 'react-toastify';
 
 /**
@@ -55,9 +54,7 @@ const safeStringToDate = (dateString: string | null | undefined): Date | undefin
   if (!dateString) return undefined;
   try {
     const date = new Date(dateString);
-    // Adiciona verificação se a data é válida
     if (isNaN(date.getTime())) {
-      // Tenta adicionar T00:00:00 se for só YYYY-MM-DD para ajudar no parse
       const dateWithTime = new Date(`${dateString}T00:00:00`);
       if (isNaN(dateWithTime.getTime())) return undefined;
       return dateWithTime;
@@ -88,20 +85,21 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
   const [clienteComboboxOpen, setClienteComboboxOpen] = useState(false);
   const [usuarioComboboxOpen, setUsuarioComboboxOpen] = useState(false);
-  const [openDatePicker, setOpenDatePicker] = useState<string | null>(null);
+  // Removido state 'openDatePicker'
 
-  const { register, handleSubmit, formState: { errors }, reset, control, watch } = useForm<EventoFormData>({
+  // Adicionado 'watch' e 'setValue'
+  const { register, handleSubmit, formState: { errors }, reset, control, watch, setValue } = useForm<EventoFormData>({
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
     defaultValues: {
-      // Campos obrigatórios para criação (baseado no Postman)
-      cliente_id: undefined, // Começa indefinido para forçar seleção
-      usuario_id: undefined, // Começa indefinido para forçar seleção
-      status: EventoStatusEnum.Orcamento, // Definido pelo schema
-      data_inicio: new Date().toISOString(), // Começa nulo, DatePicker seleciona string
+      // Valores padrão de criação são definidos no useEffect
+      cliente_id: undefined,
+      usuario_id: undefined,
+      status: EventoStatusEnum.Orcamento,
+      data: format(new Date(), 'yyyy-MM-dd'),
+      data_inicio: dateToDateTimeLocalString(new Date()),
       tipo_evento: '',
       valor: 0,
       itens: [],
-      data: new Date().toISOString(),
       codigo: null,
       data_fim: null,
       valor_recebido: null,
@@ -127,12 +125,13 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
     getUsuarios().then(setUsuarios);
   }, []);
 
-  // Preenchimento do formulário no modo de edição
+  // Preenchimento do formulário (reset)
   useEffect(() => {
     if (isEditing && initialData) {
       reset({
         ...initialData,
-        data: dateToYyyyMmDd(safeStringToDate(initialData.data)) || format(new Date(), 'yyyy-MM-dd'), // Ajustado para data
+        // Garante que 'data' seja YYYY-MM-DD
+        data: dateToYyyyMmDd(safeStringToDate(initialData.data)) || format(new Date(), 'yyyy-MM-dd'),
         data_inicio: dateToDateTimeLocalString(initialData.data_inicio),
         data_fim: dateToDateTimeLocalString(initialData.data_fim) || null,
         valor_recebido: initialData.valor_recebido ?? undefined,
@@ -148,12 +147,13 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         })) || [],
       });
     } else if (!isEditing) {
+      // Define os padrões de criação
       reset({
         cliente_id: undefined,
         usuario_id: undefined,
         status: EventoStatusEnum.Orcamento,
-        data: format(new Date(), 'yyyy-MM-dd'), // Campo 'data' principal
-        data_inicio: dateToDateTimeLocalString(new Date()), // Campo 'data_inicio' com hora
+        data: format(new Date(), 'yyyy-MM-dd'), // Data (YYYY-MM-DD)
+        data_inicio: dateToDateTimeLocalString(new Date()), // Data e Hora (datetime-local)
         data_fim: null,
         tipo_evento: '',
         codigo: null,
@@ -167,6 +167,24 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
       });
     }
   }, [isEditing, initialData, reset]);
+
+  // 'watch' para 'data_inicio' para sincronizar 'data'
+  const watchedDataInicio = watch('data_inicio');
+
+  useEffect(() => {
+    // Sempre que 'data_inicio' mudar, atualiza o campo 'data'
+    if (watchedDataInicio) {
+      try {
+        // 'data_inicio' é uma string 'YYYY-MM-DDTHH:mm'
+        const datePart = watchedDataInicio.split('T')[0];
+        // Atualiza o valor do campo 'data' no formulário
+        setValue('data', datePart, { shouldValidate: true }); 
+      } catch (e) {
+        // Ignora erros se o formato for inválido temporariamente
+      }
+    }
+  }, [watchedDataInicio, setValue]);
+
 
   // Handler principal de submit
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
@@ -221,6 +239,10 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
           {/* --- Seção: Dados Gerais --- */}
           <section className="p-6 bg-white rounded-lg shadow-md">
             <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Dados Gerais</h3>
+            
+            {/* Input 'data' oculto. Será preenchido pelo 'watch' */}
+            <input type="hidden" {...register('data')} />
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
               {/* Combobox Cliente */}
@@ -318,47 +340,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
               <Input id="tipo_evento" label="Tipo de Evento *" {...register('tipo_evento')} error={errors.tipo_evento?.message} />
 
-              {/* Data Principal (campo 'data') */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Data Principal *</label>
-                <Controller
-                  control={control}
-                  name="data"
-                  render={({ field }) => (
-                    <Popover open={openDatePicker === 'data'} onOpenChange={(open) => setOpenDatePicker(open ? 'data' : null)}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full justify-start text-left font-normal border-gray-300", // Adicionado border-gray-300
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {/* Usa safeStringToDate para garantir que format receba Date ou undefined */}
-                          {field.value ? format(safeStringToDate(field.value) ?? new Date(), "PPP", { locale: ptBR }) : <span>Selecione a data</span>}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0 bg-white" align="start">
-                        <Calendar
-                          mode="single"
-                          // 'selected' espera Date | undefined
-                          selected={safeStringToDate(field.value)}
-                          onSelect={(date) => {
-                            // 'onSelect' retorna Date | undefined, converte para YYYY-MM-DD string ou null
-                            field.onChange(date ? format(date, 'yyyy-MM-dd') : null);
-                            setOpenDatePicker(null);
-                          }}
-                          initialFocus
-                          locale={ptBR}
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                />
-                {/* Exibe o erro vindo do zodResolver */}
-                {errors.data && <p className="mt-1 text-sm text-red-600">{errors.data.message}</p>}
-              </div>
+              {/* Input 'data' (Calendar/Popover) FOI REMOVIDO */}
 
               {/* Data Início (datetime-local) */}
               <Input
@@ -551,7 +533,3 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 };
 
 export default EventoForm;
-
-function getValues(): any {
-  throw new Error('Function not implemented.');
-}
