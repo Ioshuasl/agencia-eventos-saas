@@ -62,10 +62,12 @@ export type EventoApiPayload = Omit<EventoInterface, 'id' | 'cliente' | 'itens' 
   previsao_recebimento?: string | null;
   previsao_pagamento?: string | null;
   itens?: ItemEventoCreationPayload[];
+  data: string;
 };
 
 export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
   const response = await api.post('/eventos', data);
+  console.log(response)
   return response.data;
 };
 

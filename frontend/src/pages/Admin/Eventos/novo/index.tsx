@@ -4,7 +4,6 @@ import { toast } from 'react-toastify';
 
 // TODO: Ajuste os caminhos de importação
 import EventoForm from '../components/EventoForm';
-import { type EventoFormData } from '@/schemas/EventoSchema';
 import { createEvento, type EventoApiPayload } from '@/api/Evento/eventoService';
 import { type EventoInterface } from '@/types/Evento/EventoInterface';
 
@@ -12,7 +11,7 @@ import { type EventoInterface } from '@/types/Evento/EventoInterface';
 // TODO: Ajuste os caminhos de importação
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { Button } from '@/components/ui/Button';
-import { ArrowLeftIcon } from 'lucide-react';
+import {ChevronLeftIcon } from 'lucide-react';
 
 const NovoEventoPage = () => {
   const navigate = useNavigate();
@@ -21,7 +20,7 @@ const NovoEventoPage = () => {
   /**
    * Função passada para o EventoForm, será chamada no submit.
    */
-  const handleSave = async (formData: EventoFormData): Promise<EventoInterface> => { 
+  const handleSave = async (formData: EventoApiPayload): Promise<EventoInterface> => { 
     setIsSaving(true);
     try {
       const apiPayload: EventoApiPayload = {
@@ -57,17 +56,17 @@ const NovoEventoPage = () => {
         para se conectar ao <form> dentro do EventoForm.
       */}
       <header className="flex justify-between items-center mb-6 pb-4 border-b">
-        <div>
+        <div className="flex items-center gap-2"> 
           <Button 
-            variant="outline" 
+            variant="ghost" // Fica mais sutil
+            size="icon"     // Tamanho de ícone
             onClick={handleGoBack} 
-            className="mb-2"
+            aria-label="Voltar para Eventos" // Mantém acessibilidade
           >
-            <ArrowLeftIcon className="w-4 h-4 mr-2" />
-            Voltar para Eventos
+            <ChevronLeftIcon className="w-6 h-6" /> {/* Ícone Chevron */}
           </Button>
           <h1 className="text-3xl font-bold text-gray-800">
-            Novo Orçamento de Evento
+            Novo Orçamento
           </h1>
         </div>
         <LoadingButton

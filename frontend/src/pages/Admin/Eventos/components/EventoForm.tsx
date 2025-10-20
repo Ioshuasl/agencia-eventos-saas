@@ -17,7 +17,6 @@ import { type EventoApiPayload } from '../../../../api/Evento/eventoService';
 import { cn } from "@/lib/utils";
 import { Button } from '../../../../components/ui/Button';
 import { Input } from '../../../../components/ui/Input';
-import { LoadingButton } from '@/components/ui/LoadingButton';
 import {
   Tabs,
   TabsContent,
@@ -38,6 +37,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Calendar } from "@/components/ui/calendar";
+import { toast } from 'react-toastify';
 
 /**
  * Converte string ISO ou Date para 'YYYY-MM-DDTHH:mm'.
@@ -93,15 +93,22 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   const { register, handleSubmit, formState: { errors }, reset, control, watch } = useForm<EventoFormData>({
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
     defaultValues: {
-      status: EventoStatusEnum.Orcamento,
-      itens: [],
+      // Campos obrigatórios para criação (baseado no Postman)
+      cliente_id: undefined, // Começa indefinido para forçar seleção
+      usuario_id: undefined, // Começa indefinido para forçar seleção
+      status: EventoStatusEnum.Orcamento, // Definido pelo schema
+      data_inicio: new Date().toISOString(), // Começa nulo, DatePicker seleciona string
+      tipo_evento: '',
       valor: 0,
-      data_inicio: undefined,
+      itens: [],
+      data: new Date().toISOString(),
+      codigo: null,
       data_fim: null,
+      valor_recebido: null,
       previsao_recebimento: null,
+      valor_promotoras: null,
       previsao_pagamento: null,
       lucro: null,
-      codigo: ''
     }
   });
 
@@ -125,6 +132,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
     if (isEditing && initialData) {
       reset({
         ...initialData,
+        data: dateToYyyyMmDd(safeStringToDate(initialData.data)) || format(new Date(), 'yyyy-MM-dd'), // Ajustado para data
         data_inicio: dateToDateTimeLocalString(initialData.data_inicio),
         data_fim: dateToDateTimeLocalString(initialData.data_fim) || null,
         valor_recebido: initialData.valor_recebido ?? undefined,
@@ -144,10 +152,11 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         cliente_id: undefined,
         usuario_id: undefined,
         status: EventoStatusEnum.Orcamento,
-        data_inicio: undefined,
+        data: format(new Date(), 'yyyy-MM-dd'), // Campo 'data' principal
+        data_inicio: dateToDateTimeLocalString(new Date()), // Campo 'data_inicio' com hora
         data_fim: null,
         tipo_evento: '',
-        codigo: '',
+        codigo: null,
         valor: 0,
         itens: [],
         valor_recebido: null,
@@ -162,16 +171,41 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   // Handler principal de submit
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
     setApiError(null);
+    console.log("Dados validados (EventoFormData):", data)
     try {
-      await onSave(data as EventoApiPayload);
+      // 1. Cria o payload para a API, convertendo 'undefined' para 'null'
+      const apiPayload: EventoApiPayload = {
+        ...data,
+        data: data.data,
+        codigo: data.codigo ?? null,
+        data_fim: data.data_fim ?? null,
+        previsao_recebimento: data.previsao_recebimento ?? null,
+        previsao_pagamento: data.previsao_pagamento ?? null,
+        valor_recebido: data.valor_recebido ?? null,
+        valor_promotoras: data.valor_promotoras ?? null,
+        lucro: data.lucro ?? null,
+      };
+
+
+      await onSave(apiPayload);
+
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar o orçamento.';
+      // Adiciona toast de erro aqui também
+      toast.error(errorMessage);
       setApiError(errorMessage);
     }
   };
 
+  const onValidationErrors = (errors: any) => {
+    console.error("======= ERROS DE VALIDAÇÃO DO FORMULÁRIO =======");
+    console.log("Erros detalhados:", errors); // Loga o objeto de erros
+    setApiError("Por favor, corrija os erros no formulário."); // Mensagem genérica
+    toast.error("Existem erros no formulário.");
+  };
+
   return (
-    <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+    <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit, onValidationErrors)} className="space-y-6">
 
       {/* O Header/Layout (botão salvar, título) deve ser renderizado pela PÁGINA PAI */}
 
@@ -284,72 +318,35 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
               <Input id="tipo_evento" label="Tipo de Evento *" {...register('tipo_evento')} error={errors.tipo_evento?.message} />
 
-              {/* --- INPUTS DE DATA SUBSTITUÍDOS POR DATE PICKER --- */}
-
-              {/* Data Início */}
+              {/* Data Principal (campo 'data') */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Data/Hora Início *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Data Principal *</label>
                 <Controller
                   control={control}
-                  name="data_inicio"
+                  name="data"
                   render={({ field }) => (
-                    <Popover open={openDatePicker === 'data_inicio'} onOpenChange={(open) => setOpenDatePicker(open ? 'data_inicio' : null)}>
-                      <PopoverTrigger asChild className='border-gray-300'>
+                    <Popover open={openDatePicker === 'data'} onOpenChange={(open) => setOpenDatePicker(open ? 'data' : null)}>
+                      <PopoverTrigger asChild>
                         <Button
                           variant={"outline"}
                           className={cn(
-                            "w-full justify-start text-left font-normal",
+                            "w-full justify-start text-left font-normal border-gray-300", // Adicionado border-gray-300
                             !field.value && "text-muted-foreground"
                           )}
                         >
                           <CalendarIcon className="mr-2 h-4 w-4" />
-                          {field.value ? format(safeStringToDate(field.value) || new Date(), "PPP", { locale: ptBR }) : <span>Selecione a data</span>}
+                          {/* Usa safeStringToDate para garantir que format receba Date ou undefined */}
+                          {field.value ? format(safeStringToDate(field.value) ?? new Date(), "PPP", { locale: ptBR }) : <span>Selecione a data</span>}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0 bg-white" align="start">
                         <Calendar
                           mode="single"
+                          // 'selected' espera Date | undefined
                           selected={safeStringToDate(field.value)}
                           onSelect={(date) => {
-                            field.onChange(dateToYyyyMmDd(date)); // Converte Date para string YYYY-MM-DD
-                            setOpenDatePicker(null); // Fecha o popover
-                          }}
-                          initialFocus
-                          locale={ptBR}
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                />
-                {errors.data_inicio && <p className="mt-1 text-sm text-red-600">{errors.data_inicio.message}</p>}
-              </div>
-
-              {/* Data Fim */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Data/Hora Fim</label>
-                <Controller
-                  control={control}
-                  name="data_fim"
-                  render={({ field }) => (
-                    <Popover open={openDatePicker === 'data_fim'} onOpenChange={(open) => setOpenDatePicker(open ? 'data_fim' : null)}>
-                      <PopoverTrigger asChild className='border-gray-300'>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {field.value ? format(safeStringToDate(field.value) || new Date(), "PPP", { locale: ptBR }) : <span>Selecione a data</span>}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0 bg-white" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={safeStringToDate(field.value)}
-                          onSelect={(date) => {
-                            field.onChange(dateToYyyyMmDd(date));
+                            // 'onSelect' retorna Date | undefined, converte para YYYY-MM-DD string ou null
+                            field.onChange(date ? format(date, 'yyyy-MM-dd') : null);
                             setOpenDatePicker(null);
                           }}
                           initialFocus
@@ -359,8 +356,37 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
                     </Popover>
                   )}
                 />
-                {errors.data_fim && <p className="mt-1 text-sm text-red-600">{errors.data_fim.message}</p>}
+                {/* Exibe o erro vindo do zodResolver */}
+                {errors.data && <p className="mt-1 text-sm text-red-600">{errors.data.message}</p>}
               </div>
+
+              {/* Data Início (datetime-local) */}
+              <Input
+                id="data_inicio"
+                label="Data/Hora Início *"
+                type="datetime-local"
+                {...register('data_inicio')}
+                error={errors.data_inicio?.message}
+              />
+
+              {/* Data Fim (datetime-local) */}
+              <Input
+                id="data_fim"
+                label="Data/Hora Fim"
+                type="datetime-local"
+                {...register('data_fim')}
+                error={errors.data_fim?.message}
+              />
+
+              {/* --- CAMPO DE VALOR MOVIDO PARA CÁ --- */}
+              <Input
+                id="valor"
+                label="Valor Total *"
+                type="number"
+                step="0.01"
+                {...register('valor', { valueAsNumber: true })}
+                error={errors.valor?.message}
+              />
             </div>
           </section>
 
@@ -438,17 +464,10 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
             <section className="p-6 bg-white rounded-lg shadow-md border">
               <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Valores e Pagamentos</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <Input
-                  id="valor"
-                  label="Valor Total *"
-                  type="number"
-                  step="0.01"
-                  {...register('valor', { valueAsNumber: true })}
-                  error={errors.valor?.message}
-                />
+                {/* O CAMPO 'valor' FOI REMOVIDO DESTA SEÇÃO */}
                 <Input
                   id="valor_recebido"
-                  label="Valor Recebido" // Removido "Opcional"
+                  label="Valor Recebido"
                   type="number"
                   step="0.01"
                   {...register('valor_recebido', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
@@ -463,7 +482,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
                 />
                 <Input
                   id="valor_promotoras"
-                  label="Custo Promotoras" // Removido "Opcional"
+                  label="Custo Promotoras"
                   type="number"
                   step="0.01"
                   {...register('valor_promotoras', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
@@ -478,7 +497,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
                 />
                 <Input
                   id="lucro"
-                  label="Lucro" // Removido "Opcional"
+                  label="Lucro"
                   type="number"
                   step="0.01"
                   {...register('lucro', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
@@ -532,3 +551,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 };
 
 export default EventoForm;
+
+function getValues(): any {
+  throw new Error('Function not implemented.');
+}

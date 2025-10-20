@@ -19,13 +19,14 @@ export const eventoSchema = z.object({
   cliente_id: z.number().positive({ message: 'Selecione um cliente.' }),
   usuario_id: z.number().positive({ message: 'Selecione um usuário responsável.' }),
   status: z.enum(EventoStatusEnum).default(EventoStatusEnum.Orcamento),
-  
 
+
+  data: z.string().min(1, { message: 'A data principal do evento é obrigatória.' }),
   data_inicio: z.string().min(1, { message: 'A data de início é obrigatória.' }),
   data_fim: stringToNull.optional(), // Permite string vazia -> null
-  
+
   tipo_evento: z.string().min(1, { message: 'O tipo de evento é obrigatório.' }),
-  valor: z.number().nonnegative({ message: 'O valor total não pode ser negativo.' }),
+  valor: z.number().positive({ message: 'O valor total deve ser maior que zero.' }),
   itens: z.array(itemEventoSchema).optional(),
   valor_recebido: z.number().nonnegative().optional().nullable(),
   previsao_recebimento: stringToNull.optional(), // Permite string vazia -> null

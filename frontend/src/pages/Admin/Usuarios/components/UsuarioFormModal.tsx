@@ -6,10 +6,10 @@ import { toast } from 'react-toastify';
 // TODO: Ajuste os caminhos de importação
 import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface'; //
 import { usuarioSchema, type UsuarioFormData } from '../../../../schemas/UsuarioSchema';
-import { 
-  createUsuario, 
-  updateUsuario, 
-  getUsuarioById 
+import {
+  createUsuario,
+  updateUsuario,
+  getUsuarioById
 } from '../../../../api/Usuario/usuarioService'; //
 import { type PermissaoInterface } from '../../../../types/Permissao/PermissaoInterface'; //
 import { getPermissoes } from '../../../../api/Permissao/PermissaoService'; //
@@ -50,7 +50,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
       username: '',
       cpf: '',
       senha: '',
-      permissoes: [], 
+      permissoes: [],
     }
   });
 
@@ -92,13 +92,13 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
           reset({
             ...fullData,
             permissoes: permissoesIds,
-            senha: '', 
+            senha: '',
           });
 
         } catch (err) {
           setApiError("Erro ao carregar os dados do usuário para edição.");
           toast.error("Erro ao carregar os dados do usuário.");
-          onClose(); 
+          onClose();
         } finally {
           setIsFetchingDetails(false);
         }
@@ -132,14 +132,14 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         await createUsuario(data); //
         toast.success('Usuário criado com sucesso!');
       }
-      onSuccess(); 
+      onSuccess();
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar o usuário.';
       setApiError(errorMessage);
       toast.error(errorMessage);
     }
   };
-  
+
   if (!isOpen) {
     return null;
   }
@@ -162,13 +162,13 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         </header>
 
         {/* 4. O <form> agora tem um ID e envolve as Tabs */}
-        <form 
-          id="usuario-form" 
-          onSubmit={handleSubmit(onSubmit)} 
+        <form
+          id="usuario-form"
+          onSubmit={handleSubmit(onSubmit)}
           className="flex-1 flex flex-col overflow-y-hidden" // Permite que o conteúdo da aba role
         >
           <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-y-hidden">
-            
+
             {/* Abas (Triggers) */}
             <TabsList className="mx-6 mt-4 flex-shrink-0">
               <TabsTrigger value="dados">Dados do Usuário</TabsTrigger>
@@ -177,12 +177,11 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
 
             {/* Conteúdo da Aba 1 (Dados) */}
             <TabsContent value="dados" className="flex-1 overflow-y-auto p-6">
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <section>
                   <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados do Usuário</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} />
-                    <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} />
                     <Input id="email" label="Email *" type="email" {...register('email')} error={errors.email?.message} />
                     <Input id="cpf" label="CPF" {...register('cpf')} error={errors.cpf?.message} />
                   </div>
@@ -191,6 +190,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                 <section>
                   <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Acesso</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} />
                     <Input id="senha" label={isEditing ? 'Nova Senha (deixe em branco para não alterar)' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} />
                   </div>
                 </section>
@@ -201,7 +201,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
             <TabsContent value="permissoes" className="flex-1 overflow-y-auto p-6">
               <section>
                 <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Permissões do Usuário</h3>
-                
+
                 {/* 5. Controller para o grupo de Checkboxes */}
                 <Controller
                   control={control}
@@ -211,10 +211,10 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                       {availablePermissoes.map((permissao) => {
                         // Verifica se a permissão está no array 'field.value'
                         const isSelected = field.value?.includes(permissao.id);
-                        
+
                         return (
-                          <div 
-                            key={permissao.id} 
+                          <div
+                            key={permissao.id}
                             className="flex items-start space-x-3 p-3 rounded-md border border-gray-200 hover:bg-gray-50"
                           >
                             <Checkbox
@@ -245,7 +245,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                     </div>
                   )}
                 />
-                
+
                 {errors.permissoes && <p className="mt-4 text-sm text-red-600">{errors.permissoes.message}</p>}
               </section>
             </TabsContent>
@@ -261,8 +261,8 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
           <Button type="button" onClick={onClose} className="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50" disabled={isFetchingDetails}>
             Cancelar
           </Button>
-          <LoadingButton 
-            type="submit" 
+          <LoadingButton
+            type="submit"
             form="usuario-form" // 6. Conecta o botão ao <form> pelo ID
             isLoading={isSubmitting || isFetchingDetails}
             className="bg-blue-600 text-white hover:bg-blue-700"
