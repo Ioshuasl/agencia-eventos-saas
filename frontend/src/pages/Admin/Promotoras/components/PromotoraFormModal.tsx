@@ -2,30 +2,22 @@ import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon } from 'lucide-react'; 
-
-// TODO: Ajuste os caminhos de importação
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search } from 'lucide-react'; 
 import { 
   type PromotoraInterface, 
 } from '../../../../types/Promotora/PromotoraInterface';
-import { promotoraSchema, type PromotoraFormData } from '../../../../schemas/PromotoraSchema'; //
+import { promotoraSchema, type PromotoraFormData } from '../../../../schemas/PromotoraSchema';
 import { 
   createPromotora, 
   updatePromotora, 
-  getPromotoraById //
+  getPromotoraById
 } from '../../../../api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum'; // TODO: Ajuste o caminho
-
-// Imports para carregar a lista de experiências
-import { getExperiencias } from '../../../../api/Experiencia/experienciaService'; //
-import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface'; // TODO: Ajuste o caminho
-
-// Import do "mini-modal" de cadastro rápido
+import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
+import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
+import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
 import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQuickAddModal';
 
-// Imports de UI (shadcn)
-// TODO: Ajuste os caminhos de importação
-import { cn } from "@/lib/utils"; // Utilidade para classnames
+import { cn } from "@/lib/utils";
 import { Button } from '../../../../components/ui/Button';
 import {
   Command,
@@ -43,6 +35,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '../../../../components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { consultaCepApi } from '@/api/Consulta/ConsultaCepService';
 
 interface PromotoraFormModalProps {
   isOpen: boolean;
@@ -77,7 +70,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   // Estado para o "mini-modal" de cadastro rápido
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control } = useForm<PromotoraFormData>({
+  const [isConsultingCep, setIsConsultingCep] = useState(false);
+
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm<PromotoraFormData>({
     resolver: zodResolver(promotoraSchema), //
     defaultValues: {
       possui_carro: false,
@@ -206,13 +201,47 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       toast.error(errorMessage);
     }
   };
+
+  const handleConsultaCep = async () => {
+    const cep = watch('endereco.cep'); // Pega o CEP do formulário
+    if (!cep) {
+      toast.error("Por favor, digite um CEP.");
+      return;
+    }
+
+    setIsConsultingCep(true);
+    setApiError(null);
+
+    try {
+      const data = await consultaCepApi(cep);
+
+      // Preenche os campos de endereço
+      // O ViaCEP não retorna 'número'
+      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
+      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
+      setValue('endereco.cidade', data.localidade, { shouldValidate: true });
+      setValue('endereco.estado', data.uf, { shouldValidate: true });
+      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
+
+      toast.success("Endereço preenchido!");
+      
+      // Opcional: focar no campo 'número' após o preenchimento
+      // (requer adicionar 'ref' ao input de número, é mais complexo)
+
+    } catch (error: any) {
+      const msg = error.message || "CEP não encontrado ou inválido.";
+      setApiError(msg);
+      toast.error(msg);
+    } finally {
+      setIsConsultingCep(false);
+    }
+  };
   
   if (!isOpen) {
     return null;
   }
 
   return (
-    // O z-50 aqui garante que o mini-modal (z-60) fique por cima
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 animate-fade-in">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[90vh] flex flex-col relative">
 
@@ -327,13 +356,31 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
             <section>
               <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Endereço</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="relative">
+                  <Input
+                    id="endereco.cep"
+                    label="CEP *"
+                    {...register('endereco.cep')}
+                    error={errors.endereco?.cep?.message}
+                    disabled={isConsultingCep}
+                  />
+                  <LoadingButton
+                    type="button"
+                    onClick={handleConsultaCep}
+                    isLoading={isConsultingCep || isSubmitting}
+                    disabled={isConsultingCep || isSubmitting}
+                    className="absolute right-1 bottom-[4px] p-2"
+                  >
+                    <Search size={16}/>
+                  </LoadingButton>
+                </div>
+
                 <div className="md:col-span-2">
                   <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} />
                 </div>
                 <Input id="endereco.numero" label="Número *" {...register('endereco.numero')} error={errors.endereco?.numero?.message} />
                 <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} />
                 <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} />
-                <Input id="endereco.cep" label="CEP *" {...register('endereco.cep')} error={errors.endereco?.cep?.message} />
                 <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} />
                 <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} />
               </div>

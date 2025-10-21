@@ -17,6 +17,26 @@ export default defineConfig({
     ],
     host: true,
     port: 5173,
-    open: true
+    open: true,
+    proxy: {
+      '/api/brasilapi': {
+        target: 'https://brasilapi.com.br', 
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/brasilapi/, ''), 
+        secure: false,
+      },
+      '/api/receitaws': {
+        target: 'https://receitaws.com.br', // Alvo é o ReceitaWS
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/receitaws/, ''),
+        secure: false,
+      },
+      '/api/viacep': {
+        target: 'https://viacep.com.br', // O alvo é o ViaCEP
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/viacep/, ''),
+        secure: false,
+      },
+    }
   }
 })

@@ -1,24 +1,12 @@
 import { z } from 'zod';
-import { EventoStatusEnum } from '../enum/EventoStatusEnum'; // TODO: Ajuste o caminho
-
-// =======================================================
-// Helpers (Os seus helpers existentes)
-// =======================================================
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
 const stringToNull = z.preprocess((val) => (val === "" ? null : val), z.string().nullable());
 const numberToNull = z.preprocess(
   (val) => (val === "" || val === null || (typeof val === 'number' && isNaN(val)) ? null : Number(val)),
   z.number().nullable()
 );
-const numberRequired = z.preprocess(
-  (val) => (val === "" || val === null ? undefined : Number(val)),
-  z.number({ message: "Deve ser um número" })
-);
 
-
-// =======================================================
-// Schemas dos Itens (Seus schemas existentes e os novos)
-// =======================================================
 
 const itemEventoSchema = z.object({
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),

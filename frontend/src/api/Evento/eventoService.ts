@@ -57,26 +57,24 @@ export const getEventoById = async (id: number): Promise<EventoInterface> => {
  * @returns Uma Promise que resolve com o objeto do evento recém-criado.
  */
 
-export type EventoPromotoraPayload = {
+type EventoPromotoraPayload = {
   promotora_id: number;
-  valor: number | null;
-  // Adicione outros campos da tabela de associação (pivot) se houver
+  valor: string | null; // ENVIAR COMO STRING
 };
 
-export type EventoFornecedorPayload = {
+type EventoFornecedorPayload = {
   fornecedor_id: number;
-  valor: number | null;
+  valor: string | null; // ENVIAR COMO STRING
   item_descricao: string | null;
-  // Adicione outros campos da tabela de associação (pivot) se houver
 };
 
-export type EventoApiPayload = Omit<EventoInterface, 'id' | 'cliente' | 'itens' | 'promotoras' | 'fornecedores' | 'data' | 'data_inicio' | 'data_fim' | 'previsao_recebimento' | 'previsao_pagamento'> & {
-  data_inicio: string; // Obrigatório como string
-  data_fim?: string | null; // Opcional string ou null
-  previsao_recebimento?: string | null;
-  previsao_pagamento?: string | null;
+export type EventoApiPayload = Omit<EventoInterface, 
+  'id' | 'cliente' | 'usuario' | 'itens' | 
+  'detalhesPromotoras' | 'detalhesFornecedores' | 
+  'registros_ponto' | 'fotos'
+> & {
+  // Substitui os arrays omitidos pelos payloads simples
   itens?: ItemEventoCreationPayload[];
-  data: string;
   promotoras?: EventoPromotoraPayload[];
   fornecedores?: EventoFornecedorPayload[];
 };

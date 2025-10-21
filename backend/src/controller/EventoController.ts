@@ -9,6 +9,7 @@ import {
   RegistroPonto,
   ItemEvento,
   Usuario,
+  EventoFoto,
 } from '../models';
 import { EventoCreationInterface } from '../interfaces/EventoInterface';
 import { ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface';
@@ -135,15 +136,41 @@ class EventoController {
     try {
       const evento = await Evento.findByPk(id, {
         include: [
+          // Dados principais do evento
           { model: Cliente, as: 'cliente' },
           { model: Usuario, as: 'usuario', attributes: { exclude: ['senha'] } },
           { model: ItemEvento, as: 'itens' },
-          { model: Promotora, as: 'promotoras', through: { attributes: [] } }, // Simplificado para não trazer dados da junção aqui
-          { model: Fornecedor, as: 'fornecedores', through: { attributes: [] } },
           { model: RegistroPonto, as: 'registros_ponto' },
+          {
+            model: EventoFoto,
+            as: 'fotos',
+            include: [{
+              model: Promotora,
+              as: 'promotora',
+              attributes: ['id', 'nome']
+            }]
+          },
+          {
+            model: EventoPromotora,
+            as: 'detalhesPromotoras',
+            include: [{
+              model: Promotora,
+              as: 'promotora',
+              attributes: { exclude: ['senha'] } 
+            }]
+          },
+          {
+            model: EventoFornecedor,
+            as: 'detalhesFornecedores',
+            include: [{
+              model: Fornecedor,
+              as: 'fornecedor'
+            }]
+          }
         ],
         order: [
-          [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'] // Ordena os itens do evento
+          [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'],
+          [{ model: EventoFoto, as: 'fotos' }, 'id', 'ASC']
         ]
       });
       return evento;

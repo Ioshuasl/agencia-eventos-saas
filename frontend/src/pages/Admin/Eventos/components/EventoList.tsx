@@ -133,7 +133,7 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                       </td>
 
                       <td className="px-6 py-4 text-sm text-gray-500">
-                        {formatDate(evento.data)}
+                        {formatDate(evento.data_inicio)} - {formatDate(evento.data_fim || '')}
                       </td>
 
                       <td className="px-6 py-4 text-sm">
@@ -141,7 +141,7 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                       </td>
 
                       <td className="px-6 py-4 text-sm text-gray-500">
-                        {formatCurrency(evento.valor)}
+                        {formatCurrency(Number(evento.valor))}
                       </td>
 
                       {/* Coluna de Ações com Botão Trigger (visível) */}

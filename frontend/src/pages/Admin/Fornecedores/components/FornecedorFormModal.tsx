@@ -9,6 +9,8 @@ import { createFornecedor, updateFornecedor } from '../../../../api/Fornecedor/F
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { consultaCnpjApi } from '@/api/Consulta/ConsultaCnpjService';
+import { Search } from 'lucide-react';
 
 // Define as propriedades que o componente espera receber
 interface FornecedorFormModalProps {
@@ -20,10 +22,11 @@ interface FornecedorFormModalProps {
 
 const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: FornecedorFormModalProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
+  const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
 
   const isEditing = !!fornecedorToEdit;
 
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm<FornecedorFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue } = useForm<FornecedorFormData>({
     resolver: zodResolver(fornecedorSchema),
   });
 
@@ -54,6 +57,42 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
     }
   };
 
+  const handleConsultaCnpj = async () => {
+    const cnpj = watch('cnpj');
+    if (!cnpj) {
+      toast.error("Por favor, digite um CNPJ.");
+      return;
+    }
+
+    setIsConsultingCnpj(true);
+    setApiError(null);
+
+    try {
+      const data = await consultaCnpjApi(cnpj);
+
+      setValue('nome', data.fantasia || data.nome, { shouldValidate: true });
+      setValue('telefone', data.telefone, { shouldValidate: true });
+      
+      // Endereço
+      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
+      setValue('endereco.numero', data.numero, { shouldValidate: true });
+      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
+      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
+      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''), { shouldValidate: true });
+      setValue('endereco.cidade', data.municipio, { shouldValidate: true });
+      setValue('endereco.estado', data.uf, { shouldValidate: true });
+      
+      toast.success("Dados do fornecedor preenchidos!");
+
+    } catch (error: any) {
+      const msg = error.message || "CNPJ não encontrado ou inválido.";
+      setApiError(msg);
+      toast.error(msg);
+    } finally {
+      setIsConsultingCnpj(false);
+    }
+  };
+
   if (!isOpen) {
     return null;
   }
@@ -74,7 +113,24 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
               <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados do Fornecedor</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input id="nome" label="Nome *" {...register('nome')} error={errors.nome?.message} />
-                <Input id="cnpj" label="CNPJ *" {...register('cnpj')} error={errors.cnpj?.message} />
+                <div className="relative">
+                  <Input
+                    id="cnpj"
+                    label="CNPJ *"
+                    {...register('cnpj')}
+                    error={errors.cnpj?.message}
+                    disabled={isConsultingCnpj}
+                  />
+                  <LoadingButton
+                    type="button"
+                    onClick={handleConsultaCnpj}
+                    isLoading={isConsultingCnpj || isSubmitting}
+                    disabled={isConsultingCnpj || isSubmitting}
+                    className="absolute right-1 bottom-[4px] p-2"
+                  >
+                    <Search size={16}/>
+                  </LoadingButton>
+                </div>
                 <Input id="telefone" label="Telefone *" {...register('telefone')} error={errors.telefone?.message} />
               </div>
             </section>

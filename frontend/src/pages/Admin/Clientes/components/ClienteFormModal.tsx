@@ -9,6 +9,8 @@ import { createCliente, updateCliente } from '../../../../api/Cliente/ClienteSer
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { consultaCnpjApi } from '@/api/Consulta/ConsultaCnpjService';
+import { Search } from 'lucide-react';
 
 // Define as propriedades que o componente espera receber
 interface ClienteFormModalProps {
@@ -20,10 +22,11 @@ interface ClienteFormModalProps {
 
 const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: ClienteFormModalProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
+  const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
 
   const isEditing = !!clienteToEdit;
 
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm<ClienteFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue } = useForm<ClienteFormData>({
     resolver: zodResolver(clienteSchema),
   });
 
@@ -46,14 +49,52 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
         toast.success('Cliente criado com sucesso!');
       }
       onSuccess();
-      onClose(); 
+      onClose();
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar o cliente. Tente novamente.';
       setApiError(errorMessage);
       toast.error(errorMessage);
     }
   };
-  
+
+  const handleConsultaCnpj = async () => {
+    const cnpj = watch('cnpj');
+    if (!cnpj) {
+      toast.error("Por favor, digite um CNPJ.");
+      return;
+    }
+
+    setIsConsultingCnpj(true);
+    setApiError(null);
+
+    try {
+      const data = await consultaCnpjApi(cnpj); // Chama o serviço (agora ReceitaWS)
+
+      // ATUALIZAÇÃO: Mapeia os campos do ReceitaWS para o formulário
+      setValue('razao_social', data.nome, { shouldValidate: true });
+      setValue('nome_fantasia', data.fantasia || data.nome, { shouldValidate: true });
+      setValue('telefone_empresa', data.telefone, { shouldValidate: true });
+
+      // Endereço (os nomes são iguais)
+      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
+      setValue('endereco.numero', data.numero, { shouldValidate: true });
+      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
+      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
+      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''), { shouldValidate: true });
+      setValue('endereco.cidade', data.municipio, { shouldValidate: true });
+      setValue('endereco.estado', data.uf, { shouldValidate: true });
+
+      toast.success("Dados do cliente preenchidos!");
+
+    } catch (error: any) {
+      const msg = error.message || "CNPJ não encontrado ou inválido.";
+      setApiError(msg);
+      toast.error(msg);
+    } finally {
+      setIsConsultingCnpj(false);
+    }
+  };
+
   if (!isOpen) {
     return null;
   }
@@ -75,7 +116,25 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input id="nome_fantasia" label="Nome Fantasia *" {...register('nome_fantasia')} error={errors.nome_fantasia?.message} />
                 <Input id="razao_social" label="Razão Social" {...register('razao_social')} error={errors.razao_social?.message} />
-                <Input id="cnpj" label="CNPJ *" {...register('cnpj')} error={errors.cnpj?.message} />
+                <div className="relative">
+                  <Input
+                    id="cnpj"
+                    label="CNPJ *"
+                    {...register('cnpj')}
+                    error={errors.cnpj?.message}
+                    disabled={isConsultingCnpj}
+                  />
+                  <LoadingButton
+                    type="button"
+                    onClick={handleConsultaCnpj}
+                    isLoading={isConsultingCnpj || isSubmitting}
+                    disabled={isConsultingCnpj || isSubmitting}
+
+                    className="absolute right-1 bottom-[4px] p-2"
+                  >
+                    <Search size={16} />
+                  </LoadingButton>
+                </div>
                 <Input id="telefone_empresa" label="Telefone da Empresa *" {...register('telefone_empresa')} error={errors.telefone_empresa?.message} />
                 <Input id="inscricao_estadual" label="Inscrição Estadual" {...register('inscricao_estadual')} error={errors.inscricao_estadual?.message} />
                 <Input id="inscricao_municipal" label="Inscrição Municipal" {...register('inscricao_municipal')} error={errors.inscricao_municipal?.message} />
@@ -107,7 +166,7 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                 <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} />
               </div>
             </section>
-            
+
             {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
           </div>
         </form>
