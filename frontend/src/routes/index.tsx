@@ -10,6 +10,7 @@ import PromotorasPage from '@/pages/Admin/Promotoras';
 import UsuariosPage from '@/pages/Admin/Usuarios';
 import EventosPage from '@/pages/Admin/Eventos';
 import NovoEventoPage from '@/pages/Admin/Eventos/novo';
+import EditarEventoPage from '@/pages/Admin/Eventos/[id]/editar';
 
 // Crie componentes de página de exemplo para as rotas
 const DashboardPage = () => <div><h1>Dashboard</h1></div>;
@@ -39,6 +40,7 @@ const AppRoutes = () => {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/eventos" element={<EventosPage />} />
           <Route path="/eventos/novo" element={<NovoEventoPage />} />
+          <Route path="/eventos/:id/editar" element={<EditarEventoPage />} />
           <Route path="/clientes" element={<ClientesPage />} />
           <Route path="/fornecedores" element={<FornecedoresPage />} />
           <Route path="/promotoras" element={<PromotorasPage />} />

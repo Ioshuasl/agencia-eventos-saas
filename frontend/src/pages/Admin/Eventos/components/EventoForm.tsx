@@ -1,18 +1,26 @@
 import { useEffect, useState } from 'react';
-// Adicionado 'watch' e 'setValue'
 import { useForm, useFieldArray, Controller, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, TrashIcon } from 'lucide-react'; // Removido CalendarIcon
+import { CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, TrashIcon } from 'lucide-react';
 import { format } from 'date-fns';
-import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema';
+import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema'; // Verifique se foi atualizado
 import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum';
+
+// Interfaces de Dados
 import { type EventoInterface } from '../../../../types/Evento/EventoInterface';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface';
+import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface'; // Assumindo que existe
+import { type FornecedorInterface } from '../../../../types/Fornecedor/FornecedorInterface'; // Assumindo que existe
+
+// API Services
 import { getClientes } from '../../../../api/Cliente/ClienteService';
 import { getUsuarios } from '../../../../api/Usuario/usuarioService';
-import { type EventoApiPayload } from '../../../../api/Evento/eventoService';
+import { getPromotoras } from '../../../../api/Promotora/promotoraService'; // Assumindo que existe
+import { getFornecedores } from '@/api/Fornecedor/FornecedorService';
+import { type EventoApiPayload } from '../../../../api/Evento/eventoService'; // Já deve estar atualizado
 
+// Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '../../../../components/ui/Button';
 import { Input } from '../../../../components/ui/Input';
@@ -35,7 +43,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-// Removido Calendar
 import { toast } from 'react-toastify';
 
 /**
@@ -46,8 +53,17 @@ const dateToDateTimeLocalString = (date: Date | string | null | undefined): stri
   const d = new Date(date);
   if (isNaN(d.getTime())) return "";
 
-  // NÃO ajustar timezone aqui
+  // ATENÇÃO: Isso pode ter problemas de fuso horário.
+  // Converte para UTC e pega a string.
   return d.toISOString().substring(0, 16);
+  
+  /* // Alternativa para tentar manter o fuso local (mais complexa):
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+  // Subtrai o offset do fuso para "forçar" a data local no formato ISO
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().substring(0, 16);
+  */
 };
 
 const safeStringToDate = (dateString: string | null | undefined): Date | undefined => {
@@ -83,15 +99,18 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [clientes, setClientes] = useState<ClienteInterface[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
+  const [allPromotoras, setAllPromotoras] = useState<PromotoraInterface[]>([]);
+  const [allFornecedores, setAllFornecedores] = useState<FornecedorInterface[]>([]);
+
+  // Estados dos Comboboxes
   const [clienteComboboxOpen, setClienteComboboxOpen] = useState(false);
   const [usuarioComboboxOpen, setUsuarioComboboxOpen] = useState(false);
-  // Removido state 'openDatePicker'
+  const [openPromotoraPickers, setOpenPromotoraPickers] = useState<Record<string, boolean>>({});
+  const [openFornecedorPickers, setOpenFornecedorPickers] = useState<Record<string, boolean>>({});
 
-  // Adicionado 'watch' e 'setValue'
   const { register, handleSubmit, formState: { errors }, reset, control, watch, setValue } = useForm<EventoFormData>({
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
     defaultValues: {
-      // Valores padrão de criação são definidos no useEffect
       cliente_id: undefined,
       usuario_id: undefined,
       status: EventoStatusEnum.Orcamento,
@@ -100,6 +119,8 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
       tipo_evento: '',
       valor: 0,
       itens: [],
+      promotoras: [], // Adicionado
+      fornecedores: [], // Adicionado
       codigo: null,
       data_fim: null,
       valor_recebido: null,
@@ -110,11 +131,23 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
     }
   });
 
+  // Gerenciadores de Field Array
   const { fields, append, remove } = useFieldArray({
     control,
     name: "itens"
   });
 
+  const { fields: promotoraFields, append: appendPromotora, remove: removePromotora } = useFieldArray({
+    control,
+    name: "promotoras"
+  });
+
+  const { fields: fornecedorFields, append: appendFornecedor, remove: removeFornecedor } = useFieldArray({
+    control,
+    name: "fornecedores"
+  });
+
+  // Lógica de UI Condicional
   const currentStatus = watch("status");
   const showManagementTabs = isEditing && currentStatus !== EventoStatusEnum.Orcamento;
   const showValoresSection = isEditing && currentStatus !== EventoStatusEnum.Orcamento;
@@ -123,6 +156,8 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   useEffect(() => {
     getClientes().then(setClientes);
     getUsuarios().then(setUsuarios);
+    getPromotoras().then(setAllPromotoras);
+    getFornecedores().then(setAllFornecedores);
   }, []);
 
   // Preenchimento do formulário (reset)
@@ -139,11 +174,26 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         valor_promotoras: initialData.valor_promotoras ?? undefined,
         previsao_pagamento: dateToDateTimeLocalString(initialData.previsao_pagamento) || null,
         lucro: initialData.lucro ?? undefined,
+        
+        // Mapeia arrays aninhados
         itens: initialData.itens?.map(item => ({
           descricao: item.descricao,
           tipo_unidade: item.tipo_unidade,
           quantidade: item.quantidade,
           valor_unitario: item.valor_unitario,
+        })) || [],
+        
+        // Assumindo que initialData.promotoras tem o formato { promotora_id, valor }
+        // Se for a interface completa, ajuste o .map()
+        promotoras: initialData.promotoras?.map(p => ({
+          promotora_id: (p as any).promotora_id ?? p.id, // Ajuste conforme sua interface
+          valor: (p as any).valor ?? null
+        })) || [],
+        
+        fornecedores: initialData.fornecedores?.map(f => ({
+          fornecedor_id: (f as any).fornecedor_id ?? f.id, // Ajuste conforme sua interface
+          valor: (f as any).valor ?? null,
+          item_descricao: (f as any).item_descricao ?? null
         })) || [],
       });
     } else if (!isEditing) {
@@ -152,13 +202,15 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         cliente_id: undefined,
         usuario_id: undefined,
         status: EventoStatusEnum.Orcamento,
-        data: format(new Date(), 'yyyy-MM-dd'), // Data (YYYY-MM-DD)
-        data_inicio: dateToDateTimeLocalString(new Date()), // Data e Hora (datetime-local)
+        data: format(new Date(), 'yyyy-MM-dd'),
+        data_inicio: dateToDateTimeLocalString(new Date()),
         data_fim: null,
         tipo_evento: '',
         codigo: null,
         valor: 0,
         itens: [],
+        promotoras: [],
+        fornecedores: [],
         valor_recebido: null,
         previsao_recebimento: null,
         valor_promotoras: null,
@@ -172,15 +224,12 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   const watchedDataInicio = watch('data_inicio');
 
   useEffect(() => {
-    // Sempre que 'data_inicio' mudar, atualiza o campo 'data'
     if (watchedDataInicio) {
       try {
-        // 'data_inicio' é uma string 'YYYY-MM-DDTHH:mm'
         const datePart = watchedDataInicio.split('T')[0];
-        // Atualiza o valor do campo 'data' no formulário
-        setValue('data', datePart, { shouldValidate: true }); 
+        setValue('data', datePart, { shouldValidate: true });
       } catch (e) {
-        // Ignora erros se o formato for inválido temporariamente
+        // Ignora erros
       }
     }
   }, [watchedDataInicio, setValue]);
@@ -202,6 +251,18 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         valor_recebido: data.valor_recebido ?? null,
         valor_promotoras: data.valor_promotoras ?? null,
         lucro: data.lucro ?? null,
+
+        // Adiciona os arrays, garantindo que valores internos sejam nulos se vazios
+        itens: data.itens,
+        promotoras: data.promotoras?.map(p => ({
+          ...p,
+          valor: p.valor ?? null
+        })),
+        fornecedores: data.fornecedores?.map(f => ({
+          ...f,
+          valor: f.valor ?? null,
+          item_descricao: f.item_descricao ?? null
+        })),
       };
 
 
@@ -209,7 +270,6 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar o orçamento.';
-      // Adiciona toast de erro aqui também
       toast.error(errorMessage);
       setApiError(errorMessage);
     }
@@ -217,15 +277,13 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
   const onValidationErrors = (errors: any) => {
     console.error("======= ERROS DE VALIDAÇÃO DO FORMULÁRIO =======");
-    console.log("Erros detalhados:", errors); // Loga o objeto de erros
-    setApiError("Por favor, corrija os erros no formulário."); // Mensagem genérica
+    console.log("Erros detalhados:", errors);
+    setApiError("Por favor, corrija os erros no formulário.");
     toast.error("Existem erros no formulário.");
   };
 
   return (
     <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit, onValidationErrors)} className="space-y-6">
-
-      {/* O Header/Layout (botão salvar, título) deve ser renderizado pela PÁGINA PAI */}
 
       <Tabs defaultValue="orcamento" className="w-full">
         <TabsList className="grid w-full grid-cols-1 md:grid-cols-3">
@@ -234,13 +292,15 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
           <TabsTrigger value="promotoras" disabled={!showManagementTabs}>Promotoras</TabsTrigger>
         </TabsList>
 
+        {/* ========================================================================
+                                ABA 1: ORÇAMENTO
+        ======================================================================== */}
         <TabsContent value="orcamento" className="space-y-6">
 
           {/* --- Seção: Dados Gerais --- */}
           <section className="p-6 bg-white rounded-lg shadow-md">
             <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Dados Gerais</h3>
             
-            {/* Input 'data' oculto. Será preenchido pelo 'watch' */}
             <input type="hidden" {...register('data')} />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -340,9 +400,6 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
               <Input id="tipo_evento" label="Tipo de Evento *" {...register('tipo_evento')} error={errors.tipo_evento?.message} />
 
-              {/* Input 'data' (Calendar/Popover) FOI REMOVIDO */}
-
-              {/* Data Início (datetime-local) */}
               <Input
                 id="data_inicio"
                 label="Data/Hora Início *"
@@ -351,7 +408,6 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
                 error={errors.data_inicio?.message}
               />
 
-              {/* Data Fim (datetime-local) */}
               <Input
                 id="data_fim"
                 label="Data/Hora Fim"
@@ -360,7 +416,6 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
                 error={errors.data_fim?.message}
               />
 
-              {/* --- CAMPO DE VALOR MOVIDO PARA CÁ --- */}
               <Input
                 id="valor"
                 label="Valor Total *"
@@ -446,7 +501,6 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
             <section className="p-6 bg-white rounded-lg shadow-md border">
               <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Valores e Pagamentos</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {/* O CAMPO 'valor' FOI REMOVIDO DESTA SEÇÃO */}
                 <Input
                   id="valor_recebido"
                   label="Valor Recebido"
@@ -484,7 +538,6 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
                   step="0.01"
                   {...register('lucro', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
                   error={errors.lucro?.message}
-                // readOnly={isEditing} // Lucro pode ser calculado
                 />
               </div>
             </section>
@@ -498,32 +551,199 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
         {/* ========================================================================
                                 ABA 2: FORNECEDORES
-        ========================================================================
-        */}
-        <TabsContent value="fornecedores" className="p-6">
+        ======================================================================== */}
+        <TabsContent value="fornecedores" className="space-y-6">
           <section className="p-6 bg-white rounded-lg shadow-md border">
             <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Gerenciar Fornecedores</h3>
-            <p className="text-gray-600">
-              TODO: Construir a interface para adicionar/remover fornecedores.
-              (Esta aba só é visível na edição e se o status não for 'Orçamento').
-            </p>
+            
+            <div className="space-y-4">
+              {fornecedorFields.map((field, index) => (
+                <div key={field.id} className="grid grid-cols-1 md:grid-cols-4 gap-3 p-4 border border-gray-300 rounded-md relative">
+                  
+                  {/* Combobox Fornecedor */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Fornecedor *</label>
+                    <Controller
+                      control={control}
+                      name={`fornecedores.${index}.fornecedor_id`}
+                      render={({ field: controllerField }) => (
+                        <Popover 
+                          open={!!openFornecedorPickers[field.id]} 
+                          onOpenChange={(isOpen) => setOpenFornecedorPickers(prev => ({ ...prev, [field.id]: isOpen }))}
+                        >
+                          <PopoverTrigger asChild className='border-gray-300'>
+                            <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+                              {controllerField.value 
+                                ? allFornecedores.find(f => f.id === controllerField.value)?.nome // Ajuste 'nome_fantasia' se necessário
+                                : "Selecione um fornecedor..."}
+                              <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                            <Command>
+                              <CommandInput placeholder="Buscar fornecedor..." />
+                              <CommandList>
+                                <CommandEmpty>Nenhum fornecedor encontrado.</CommandEmpty>
+                                <CommandGroup>
+                                  {allFornecedores.map(fornecedor => (
+                                    <CommandItem key={fornecedor.id} value={fornecedor.nome} onSelect={() => { // Ajuste 'nome_fantasia'
+                                      controllerField.onChange(fornecedor.id);
+                                      setOpenFornecedorPickers(prev => ({ ...prev, [field.id]: false }));
+                                    }}>
+                                      <CheckIcon className={cn("mr-2 h-4 w-4", controllerField.value === fornecedor.id ? "opacity-100" : "opacity-0")} />
+                                      {fornecedor.nome} {/* Ajuste 'nome_fantasia' */}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                      )}
+                    />
+                    {errors.fornecedores?.[index]?.fornecedor_id && <p className="mt-1 text-sm text-red-600">{errors.fornecedores?.[index]?.fornecedor_id?.message}</p>}
+                  </div>
+
+                  {/* Valor Pago */}
+                  <Input
+                    id={`fornecedores.${index}.valor`}
+                    label="Valor (Custo)"
+                    type="number"
+                    step="0.01"
+                    {...register(`fornecedores.${index}.valor`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+                    error={errors.fornecedores?.[index]?.valor?.message}
+                  />
+
+                  {/* Botão Remover */}
+                  <div className="flex items-end justify-end">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      className="w-full md:w-auto"
+                      onClick={() => removeFornecedor(index)}
+                      aria-label="Remover Fornecedor"
+                    >
+                      <TrashIcon size={16} color='red' />
+                    </Button>
+                  </div>
+                  
+                  {/* Descrição do Item */}
+                  <div className="md:col-span-4">
+                    <Input
+                      id={`fornecedores.${index}.item_descricao`}
+                      label="Item/Serviço Fornecido"
+                      {...register(`fornecedores.${index}.item_descricao`)}
+                      error={errors.fornecedores?.[index]?.item_descricao?.message}
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => appendFornecedor({ fornecedor_id: 0, valor: null, item_descricao: null })}
+                className="mt-4 border-blue-500 text-blue-500"
+              >
+                <PlusCircleIcon className="w-4 h-4" />
+                Adicionar Fornecedor
+              </Button>
+            </div>
           </section>
         </TabsContent>
 
         {/* ========================================================================
                                 ABA 3: PROMOTORAS
-        ========================================================================
-        */}
-        <TabsContent value="promotoras" className="p-6">
+        ======================================================================== */}
+        <TabsContent value="promotoras" className="space-y-6">
           <section className="p-6 bg-white rounded-lg shadow-md border">
             <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Gerenciar Promotoras</h3>
-            <p className="text-gray-600">
-              TODO: Construir a interface para adicionar/remover promotoras.
-              (Esta aba só é visível na edição e se o status não for 'Orçamento').
-            </p>
-            <p className="text-sm text-gray-500 mt-2">
-              Usar `addPromotoraToEvento` e `removePromotoraFromEvento` do `eventoService.ts`.
-            </p>
+
+            <div className="space-y-4">
+              {promotoraFields.map((field, index) => (
+                <div key={field.id} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 border border-gray-300 rounded-md relative">
+                  
+                  {/* Combobox Promotora */}
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Promotora *</label>
+                    <Controller
+                      control={control}
+                      name={`promotoras.${index}.promotora_id`}
+                      render={({ field: controllerField }) => (
+                        <Popover 
+                          open={!!openPromotoraPickers[field.id]} 
+                          onOpenChange={(isOpen) => setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: isOpen }))}
+                        >
+                          <PopoverTrigger asChild className='border-gray-300'>
+                            <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+                              {controllerField.value 
+                                ? allPromotoras.find(p => p.id === controllerField.value)?.nome // Ajuste 'nome' se necessário
+                                : "Selecione uma promotora..."}
+                              <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                            <Command>
+                              <CommandInput placeholder="Buscar promotora..." />
+                              <CommandList>
+                                <CommandEmpty>Nenhuma promotora encontrada.</CommandEmpty>
+                                <CommandGroup>
+                                  {allPromotoras.map(promotora => (
+                                    <CommandItem key={promotora.id} value={promotora.nome} onSelect={() => { // Ajuste 'nome'
+                                      controllerField.onChange(promotora.id);
+                                      setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: false }));
+                                    }}>
+                                      <CheckIcon className={cn("mr-2 h-4 w-4", controllerField.value === promotora.id ? "opacity-100" : "opacity-0")} />
+                                      {promotora.nome} {/* Ajuste 'nome' */}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                      )}
+                    />
+                    {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
+                  </div>
+
+                  {/* Valor (Cachê) */}
+                  <Input
+                    id={`promotoras.${index}.valor`}
+                    label="Valor (Cachê)"
+                    type="number"
+                    step="0.01"
+                    {...register(`promotoras.${index}.valor`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+                    error={errors.promotoras?.[index]?.valor?.message}
+                  />
+
+                  {/* Botão Remover */}
+                  <div className="md:absolute md:top-2 md:right-4 mt-2 md:mt-0 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      className="w-full md:w-auto"
+                      onClick={() => removePromotora(index)}
+                      aria-label="Remover Promotora"
+                    >
+                      <TrashIcon size={16} color='red' />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => appendPromotora({ promotora_id: 0, valor: null })}
+                className="mt-4 border-blue-500 text-blue-500"
+              >
+                <PlusCircleIcon className="w-4 h-4" />
+                Adicionar Promotora
+              </Button>
+            </div>
           </section>
         </TabsContent>
 

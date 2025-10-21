@@ -46,6 +46,7 @@ export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInter
  */
 export const getEventoById = async (id: number): Promise<EventoInterface> => {
   const response = await api.get(`/eventos/${id}`);
+  console.log(response.data)
   return response.data;
 };
 
@@ -56,6 +57,19 @@ export const getEventoById = async (id: number): Promise<EventoInterface> => {
  * @returns Uma Promise que resolve com o objeto do evento recém-criado.
  */
 
+export type EventoPromotoraPayload = {
+  promotora_id: number;
+  valor: number | null;
+  // Adicione outros campos da tabela de associação (pivot) se houver
+};
+
+export type EventoFornecedorPayload = {
+  fornecedor_id: number;
+  valor: number | null;
+  item_descricao: string | null;
+  // Adicione outros campos da tabela de associação (pivot) se houver
+};
+
 export type EventoApiPayload = Omit<EventoInterface, 'id' | 'cliente' | 'itens' | 'promotoras' | 'fornecedores' | 'data' | 'data_inicio' | 'data_fim' | 'previsao_recebimento' | 'previsao_pagamento'> & {
   data_inicio: string; // Obrigatório como string
   data_fim?: string | null; // Opcional string ou null
@@ -63,6 +77,8 @@ export type EventoApiPayload = Omit<EventoInterface, 'id' | 'cliente' | 'itens' 
   previsao_pagamento?: string | null;
   itens?: ItemEventoCreationPayload[];
   data: string;
+  promotoras?: EventoPromotoraPayload[];
+  fornecedores?: EventoFornecedorPayload[];
 };
 
 export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
