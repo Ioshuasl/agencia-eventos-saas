@@ -87,6 +87,7 @@ const EventosPage = () => {
   // --- JSX ---
   return (
     <div className="container mx-auto p-4">
+      <title>Eventos</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Eventos</h1>
         <Button onClick={handleNavigateToCreate}>Novo Evento</Button>

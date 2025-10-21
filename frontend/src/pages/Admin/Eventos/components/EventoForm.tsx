@@ -204,6 +204,26 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
 
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
     setApiError(null);
+
+    const toUtcIsoString = (localDateTime: string | null | undefined): string | null => {
+      if (!localDateTime) return null;
+      try {
+        // new Date('2025-10-21T22:59') -> Interpreta como data LOCAL
+        // .toISOString() -> Converte para UTC (ex: '2025-10-22T01:59:00.000Z')
+        return new Date(localDateTime).toISOString();
+      } catch (e) { 
+        return null; 
+      }
+    };
+
+    // Validação de data_inicio (que é obrigatória)
+    const dataInicioUtc = toUtcIsoString(data.data_inicio);
+    if (!dataInicioUtc) {
+       toast.error("Data de Início inválida.");
+       setApiError("Data de Início inválida.");
+       return; // Interrompe o envio
+    }
+
     try {
       const apiPayload: EventoApiPayload = {
         codigo: data.codigo ?? null,
@@ -211,8 +231,8 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         cliente_id: data.cliente_id,
         usuario_id: data.usuario_id,
         data: data.data,
-        data_inicio: data.data_inicio,
-        data_fim: data.data_fim ?? null,
+        data_inicio: dataInicioUtc,
+        data_fim: toUtcIsoString(data.data_fim),
         tipo_evento: data.tipo_evento,
         previsao_recebimento: data.previsao_recebimento ?? null,
         previsao_pagamento: data.previsao_pagamento ?? null,

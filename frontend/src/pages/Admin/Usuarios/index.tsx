@@ -2,32 +2,24 @@
 
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-// TODO: Ajuste os caminhos de importação
 import { type UsuarioInterface } from '../../../types/Usuario/UsuarioInterface'; //
 import { getUsuarios, deleteUsuario } from '../../../api/Usuario/usuarioService'; //
-
-// Componentes
-// TODO: Ajuste os caminhos de importação
 import UsuarioList from './components/UsuarioList';
 import UsuarioFormModal from './components/UsuarioFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
 
 const UsuariosPage = () => {
-  // --- Estados ---
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Modal de criação/edição
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUsuario, setEditingUsuario] = useState<UsuarioInterface | null>(null);
 
-  // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [usuarioToDelete, setUsuarioToDelete] = useState<UsuarioInterface | null>(null);
 
-  // --- Funções ---
   const fetchUsuarios = async () => {
     setIsLoading(true);
     setError(null);
@@ -95,15 +87,14 @@ const UsuariosPage = () => {
     setUsuarioToDelete(null);
   };
 
-  // Callback de sucesso para o modal de formulário
   const handleSuccess = () => {
-    fetchUsuarios(); // Recarrega a lista
-    handleCloseModal(); // Fecha o modal de formulário
+    fetchUsuarios();
+    handleCloseModal();
   };
 
-  // --- JSX ---
   return (
     <div className="container mx-auto p-4">
+      <title>Usuários</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Usuários</h1>
         <Button onClick={handleOpenCreateModal}>Novo Usuário</Button>

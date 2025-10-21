@@ -21,6 +21,7 @@ const NovoEventoPage = () => {
    * Função passada para o EventoForm, será chamada no submit.
    */
   const handleSave = async (formData: EventoApiPayload): Promise<EventoInterface> => { 
+    console.log("data",formData)
     setIsSaving(true);
     try {
       const apiPayload: EventoApiPayload = {
@@ -51,10 +52,7 @@ const NovoEventoPage = () => {
 
   return (
     <div className="container mx-auto p-4">
-      {/* Este é o "Header Fixo" que o EventoForm espera.
-        O botão 'Salvar e Continuar' tem a prop 'form="evento-form"'
-        para se conectar ao <form> dentro do EventoForm.
-      */}
+      <title>Novo Orçamento</title>
       <header className="flex justify-between items-center mb-6 pb-4 border-b">
         <div className="flex items-center gap-2"> 
           <Button 

@@ -2,32 +2,24 @@
 
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-// TODO: Ajuste os caminhos de importação
 import { type FornecedorInterface } from '../../../types/Fornecedor/FornecedorInterface';
 import { getFornecedores, deleteFornecedor } from '../../../api/Fornecedor/FornecedorService';
-
-// Componentes
-// TODO: Ajuste os caminhos de importação
 import FornecedorList from './components/FornecedorList';
 import FornecedorFormModal from './components/FornecedorFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
 
 const FornecedoresPage = () => {
-  // --- Estados ---
   const [fornecedores, setFornecedores] = useState<FornecedorInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Modal de criação/edição
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingFornecedor, setEditingFornecedor] = useState<FornecedorInterface | null>(null);
 
-  // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [fornecedorToDelete, setFornecedorToDelete] = useState<FornecedorInterface | null>(null);
 
-  // --- Funções ---
   const fetchFornecedores = async () => {
     setIsLoading(true);
     setError(null);
@@ -95,15 +87,14 @@ const FornecedoresPage = () => {
     setFornecedorToDelete(null);
   };
 
-  // Callback de sucesso para o modal de formulário
   const handleSuccess = () => {
-    fetchFornecedores(); // Recarrega a lista
-    handleCloseModal(); // Fecha o modal de formulário
+    fetchFornecedores(); 
+    handleCloseModal();
   };
 
-  // --- JSX ---
   return (
     <div className="container mx-auto p-4">
+      <title>Fornecedores</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Fornecedores</h1>
         <Button onClick={handleOpenCreateModal}>Novo(a) Fornecedor</Button>
@@ -126,7 +117,7 @@ const FornecedoresPage = () => {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onSuccess={handleSuccess}
-        fornecedorToEdit={editingFornecedor} // <-- CORRIGIDO
+        fornecedorToEdit={editingFornecedor} 
       />
 
       {/* Modal de confirmação de exclusão */}
