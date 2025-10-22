@@ -8,11 +8,8 @@ class EventoPromotora extends Model<EventoPromotoraInterface, EventoPromotoraCre
   public id!: number;
   public evento_id!: number;
   public promotora_id!: number;
-  public cache!: number | null;
-  public gastos_extras!: number;
-  public descontos!: number;
-  public readonly valor_pago!: number; // readonly pois é gerado
   public data_pagamento!: Date | null;
+  public status_alocacao!: string;
 }
 
 EventoPromotora.init(
@@ -38,32 +35,22 @@ EventoPromotora.init(
         key: 'id',
       },
     },
-    cache: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true,
-    },
-    gastos_extras: {
-      type: DataTypes.DECIMAL(12, 2),
-      defaultValue: 0.00,
-    },
-    descontos: {
-      type: DataTypes.DECIMAL(12, 2),
-      defaultValue: 0.00,
-    },
-    valor_pago: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true, // No model, allowNull para campos gerados
-    },
+
     data_pagamento: {
       type: DataTypes.DATE,
       allowNull: true,
     },
+    status_alocacao: {
+      type: new DataTypes.STRING(50),
+      allowNull: false,
+      defaultValue: 'Confirmada' // Valor padrão
+    }
   },
   {
     sequelize,
     tableName: 'evento_promotora',
     timestamps: false,
-    indexes: [ // Adicionando o constraint UNIQUE que existe no SQL
+    indexes: [ // Mantém a regra de negócio: promotora não pode ser add 2x no mesmo evento
       {
         unique: true,
         fields: ['evento_id', 'promotora_id']

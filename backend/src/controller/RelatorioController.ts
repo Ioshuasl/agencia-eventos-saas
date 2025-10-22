@@ -2,22 +2,27 @@ import {
   Evento,
   EventoPromotora,
   Promotora,
-  RegistroPonto,
+  RegistroPonto, // Mantido caso o log bruto seja necessário
   EventoFornecedor,
   Cliente,
   Avaliacao,
-  LancamentoFinanceiro
+  LancamentoFinanceiro,
+  DiaTrabalhoPromotora, // <-- ADICIONADO
+  RespostaFormulario,  // <-- ADICIONADO
+  CampoFormulario      // <-- ADICIONADO (para incluir perguntas)
 } from '../models';
-import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum';
+// import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum'; // Removido, usaremos as diárias
 import sequelize from '../config/database';
 import { Op } from 'sequelize';
 
 class RelatorioController {
 
-  // Gera um relatório detalhado das atividades de todas as promotoras em um evento.
+  /**
+   * Gera um relatório detalhado das atividades e finanças de todas as promotoras em um evento,
+   * baseado nas diárias de trabalho.
+   */
   async gerarRelatorioAtividadesPromotoras(eventoId: number) {
     try {
-      // A consulta principal agora parte do Evento e inclui tudo de forma aninhada
       const evento = await Evento.findByPk(eventoId, {
         attributes: ['id', 'tipo_evento'],
         include: [
@@ -29,23 +34,44 @@ class RelatorioController {
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
-            attributes: ['id', 'cache', 'gastos_extras', 'descontos', 'valor_pago'],
-            include: [{
-              model: Promotora,
-              as: 'promotora',
-              attributes: ['id', 'nome'],
-              include: [{
-                model: RegistroPonto,
-                as: 'registros_ponto',
-                attributes: ['hora_registro', 'tipo_registro', 'localizacao']
-              }]
-            }]
+            attributes: ['id'], // Não precisamos mais dos campos financeiros aqui
+            include: [
+              {
+                model: Promotora,
+                as: 'promotora',
+                attributes: ['id', 'nome'],
+              },
+              {
+                // Incluímos o novo model de Diárias
+                model: DiaTrabalhoPromotora,
+                as: 'diarias',
+                include: [
+                  {
+                    // Incluímos as respostas de formulário de cada diária
+                    model: RespostaFormulario,
+                    as: 'respostas_formulario',
+                    include: [
+                      {
+                        model: CampoFormulario,
+                        as: 'campo',
+                        attributes: ['label', 'tipo_campo'] // Para sabermos a pergunta
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
           }
         ],
         order: [
-          // Ordena as participações e os registros de ponto dentro da consulta
           [{ model: EventoPromotora, as: 'detalhesPromotoras' }, 'id', 'ASC'],
-          [{ model: EventoPromotora, as: 'detalhesPromotoras' }, { model: Promotora, as: 'promotora' }, { model: RegistroPonto, as: 'registros_ponto' }, 'hora_registro', 'ASC']
+          // Ordena as diárias pela data
+          [
+            { model: EventoPromotora, as: 'detalhesPromotoras' }, 
+            { model: DiaTrabalhoPromotora, as: 'diarias' }, 
+            'data_trabalho', 
+            'ASC'
+          ]
         ]
       });
 
@@ -53,59 +79,58 @@ class RelatorioController {
         throw new Error('Evento não encontrado.');
       }
 
-      // Agora o TypeScript entende a estrutura aninhada
-      const participacoes = (evento as any).detalhesPromotoras || [];
+      // Tipagem para o TS entender a nova estrutura
+      const participacoes = (evento as any).detalhesPromotoras as (EventoPromotora & {
+        promotora: Promotora;
+        diarias: (DiaTrabalhoPromotora & {
+          respostas_formulario: (RespostaFormulario & {
+            campo: CampoFormulario
+          })[];
+        })[];
+      })[] || [];
 
-      const relatorioPromotoras = participacoes.map((p: EventoPromotora) => {
-        // Acessamos os dados aninhados com segurança usando optional chaining (?.)
-        const promotora = (p as any).promotora;
-        const registros = promotora?.registros_ponto || [];
-        const pontosPorDia: { [key: string]: any[] } = {};
+      const relatorioPromotoras = participacoes.map(p => {
+        const { promotora, diarias } = p;
 
-        registros.forEach((registro: RegistroPonto) => {
-          const dia = new Date(registro.hora_registro).toISOString().split('T')[0];
-          if (!pontosPorDia[dia]) {
-            pontosPorDia[dia] = [];
-          }
-          pontosPorDia[dia].push(registro);
+        // 1. Mapeia os detalhes de cada diária
+        const detalhesDosDias = diarias.map(dia => ({
+          data: dia.data_trabalho,
+          horario_entrada: dia.horario_entrada,
+          horario_saida: dia.horario_saida,
+          horas_trabalhadas: dia.horas_trabalhadas,
+          cache_dia: dia.cache_dia,
+          gastos_extras: dia.valor_gasto_extra,
+          descontos: dia.valor_desconto,
+          total_dia: (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0),
+          respostas_formulario: dia.respostas_formulario.map(r => ({
+            pergunta: r.campo.label,
+            resposta: r.resposta
+          }))
+        }));
+
+        // 2. Calcula os totais financeiros somando as diárias
+        const financeiroPromotora = diarias.reduce((acc, dia) => {
+          acc.cache_total += (dia.cache_dia || 0);
+          acc.gastos_extras_total += (dia.valor_gasto_extra || 0);
+          acc.descontos_total += (dia.valor_desconto || 0);
+          acc.valor_final_calculado += (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0);
+          return acc;
+        }, {
+          cache_total: 0,
+          gastos_extras_total: 0,
+          descontos_total: 0,
+          valor_final_calculado: 0
         });
 
-        let totalHorasTrabalhadas = 0;
-        const detalhesDosDias = [];
-
-        for (const dia in pontosPorDia) {
-          const registrosDoDia = pontosPorDia[dia];
-          let horasNoDia = 0;
-          let pontoEntrada: RegistroPonto | null = null;
-
-          for (const registro of registrosDoDia) {
-            if (registro.tipo_registro === TipoRegistroEnum.Entrada && !pontoEntrada) {
-              pontoEntrada = registro;
-            } else if (registro.tipo_registro === TipoRegistroEnum.Saida && pontoEntrada) {
-              const diffMs = new Date(registro.hora_registro).getTime() - new Date(pontoEntrada.hora_registro).getTime();
-              horasNoDia += diffMs / (1000 * 60 * 60);
-              pontoEntrada = null;
-            }
-          }
-          totalHorasTrabalhadas += horasNoDia;
-          detalhesDosDias.push({
-            dia: dia,
-            horas_trabalhadas_no_dia: horasNoDia.toFixed(2),
-            registros: registrosDoDia.map(r => ({ tipo: r.tipo_registro, horario: r.hora_registro }))
-          });
-        }
-        
-        const valorCalculado = Number(p.cache) + p.gastos_extras - p.descontos;
+        // 3. Calcula o total de horas somando as diárias
+        const totalHorasTrabalhadas = diarias.reduce((acc, dia) => {
+          return acc + (dia.horas_trabalhadas || 0);
+        }, 0);
 
         return {
           promotora_id: promotora?.id,
           nome_promotora: promotora?.nome,
-          financeiro_promotora: {
-            cache: p.cache,
-            gastos_extras: p.gastos_extras,
-            descontos: p.descontos,
-            valor_final_calculado: valorCalculado
-          },
+          financeiro_promotora: financeiroPromotora,
           total_horas_trabalhadas: totalHorasTrabalhadas.toFixed(2),
           dias_trabalhados: detalhesDosDias
         };
@@ -130,15 +155,28 @@ class RelatorioController {
       const evento = await Evento.findByPk(eventoId);
       if (!evento) throw new Error('Evento não encontrado.');
 
-      const custoFornecedores = await EventoFornecedor.sum('valor', {
+      const custoFornecedores = (await EventoFornecedor.sum('valor', {
         where: { evento_id: eventoId }
+      })) || 0; // Garante 0 se for null
+
+      // --- CÁLCULO DO CUSTO DE PROMOTORAS REFATORADO ---
+      // 1. Busca todas as alocações e suas diárias
+      const alocacoes = await EventoPromotora.findAll({
+        where: { evento_id: eventoId },
+        include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }]
       });
 
-      const custoPromotoras = await EventoPromotora.sum('valor_pago', {
-        where: { evento_id: eventoId }
-      });
+      // 2. Soma o total de todas as diárias de todas as alocações
+      const custoPromotoras = alocacoes.reduce((totalEvento, alocacao) => {
+        const totalPromotora = (alocacao as any).diarias.reduce((totalDiarias: number, dia: DiaTrabalhoPromotora) => {
+          const totalDia = (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0);
+          return totalDiarias + totalDia;
+        }, 0);
+        return totalEvento + totalPromotora;
+      }, 0);
+      // ----------------------------------------------------
       
-      const despesasTotais = (custoFornecedores) + (custoPromotoras);
+      const despesasTotais = custoFornecedores + custoPromotoras;
       const lucroCalculado = evento.valor - despesasTotais;
 
       return {
@@ -150,7 +188,7 @@ class RelatorioController {
         },
         despesas: {
           custo_total_fornecedores: custoFornecedores,
-          custo_total_promotoras: custoPromotoras,
+          custo_total_promotoras: custoPromotoras, // <-- Novo valor calculado
           despesas_totais: despesasTotais,
         },
         resultado: {
@@ -165,9 +203,10 @@ class RelatorioController {
 
   /**
    * @Objetivo Gerar um ranking de clientes baseado em receita e volume de eventos.
-   * @Dados Mostra o total gasto, número de eventos e a avaliação média de cada cliente.
+   * @Dados (Sem alterações, este método não foi afetado)
    */
   async gerarRelatorioAnaliseClientes() {
+    // ... (nenhuma alteração necessária aqui)
     try {
       const clientes = await Cliente.findAll({
         attributes: [
@@ -177,7 +216,7 @@ class RelatorioController {
           [sequelize.fn('SUM', sequelize.col('eventos.valor')), 'receita_total']
         ],
         include: [
-          { model: Evento, as: 'eventos', attributes: [] }, // Usado apenas para agregação
+          { model: Evento, as: 'eventos', attributes: [] },
           { model: Avaliacao, as: 'avaliacoes', attributes: [] }
         ],
         group: ['cliente.id'],
@@ -185,7 +224,6 @@ class RelatorioController {
         subQuery: false
       });
 
-      // Adicionar a média de avaliação separadamente para simplicidade
       for (const cliente of clientes) {
         const media = await Avaliacao.findOne({
           attributes: [[sequelize.fn('AVG', sequelize.col('nota')), 'media_avaliacoes']],
@@ -209,8 +247,23 @@ class RelatorioController {
     try {
       const eventos = await Evento.findAll({
         include: [
-          { model: EventoPromotora, as: 'detalhesPromotoras', attributes: ['valor_pago'] },
-          { model: EventoFornecedor, as: 'detalhesFornecedores', attributes: ['valor'] }
+          // --- INCLUDE DE PROMOTORAS REFATORADO ---
+          { 
+            model: EventoPromotora, 
+            as: 'detalhesPromotoras', 
+            attributes: ['id'], // Não precisamos dos atributos financeiros aqui
+            include: [{
+              model: DiaTrabalhoPromotora,
+              as: 'diarias',
+              attributes: ['cache_dia', 'valor_gasto_extra', 'valor_desconto'] // Só o que precisamos
+            }]
+          },
+          // ------------------------------------------
+          { 
+            model: EventoFornecedor, 
+            as: 'detalhesFornecedores', 
+            attributes: ['valor'] 
+          }
         ]
       });
 
@@ -228,7 +281,16 @@ class RelatorioController {
           };
         }
 
-        const custoPromotoras = (evento as any).detalhesPromotoras.reduce((acc: number, p: any) => acc + parseFloat(p.valor_pago), 0);
+        // --- CÁLCULO DE CUSTO PROMOTORAS REFATORADO ---
+        const custoPromotoras = (evento as any).detalhesPromotoras.reduce((totalEvento: number, alocacao: any) => {
+          const totalPromotora = alocacao.diarias.reduce((totalDiarias: number, dia: DiaTrabalhoPromotora) => {
+            const totalDia = (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0);
+            return totalDiarias + totalDia;
+          }, 0);
+          return totalEvento + totalPromotora;
+        }, 0);
+        // ---------------------------------------------
+
         const custoFornecedores = (evento as any).detalhesFornecedores.reduce((acc: number, f: any) => acc + parseFloat(f.valor), 0);
         const custoTotalEvento = custoPromotoras + custoFornecedores;
         const lucroEvento = parseFloat((evento as any).valor) - custoTotalEvento;
@@ -239,7 +301,6 @@ class RelatorioController {
         relatorio[tipo].lucro_total += lucroEvento;
       }
       
-      // Converte o objeto em um array e calcula a margem de lucro
       return Object.values(relatorio).map(r => ({
         ...r,
         margem_lucro_media: r.receita_total > 0 ? ((r.lucro_total / r.receita_total) * 100).toFixed(2) + '%' : 'N/A'
@@ -254,17 +315,18 @@ class RelatorioController {
 
   /**
    * @Objetivo Fornecer uma visão completa do fluxo de caixa em um período.
-   * @Dados Mostra o total recebido, pago, pendente e o saldo final.
+   * @Dados (Sem alterações, este método não foi afetado)
    */
   async gerarRelatorioFluxoDeCaixa(dataInicio: Date, dataFim: Date) {
+    // ... (nenhuma alteração necessária aqui)
     try {
-      const totalRecebido = await LancamentoFinanceiro.sum('valor', {
+      const totalRecebido = (await LancamentoFinanceiro.sum('valor', {
         where: { tipo: 'receber', status: 'recebido', data_liquidacao: { [Op.between]: [dataInicio, dataFim] } }
-      });
+      })) || 0;
 
-      const totalPago = await LancamentoFinanceiro.sum('valor', {
+      const totalPago = (await LancamentoFinanceiro.sum('valor', {
         where: { tipo: 'pagar', status: 'pago', data_liquidacao: { [Op.between]: [dataInicio, dataFim] } }
-      });
+      })) || 0;
 
       const contasAReceber = await LancamentoFinanceiro.findAll({
         where: { tipo: 'receber', status: 'pendente', data_vencimento: { [Op.lte]: dataFim } }
@@ -285,7 +347,7 @@ class RelatorioController {
         realizado: {
           total_recebido: totalRecebido,
           total_pago: totalPago,
-          saldo_do_periodo: (totalRecebido) - (totalPago),
+          saldo_do_periodo: totalRecebido - totalPago,
         },
         pendente: {
           total_a_receber: totalAReceber,

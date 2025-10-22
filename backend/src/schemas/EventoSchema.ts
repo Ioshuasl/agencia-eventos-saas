@@ -1,29 +1,48 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
 
-// Schema para um item individual do evento/orçamento
 const itemEventoSchema = z.object({
+  id: z.number().optional(), // id é opcional, usado em atualizações
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number().positive({ message: 'A quantidade deve ser maior que zero.' }),
   valor_unitario: z.number().nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
 });
 
-// Schema para o corpo da requisição de criação de um evento (que pode ser um orçamento)
+const diariaSchema = z.object({
+  id: z.number().optional(), // id é opcional, usado em atualizações
+  data_trabalho: z.coerce.date({ message: 'A data de trabalho é obrigatória.' }),
+  cache_dia: z.number().nonnegative({ message: 'O cachê do dia não pode ser negativo.' }),
+  
+  horario_entrada: z.coerce.date().nullable().optional(),
+  horario_saida: z.coerce.date().nullable().optional(),
+  horas_trabalhadas: z.number().nullable().optional(),
+  descricao_gasto_extra: z.string().nullable().optional(),
+  valor_gasto_extra: z.number().nonnegative().optional(),
+  descricao_desconto: z.string().nullable().optional(),
+  valor_desconto: z.number().nonnegative().optional(),
+});
+
+const promotoraSchema = z.object({
+  promotora_id: z.number().positive({ message: 'O ID da promotora é obrigatório.' }),
+  diarias: z.array(diariaSchema).min(1, { message: 'Pelo menos uma diária é necessária por promotora.' }),
+});
+
+// ----------------------------------------------------
+
+
 const createEventoBodySchema = z.object({
   cliente_id: z.number().positive({ message: 'O ID do cliente é obrigatório.' }),
   usuario_id: z.number().positive({ message: 'O ID do usuário é obrigatório.' }),
-  status: z.enum(EventoStatusEnum).optional(), // Opcional, o controller definirá 'orçamento' como padrão
+  status: z.nativeEnum(EventoStatusEnum).optional(),
   data: z.coerce.date({ message: 'A data deve estar em um formato válido.' }),
   data_inicio: z.coerce.date(),
   data_fim: z.coerce.date().optional().nullable(),
   tipo_evento: z.string().min(1, { message: 'O tipo de evento é obrigatório.' }),
   valor: z.number().nonnegative({ message: 'O valor total não pode ser negativo.' }),
   
-  // O array de itens agora faz parte da criação/atualização do evento
   itens: z.array(itemEventoSchema).optional(),
-
-  // Outros campos opcionais
+  promotoras: z.array(promotoraSchema).optional(),
   codigo: z.string().optional().nullable(),
   valor_recebido: z.number().nonnegative().optional().nullable(),
   previsao_recebimento: z.coerce.date().optional().nullable(),
@@ -40,6 +59,5 @@ export const updateEventoSchema = z.object({
   params: z.object({
     id: z.string().regex(/^\d+$/, { message: "O ID do evento deve ser um número." }).transform(Number),
   }),
-  // .partial() permite que todos os campos, inclusive o array 'itens', sejam opcionais na atualização
   body: createEventoBodySchema.partial(),
 });

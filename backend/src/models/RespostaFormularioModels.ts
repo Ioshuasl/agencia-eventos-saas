@@ -1,15 +1,14 @@
+// RespostaFormularioModels.ts (REFATORADO)
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { RespostaFormularioInterface, RespostaFormularioCreationInterface } from '../interfaces/RespostaFormularioInterface';
 import CampoFormulario from './CampoFormularioModels';
-import Promotora from './PromotoraModels';
-import Evento from './EventoModels';
+import DiaTrabalhoPromotora from './DiaTrabalhoPromotoraModels';
 
 class RespostaFormulario extends Model<RespostaFormularioInterface, RespostaFormularioCreationInterface> implements RespostaFormularioInterface {
   public id!: number;
   public campo_id!: number;
-  public promotora_id!: number;
-  public evento_id!: number;
+  public dia_trabalho_id!: number;
   public resposta!: string;
 }
 
@@ -28,19 +27,11 @@ RespostaFormulario.init(
         key: 'id',
       },
     },
-    promotora_id: {
+    dia_trabalho_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
       references: {
-        model: Promotora,
-        key: 'id',
-      },
-    },
-    evento_id: {
-      type: DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: Evento,
+        model: DiaTrabalhoPromotora,
         key: 'id',
       },
     },

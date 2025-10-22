@@ -1,47 +1,50 @@
 import sequelize from '../config/database';
-import { RespostaFormulario, Evento, Promotora, CampoFormulario, Formulario } from '../models';
+import { 
+  RespostaFormulario, 
+  CampoFormulario, 
+  DiaTrabalhoPromotora
+} from '../models';
 
-// Tipo para os dados de entrada de uma única resposta
 type RespostaPayload = {
   campo_id: number;
   resposta: string;
 };
 
-// Tipo para o corpo da requisição, contendo múltiplas respostas
 type BulkRespostasPayload = {
-  evento_id: number;
-  promotora_id: number;
+  dia_trabalho_id: number; // <-- Alterado de evento_id e promotora_id
   respostas: RespostaPayload[];
 };
 
 class RespostaFormularioController {
 
   /**
-   * Cria múltiplas respostas de um formulário para uma promotora em um evento.
+   * Cria múltiplas respostas de um formulário para uma diária de trabalho específica.
    */
   async createBulkRespostas(data: BulkRespostasPayload) {
     const t = await sequelize.transaction();
     try {
-      const { evento_id, promotora_id, respostas } = data;
+      // 1. Alterado para buscar a diária
+      const { dia_trabalho_id, respostas } = data;
 
-      // 1. Validações básicas
+      // 2. Validações básicas
       if (!respostas || respostas.length === 0) {
         throw new Error('Nenhuma resposta foi enviada.');
       }
-      const evento = await Evento.findByPk(evento_id);
-      if (!evento) throw new Error(`Evento com ID ${evento_id} não encontrado.`);
+      
+      // 3. Valida a existência da diária de trabalho
+      const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id);
+      if (!diaTrabalho) {
+        throw new Error(`Diária de trabalho com ID ${dia_trabalho_id} não encontrada.`);
+      }
+      // 4. Validações de Evento e Promotora removidas (não são mais necessárias aqui)
 
-      const promotora = await Promotora.findByPk(promotora_id);
-      if (!promotora) throw new Error(`Promotora com ID ${promotora_id} não encontrada.`);
-
-      // 2. Prepara os dados para inserção em massa
+      // 5. Prepara os dados para inserção em massa (com a chave correta)
       const dadosParaCriar = respostas.map(r => ({
         ...r,
-        evento_id,
-        promotora_id,
+        dia_trabalho_id: dia_trabalho_id, // <-- Chave estrangeira corrigida
       }));
 
-      // 3. Insere todas as respostas
+      // 6. Insere todas as respostas
       const novasRespostas = await RespostaFormulario.bulkCreate(dadosParaCriar, { transaction: t });
 
       await t.commit();
@@ -54,12 +57,13 @@ class RespostaFormularioController {
   }
 
   /**
-   * Busca todas as respostas de uma promotora para um evento específico.
+   * Busca todas as respostas de uma diária de trabalho específica.
    */
-  async findRespostasByEventoAndPromotora(evento_id: number, promotora_id: number) {
+  async findRespostasByDiaTrabalho(dia_trabalho_id: number) {
     try {
       const respostas = await RespostaFormulario.findAll({
-        where: { evento_id, promotora_id },
+        // 1. Condição 'where' corrigida para buscar pela diária
+        where: { dia_trabalho_id: dia_trabalho_id },
         include: [{
           model: CampoFormulario,
           as: 'campo',

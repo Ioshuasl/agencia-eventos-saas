@@ -37,6 +37,10 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/viacep/, ''),
         secure: false,
       },
+      '/api': { 
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
     }
   }
 })
