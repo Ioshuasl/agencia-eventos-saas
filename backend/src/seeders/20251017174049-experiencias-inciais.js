@@ -4,16 +4,15 @@
 module.exports = {
   async up (queryInterface, Sequelize) {
     await queryInterface.bulkInsert('experiencia', [
-      { descricao: 'Vendas de Varejo' },
-      { descricao: 'Atendimento ao Cliente' },
-      { descricao: 'Merchandising e Reposição' },
-      { descricao: 'Demonstração de Produtos' },
-      { descricao: 'Coordenação de Eventos' },
-      { descricao: 'Ações Promocionais em PDV' },
-      { descricao: 'Telemarketing Ativo/Receptivo' },
-      { descricao: 'Gestão de Mídias Sociais' },
-      { descricao: 'Vendas de Cosméticos' },
-      { descricao: 'Vendas de Eletrônicos' },
+      { descricao: 'Degustação' },
+      { descricao: 'Panfletagem' },
+      { descricao: 'Telemarketing' },
+      { descricao: 'Captação de Leads' },
+      { descricao: 'Monitoria' },
+      { descricao: 'Recepção' },
+      { descricao: 'Coordenação' },
+      { descricao: 'Ação de Brindes' },
+      { descricao: 'Abordagem' },
     ], {});
   },
 
