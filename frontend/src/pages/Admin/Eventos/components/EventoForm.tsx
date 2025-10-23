@@ -5,7 +5,7 @@ import { format } from 'date-fns';
 import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema';
 import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum';
 
-import { type EventoInterface } from '../../../../types/Evento/EventoInterface'; 
+import { type EventoInterface } from '../../../../types/Evento/EventoInterface';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface';
 import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface';
@@ -15,7 +15,7 @@ import { getClientes } from '../../../../api/Cliente/ClienteService';
 import { getUsuarios } from '../../../../api/Usuario/usuarioService';
 import { getPromotoras } from '../../../../api/Promotora/promotoraService';
 import { getFornecedores } from '../../../../api/Fornecedor/FornecedorService';
-import { type EventoApiPayload } from '../../../../api/Evento/eventoService'; 
+import { type EventoApiPayload } from '../../../../api/Evento/eventoService';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from 'react-toastify';
@@ -24,7 +24,7 @@ import ClienteFormModal from '../../Clientes/components/ClienteFormModal';
 import FornecedorFormModal from '../../Fornecedores/components/FornecedorFormModal';
 import PromotoraFormModal from '../../Promotoras/components/PromotoraFormModal';
 
-import { 
+import {
   parseApiNumberToNull,
   parseApiNumber,
   formatNumberToString,
@@ -52,7 +52,7 @@ export type ModalState<T> = {
 
 const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
-  
+
   // Listas de dados para comboboxes
   const [clientes, setClientes] = useState<ClienteInterface[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
@@ -64,21 +64,21 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
   const [usuarioComboboxOpen, setUsuarioComboboxOpen] = useState(false);
   const [openPromotoraPickers, setOpenPromotoraPickers] = useState<Record<string, boolean>>({});
   const [openFornecedorPickers, setOpenFornecedorPickers] = useState<Record<string, boolean>>({});
-  
+
   // Estados dos Modais (passados para as 3 abas)
   const [clienteModal, setClienteModal] = useState<ModalState<ClienteInterface>>({ isOpen: false, data: null });
   const [fornecedorModal, setFornecedorModal] = useState<ModalState<FornecedorInterface>>({ isOpen: false, data: null });
   const [promotoraModal, setPromotoraModal] = useState<ModalState<PromotoraInterface>>({ isOpen: false, data: null });
 
   // Hook principal do formulário
-  const { 
-    register, 
-    handleSubmit, 
-    formState: { errors }, 
-    reset, 
-    control, 
-    watch, 
-    setValue 
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    control,
+    watch,
+    setValue
   } = useForm<EventoFormData>({
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
     defaultValues: {
@@ -149,10 +149,25 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
           quantidade: item.quantidade,
           valor_unitario: parseApiNumber(item.valor_unitario, 0),
         })) || [],
-        promotoras: initialData.detalhesPromotoras?.map(p => ({
-          promotora_id: p.promotora_id,
-          valor: parseApiNumberToNull(p.cache)
-        })) || [],
+
+        // --- INÍCIO DA REFATORAÇÃO ---
+        // Mapeia os dados das promotoras. O 'valor' (cachê) agora vem de dentro
+        // do array 'diarias' no novo JSON.
+        promotoras: initialData.detalhesPromotoras?.map(p => {
+          // Busca o 'cache_dia' da primeira 'diaria' disponível.
+          const cacheDiario = p.diarias && p.diarias.length > 0
+            ? p.diarias[0].cache_dia // Pega o valor como "250.00"
+            : null;
+
+          return {
+            promotora_id: p.promotora_id,
+            valor: parseApiNumberToNull(cacheDiario) // Converte "250.00" para 250 ou null
+          };
+        }) || [],
+        // --- FIM DA REFATORAÇÃO ---
+
+        // O mapeamento de fornecedores já estava correto e é compatível
+        // com a nova estrutura JSON.
         fornecedores: initialData.detalhesFornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: parseApiNumberToNull(f.valor),
@@ -183,10 +198,10 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
     }
   }, [isEditing, initialData, reset]);
 
-  
+
   const handleClienteSuccess = () => {
     toast.success("Lista de clientes atualizada!");
-    getClientes().then(setClientes); 
+    getClientes().then(setClientes);
     setClienteModal({ isOpen: false, data: null });
   };
 
@@ -195,7 +210,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
     getFornecedores().then(setAllFornecedores);
     setFornecedorModal({ isOpen: false, data: null });
   };
-  
+
   const handlePromotoraSuccess = () => {
     toast.success("Lista de promotoras atualizada!");
     getPromotoras().then(setAllPromotoras);
@@ -211,17 +226,17 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
         // new Date('2025-10-21T22:59') -> Interpreta como data LOCAL
         // .toISOString() -> Converte para UTC (ex: '2025-10-22T01:59:00.000Z')
         return new Date(localDateTime).toISOString();
-      } catch (e) { 
-        return null; 
+      } catch (e) {
+        return null;
       }
     };
 
     // Validação de data_inicio (que é obrigatória)
     const dataInicioUtc = toUtcIsoString(data.data_inicio);
     if (!dataInicioUtc) {
-       toast.error("Data de Início inválida.");
-       setApiError("Data de Início inválida.");
-       return; // Interrompe o envio
+      toast.error("Data de Início inválida.");
+      setApiError("Data de Início inválida.");
+      return; // Interrompe o envio
     }
 
     try {
@@ -336,11 +351,12 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
             openPromotoraPickers={openPromotoraPickers}
             setOpenPromotoraPickers={setOpenPromotoraPickers}
             setPromotoraModal={setPromotoraModal}
+            detalhesPromotoras={initialData?.detalhesPromotoras}
           />
         </TabsContent>
 
       </Tabs>
-      
+
       {clienteModal.isOpen && (
         <ClienteFormModal
           isOpen={clienteModal.isOpen}
@@ -349,7 +365,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
           clienteToEdit={clienteModal.data}
         />
       )}
-      
+
       {fornecedorModal.isOpen && (
         <FornecedorFormModal
           isOpen={fornecedorModal.isOpen}
@@ -358,7 +374,7 @@ const EventoForm = ({ isEditing, initialData, onSave }: EventoFormProps) => {
           fornecedorToEdit={fornecedorModal.data}
         />
       )}
-      
+
       {promotoraModal.isOpen && (
         <PromotoraFormModal
           isOpen={promotoraModal.isOpen}

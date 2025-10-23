@@ -241,6 +241,24 @@ const OrcamentoTab = ({
           </div>
 
           <Input id="tipo_evento" label="Tipo de Evento *" {...register('tipo_evento')} error={errors.tipo_evento?.message} />
+          
+          <Input
+            id="valor"
+            label="Valor Total *"
+            type="number"
+            step="0.01"
+            {...register('valor', { valueAsNumber: true })}
+            error={errors.valor?.message}
+          />
+
+          {/* --- INPUT ADICIONADO --- */}
+          <Input 
+            id="codigo" 
+            label="Código (Opcional)" 
+            {...register('codigo')} 
+            error={errors.codigo?.message} 
+          />
+          {/* --- FIM DO INPUT --- */}
 
           <Input
             id="data_inicio"
@@ -258,14 +276,6 @@ const OrcamentoTab = ({
             error={errors.data_fim?.message}
           />
 
-          <Input
-            id="valor"
-            label="Valor Total *"
-            type="number"
-            step="0.01"
-            {...register('valor', { valueAsNumber: true })}
-            error={errors.valor?.message}
-          />
         </div>
       </section>
 

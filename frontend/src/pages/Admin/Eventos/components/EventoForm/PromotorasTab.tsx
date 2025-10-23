@@ -13,13 +13,22 @@ import {
   ChevronsUpDownIcon,
   PlusCircleIcon,
   TrashIcon,
-  PencilIcon
+  PencilIcon,
+  PhoneIcon,       // <-- Ícone adicionado
+  DollarSignIcon,  // <-- Ícone adicionado
+  CarIcon,         // <-- Ícone adicionado
+  ClockIcon        // <-- Ícone adicionado
 } from 'lucide-react';
+import { format } from 'date-fns'; //
 
 // Tipos
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
-import { type ModalState } from '../EventoForm'; // Importa o tipo ModalState
+import { type ModalState } from '../EventoForm';
+import { 
+  type EventoPromotoraDetalheInterface, 
+  type DiariaPromotoraInterface 
+} from '@/types/Evento/EventoInterface'; // (Ajuste o caminho se necessário)
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
@@ -43,9 +52,55 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@/components/ui/accordion"; // Importa o Accordion
+} from "@/components/ui/accordion";
 
-// Props Interface
+// --- NOVAS FUNÇÕES HELPER ---
+
+/** Formata um valor monetário (string ou número) para R$ */
+const formatCurrency = (value: string | number | null | undefined) => {
+  const numericValue = typeof value === 'string' ? parseFloat(value) : value;
+  if (numericValue === null || numericValue === undefined || isNaN(numericValue)) {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(0);
+  }
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(numericValue);
+};
+
+/** Formata uma string ISO 8601 (data ou datetime) para dd/MM/yyyy */
+const formatDate = (isoString: string | null | undefined) => {
+  if (!isoString) return <span className="text-gray-400 italic">N/A</span>;
+  try {
+    return format(new Date(isoString), 'dd/MM/yyyy');
+  } catch {
+    return <span className="text-red-500">Data Inválida</span>;
+  }
+};
+
+/** Formata uma string ISO 8601 (datetime) para HH:mm */
+const formatTime = (isoString: string | null | undefined) => {
+  if (!isoString) return '--:--';
+  try {
+    // new Date() irá analisar a string ISO UTC e ajustar para o fuso local
+    return format(new Date(isoString), 'HH:mm');
+  } catch {
+    return 'Inválido';
+  }
+};
+
+/** Formata uma string de horas (ex: "8.00") para "8,00h" */
+const formatHours = (hours: string | null | undefined) => {
+  if (!hours) return <span className="text-gray-400 italic">N/A</span>;
+  return `${hours.replace('.', ',')}h`;
+};
+
+/** Renderiza um valor nulo ou string com um placeholder */
+const renderNull = (value: string | null | undefined) => {
+  return value || <span className="text-gray-400 italic">N/A</span>;
+};
+
+// --- INTERFACE DE PROPS (Sem alteração) ---
 interface PromotorasTabProps {
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
@@ -58,6 +113,7 @@ interface PromotorasTabProps {
   openPromotoraPickers: Record<string, boolean>;
   setOpenPromotoraPickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setPromotoraModal: React.Dispatch<React.SetStateAction<ModalState<PromotoraInterface>>>;
+  detalhesPromotoras?: EventoPromotoraDetalheInterface[];
 }
 
 const PromotorasTab = ({
@@ -71,7 +127,8 @@ const PromotorasTab = ({
   allPromotoras,
   openPromotoraPickers,
   setOpenPromotoraPickers,
-  setPromotoraModal
+  setPromotoraModal,
+  detalhesPromotoras
 }: PromotorasTabProps) => {
 
   return (
@@ -84,26 +141,38 @@ const PromotorasTab = ({
           const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
           const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
 
+          // Busca os detalhes completos (diárias, status, dados da promotora)
+          const detalhePromotora = detalhesPromotoras?.find(
+            d => d.promotora_id === watchedPromotoraId
+          );
+
           return (
             <Accordion type="single" collapsible key={field.id} className="w-full bg-white rounded-lg shadow-sm border">
               <AccordionItem value={`item-${index}`} className="border-b-0">
 
-                {/* --- TRIGGER HEADER --- */}
+                {/* --- TRIGGER HEADER (Sem alterações) --- */}
                 <div className="flex items-center justify-between w-full p-4">
-                  {/* Trigger envolve apenas o título */}
                   <AccordionTrigger className="p-0 hover:no-underline flex-1 mr-4">
                     <div className="text-left">
                       <h4 className="text-lg font-semibold text-gray-900">
                         {promotoraSelecionada ? promotoraSelecionada.nome : "Selecione uma promotora"}
                       </h4>
+                      {/* Subtítulo com Status e Telefone (NOVO) */}
+                      {detalhePromotora && (
+                        <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
+                          <span className="font-medium text-blue-600">
+                            Status: {detalhePromotora.status_alocacao}
+                          </span>
+                          <span>
+                            Tel: {detalhePromotora.promotora.telefone}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </AccordionTrigger>
-
-                  {/* Botões de Ação (Editar/Remover) */}
-                  <div
-                    className="flex items-center space-x-2 pl-4"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  
+                  {/* Botões de Ação (Sem alterações) */}
+                  <div className="flex items-center space-x-2 pl-4" onClick={(e) => e.stopPropagation()}>
                     <Button
                       type="button"
                       variant="default"
@@ -119,7 +188,6 @@ const PromotorasTab = ({
                     >
                       <PencilIcon size={16} className="text-amber-600" />
                     </Button>
-
                     <Button
                       type="button"
                       variant="destructive"
@@ -133,13 +201,13 @@ const PromotorasTab = ({
                   </div>
                 </div>
 
-                {/* --- ACCORDION CONTENT --- */}
-                <AccordionContent className="p-4 pt-0 space-y-4">
-                  {/* Grid com Combobox e Valor */}
+                {/* --- ACCORDION CONTENT (Totalmente Refatorado) --- */}
+                <AccordionContent className="p-4 pt-0 space-y-6">
+                  
+                  {/* --- 1. SEÇÃO DO FORMULÁRIO (EDITÁVEL) --- */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-4">
-
                     <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Promotora *</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Promotora (Campo do Form) *</label>
                       <Controller
                         control={control}
                         name={`promotoras.${index}.promotora_id`}
@@ -155,6 +223,7 @@ const PromotorasTab = ({
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                              {/* Conteúdo do Command... */}
                               <Command>
                                 <CommandInput placeholder="Buscar promotora..." />
                                 <CommandList>
@@ -181,7 +250,7 @@ const PromotorasTab = ({
 
                     <Input
                       id={`promotoras.${index}.valor`}
-                      label="Valor (Cachê)"
+                      label="Cachê Padrão (Form)"
                       type="number"
                       step="0.01"
                       {...register(`promotoras.${index}.valor`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
@@ -189,11 +258,106 @@ const PromotorasTab = ({
                     />
                   </div>
 
-                  {/* --- ESPAÇO PARA FUTUROS DETALHES --- */}
-                  <div className="border-t pt-4">
-                     <h5 className="text-sm font-medium text-gray-600">Outros Detalhes (Ex: Custos Extras)</h5>
-                     {/* Aqui você poderá adicionar futuros inputs */}
-                  </div>
+                  {/* --- 2. SEÇÃO DE DETALHES (SOMENTE LEITURA) --- */}
+                  {!detalhePromotora && (
+                    <p className="text-sm text-gray-500 italic text-center py-2">
+                      Salve o evento para ver mais detalhes ou adicione diárias para esta promotora.
+                    </p>
+                  )}
+                  
+                  {detalhePromotora && (
+                    <div className="space-y-6">
+                      
+                      {/* --- Detalhes da Promotora --- */}
+                      <div className="border-t pt-4">
+                        <h5 className="text-base font-semibold text-gray-800 mb-3">Dados da Promotora</h5>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+                          <div className="flex items-center">
+                            <PhoneIcon className="w-4 h-4 mr-2 text-gray-500" />
+                            Telefone: <span className="ml-1 font-medium text-gray-700">{detalhePromotora.promotora.telefone}</span>
+                          </div>
+                          <div className="flex items-center md:col-span-2">
+                            <DollarSignIcon className="w-4 h-4 mr-2 text-gray-500" />
+                            PIX ({detalhePromotora.promotora.tipo_chave_pix || 'N/A'}):
+                            <span className="ml-1 font-medium text-gray-700">{detalhePromotora.promotora.chave_pix}</span>
+                          </div>
+                          <div className="flex items-center">
+                            <CarIcon className="w-4 h-4 mr-2 text-gray-500" />
+                            Transporte:
+                            <span className="ml-1 font-medium text-gray-700">
+                              {detalhePromotora.promotora.possui_carro ? "Carro" : (detalhePromotora.promotora.possui_moto ? "Moto" : "Nenhum")}
+                            </span>
+                          </div>
+                          <div className="flex items-center md:col-span-2">
+                            Pagamento: 
+                            <span className="ml-1 font-medium text-gray-700">
+                              {detalhePromotora.data_pagamento ? formatDate(detalhePromotora.data_pagamento) : renderNull(null)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* --- Lista de Diárias --- */}
+                      <div className="border-t pt-4">
+                        <h5 className="text-base font-semibold text-gray-800 mb-3">Diárias Registradas</h5>
+                        {detalhePromotora.diarias.length > 0 ? (
+                          <ul className="space-y-3 max-h-60 overflow-y-auto pr-2 border rounded-md p-3 bg-slate-50">
+                            {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => (
+                              <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border shadow-sm divide-y divide-gray-100">
+                                
+                                {/* Linha 1: Data e Total */}
+                                <div className="flex justify-between items-center font-semibold pb-2">
+                                  <span className="text-blue-700">
+                                    Data: {formatDate(diaria.data_trabalho)}
+                                  </span>
+                                  <span className="text-lg text-green-700">
+                                    Total: {formatCurrency(diaria.total_dia || diaria.cache_dia)}
+                                  </span>
+                                </div>
+
+                                {/* Linha 2: Horários */}
+                                <div className="grid grid-cols-3 gap-2 text-center py-2">
+                                  <div>
+                                    <span className="text-xs text-gray-500 block">Entrada</span>
+                                    <span className="font-medium text-gray-800">{formatTime(diaria.horario_entrada)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-xs text-gray-500 block">Saída</span>
+                                    <span className="font-medium text-gray-800">{formatTime(diaria.horario_saida)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-xs text-gray-500 block">Horas</span>
+                                    <span className="font-medium text-gray-800">{formatHours(diaria.horas_trabalhadas)}</span>
+                                  </div>
+                                </div>
+                                
+                                {/* Linha 3: Custos Detalhados */}
+                                <div className="pt-2 text-xs space-y-1">
+                                  <div className="flex justify-between">
+                                    <span className="text-gray-600">Cachê Base:</span>
+                                    <span className="font-medium">{formatCurrency(diaria.cache_dia)}</span>
+                                  </div>
+                                  <div className="flex justify-between text-blue-600">
+                                    <span title={diaria.descricao_gasto_extra || ''}>Gasto Extra: {renderNull(diaria.descricao_gasto_extra)}</span>
+                                    <span className="font-medium">{formatCurrency(diaria.valor_gasto_extra)}</span>
+                                  </div>
+                                  <div className="flex justify-between text-red-600">
+                                    <span title={diaria.descricao_desconto || ''}>Desconto: {renderNull(diaria.descricao_desconto)}</span>
+                                    <span className="font-medium">-{formatCurrency(diaria.valor_desconto)}</span>
+                                  </div>
+                                </div>
+
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-gray-500 italic text-center">
+                            Nenhuma diária registrada para esta promotora.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                 </AccordionContent>
               </AccordionItem>
@@ -201,7 +365,7 @@ const PromotorasTab = ({
           )
         })}
 
-        {/* Botões de Ação Principais (Adicionar / Cadastrar Novo) */}
+        {/* Botões de Ação Principais (Sem alterações) */}
         <div className="flex space-x-4 mt-6">
           <Button
             type="button"
