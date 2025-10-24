@@ -2,7 +2,8 @@ import sequelize from '../config/database';
 import { 
   RespostaFormulario, 
   CampoFormulario, 
-  DiaTrabalhoPromotora
+  DiaTrabalhoPromotora,
+  EventoPromotora
 } from '../models';
 
 type RespostaPayload = {
@@ -16,6 +17,10 @@ type BulkRespostasPayload = {
 };
 
 class RespostaFormularioController {
+  /**
+     * Verifica se uma promotora logada tem permissão para acessar uma diária de trabalho.
+     * Retorna a diária se a permissão for válida, senão lança um erro.
+     */
 
   /**
    * Cria múltiplas respostas de um formulário para uma diária de trabalho específica.

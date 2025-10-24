@@ -57,5 +57,8 @@ comando para executar a seed
 1. Desfaz todos os seeds
 npx sequelize-cli db:seed:undo:all
 
-2. Roda todas as migrations
+2. Rodar migration um por um
+npx sequelize-cli db:seed --seed 20251015175516-admin-user 
+
+3. Roda todas as migrations
 npx sequelize-cli db:seed:all

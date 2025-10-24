@@ -19,7 +19,6 @@ const registroPontoRoutes = Router();
 registroPontoRoutes.post(
   '/registro-ponto/registrar',
   authenticateToken,
-  can('promotora:bater_ponto'), // Permissão específica para bater ponto
   validate(registrarPontoSchema),
   async (req, res) => {
     // @ts-ignore (req.user é injetado pelo authenticateToken)
@@ -42,7 +41,6 @@ registroPontoRoutes.post(
 registroPontoRoutes.get(
   '/registro-ponto/evento/:evento_id',
   authenticateToken,
-  can('promotora:visualizar_ponto'), // Permissão para ver seu histórico
   validate(findRegistrosSchema),
   async (req, res) => {
     // @ts-ignore

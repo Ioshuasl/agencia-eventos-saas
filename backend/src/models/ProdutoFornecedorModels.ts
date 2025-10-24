@@ -44,7 +44,7 @@ ProdutoFornecedor.init(
   },
   {
     sequelize,
-    tableName: 'produto',
+    tableName: 'produto_fornecedor',
     timestamps: false, // Mantendo o padrão dos seus outros modelos
   }
 );

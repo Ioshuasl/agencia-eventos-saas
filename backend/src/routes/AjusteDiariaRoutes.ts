@@ -20,7 +20,6 @@ const ajusteDiariaRoutes = Router();
 ajusteDiariaRoutes.post(
   '/ajustes-diaria/dia/:dia_trabalho_id',
   authenticateToken,
-  can('promotora:gerenciar_diaria'), // Permissão para promotora logada
   validate(createAjusteSchema),
   async (req, res) => {
     // @ts-ignore (req.user é injetado pelo authenticateToken)
@@ -45,7 +44,6 @@ ajusteDiariaRoutes.post(
 ajusteDiariaRoutes.get(
   '/ajustes-diaria/dia/:dia_trabalho_id',
   authenticateToken,
-  can('promotora:visualizar_diaria'), // Permissão para promotora logada
   validate(findAjustesSchema),
   async (req, res) => {
     // @ts-ignore
@@ -69,7 +67,6 @@ ajusteDiariaRoutes.get(
 ajusteDiariaRoutes.delete(
   '/ajustes-diaria/:ajuste_id',
   authenticateToken,
-  can('promotora:gerenciar_diaria'), // Permissão para promotora logada
   validate(deleteAjusteSchema),
   async (req, res) => {
     // @ts-ignore

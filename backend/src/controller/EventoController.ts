@@ -15,7 +15,8 @@ import {
   EventoFoto,
   Formulario,
   CampoFormulario,
-  AjusteDiaria
+  AjusteDiaria,
+  LancamentoFinanceiro
 } from '../models';
 import { EventoCreationInterface } from '../interfaces/EventoInterface';
 import { ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface';
@@ -69,7 +70,10 @@ class EventoController {
    * Cria um novo Evento completo.
    */
   async createEvento(data: EventoCompletoCreation) {
+    // Destruturação atualizada para incluir 'formularios'
     const { itens, promotoras, fornecedores, formularios, ...dadosEvento } = data;
+
+    // 1. Verificações (Cliente/Usuário)
     try {
       const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
       if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
@@ -81,16 +85,21 @@ class EventoController {
 
     const t = await sequelize.transaction();
     try {
+      // 2. Status Padrão
       if (!dadosEvento.status) {
         dadosEvento.status = EventoStatusEnum.Orcamento;
       }
+
+      // 3. Cria o Evento
       const novoEvento = await Evento.create(dadosEvento, { transaction: t });
 
+      // 4. Cria Itens
       if (itens && itens.length > 0) {
         const itensParaCriar = itens.map(item => ({ ...item, evento_id: novoEvento.id }));
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
+      // 5. Cria Alocações de Promotoras e Diárias (Refatorado - sem ajustes)
       if (promotoras && promotoras.length > 0) {
         for (const p of promotoras) {
           const alocacao = await EventoPromotora.create({
@@ -99,6 +108,7 @@ class EventoController {
           }, { transaction: t });
 
           if (p.diarias && p.diarias.length > 0) {
+            // Mapeia explicitamente apenas os campos válidos do model DiaTrabalhoPromotora
             const diariasParaCriar = p.diarias.map(dia => ({
               data_trabalho: dia.data_trabalho,
               cache_dia: dia.cache_dia,
@@ -112,22 +122,27 @@ class EventoController {
         }
       }
 
+      // 6. Cria Associações de Fornecedores
       if (fornecedores && fornecedores.length > 0) {
         const fornecedoresParaCriar = fornecedores.map(f => ({ ...f, evento_id: novoEvento.id }));
         await EventoFornecedor.bulkCreate(fornecedoresParaCriar, { transaction: t });
       }
+
+      // 7. Cria Formulários e Campos
       if (formularios && formularios.length > 0) {
         for (const f of formularios) {
+          // 7.1. Cria o cabeçalho do Formulário
           const novoFormulario = await Formulario.create({
             titulo: f.titulo,
             descricao: f.descricao,
-            evento_id: novoEvento.id
+            evento_id: novoEvento.id // Associa ao evento
           }, { transaction: t });
 
+          // 7.2. Prepara e cria os Campos
           if (f.campos && f.campos.length > 0) {
             const camposParaCriar = f.campos.map(campo => ({
               ...campo,
-              formulario_id: novoFormulario.id
+              formulario_id: novoFormulario.id // Associa ao formulário
             }));
             await CampoFormulario.bulkCreate(camposParaCriar, { transaction: t });
           }
@@ -135,7 +150,8 @@ class EventoController {
       }
 
       await t.commit();
-      return this.findEventoById(novoEvento.id);
+      // Retorna o evento completo recém-criado, incluindo todos os aninhamentos
+      return this.findEventoById(novoEvento.id); 
     } catch (error: any) {
       await t.rollback();
       console.error("Erro ao criar evento/orçamento:", error);
@@ -448,15 +464,72 @@ class EventoController {
    * Deleta um evento.
    */
   async deleteEvento(id: number) {
+    const t = await sequelize.transaction(); // Inicia a transação
     try {
-      const deleted = await Evento.destroy({ where: { id } });
-      if (deleted) {
-        return { message: "Evento deletado com sucesso." };
+      // 1. Verifica se o evento existe
+      const evento = await Evento.findByPk(id, { transaction: t });
+      if (!evento) {
+        throw new Error('Evento não encontrado.');
       }
-      throw new Error('Evento não encontrado.');
+
+      // 2. Coleta IDs dos filhos diretos e indiretos
+      const alocacoes = await EventoPromotora.findAll({ where: { evento_id: id }, attributes: ['id'], transaction: t });
+      const alocacaoIds = alocacoes.map(a => a.id);
+
+      const diarias = await DiaTrabalhoPromotora.findAll({ where: { evento_promotora_id: alocacaoIds }, attributes: ['id'], transaction: t });
+      const diariaIds = diarias.map(d => d.id);
+
+      const formularios = await Formulario.findAll({ where: { evento_id: id }, attributes: ['id'], transaction: t });
+      const formularioIds = formularios.map(f => f.id);
+
+      const campos = await CampoFormulario.findAll({ where: { formulario_id: formularioIds }, attributes: ['id'], transaction: t });
+      const campoIds = campos.map(c => c.id); // Embora RespostaFormulario não dependa mais daqui diretamente
+
+      // 3. Deleta em ordem reversa (netos -> filhos -> pai)
+
+      // 3a. Netos da Promotora (Respostas e Ajustes)
+      if (diariaIds.length > 0) {
+        await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
+        await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
+      }
+
+      // 3b. Filhos da Promotora (Diárias)
+      if (alocacaoIds.length > 0) {
+        await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacaoIds }, transaction: t });
+      }
+      
+      // 3c. Filhos do Evento (Alocações)
+      await EventoPromotora.destroy({ where: { evento_id: id }, transaction: t });
+
+      // 3d. Filhos dos Formulários (Campos)
+      //    (Não precisamos deletar Respostas aqui pois já foram deletadas via Diária)
+      if (formularioIds.length > 0) {
+        await CampoFormulario.destroy({ where: { formulario_id: formularioIds }, transaction: t });
+      }
+
+      // 3e. Filhos do Evento (Formulários)
+      await Formulario.destroy({ where: { evento_id: id }, transaction: t }); // <-- A causa direta do seu erro
+
+      // 3f. Outros Filhos Diretos do Evento
+      await ItemEvento.destroy({ where: { evento_id: id }, transaction: t });
+      await EventoFornecedor.destroy({ where: { evento_id: id }, transaction: t });
+      await RegistroPonto.destroy({ where: { evento_id: id }, transaction: t });
+      await EventoFoto.destroy({ where: { evento_id: id }, transaction: t });
+      // Adicione aqui outros models que tenham evento_id, como LancamentoFinanceiro se aplicável
+      await LancamentoFinanceiro.destroy({ where: { evento_id: id }, transaction: t }); 
+
+      // 4. Finalmente, deleta o Evento
+      await evento.destroy({ transaction: t }); // Usa a instância já encontrada
+
+      await t.commit(); // Confirma todas as exclusões
+      return { message: "Evento e todos os dados associados deletados com sucesso." };
+
     } catch (error: any) {
+      await t.rollback(); // Desfaz tudo se qualquer exclusão falhar
       console.error(`Erro ao deletar evento com ID ${id}:`, error);
-      return { error: true, message: error.message || "Erro desconhecido." };
+      // Retorna o erro original do banco se for uma ForeignKeyConstraintError
+      const errorMessage = error.name === 'SequelizeForeignKeyConstraintError' ? error.message : "Erro desconhecido.";
+      return { error: true, message: errorMessage };
     }
   }
 }
