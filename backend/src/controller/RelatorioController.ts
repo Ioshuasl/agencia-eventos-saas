@@ -2,16 +2,18 @@ import {
   Evento,
   EventoPromotora,
   Promotora,
-  RegistroPonto, // Mantido caso o log bruto seja necessário
+  RegistroPonto, // Mantido (embora a lógica principal use DiaTrabalhoPromotora)
   EventoFornecedor,
   Cliente,
   Avaliacao,
   LancamentoFinanceiro,
   DiaTrabalhoPromotora, // <-- ADICIONADO
-  RespostaFormulario,  // <-- ADICIONADO
-  CampoFormulario      // <-- ADICIONADO (para incluir perguntas)
+  AjusteDiaria,         // <-- ADICIONADO
+  RespostaFormulario,   // <-- ADICIONADO
+  CampoFormulario       // <-- ADICIONADO
 } from '../models';
-// import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum'; // Removido, usaremos as diárias
+// import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum'; // <-- REMOVIDO (usamos DiaTrabalhoPromotora)
+import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum'; // <-- ADICIONADO
 import sequelize from '../config/database';
 import { Op } from 'sequelize';
 
@@ -19,10 +21,11 @@ class RelatorioController {
 
   /**
    * Gera um relatório detalhado das atividades e finanças de todas as promotoras em um evento,
-   * baseado nas diárias de trabalho.
+   * baseado nas diárias de trabalho e seus ajustes.
    */
   async gerarRelatorioAtividadesPromotoras(eventoId: number) {
     try {
+      // 1. A consulta principal agora busca a árvore completa
       const evento = await Evento.findByPk(eventoId, {
         attributes: ['id', 'tipo_evento'],
         include: [
@@ -34,7 +37,7 @@ class RelatorioController {
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
-            attributes: ['id'], // Não precisamos mais dos campos financeiros aqui
+            attributes: ['id'], // Campos financeiros removidos daqui
             include: [
               {
                 model: Promotora,
@@ -42,21 +45,17 @@ class RelatorioController {
                 attributes: ['id', 'nome'],
               },
               {
-                // Incluímos o novo model de Diárias
                 model: DiaTrabalhoPromotora,
                 as: 'diarias',
                 include: [
                   {
-                    // Incluímos as respostas de formulário de cada diária
-                    model: RespostaFormulario,
+                    model: AjusteDiaria, // <-- Inclui os ajustes (gastos/descontos)
+                    as: 'ajustes'
+                  },
+                  {
+                    model: RespostaFormulario, // <-- Inclui as respostas
                     as: 'respostas_formulario',
-                    include: [
-                      {
-                        model: CampoFormulario,
-                        as: 'campo',
-                        attributes: ['label', 'tipo_campo'] // Para sabermos a pergunta
-                      }
-                    ]
+                    include: [{ model: CampoFormulario, as: 'campo', attributes: ['label'] }]
                   }
                 ]
               }
@@ -65,12 +64,10 @@ class RelatorioController {
         ],
         order: [
           [{ model: EventoPromotora, as: 'detalhesPromotoras' }, 'id', 'ASC'],
-          // Ordena as diárias pela data
           [
-            { model: EventoPromotora, as: 'detalhesPromotoras' }, 
-            { model: DiaTrabalhoPromotora, as: 'diarias' }, 
-            'data_trabalho', 
-            'ASC'
+            { model: EventoPromotora, as: 'detalhesPromotoras' },
+            { model: DiaTrabalhoPromotora, as: 'diarias' },
+            'data_trabalho', 'ASC'
           ]
         ]
       });
@@ -79,41 +76,70 @@ class RelatorioController {
         throw new Error('Evento não encontrado.');
       }
 
-      // Tipagem para o TS entender a nova estrutura
+      // Tipagem para o TS entender a nova estrutura profunda
       const participacoes = (evento as any).detalhesPromotoras as (EventoPromotora & {
         promotora: Promotora;
         diarias: (DiaTrabalhoPromotora & {
-          respostas_formulario: (RespostaFormulario & {
-            campo: CampoFormulario
-          })[];
-        })[];
+          ajustes: AjusteDiaria[];
+          respostas_formulario: (RespostaFormulario & { campo: CampoFormulario })[];
+        })[]
       })[] || [];
 
+      // 2. Lógica de processamento refatorada
       const relatorioPromotoras = participacoes.map(p => {
         const { promotora, diarias } = p;
 
-        // 1. Mapeia os detalhes de cada diária
-        const detalhesDosDias = diarias.map(dia => ({
-          data: dia.data_trabalho,
-          horario_entrada: dia.horario_entrada,
-          horario_saida: dia.horario_saida,
-          horas_trabalhadas: dia.horas_trabalhadas,
-          cache_dia: dia.cache_dia,
-          gastos_extras: dia.valor_gasto_extra,
-          descontos: dia.valor_desconto,
-          total_dia: (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0),
-          respostas_formulario: dia.respostas_formulario.map(r => ({
-            pergunta: r.campo.label,
-            resposta: r.resposta
-          }))
-        }));
+        // 2a. Mapeia os detalhes de cada diária
+        const detalhesDosDias = diarias.map(dia => {
+          
+          // Calcula o total de ajustes (gastos/descontos) para esta diária
+          const totalAjustes = dia.ajustes.reduce((acc, ajuste) => {
+            if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) {
+              return acc + (ajuste.valor || 0);
+            }
+            if (ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO) {
+              return acc - (ajuste.valor || 0);
+            }
+            return acc;
+          }, 0);
 
-        // 2. Calcula os totais financeiros somando as diárias
-        const financeiroPromotora = diarias.reduce((acc, dia) => {
+          const totalDia = (dia.cache_dia || 0) + totalAjustes;
+
+          return {
+            data: dia.data_trabalho,
+            horario_entrada: dia.horario_entrada,
+            horario_saida: dia.horario_saida,
+            horas_trabalhadas: dia.horas_trabalhadas,
+            cache_dia: dia.cache_dia,
+            // A lógica de horas do RegistroPonto foi substituída
+            // pelos dados oficiais do DiaTrabalhoPromotora
+            ajustes_do_dia: dia.ajustes.map(a => ({
+              tipo: a.tipo,
+              descricao: a.descricao,
+              valor: a.valor
+            })),
+            total_dia: totalDia,
+            respostas_formulario: dia.respostas_formulario.map(r => ({
+              pergunta: r.campo.label,
+              resposta: r.resposta
+            }))
+          };
+        });
+
+        // 2b. Calcula os totais financeiros somando as diárias
+        const financeiroPromotora = detalhesDosDias.reduce((acc, dia) => {
           acc.cache_total += (dia.cache_dia || 0);
-          acc.gastos_extras_total += (dia.valor_gasto_extra || 0);
-          acc.descontos_total += (dia.valor_desconto || 0);
-          acc.valor_final_calculado += (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0);
+          
+          dia.ajustes_do_dia.forEach(ajuste => {
+            if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) {
+              acc.gastos_extras_total += (ajuste.valor || 0);
+            }
+            if (ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO) {
+              acc.descontos_total += (ajuste.valor || 0);
+            }
+          });
+          
+          acc.valor_final_calculado += dia.total_dia;
           return acc;
         }, {
           cache_total: 0,
@@ -122,7 +148,7 @@ class RelatorioController {
           valor_final_calculado: 0
         });
 
-        // 3. Calcula o total de horas somando as diárias
+        // 2c. Calcula o total de horas somando as diárias
         const totalHorasTrabalhadas = diarias.reduce((acc, dia) => {
           return acc + (dia.horas_trabalhadas || 0);
         }, 0);
@@ -130,9 +156,9 @@ class RelatorioController {
         return {
           promotora_id: promotora?.id,
           nome_promotora: promotora?.nome,
-          financeiro_promotora: financeiroPromotora,
+          financeiro_promotora: financeiroPromotora, // Objeto com os totais
           total_horas_trabalhadas: totalHorasTrabalhadas.toFixed(2),
-          dias_trabalhados: detalhesDosDias
+          dias_trabalhados: detalhesDosDias // Array com o detalhe de cada dia
         };
       });
 
@@ -149,7 +175,9 @@ class RelatorioController {
     }
   }
 
-  // Gera um relatório financeiro consolidado para um evento.
+  /**
+   * Gera um relatório financeiro consolidado para um evento.
+   */
   async gerarRelatorioFinanceiroEvento(eventoId: number) {
     try {
       const evento = await Evento.findByPk(eventoId);
@@ -157,20 +185,27 @@ class RelatorioController {
 
       const custoFornecedores = (await EventoFornecedor.sum('valor', {
         where: { evento_id: eventoId }
-      })) || 0; // Garante 0 se for null
+      })) || 0;
 
       // --- CÁLCULO DO CUSTO DE PROMOTORAS REFATORADO ---
-      // 1. Busca todas as alocações e suas diárias
+      // A lógica de EventoPromotora.sum('valor_pago') foi removida
       const alocacoes = await EventoPromotora.findAll({
         where: { evento_id: eventoId },
-        include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }]
+        include: [{ 
+          model: DiaTrabalhoPromotora, 
+          as: 'diarias',
+          include: [{ model: AjusteDiaria, as: 'ajustes' }]
+        }]
       });
 
-      // 2. Soma o total de todas as diárias de todas as alocações
       const custoPromotoras = alocacoes.reduce((totalEvento, alocacao) => {
-        const totalPromotora = (alocacao as any).diarias.reduce((totalDiarias: number, dia: DiaTrabalhoPromotora) => {
-          const totalDia = (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0);
-          return totalDiarias + totalDia;
+        const totalPromotora = (alocacao as any).diarias.reduce((totalDiarias: number, dia: any) => {
+          const totalAjustes = dia.ajustes.reduce((acc: number, ajuste: AjusteDiaria) => {
+            if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) return acc + (ajuste.valor || 0);
+            if (ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO) return acc - (ajuste.valor || 0);
+            return acc;
+          }, 0);
+          return totalDiarias + (dia.cache_dia || 0) + totalAjustes;
         }, 0);
         return totalEvento + totalPromotora;
       }, 0);
@@ -206,7 +241,7 @@ class RelatorioController {
    * @Dados (Sem alterações, este método não foi afetado)
    */
   async gerarRelatorioAnaliseClientes() {
-    // ... (nenhuma alteração necessária aqui)
+    // ... (lógica original mantida)
     try {
       const clientes = await Cliente.findAll({
         attributes: [
@@ -245,20 +280,24 @@ class RelatorioController {
    */
   async gerarRelatorioRentabilidadePorTipo() {
     try {
+      // 1. Include refatorado para buscar a árvore de custos
       const eventos = await Evento.findAll({
         include: [
-          // --- INCLUDE DE PROMOTORAS REFATORADO ---
           { 
             model: EventoPromotora, 
             as: 'detalhesPromotoras', 
-            attributes: ['id'], // Não precisamos dos atributos financeiros aqui
+            attributes: ['id'], // Campo 'valor_pago' removido daqui
             include: [{
               model: DiaTrabalhoPromotora,
               as: 'diarias',
-              attributes: ['cache_dia', 'valor_gasto_extra', 'valor_desconto'] // Só o que precisamos
+              attributes: ['cache_dia'],
+              include: [{
+                model: AjusteDiaria,
+                as: 'ajustes',
+                attributes: ['tipo', 'valor']
+              }]
             }]
           },
-          // ------------------------------------------
           { 
             model: EventoFornecedor, 
             as: 'detalhesFornecedores', 
@@ -281,11 +320,15 @@ class RelatorioController {
           };
         }
 
-        // --- CÁLCULO DE CUSTO PROMOTORAS REFATORADO ---
+        // 2. Custo de Promotoras refatorado (lógica de 'valor_pago' removida)
         const custoPromotoras = (evento as any).detalhesPromotoras.reduce((totalEvento: number, alocacao: any) => {
-          const totalPromotora = alocacao.diarias.reduce((totalDiarias: number, dia: DiaTrabalhoPromotora) => {
-            const totalDia = (dia.cache_dia || 0) + (dia.valor_gasto_extra || 0) - (dia.valor_desconto || 0);
-            return totalDiarias + totalDia;
+          const totalPromotora = alocacao.diarias.reduce((totalDiarias: number, dia: any) => {
+            const totalAjustes = dia.ajustes.reduce((acc: number, ajuste: AjusteDiaria) => {
+              if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) return acc + (ajuste.valor || 0);
+              if (ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO) return acc - (ajuste.valor || 0);
+              return acc;
+            }, 0);
+            return totalDiarias + (dia.cache_dia || 0) + totalAjustes;
           }, 0);
           return totalEvento + totalPromotora;
         }, 0);
@@ -318,7 +361,6 @@ class RelatorioController {
    * @Dados (Sem alterações, este método não foi afetado)
    */
   async gerarRelatorioFluxoDeCaixa(dataInicio: Date, dataFim: Date) {
-    // ... (nenhuma alteração necessária aqui)
     try {
       const totalRecebido = (await LancamentoFinanceiro.sum('valor', {
         where: { tipo: 'receber', status: 'recebido', data_liquidacao: { [Op.between]: [dataInicio, dataFim] } }

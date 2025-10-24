@@ -13,7 +13,8 @@ import Avaliacao from './AvaliacaoModels';
 import Evento from './EventoModels';
 import ItemEvento from './ItemEventoModels';
 import EventoPromotora from './EventoPromotoraModels';
-import DiaTrabalhoPromotora from './DiaTrabalhoPromotoraModels'; // <-- ADICIONADO
+import DiaTrabalhoPromotora from './DiaTrabalhoPromotoraModels';
+import AjusteDiaria from './AjusteDiariaModels'; // <-- ADICIONADO
 import EventoFornecedor from './EventoFornecedorModels';
 import RegistroPonto from './RegistroPontoModels';
 import Formulario from './FormularioModels';
@@ -24,7 +25,7 @@ import EventoFoto from './EventoFotoModels';
 
 // ---- DEFINIÇÃO DAS ASSOCIAÇÕES ----
 
-// Relação N-N: Usuario <-> Permissao (Sem Alteração)
+// Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
   through: UsuarioPermissao,
   foreignKey: 'usuario_id',
@@ -39,7 +40,7 @@ Permissao.belongsToMany(Usuario, {
   as: 'usuarios',
 });
 
-// Relação 1-1: Cliente <-> Endereco (Sem Alteração)
+// Relação 1-1: Cliente <-> Endereco
 Cliente.belongsTo(Endereco, {
   foreignKey: 'endereco_id',
   as: 'endereco'
@@ -50,7 +51,7 @@ Endereco.hasOne(Cliente, {
   as: 'cliente'
 });
 
-// Relação N-1: Fornecedor -> Endereco (Sem Alteração)
+// Relação N-1: Fornecedor -> Endereco
 Fornecedor.belongsTo(Endereco, {
   foreignKey: 'endereco_id',
   as: 'endereco'
@@ -61,7 +62,7 @@ Endereco.hasMany(Fornecedor, {
   as: 'fornecedores'
 });
 
-// Relação N-1: Promotora -> Endereco (Sem Alteração)
+// Relação N-1: Promotora -> Endereco
 Promotora.belongsTo(Endereco, { 
   foreignKey: 'endereco_id', 
   as: 'endereco' 
@@ -72,7 +73,7 @@ Endereco.hasMany(Promotora, {
   as: 'promotoras' 
 });
 
-// Relação N-N: Promotora <-> Experiencia (Sem Alteração)
+// Relação N-N: Promotora <-> Experiencia
 Promotora.belongsToMany(Experiencia, {
   through: PromotoraExperiencia,
   foreignKey: 'promotora_id',
@@ -87,7 +88,7 @@ Experiencia.belongsToMany(Promotora, {
   as: 'promotoras',
 });
 
-// Relações Polimórficas de Avaliacao (Sem Alteração)
+// Relações Polimórficas de Avaliacao
 Cliente.hasMany(Avaliacao, {
   foreignKey: 'entidade_id',
   constraints: false, 
@@ -119,7 +120,7 @@ Avaliacao.belongsTo(Cliente, { foreignKey: 'entidade_id', constraints: false, as
 Avaliacao.belongsTo(Fornecedor, { foreignKey: 'entidade_id', constraints: false, as: 'fornecedor' });
 Avaliacao.belongsTo(Promotora, { foreignKey: 'entidade_id', constraints: false, as: 'promotora' });
 
-// Relações Evento <-> Cliente e Evento <-> Usuario (Sem Alteração)
+// Relações Evento <-> Cliente e Evento <-> Usuario
 Evento.belongsTo(Cliente, {
   foreignKey: 'cliente_id', 
   as: 'cliente'            
@@ -140,7 +141,7 @@ Usuario.hasMany(Evento, {
   as: 'eventos_criados'
 });
 
-// Relação 1-N: Evento -> ItemEvento (Sem Alteração)
+// Relação 1-N: Evento -> ItemEvento
 Evento.hasMany(ItemEvento, {
   foreignKey: 'evento_id',
   as: 'itens'
@@ -152,10 +153,9 @@ ItemEvento.belongsTo(Evento, {
 });
 
 
-// ---- SEÇÃO REFATORADA: Evento <-> Promotora <-> DiaTrabalho ----
+// ---- SEÇÃO ATUALIZADA: Evento <-> Promotora <-> Diária <-> Ajustes ----
 
-// Relação N-N: Evento <-> Promotora (usando EventoPromotora) (Sem Alteração)
-// Isso define a 'alocação' geral
+// Relação N-N: Evento <-> Promotora (usando EventoPromotora)
 Evento.belongsToMany(Promotora, {
   through: EventoPromotora,
   foreignKey: 'evento_id',
@@ -170,15 +170,14 @@ Promotora.belongsToMany(Evento, {
   as: 'eventos'
 });
 
-// Relações diretas com a tabela de junção (Alocação) (Sem Alteração)
+// Relações diretas com a tabela de junção (Alocação)
 Evento.hasMany(EventoPromotora, { foreignKey: 'evento_id', as: 'detalhesPromotoras' });
 EventoPromotora.belongsTo(Evento, { foreignKey: 'evento_id', as: 'evento' });
 
 Promotora.hasMany(EventoPromotora, { foreignKey: 'promotora_id', as: 'participacoes' });
 EventoPromotora.belongsTo(Promotora, { foreignKey: 'promotora_id', as: 'promotora' });
 
-// ADICIONADO: Relação 1-N: Alocação (EventoPromotora) -> Diárias (DiaTrabalhoPromotora)
-// Cada alocação pode ter múltiplas diárias de trabalho.
+// Relação 1-N: Alocação (EventoPromotora) -> Diárias (DiaTrabalhoPromotora)
 EventoPromotora.hasMany(DiaTrabalhoPromotora, {
   foreignKey: 'evento_promotora_id',
   as: 'diarias'
@@ -186,13 +185,25 @@ EventoPromotora.hasMany(DiaTrabalhoPromotora, {
 
 DiaTrabalhoPromotora.belongsTo(EventoPromotora, {
   foreignKey: 'evento_promotora_id',
-  as: 'alocacao' // 'alocacao' ou 'evento_promotora'
+  as: 'alocacao'
+});
+
+// ADICIONADO: Relação 1-N: Diária (DiaTrabalhoPromotora) -> Ajustes (AjusteDiaria)
+// Cada diária pode ter múltiplos lançamentos de gastos ou descontos.
+DiaTrabalhoPromotora.hasMany(AjusteDiaria, {
+  foreignKey: 'dia_trabalho_id',
+  as: 'ajustes' // ex: diarias.ajustes (incluirá gastos e descontos)
+});
+
+AjusteDiaria.belongsTo(DiaTrabalhoPromotora, {
+  foreignKey: 'dia_trabalho_id',
+  as: 'dia_trabalho'
 });
 
 // -----------------------------------------------------------------
 
 
-// Relação N-N: Evento <-> Fornecedor (Sem Alteração)
+// Relação N-N: Evento <-> Fornecedor
 Evento.belongsToMany(Fornecedor, {
   through: EventoFornecedor,
   foreignKey: 'evento_id',
@@ -213,7 +224,7 @@ EventoFornecedor.belongsTo(Evento, { foreignKey: 'evento_id', as: 'evento' });
 Fornecedor.hasMany(EventoFornecedor, { foreignKey: 'fornecedor_id', as: 'servicosPrestados' });
 EventoFornecedor.belongsTo(Fornecedor, { foreignKey: 'fornecedor_id', as: 'fornecedor' });
 
-// Relação Evento -> Fotos -> Promotora (Upload) (Sem Alteração)
+// Relação Evento -> Fotos -> Promotora (Upload)
 Evento.hasMany(EventoFoto, {
   foreignKey: 'evento_id',
   as: 'fotos'
@@ -232,8 +243,7 @@ EventoFoto.belongsTo(Promotora, {
   as: 'promotora'
 });
 
-// Relação RegistroPonto -> Promotora / Evento (Sem Alteração)
-// (Este model permanece como um log de auditoria)
+// Relação RegistroPonto -> Promotora / Evento (Log de Auditoria)
 RegistroPonto.belongsTo(Promotora, {
   foreignKey: 'promotora_id',
   as: 'promotora'
@@ -252,7 +262,7 @@ Evento.hasMany(RegistroPonto, {
   as: 'registros_ponto'
 });
 
-// Relação Evento -> Formulario -> CampoFormulario (Sem Alteração)
+// Relação Evento -> Formulario -> CampoFormulario
 Formulario.belongsTo(Evento, {
   foreignKey: 'evento_id',
   as: 'evento'
@@ -272,9 +282,9 @@ Formulario.hasMany(CampoFormulario, {
 });
 
 
-// ---- SEÇÃO REFATORADA: RespostaFormulario ----
+// ---- Relação RespostaFormulario ----
 
-// Relação N-1: RespostaFormulario -> CampoFormulario (Sem Alteração)
+// Relação N-1: RespostaFormulario -> CampoFormulario
 RespostaFormulario.belongsTo(CampoFormulario, {
   foreignKey: 'campo_id',
   as: 'campo'
@@ -284,31 +294,21 @@ CampoFormulario.hasMany(RespostaFormulario, {
   as: 'respostas'
 });
 
-// REMOVIDO: Relação N-1: RespostaFormulario -> Promotora
-// REMOVIDO: Promotora.hasMany(RespostaFormulario, ...)
-
-// REMOVIDO: Relação N-1: RespostaFormulario -> Evento
-// REMOVIDO: Evento.hasMany(RespostaFormulario, ...)
-
-// ADICIONADO: Relação N-1: RespostaFormulario -> DiaTrabalhoPromotora
-// A resposta agora pertence a uma diária específica.
+// Relação N-1: RespostaFormulario -> DiaTrabalhoPromotora
 RespostaFormulario.belongsTo(DiaTrabalhoPromotora, {
   foreignKey: 'dia_trabalho_id',
   as: 'dia_trabalho'
 });
-
-// ADICIONADO: Relação 1-N: DiaTrabalhoPromotora -> RespostaFormulario
+// Relação 1-N: DiaTrabalhoPromotora -> RespostaFormulario
 DiaTrabalhoPromotora.hasMany(RespostaFormulario, {
   foreignKey: 'dia_trabalho_id',
-  as: 'respostas_formulario' // Cada diária tem um conjunto de respostas
+  as: 'respostas_formulario'
 });
 
 // -----------------------------------------------------------------
 
 
-// Relações de LancamentoFinanceiro (Sem Alteração)
-// (A lógica de associar o lançamento a EventoPromotora ainda está correta,
-// pois o pagamento é feito contra a alocação/contrato geral)
+// Relações de LancamentoFinanceiro
 LancamentoFinanceiro.belongsTo(Usuario, { foreignKey: 'usuario_lancamento', as: 'usuario' });
 Usuario.hasMany(LancamentoFinanceiro, { foreignKey: 'usuario_lancamento', as: 'lancamentos' });
 
@@ -321,7 +321,7 @@ EventoPromotora.hasMany(LancamentoFinanceiro, { foreignKey: 'evento_promotora_id
 LancamentoFinanceiro.belongsTo(EventoFornecedor, { foreignKey: 'evento_fornecedor_id', as: 'detalhe_fornecedor' });
 EventoFornecedor.hasMany(LancamentoFinanceiro, { foreignKey: 'evento_fornecedor_id', as: 'lancamentos' });
 
-// Relações Polimórficas de LancamentoFinanceiro (Sem Alteração)
+// Relações Polimórficas de LancamentoFinanceiro
 Cliente.hasMany(LancamentoFinanceiro, { foreignKey: 'entidade_id', constraints: false, scope: { categoria_entidade: 'cliente' }, as: 'lancamentos' });
 Promotora.hasMany(LancamentoFinanceiro, { foreignKey: 'entidade_id', constraints: false, scope: { categoria_entidade: 'promotora' }, as: 'lancamentos' });
 Fornecedor.hasMany(LancamentoFinanceiro, { foreignKey: 'entidade_id', constraints: false, scope: { categoria_entidade: 'fornecedor' }, as: 'lancamentos' });
@@ -345,7 +345,8 @@ export {
   Evento,
   ItemEvento,
   EventoPromotora,
-  DiaTrabalhoPromotora, // <-- ADICIONADO
+  DiaTrabalhoPromotora,
+  AjusteDiaria, // <-- ADICIONADO
   EventoFornecedor,
   RegistroPonto,
   Formulario,

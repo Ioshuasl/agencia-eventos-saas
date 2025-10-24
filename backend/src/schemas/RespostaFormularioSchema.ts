@@ -1,16 +1,35 @@
+// Arquivo: src/schemas/RespostaFormularioSchema.ts
+
 import { z } from 'zod';
 
-// Schema para uma resposta individual dentro do array
-const respostaIndividualSchema = z.object({
+// Schema para uma resposta individual (para o array)
+const respostaSchema = z.object({
   campo_id: z.number().positive({ message: 'O ID do campo é obrigatório.' }),
-  resposta: z.string().min(1, { message: 'A resposta não pode estar vazia.' }),
+  
+  // Permite strings vazias (ex: campo opcional), mas não nulas/undefined
+  resposta: z.string({ message: 'A resposta deve ser um texto.' }), 
 });
 
-// Schema para o corpo da requisição, que contém um array de respostas
-export const createRespostasSchema = z.object({
-  body: z.object({
-    evento_id: z.number().positive({ message: 'O ID do evento é obrigatório.' }),
-    promotora_id: z.number().positive({ message: 'O ID da promotora é obrigatório.' }),
-    respostas: z.array(respostaIndividualSchema).min(1, { message: 'É necessário enviar pelo menos uma resposta.' }),
+// Schema para o body da requisição de criação em massa
+const createBulkRespostasBodySchema = z.object({
+  dia_trabalho_id: z.number().positive({ 
+    message: 'O ID da diária de trabalho é obrigatório.' 
   }),
+  respostas: z.array(respostaSchema).min(1, { 
+    message: 'É necessário enviar pelo menos uma resposta.' 
+  })
+});
+
+// Schema de validação para a rota de CRIAÇÃO (POST)
+export const createBulkRespostasSchema = z.object({
+  body: createBulkRespostasBodySchema
+});
+
+// Schema de validação para a rota de BUSCA (GET)
+export const findRespostasSchema = z.object({
+  params: z.object({
+    dia_trabalho_id: z.string().regex(/^\d+$/, { 
+      message: "O ID da diária de trabalho deve ser um número." 
+    }).transform(Number) // Transforma o parâmetro da URL (string) em número
+  })
 });

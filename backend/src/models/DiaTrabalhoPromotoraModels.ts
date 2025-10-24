@@ -1,7 +1,7 @@
-// DiaTrabalhoPromotoraModels.ts (NOVO)
+// Arquivo: src/models/DiaTrabalhoPromotoraModels.ts
+
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
-// Você precisará criar estas interfaces
 import { DiaTrabalhoPromotoraInterface, DiaTrabalhoPromotoraCreationInterface } from '../interfaces/DiaTrabalhoPromotoraInterface'; 
 import EventoPromotora from './EventoPromotoraModels';
 
@@ -11,16 +11,9 @@ class DiaTrabalhoPromotora extends Model<DiaTrabalhoPromotoraInterface, DiaTraba
   public data_trabalho!: Date;
   
   public horario_entrada!: Date | null;
-  public horario_saida!: Date | null; // <-- horario de saida
-  public horas_trabalhadas!: number | null; // <-- horas trabalhadas (pode ser DECIMAL)
-  public cache_dia!: number; // <-- cachê do dia
-  public descricao_gasto_extra!: string | null; // <-- gasto extra no dia (descrição)
-  public valor_gasto_extra!: number; // <-- valor do gasto extra
-  
-  public descricao_desconto!: string | null; // <-- desconto no dia (descrição)
-  public valor_desconto!: number; // <-- valor do desconto
-  
-  public readonly total_dia!: number; // <-- total do dia (calculado)
+  public horario_saida!: Date | null;
+  public horas_trabalhadas!: number | null;
+  public cache_dia!: number; 
 }
 
 DiaTrabalhoPromotora.init(
@@ -30,7 +23,7 @@ DiaTrabalhoPromotora.init(
       autoIncrement: true,
       primaryKey: true,
     },
-    evento_promotora_id: { // <-- Link para a alocação geral
+    evento_promotora_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
       references: {
@@ -38,12 +31,12 @@ DiaTrabalhoPromotora.init(
         key: 'id',
       },
     },
-    data_trabalho: { // <-- O dia específico
+    data_trabalho: {
       type: DataTypes.DATEONLY,
       allowNull: false,
     },
     horario_entrada: {
-      type: DataTypes.DATE, // Usar DATE (timestamp) ou TIME, dependendo da sua necessidade
+      type: DataTypes.DATE,
       allowNull: true,
     },
     horario_saida: {
@@ -51,34 +44,12 @@ DiaTrabalhoPromotora.init(
       allowNull: true,
     },
     horas_trabalhadas: {
-      type: DataTypes.DECIMAL(5, 2), // Ex: 8.50 horas
+      type: DataTypes.DECIMAL(5, 2),
       allowNull: true,
     },
     cache_dia: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
-    },
-    descricao_gasto_extra: {
-      type: new DataTypes.STRING(200),
-      allowNull: true,
-    },
-    valor_gasto_extra: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: false,
-      defaultValue: 0.00,
-    },
-    descricao_desconto: {
-      type: new DataTypes.STRING(200),
-      allowNull: true,
-    },
-    valor_desconto: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: false,
-      defaultValue: 0.00,
-    },
-    total_dia: { // <-- (cache_dia + valor_gasto_extra - valor_desconto)
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true, // Deve ser preenchido por hook ou trigger
     },
   },
   {
@@ -86,7 +57,7 @@ DiaTrabalhoPromotora.init(
     tableName: 'dia_trabalho_promotora', 
     timestamps: false,
     indexes: [
-      { // Garante que uma promotora só tenha uma diária por dia no mesmo vínculo
+      {
         unique: true,
         fields: ['evento_promotora_id', 'data_trabalho']
       }

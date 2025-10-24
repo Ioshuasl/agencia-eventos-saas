@@ -1,133 +1,153 @@
 import sequelize from '../config/database';
+import { Transaction } from 'sequelize';
 import {
   Evento,
   Cliente,
   Promotora,
   Fornecedor,
   EventoPromotora,
-  DiaTrabalhoPromotora, // <-- ADICIONADO
-  RespostaFormulario, // <-- ADICIONADO
+  DiaTrabalhoPromotora,
+  RespostaFormulario,
   EventoFornecedor,
   RegistroPonto,
   ItemEvento,
   Usuario,
   EventoFoto,
-  CampoFormulario, // <-- ADICIONADO (Para include opcional)
+  Formulario,
+  CampoFormulario,
+  AjusteDiaria // <-- ADICIONADO (para o include)
 } from '../models';
 import { EventoCreationInterface } from '../interfaces/EventoInterface';
 import { ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface';
 import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
-import { Transaction } from 'sequelize';
+import { TipoCampoEnum } from '../interfaces/TipoCampoEnum';
 
 // ---- TIPOS DE ENTRADA REFATORADOS ----
 
-// Define os dados para uma única diária
+// Tipo para Diária (REFATORADO)
+// Removemos os campos de gasto/desconto.
+// O Admin só define o cachê base da diária.
 type DadosDiaria = {
-  id?: number; // Opcional: usado para atualização
+  id?: number;
   data_trabalho: Date;
-  cache_dia: number;
+  cache_dia: number; // <-- Único campo financeiro restante
   horario_entrada?: Date | null;
   horario_saida?: Date | null;
   horas_trabalhadas?: number | null;
-  descricao_gasto_extra?: string | null;
-  valor_gasto_extra?: number;
-  descricao_desconto?: string | null;
-  valor_desconto?: number;
+  // REMOVIDO: descricao_gasto_extra
+  // REMOVIDO: valor_gasto_extra
+  // REMOVIDO: descricao_desconto
+  // REMOVIDO: valor_desconto
 };
 
-// A 'AssociacaoPromotora' agora contém as diárias
+// ... (Tipos AssociacaoPromotora, AssociacaoFornecedor, FormularioPayload mantidos) ...
 type AssociacaoPromotora = {
   promotora_id: number;
-  diarias: DadosDiaria[]; // Em vez de 'cache', agora temos um array de diárias
+  diarias: DadosDiaria[];
 };
-
-// AssociacaoFornecedor (permanece igual)
 type AssociacaoFornecedor = {
   fornecedor_id: number;
   item_descricao: string;
   valor: number;
 };
+type CampoFormularioPayload = {
+  id?: number;
+  label: string;
+  tipo_campo: TipoCampoEnum;
+  obrigatorio?: boolean;
+};
+type FormularioPayload = {
+  id?: number;
+  titulo: string;
+  descricao?: string | null;
+  campos: CampoFormularioPayload[];
+};
+// ----------------------------------------
 
-// O tipo de criação/atualização do evento
+// Tipo principal para Criação/Atualização
 type EventoCompletoCreation = EventoCreationInterface & {
   itens?: Omit<ItemEventoCreationInterface, 'evento_id'>[];
-  promotoras?: AssociacaoPromotora[]; // <-- Tipo atualizado
+  promotoras?: AssociacaoPromotora[];
   fornecedores?: AssociacaoFornecedor[];
+  formularios?: FormularioPayload[];
 };
 
 class EventoController {
 
   /**
-   * Cria um novo Evento (iniciando como 'orçamento'), seus itens e alocações de promotoras/diárias.
+   * Cria um novo Evento completo.
    */
   async createEvento(data: EventoCompletoCreation) {
-    const { itens, promotoras, fornecedores, ...dadosEvento } = data;
-
-    // 1. Verifica se o cliente e usuário existem ANTES de iniciar a transação.
+    const { itens, promotoras, fornecedores, formularios, ...dadosEvento } = data;
+    // ... (Validações de Cliente/Usuário mantidas) ...
     try {
       const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
-      if (!cliente) {
-        return {
-          error: true,
-          message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.`
-        };
-      }
+      if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
       const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
-      if (!usuario) {
-        return {
-          error: true,
-          // @ts-ignore
-          message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.`
-        };
-      }
+      if (!usuario) return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
     } catch (error: any) {
       return { error: true, message: "Erro ao verificar cliente/usuário: " + error.message };
     }
 
     const t = await sequelize.transaction();
     try {
-      // 2. Garante o status inicial
       if (!dadosEvento.status) {
         dadosEvento.status = EventoStatusEnum.Orcamento;
       }
-
-      // 3. Cria o cabeçalho do Evento
       const novoEvento = await Evento.create(dadosEvento, { transaction: t });
 
-      // 4. Cria os itens do evento/orçamento, se houver
+      // ... (Lógica de 'itens' mantida) ...
       if (itens && itens.length > 0) {
-        const itensParaCriar = itens.map(item => ({
-          ...item,
-          evento_id: novoEvento.id,
-        }));
+        const itensParaCriar = itens.map(item => ({ ...item, evento_id: novoEvento.id }));
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
-      // 5. Cria as alocações de Promotoras e suas respectivas diárias
+      // 5. Cria Alocações de Promotoras e Diárias (REFATORADO)
       if (promotoras && promotoras.length > 0) {
         for (const p of promotoras) {
-          // 5.1. Cria o vínculo principal (a alocação)
           const alocacao = await EventoPromotora.create({
             evento_id: novoEvento.id,
             promotora_id: p.promotora_id
           }, { transaction: t });
 
-          // 5.2. Prepara e cria as diárias para esta alocação
           if (p.diarias && p.diarias.length > 0) {
+            // Mapeia explicitamente apenas os campos válidos
             const diariasParaCriar = p.diarias.map(dia => ({
-              ...dia, // Contém data_trabalho, cache_dia, etc.
-              evento_promotora_id: alocacao.id,
+              data_trabalho: dia.data_trabalho,
+              cache_dia: dia.cache_dia,
+              horario_entrada: dia.horario_entrada || null,
+              horario_saida: dia.horario_saida || null,
+              horas_trabalhadas: dia.horas_trabalhadas || null,
+              evento_promotora_id: alocacao.id
             }));
             await DiaTrabalhoPromotora.bulkCreate(diariasParaCriar, { transaction: t });
           }
         }
       }
 
-      // 6. Cria as associações de fornecedores, se houver
+      // ... (Lógica de 'fornecedores' e 'formularios' mantida) ...
       if (fornecedores && fornecedores.length > 0) {
         const fornecedoresParaCriar = fornecedores.map(f => ({ ...f, evento_id: novoEvento.id }));
         await EventoFornecedor.bulkCreate(fornecedoresParaCriar, { transaction: t });
       }
+      if (formularios && formularios.length > 0) {
+        for (const f of formularios) {
+          const novoFormulario = await Formulario.create({
+            titulo: f.titulo,
+            descricao: f.descricao,
+            evento_id: novoEvento.id
+          }, { transaction: t });
+
+          if (f.campos && f.campos.length > 0) {
+            const camposParaCriar = f.campos.map(campo => ({
+              ...campo,
+              formulario_id: novoFormulario.id
+            }));
+            await CampoFormulario.bulkCreate(camposParaCriar, { transaction: t });
+          }
+        }
+      }
+      // ------------------------------------------------
 
       await t.commit();
       return this.findEventoById(novoEvento.id);
@@ -138,16 +158,13 @@ class EventoController {
     }
   }
 
-  /**
-   * Busca todos os eventos, com possibilidade de filtrar por status.
-   */
+  // ... (findAllEventos e findAllOrcamentos mantidos) ...
   async findAllEventos(filtros: any = {}) {
     try {
       const where: any = {};
       if (filtros.status) {
         where.status = filtros.status;
       }
-
       const eventos = await Evento.findAll({
         where,
         include: [{ model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] }],
@@ -160,18 +177,11 @@ class EventoController {
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
-
   async findAllOrcamentos() {
     try {
       const eventos = await Evento.findAll({
-        where: {
-          status: EventoStatusEnum.Orcamento
-        },
-        include: [{ 
-          model: Cliente, 
-          as: 'cliente', 
-          attributes: ['id', 'nome_fantasia'] 
-        }],
+        where: { status: EventoStatusEnum.Orcamento },
+        include: [{ model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] }],
         order: [['data_inicio', 'DESC']],
       });
       return eventos;
@@ -180,75 +190,67 @@ class EventoController {
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
+  // --------------------------------------------------------
 
   /**
-   * Busca um evento por ID com todos os detalhes aninhados (diárias, respostas, etc.).
+   * Busca um evento por ID com todos os detalhes aninhados.
    */
   async findEventoById(id: number) {
     try {
       const evento = await Evento.findByPk(id, {
         include: [
-          // Dados principais do evento
           { model: Cliente, as: 'cliente' },
           { model: Usuario, as: 'usuario', attributes: { exclude: ['senha'] } },
           { model: ItemEvento, as: 'itens' },
-          { model: RegistroPonto, as: 'registros_ponto' }, // Log de auditoria
+          { model: RegistroPonto, as: 'registros_ponto' },
           {
             model: EventoFoto,
             as: 'fotos',
-            include: [{
-              model: Promotora,
-              as: 'promotora',
-              attributes: ['id', 'nome']
-            }]
+            include: [{ model: Promotora, as: 'promotora', attributes: ['id', 'nome'] }]
           },
-          // ---- INCLUDE REFATORADO PARA PROMOTORAS/DIÁRIAS ----
+          
           {
             model: EventoPromotora,
-            as: 'detalhesPromotoras', // (Evento -> EventoPromotora)
+            as: 'detalhesPromotoras',
             include: [
+              { model: Promotora, as: 'promotora', attributes: { exclude: ['senha'] } },
               {
-                // Inclui os dados da Promotora
-                model: Promotora,
-                as: 'promotora',
-                attributes: { exclude: ['senha'] }
-              },
-              {
-                // Inclui as DIÁRIAS desta alocação
                 model: DiaTrabalhoPromotora,
-                as: 'diarias', // (EventoPromotora -> DiaTrabalhoPromotora)
+                as: 'diarias',
                 include: [
                   {
-                    // Inclui as RESPOSTAS DE FORMULÁRIO desta diária
-                    model: RespostaFormulario,
-                    as: 'respostas_formulario', // (DiaTrabalhoPromotora -> RespostaFormulario)
-                    include: [
-                      { // Opcional: incluir a "pergunta"
-                        model: CampoFormulario, 
-                        as: 'campo', 
-                        attributes: ['id', 'label', 'tipo_campo'] 
-                      }
-                    ]
+                    model: RespostaFormulario, // Respostas da diária
+                    as: 'respostas_formulario',
+                    include: [{ model: CampoFormulario, as: 'campo', attributes: ['id', 'label', 'tipo_campo'] }]
+                  },
+                  {
+                    model: AjusteDiaria,
+                    as: 'ajustes'
                   }
                 ]
               }
             ]
           },
-          // ----------------------------------------------------
+
           {
             model: EventoFornecedor,
             as: 'detalhesFornecedores',
+            include: [{ model: Fornecedor, as: 'fornecedor' }]
+          },
+          {
+            model: Formulario,
+            as: 'formularios',
             include: [{
-              model: Fornecedor,
-              as: 'fornecedor'
+              model: CampoFormulario,
+              as: 'campos'
             }]
           }
         ],
         order: [
           [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'],
           [{ model: EventoFoto, as: 'fotos' }, 'id', 'ASC'],
-          // Opcional: ordenar as diárias por data
-          // [sequelize.literal('`detalhesPromotoras->diarias`.`data_trabalho`'), 'ASC']
+          [{ model: Formulario, as: 'formularios' }, { model: CampoFormulario, as: 'campos' }, 'id', 'ASC']
+          // Você pode adicionar ordenação para 'ajustes' aqui se necessário
         ]
       });
       return evento;
@@ -259,7 +261,7 @@ class EventoController {
   }
 
   /**
-   * Atualiza um evento e sincroniza todos os seus filhos (itens, promotoras, diárias).
+   * Atualiza um evento e sincroniza todos os seus filhos.
    */
   async updateEvento(id: number, data: Partial<EventoCompletoCreation>) {
     const t = await sequelize.transaction();
@@ -267,32 +269,30 @@ class EventoController {
       const evento = await Evento.findByPk(id);
       if (!evento) throw new Error('Evento não encontrado.');
 
-      const { itens, promotoras, fornecedores, ...dadosEvento } = data;
+      const { itens, promotoras, fornecedores, formularios, ...dadosEvento } = data;
 
-      // 1. Atualiza os dados do evento (ex: status, datas, etc.)
+      // 1. Atualiza dados do Evento
       await evento.update(dadosEvento, { transaction: t });
 
-      // 2. Sincroniza Itens do Evento (se enviado)
+      // 2. Sincroniza Itens (lógica mantida)
       if (itens) {
-        // Deleta os itens antigos
         await ItemEvento.destroy({ where: { evento_id: id }, transaction: t });
-        // Cria os novos itens
         if (itens.length > 0) {
-          const itensParaCriar = itens.map(item => ({
-            ...item,
-            evento_id: id,
-          }));
+          const itensParaCriar = itens.map(item => ({ ...item, id: undefined, evento_id: id }));
           await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
         }
       }
 
-      // 3. Sincroniza Promotoras e suas Diárias (se enviado)
+      // 3. Sincroniza Promotoras e Diárias (REFATORADO)
       if (promotoras) {
+        // A função auxiliar 'sincronizarPromotoras' foi atualizada abaixo
         await this.sincronizarPromotoras(id, promotoras, t);
       }
       
-      // 4. Sincroniza Fornecedores (lógica similar pode ser adicionada aqui se necessário)
-      // (Por enquanto, o 'update' não mexe em fornecedores, apenas o 'create')
+      // 4. Sincroniza Formulários (lógica mantida)
+      if (formularios) {
+        await this.sincronizarFormularios(id, formularios, t);
+      }
 
       await t.commit();
       return this.findEventoById(id);
@@ -304,110 +304,167 @@ class EventoController {
   }
 
   /**
-   * Método auxiliar para sincronizar promotoras e diárias dentro de uma transação.
-   * Lógica de Sincronização (Diff):
-   * 1. Deleta alocações (e seus filhos) que não estão na nova lista.
-   * 2. Cria novas alocações (e seus filhos) que estão na nova lista.
-   * 3. Atualiza alocações existentes (sincronizando suas diárias).
+   * Método auxiliar para sincronizar promotoras e diárias (lógica de diff).
    */
   private async sincronizarPromotoras(evento_id: number, novasPromotoras: AssociacaoPromotora[], t: Transaction) {
-    // 1. Obter IDs atuais e novos
+    // ... (Lógica de 'findAll', 'promotorasAtuaisIds', 'promotorasNovasIds' mantida) ...
     const alocacoesAtuais = await EventoPromotora.findAll({
       where: { evento_id },
       include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }],
       transaction: t
     }) as (EventoPromotora & { diarias: DiaTrabalhoPromotora[] })[];
-
+    
     const promotorasAtuaisIds = alocacoesAtuais.map(a => a.promotora_id);
     const promotorasNovasIds = novasPromotoras.map(p => p.promotora_id);
 
-    // 2. DELETAR: Alocações que não estão mais na lista
-    const alocacoesParaDeletar = alocacoesAtuais.filter(a => !promotorasNovasIds.includes(a.promotora_id));
-    for (const alocacao of alocacoesParaDeletar) {
-      // Deleta em cascata (manualmente para segurança na transação): Respostas -> Diárias -> Alocação
+    // 2. DELETAR (REFATORADO)
+    for (const alocacao of alocacoesAtuais.filter(a => !promotorasNovasIds.includes(a.promotora_id))) {
       const diariaIds = alocacao.diarias.map(d => d.id);
       if (diariaIds.length > 0) {
-        await RespostaFormulario.destroy({ 
-          where: { dia_trabalho_id: diariaIds }, 
-          transaction: t 
-        });
+        // Deleta os "netos" (Respostas e Ajustes)
+        await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
+        await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t }); // <-- ADICIONADO
       }
-      await DiaTrabalhoPromotora.destroy({ 
-        where: { evento_promotora_id: alocacao.id }, 
-        transaction: t 
-      });
+      // Deleta os "filhos" (Diárias)
+      await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacao.id }, transaction: t });
+      // Deleta o "pai" (Alocação)
       await alocacao.destroy({ transaction: t });
     }
 
-    // 3. CRIAR: Novas alocações
-    const promotorasParaCriar = novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id));
-    for (const p of promotorasParaCriar) {
-      const novaAlocacao = await EventoPromotora.create({
-        evento_id: evento_id,
-        promotora_id: p.promotora_id
-      }, { transaction: t });
-
+    // 3. CRIAR (REFATORADO)
+    for (const p of novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id))) {
+      const novaAlocacao = await EventoPromotora.create({ evento_id, promotora_id: p.promotora_id }, { transaction: t });
       if (p.diarias && p.diarias.length > 0) {
-        const diariasParaCriar = p.diarias.map(dia => ({ ...dia, id: undefined, evento_promotora_id: novaAlocacao.id }));
+        // Mapeia explicitamente apenas os campos válidos
+        const diariasParaCriar = p.diarias.map(dia => ({
+          data_trabalho: dia.data_trabalho,
+          cache_dia: dia.cache_dia,
+          horario_entrada: dia.horario_entrada || null,
+          horario_saida: dia.horario_saida || null,
+          horas_trabalhadas: dia.horas_trabalhadas || null,
+          evento_promotora_id: novaAlocacao.id
+        }));
         await DiaTrabalhoPromotora.bulkCreate(diariasParaCriar, { transaction: t });
       }
     }
 
-    const promotorasParaAtualizar = novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id));
-    for (const p of promotorasParaAtualizar) {
+    // 4. ATUALIZAR (REFATORADO)
+    for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
-      
-      // Lógica de Sincronização de Diárias (usando data_trabalho como chave)
+      // ... (Lógica de Map de diárias mantida) ...
       const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [d.data_trabalho.toISOString().split('T')[0], d]));
       const diariasNovasMap = new Map(p.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
 
-      // 4a. Deletar Diárias que não existem mais
+      // 4a. Deletar Diárias
       for (const [dataStr, diariaAtual] of diariasAtuaisMap.entries()) {
         if (!diariasNovasMap.has(dataStr)) {
-          await RespostaFormulario.destroy({ 
-            where: { dia_trabalho_id: diariaAtual.id }, 
-            transaction: t 
-          });
+          // Deleta filhos (Respostas e Ajustes)
+          await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
+          await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t }); // <-- ADICIONADO
           await diariaAtual.destroy({ transaction: t });
         }
       }
       
-      // 4b. Criar / Atualizar Diárias
+      // 4b. Criar / Atualizar Diárias (REFATORADO)
       for (const [dataStr, diariaNova] of diariasNovasMap.entries()) {
         const diariaExistente = diariasAtuaisMap.get(dataStr);
         if (!diariaExistente) {
-          // Criar nova diária
+          // Criar (apenas campos válidos)
           await DiaTrabalhoPromotora.create({
-            ...diariaNova,
-            id: undefined, // Garante que é um novo registro
-            evento_promotora_id: alocacaoExistente.id
-          }, { transaction: t });
-        } else {
-          // Atualizar diária existente
-          await diariaExistente.update({
+            data_trabalho: diariaNova.data_trabalho,
             cache_dia: diariaNova.cache_dia,
             horario_entrada: diariaNova.horario_entrada || null,
             horario_saida: diariaNova.horario_saida || null,
             horas_trabalhadas: diariaNova.horas_trabalhadas || null,
-            descricao_gasto_extra: diariaNova.descricao_gasto_extra || null,
-            valor_gasto_extra: diariaNova.valor_gasto_extra || 0,
-            descricao_desconto: diariaNova.descricao_desconto || null,
-            valor_desconto: diariaNova.valor_desconto || 0,
+            evento_promotora_id: alocacaoExistente.id
+          }, { transaction: t });
+        } else {
+          // Atualizar (apenas campos válidos)
+          await diariaExistente.update({
+            cache_dia: diariaNova.cache_dia,
+            horario_entrada: diariaNova.horario_entrada || null,
+            horario_saida: diariaNova.horario_saida || null,
+            horas_trabalhadas: diariaNova.horas_trabalhadas || null
+            // REMOVIDO: Todos os campos de gasto/desconto
           }, { transaction: t });
         }
       }
     }
   }
 
+  // ... (sincronizarFormularios mantido) ...
+  private async sincronizarFormularios(evento_id: number, novosFormularios: FormularioPayload[], t: Transaction) {
+    const formulariosAtuais = await Formulario.findAll({
+      where: { evento_id },
+      include: [{ model: CampoFormulario, as: 'campos' }],
+      transaction: t
+    });
+    
+    const formulariosAtuaisIds = formulariosAtuais.map(f => f.id);
+    const formulariosNovosIds = novosFormularios.map(f => f.id).filter(id => id) as number[];
+
+    // 2. DELETAR Formulários
+    const formulariosParaDeletar = formulariosAtuais.filter(f => !formulariosNovosIds.includes(f.id));
+    for (const form of formulariosParaDeletar) {
+      await CampoFormulario.destroy({ where: { formulario_id: form.id }, transaction: t });
+      await form.destroy({ transaction: t });
+    }
+
+    // 3. CRIAR Formulários
+    const formulariosParaCriar = novosFormularios.filter(f => !f.id);
+    for (const form of formulariosParaCriar) {
+      const novoFormulario = await Formulario.create({
+        titulo: form.titulo,
+        descricao: form.descricao,
+        evento_id: evento_id
+      }, { transaction: t });
+      
+      if (form.campos && form.campos.length > 0) {
+        const camposParaCriar = form.campos.map(c => ({ ...c, id: undefined, formulario_id: novoFormulario.id }));
+        await CampoFormulario.bulkCreate(camposParaCriar, { transaction: t });
+      }
+    }
+
+    // 4. ATUALIZAR Formulários (e sincronizar seus campos)
+    const formulariosParaAtualizar = novosFormularios.filter(f => f.id && formulariosAtuaisIds.includes(f.id));
+    for (const form of formulariosParaAtualizar) {
+      const formularioExistente = formulariosAtuais.find(f => f.id === form.id)!;
+      await formularioExistente.update({
+        titulo: form.titulo,
+        descricao: form.descricao
+      }, { transaction: t });
+
+      const camposAtuais = (formularioExistente as any).campos as CampoFormulario[];
+      const camposAtuaisIds = camposAtuais.map(c => c.id);
+      const camposNovosIds = form.campos.map(c => c.id).filter(id => id) as number[];
+
+      const camposParaDeletarIds = camposAtuaisIds.filter(id => !camposNovosIds.includes(id));
+      if (camposParaDeletarIds.length > 0) {
+        await CampoFormulario.destroy({ where: { id: camposParaDeletarIds }, transaction: t });
+      }
+
+      const camposParaCriar = form.campos.filter(c => !c.id);
+      if (camposParaCriar.length > 0) {
+        const camposParaCriarPayload = camposParaCriar.map(c => ({ ...c, id: undefined, formulario_id: formularioExistente.id }));
+        await CampoFormulario.bulkCreate(camposParaCriarPayload, { transaction: t });
+      }
+      
+      const camposParaAtualizar = form.campos.filter(c => c.id && camposAtuaisIds.includes(c.id));
+      for (const campo of camposParaAtualizar) {
+        const campoExistente = camposAtuais.find(c => c.id === campo.id)!;
+        await campoExistente.update({
+          label: campo.label,
+          tipo_campo: campo.tipo_campo,
+          obrigatorio: campo.obrigatorio
+        }, { transaction: t });
+      }
+    }
+  }
 
   /**
    * Deleta um evento.
    */
   async deleteEvento(id: number) {
-    // NOTA: Isso depende de ON DELETE CASCADE no banco de dados.
-    // Se não estiver configurado, você precisará de uma transação 
-    // para deletar manualmente todos os filhos (itens, alocações, diárias, etc.)
-    // similar à lógica em 'sincronizarPromotoras'.
     try {
       const deleted = await Evento.destroy({ where: { id } });
       if (deleted) {
@@ -419,7 +476,6 @@ class EventoController {
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
-
 }
 
 export default new EventoController();

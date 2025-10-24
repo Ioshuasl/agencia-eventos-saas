@@ -2,8 +2,9 @@ import sequelize from '../config/database';
 import { 
   Evento, 
   EventoPromotora, 
-  Promotora, 
-  DiaTrabalhoPromotora // <-- 1. IMPORTAR O NOVO MODEL
+  Promotora,
+  DiaTrabalhoPromotora, // <-- ADICIONADO
+  AjusteDiaria          // <-- ADICIONADO
 } from '../models';
 import LancamentoFinanceiroController from './LancamentoFinanceiroController';
 import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
@@ -12,19 +13,21 @@ import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
 import { LancamentoTipoEnum } from '../interfaces/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../interfaces/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '../interfaces/LancamentoStatusEnum';
+import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum'; // <-- ADICIONADO
 
 class FechamentoController {
 
   /**
    * Executa o fechamento financeiro das promotoras de um evento,
-   * calculando o total das diárias e gerando as contas a pagar.
+   * calculando o total das diárias e seus ajustes (gastos/descontos),
+   * e gerando as contas a pagar no sistema financeiro.
    * @param eventoId O ID do evento a ser fechado.
    * @param data_vencimento A data em que os pagamentos devem ser realizados.
    */
   async fecharPagamentosPromotoras(eventoId: number, data_vencimento: Date) {
     const t = await sequelize.transaction();
     try {
-      // 2. ATUALIZAR O INCLUDE para buscar as diárias
+      // 1. ATUALIZAR O INCLUDE para buscar a árvore completa de dados
       const evento = await Evento.findByPk(eventoId, {
         include: [{
           model: EventoPromotora,
@@ -37,7 +40,11 @@ class FechamentoController {
             },
             {
               model: DiaTrabalhoPromotora, // <-- Inclui as diárias
-              as: 'diarias' 
+              as: 'diarias',
+              include: [{
+                model: AjusteDiaria,      // <-- Inclui os ajustes de cada diária
+                as: 'ajustes'
+              }]
             }
           ]
         }]
@@ -51,10 +58,12 @@ class FechamentoController {
         throw new Error('Este evento já foi fechado e os pagamentos já foram gerados.');
       }
 
-      // Tipagem para facilitar o acesso (TypeScript não saberá das diárias)
+      // Tipagem para o TS entender a nova estrutura profunda
       const participacoes = (evento as any).detalhesPromotoras as (EventoPromotora & {
-        diarias: DiaTrabalhoPromotora[],
-        promotora: Promotora
+        promotora: Promotora;
+        diarias: (DiaTrabalhoPromotora & {
+          ajustes: AjusteDiaria[]
+        })[]
       })[];
 
       if (!participacoes || participacoes.length === 0) {
@@ -64,27 +73,32 @@ class FechamentoController {
       for (const p of participacoes) {
         const promotoraNome = p.promotora.nome;
         
-        // 3. SUBSTITUIR O CÁLCULO DO VALOR
+        // 2. SUBSTITUIR O CÁLCULO DO VALOR
         // Remove: const valorAPagar = p.valor_pago;
         
-        // Adiciona: Cálculo do total somando todas as diárias
-        if (!p.diarias || p.diarias.length === 0) {
-          // Pula promotoras que foram alocadas mas não têm diárias
-          continue; 
-        }
+        // Adiciona: Cálculo do total somando todas as diárias e seus ajustes
+        const valorAPagar = p.diarias.reduce((totalPromotora, dia) => {
+          // Começa com o cachê base do dia
+          let totalDia = dia.cache_dia || 0;
 
-        const valorAPagar = p.diarias.reduce((total, dia) => {
-          // Calcula o total do dia (lógica do model DiaTrabalhoPromotora)
-          const totalDia = (dia.cache_dia || 0) 
-                         + (dia.valor_gasto_extra || 0) 
-                         - (dia.valor_desconto || 0);
-          return total + totalDia;
-        }, 0); // Começa a soma do zero
+          // Soma/Subtrai os ajustes (gastos/descontos)
+          const totalAjustes = dia.ajustes.reduce((acc, ajuste) => {
+            if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) {
+              return acc + (ajuste.valor || 0);
+            }
+            if (ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO) {
+              return acc - (ajuste.valor || 0);
+            }
+            return acc;
+          }, 0);
+
+          return totalPromotora + totalDia + totalAjustes;
+        }, 0); // Começa a soma total da promotora do zero
 
         // Se o total a pagar for 0 ou negativo, pula para a próxima
         if (valorAPagar <= 0) continue;
 
-        // 4. A CRIAÇÃO DO LANÇAMENTO (permanece a mesma, pois já estava correta)
+        // 3. A CRIAÇÃO DO LANÇAMENTO (lógica mantida, 'valorAPagar' está atualizado)
         await LancamentoFinanceiroController.createLancamento({
           tipo: LancamentoTipoEnum.Pagar,
           categoria_entidade: CategoriaEntidadeEnum.Promotora,
@@ -94,15 +108,15 @@ class FechamentoController {
           data_vencimento,
           status: LancamentoStatusEnum.Pendente,
           evento_id: evento.id,
-          evento_promotora_id: p.id // <-- Linka ao 'contrato' EventoPromotora
+          evento_promotora_id: p.id
         }, t);
       }
 
-      // 5. ATUALIZAÇÃO DO STATUS (permanece a mesma)
+      // 4. ATUALIZAÇÃO DO STATUS (lógica mantida)
       await evento.update({ status: EventoStatusEnum.Concluido }, { transaction: t });
 
       await t.commit();
-      return { message: `Fechamento do evento ${eventoId} realizado com sucesso. ${participacoes.length} contas a pagar foram geradas (ou atualizadas).` };
+      return { message: `Fechamento do evento ${eventoId} realizado com sucesso. ${participacoes.length} contas a pagar foram geradas.` };
 
     } catch (error: any) {
       await t.rollback();

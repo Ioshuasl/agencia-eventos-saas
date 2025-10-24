@@ -17,6 +17,7 @@ import registroPontoRoutes from './RegistroPontoRoutes';
 import relatorioRoutes from './RelatorioRoutes';
 import usuarioRoutes from './UsuarioRoutes';
 import cors from 'cors'
+import respostaFormularioRoutes from './RespostaFormularioRoutes';
 
 const router = Router();
 
@@ -38,5 +39,6 @@ router.use(promotoraRoutes);
 router.use(registroPontoRoutes);
 router.use(relatorioRoutes);
 router.use(usuarioRoutes);
+router.use(respostaFormularioRoutes)
 
 export default router;

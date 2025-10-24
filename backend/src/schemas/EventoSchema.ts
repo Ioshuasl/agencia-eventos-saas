@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
+import { TipoCampoEnum } from '../interfaces/TipoCampoEnum'; 
 
 const itemEventoSchema = z.object({
-  id: z.number().optional(), // id é opcional, usado em atualizações
+  id: z.number().optional(), 
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number().positive({ message: 'A quantidade deve ser maior que zero.' }),
@@ -10,7 +11,7 @@ const itemEventoSchema = z.object({
 });
 
 const diariaSchema = z.object({
-  id: z.number().optional(), // id é opcional, usado em atualizações
+  id: z.number().optional(), 
   data_trabalho: z.coerce.date({ message: 'A data de trabalho é obrigatória.' }),
   cache_dia: z.number().nonnegative({ message: 'O cachê do dia não pode ser negativo.' }),
   
@@ -28,8 +29,19 @@ const promotoraSchema = z.object({
   diarias: z.array(diariaSchema).min(1, { message: 'Pelo menos uma diária é necessária por promotora.' }),
 });
 
-// ----------------------------------------------------
+const campoFormularioSchema = z.object({
+  id: z.number().optional(), // Opcional, usado em atualizações
+  label: z.string().min(1, { message: 'O label do campo é obrigatório.' }),
+  tipo_campo: z.nativeEnum(TipoCampoEnum, { message: 'Tipo de campo inválido.' }),
+  obrigatorio: z.boolean().optional().default(false),
+});
 
+const formularioSchema = z.object({
+  id: z.number().optional(),
+  titulo: z.string().min(1, { message: 'O título do formulário é obrigatório.' }),
+  descricao: z.string().nullable().optional(),
+  campos: z.array(campoFormularioSchema).min(1, { message: 'O formulário deve ter pelo menos um campo.' }),
+});
 
 const createEventoBodySchema = z.object({
   cliente_id: z.number().positive({ message: 'O ID do cliente é obrigatório.' }),
@@ -43,6 +55,7 @@ const createEventoBodySchema = z.object({
   
   itens: z.array(itemEventoSchema).optional(),
   promotoras: z.array(promotoraSchema).optional(),
+
   codigo: z.string().optional().nullable(),
   valor_recebido: z.number().nonnegative().optional().nullable(),
   previsao_recebimento: z.coerce.date().optional().nullable(),
