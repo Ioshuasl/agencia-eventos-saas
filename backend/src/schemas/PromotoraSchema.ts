@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TipoChavePixEnum } from '../interfaces/TipoChavePixEnum';
+import { TipoChavePixEnum } from '../enum/TipoChavePixEnum';
 import { enderecoSchema } from './EnderecoSchema';
 
 const experienciaSchema = z.object({

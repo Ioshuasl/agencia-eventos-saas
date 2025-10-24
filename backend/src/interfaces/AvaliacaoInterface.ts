@@ -1,5 +1,5 @@
 import { Optional } from 'sequelize';
-import { AvaliacaoEntidadeEnum } from './AvaliacaoEntidadeEnum';
+import { AvaliacaoEntidadeEnum } from '../enum/AvaliacaoEntidadeEnum';
 
 export interface AvaliacaoInterface {
   id: number;

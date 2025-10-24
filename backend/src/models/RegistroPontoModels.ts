@@ -1,7 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { RegistroPontoInterface, RegistroPontoCreationInterface } from '../interfaces/RegistroPontoInterface';
-import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum';
+import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 import Promotora from './PromotoraModels';
 import Evento from './EventoModels';
 

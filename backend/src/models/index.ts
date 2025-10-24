@@ -14,7 +14,7 @@ import Evento from './EventoModels';
 import ItemEvento from './ItemEventoModels';
 import EventoPromotora from './EventoPromotoraModels';
 import DiaTrabalhoPromotora from './DiaTrabalhoPromotoraModels';
-import AjusteDiaria from './AjusteDiariaModels'; // <-- ADICIONADO
+import AjusteDiaria from './AjusteDiariaModels';
 import EventoFornecedor from './EventoFornecedorModels';
 import RegistroPonto from './RegistroPontoModels';
 import Formulario from './FormularioModels';
@@ -22,6 +22,8 @@ import CampoFormulario from './CampoFormularioModels';
 import RespostaFormulario from './RespostaFormularioModels';
 import LancamentoFinanceiro from './LancamentoFinanceiroModels';
 import EventoFoto from './EventoFotoModels';
+import ProdutoFornecedor from './ProdutoFornecedorModels';
+import CategoriaFornecedor from './CategoriaFornecedorModels';
 
 // ---- DEFINIÇÃO DAS ASSOCIAÇÕES ----
 
@@ -60,6 +62,28 @@ Fornecedor.belongsTo(Endereco, {
 Endereco.hasMany(Fornecedor, {
   foreignKey: 'endereco_id',
   as: 'fornecedores'
+});
+
+// Relação 1-N: Fornecedor -> Produto
+Fornecedor.hasMany(ProdutoFornecedor, {
+  foreignKey: 'fornecedor_id',
+  as: 'produtos' // Um fornecedor poderá ser consultado com seus 'produtos'
+});
+
+ProdutoFornecedor.belongsTo(Fornecedor, {
+  foreignKey: 'fornecedor_id',
+  as: 'fornecedor' // Um produto poderá ser consultado com seu 'fornecedor'
+});
+
+// Relação 1-N: CategoriaFornecedor -> Fornecedor
+CategoriaFornecedor.hasMany(Fornecedor, {
+  foreignKey: 'categoriaFornecedor_id',
+  as: 'fornecedores' // Uma categoria pode ter vários fornecedores
+});
+
+Fornecedor.belongsTo(CategoriaFornecedor, {
+  foreignKey: 'categoriaFornecedor_id',
+  as: 'categoria' // Um fornecedor pertence a uma categoria
 });
 
 // Relação N-1: Promotora -> Endereco
@@ -346,12 +370,14 @@ export {
   ItemEvento,
   EventoPromotora,
   DiaTrabalhoPromotora,
-  AjusteDiaria, // <-- ADICIONADO
+  AjusteDiaria,
   EventoFornecedor,
   RegistroPonto,
   Formulario,
   CampoFormulario,
   RespostaFormulario,
   LancamentoFinanceiro,
-  EventoFoto
+  EventoFoto,
+  ProdutoFornecedor,
+  CategoriaFornecedor
 };

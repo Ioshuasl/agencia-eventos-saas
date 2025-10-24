@@ -1,5 +1,5 @@
 import { Optional } from 'sequelize';
-import { TipoRegistroEnum } from './TipoRegistroEnum';
+import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 
 /**
  * Interface para os atributos de um Registro de Ponto.

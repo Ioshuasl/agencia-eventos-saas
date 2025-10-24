@@ -1,28 +1,64 @@
 import sequelize from '../config/database';
-import { Fornecedor, Endereco, Avaliacao } from '../models';
+// Importa todos os modelos necessários
+import { Fornecedor, Endereco, Avaliacao, ProdutoFornecedor, CategoriaFornecedor } from '../models'; 
 import { FornecedorCreationInterface } from '../interfaces/FornecedorInterface';
 import { EnderecoCreationInterface } from '../interfaces/EnderecoInterface';
+import { ProdutoFornecedorInterface, ProdutoFornecedorCreationInterface } from '../interfaces/ProdutoFornecedorInterface';
 
-// Tipo para os dados de entrada da criação completa
+// --- TIPO DE CRIAÇÃO ATUALIZADO ---
 type FornecedorCompletoCreation = FornecedorCreationInterface & {
   endereco: EnderecoCreationInterface;
+  produtos?: ProdutoFornecedorCreationInterface[]; 
 };
+
+// --- TIPO DE ATUALIZAÇÃO ATUALIZADO ---
+type ProdutoUpsert = Partial<ProdutoFornecedorInterface> & { id?: number };
+
+type FornecedorCompletoUpdate = Partial<Omit<FornecedorCreationInterface, 'id' | 'categoriaFornecedor_id'>> & { // categoria_id é tratada separadamente
+  categoriaFornecedor_id?: number; // Permite a atualização da categoria
+  endereco?: Partial<EnderecoCreationInterface>;
+  produtos?: ProdutoUpsert[];
+};
+
 
 class FornecedorController {
 
   /**
-   * Cria um novo fornecedor e seu endereço.
+   * Cria um novo fornecedor, seu endereço e seus produtos iniciais.
+   * Agora também valida o categoriaFornecedor_id.
    */
   async createFornecedor(data: FornecedorCompletoCreation) {
     const t = await sequelize.transaction();
     try {
-      const { endereco, ...dadosFornecedor } = data;
+      // Separa os dados
+      const { endereco, produtos, ...dadosFornecedor } = data;
 
+      // 1. Valida a Categoria (obrigatória na criação)
+      if (!dadosFornecedor.categoriaFornecedor_id) {
+        throw new Error('O ID da categoria é obrigatório.');
+      }
+      const categoria = await CategoriaFornecedor.findByPk(dadosFornecedor.categoriaFornecedor_id, { transaction: t });
+      if (!categoria) {
+        throw new Error('Categoria não encontrada.');
+      }
+
+      // 2. Cria o endereço
       const novoEndereco = await Endereco.create(endereco, { transaction: t });
+
+      // 3. Cria o fornecedor (dadosFornecedor já contém categoria_id)
       const novoFornecedor = await Fornecedor.create({
         ...dadosFornecedor,
         endereco_id: novoEndereco.id,
       }, { transaction: t });
+
+      // 4. Se houver produtos, cria-os
+      if (produtos && produtos.length > 0) {
+        const produtosComId = produtos.map(p => ({
+          ...p,
+          fornecedor_id: novoFornecedor.id
+        }));
+        await ProdutoFornecedor.bulkCreate(produtosComId, { transaction: t });
+      }
 
       await t.commit();
       return this.findFornecedorById(novoFornecedor.id);
@@ -34,12 +70,15 @@ class FornecedorController {
   }
 
   /**
-   * Busca todos os fornecedores.
+   * Busca todos os fornecedores, incluindo endereço e categoria.
    */
   async findAllFornecedores() {
     try {
       const fornecedores = await Fornecedor.findAll({
-        include: [{ model: Endereco, as: 'endereco' }],
+        include: [
+          { model: Endereco, as: 'endereco' },
+          { model: CategoriaFornecedor, as: 'categoria' } // <-- ADICIONADO
+        ],
         order: [['nome', 'ASC']],
       });
       return fornecedores;
@@ -50,7 +89,7 @@ class FornecedorController {
   }
 
   /**
-   * Busca um fornecedor por ID.
+   * Busca um fornecedor por ID, incluindo tudo (endereço, categoria, avaliações, produtos).
    */
   async findFornecedorById(id: number) {
     try {
@@ -58,6 +97,8 @@ class FornecedorController {
         include: [
           { model: Endereco, as: 'endereco' },
           { model: Avaliacao, as: 'avaliacoes' },
+          { model: ProdutoFornecedor, as: 'produtos' },
+          { model: CategoriaFornecedor, as: 'categoria' } // <-- ADICIONADO
         ],
       });
       return fornecedor;
@@ -68,21 +109,57 @@ class FornecedorController {
   }
 
   /**
-   * Atualiza um fornecedor e/ou seu endereço.
+   * Atualiza um fornecedor, seu endereço e/ou seus produtos (cria ou atualiza).
+   * Agora também valida o categoriaFornecedor_id, se ele for alterado.
    */
-  async updateFornecedor(id: number, data: Partial<FornecedorCompletoCreation>) {
+  async updateFornecedor(id: number, data: FornecedorCompletoUpdate) {
     const t = await sequelize.transaction();
     try {
       const fornecedor = await Fornecedor.findByPk(id);
       if (!fornecedor) throw new Error('Fornecedor não encontrado.');
 
-      const { endereco, ...dadosFornecedor } = data;
+      const { endereco, produtos, ...dadosFornecedor } = data;
 
+      // 1. Valida a Categoria (apenas se estiver sendo alterada)
+      if (dadosFornecedor.categoriaFornecedor_id) {
+        const categoria = await CategoriaFornecedor.findByPk(dadosFornecedor.categoriaFornecedor_id, { transaction: t });
+        if (!categoria) {
+          throw new Error('Nova categoria não encontrada.');
+        }
+      }
+
+      // 2. Atualiza o endereço (se fornecido)
       if (endereco) {
         await Endereco.update(endereco, { where: { id: fornecedor.endereco_id }, transaction: t });
       }
 
-      await Fornecedor.update(dadosFornecedor, { where: { id }, transaction: t });
+      // 3. Atualiza os dados do fornecedor (se fornecido)
+      if (Object.keys(dadosFornecedor).length > 0) {
+        await Fornecedor.update(dadosFornecedor, { where: { id }, transaction: t });
+      }
+      
+      // 4. Processa os produtos (Upsert: Update or Insert)
+      if (produtos && produtos.length > 0) {
+        await Promise.all(
+          produtos.map(async (produtoData) => {
+            if (produtoData.id) {
+              // ATUALIZAR PRODUTO
+              await ProdutoFornecedor.update(produtoData, {
+                where: { id: produtoData.id, fornecedor_id: id },
+                transaction: t
+              });
+            } else {
+              // CRIAR NOVO PRODUTO
+              await ProdutoFornecedor.create({
+                ...produtoData,
+                fornecedor_id: id 
+              } as ProdutoFornecedorCreationInterface, { 
+                transaction: t
+              });
+            }
+          })
+        );
+      }
 
       await t.commit();
       return this.findFornecedorById(id);
@@ -94,7 +171,7 @@ class FornecedorController {
   }
 
   /**
-   * Deleta um fornecedor e seu endereço.
+   * Deleta um fornecedor.
    */
   async deleteFornecedor(id: number) {
     const t = await sequelize.transaction();
@@ -102,13 +179,10 @@ class FornecedorController {
       const fornecedor = await Fornecedor.findByPk(id);
       if (!fornecedor) throw new Error('Fornecedor não encontrado.');
       
-      const enderecoId = fornecedor.endereco_id;
-
       await fornecedor.destroy({ transaction: t });
-      await Endereco.destroy({ where: { id: enderecoId }, transaction: t });
 
       await t.commit();
-      return { message: "Fornecedor e endereço associado deletados com sucesso." };
+      return { message: "Fornecedor deletado com sucesso." };
     } catch (error: any) {
       await t.rollback();
       console.error(`Erro ao deletar fornecedor com ID ${id}:`, error);

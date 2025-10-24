@@ -1,5 +1,5 @@
 import { Optional } from 'sequelize';
-import { TipoChavePixEnum } from './TipoChavePixEnum'; 
+import { TipoChavePixEnum } from '../enum/TipoChavePixEnum'; 
 
 export interface PromotoraInterface {
   id: number;

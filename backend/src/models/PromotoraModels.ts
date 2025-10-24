@@ -1,7 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { PromotoraInterface, PromotoraCreationInterface } from '../interfaces/PromotoraInterface';
-import { TipoChavePixEnum } from '../interfaces/TipoChavePixEnum';
+import { TipoChavePixEnum } from '../enum/TipoChavePixEnum';
 import Endereco from './EnderecoModels';
 
 class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> implements PromotoraInterface {

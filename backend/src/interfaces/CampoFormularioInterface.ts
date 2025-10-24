@@ -1,5 +1,5 @@
 import { Optional } from 'sequelize';
-import { TipoCampoEnum } from './TipoCampoEnum';
+import { TipoCampoEnum } from '../enum/TipoCampoEnum';
 
 /**
  * Interface para os atributos de um Campo de Formulário.

@@ -1,7 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { EventoInterface, EventoCreationInterface } from '../interfaces/EventoInterface';
-import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import Cliente from './ClienteModels';
 import Usuario from './UsuarioModels';
 

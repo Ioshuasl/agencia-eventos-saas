@@ -7,13 +7,13 @@ import {
   AjusteDiaria          // <-- ADICIONADO
 } from '../models';
 import LancamentoFinanceiroController from './LancamentoFinanceiroController';
-import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
 // Importações dos Enums (já estavam corretas)
-import { LancamentoTipoEnum } from '../interfaces/LancamentoTipoEnum';
-import { CategoriaEntidadeEnum } from '../interfaces/CategoriaEntidadeEnum';
-import { LancamentoStatusEnum } from '../interfaces/LancamentoStatusEnum';
-import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum'; // <-- ADICIONADO
+import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
+import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum'; // <-- ADICIONADO
 
 class FechamentoController {
 

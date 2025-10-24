@@ -5,7 +5,7 @@ import {
   DiaTrabalhoPromotora,
   EventoPromotora
 } from '../models';
-import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum';
+import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 import { RegistroPontoCreationInterface } from '../interfaces/RegistroPontoInterface';
 
 // Tipo para o payload de entrada (o que o app da promotora envia)

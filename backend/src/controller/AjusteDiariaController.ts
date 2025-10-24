@@ -5,7 +5,7 @@ import {
   EventoPromotora 
 } from '../models';
 import { AjusteDiariaCreationInterface } from '../interfaces/AjusteDiariaInterface';
-import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum';
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 
 // Tipo para o payload de criação (sem 'id' ou 'dia_trabalho_id')
 type AjustePayload = Omit<AjusteDiariaCreationInterface, 'id' | 'dia_trabalho_id'>;

@@ -24,6 +24,20 @@ const permissoes = [
   { acao: 'fornecedor:editar', descricao: 'Permite editar um fornecedor.' },
   { acao: 'fornecedor:deletar', descricao: 'Permite deletar um fornecedor.' },
 
+  // Produtos (Admin - Gerenciamento de Produtos)
+  { acao: 'produto:criar', descricao: 'Permite criar novos produtos de fornecedores.' },
+  { acao: 'produto:listar', descricao: 'Permite listar todos os produtos.' },
+  { acao: 'produto:visualizar', descricao: 'Permite visualizar um produto específico.' },
+  { acao: 'produto:editar', descricao: 'Permite editar um produto.' },
+  { acao: 'produto:deletar', descricao: 'Permite deletar um produto.' },
+
+  // Categorias de Fornecedor (Admin - Gerenciamento de Categorias)
+  { acao: 'categoria:criar', descricao: 'Permite criar novas categorias de fornecedor.' },
+  { acao: 'categoria:listar', descricao: 'Permite listar todas as categorias.' },
+  { acao: 'categoria:visualizar', descricao: 'Permite visualizar uma categoria específica.' },
+  { acao: 'categoria:editar', descricao: 'Permite editar uma categoria.' },
+  { acao: 'categoria:deletar', descricao: 'Permite deletar uma categoria.' },
+
   // Promotoras (Admin - Gerenciamento de Perfil)
   { acao: 'promotora:criar', descricao: 'Permite criar novas promotoras.' },
   { acao: 'promotora:listar', descricao: 'Permite listar todas as promotoras.' },
@@ -37,12 +51,8 @@ const permissoes = [
   { acao: 'evento:visualizar', descricao: 'Permite visualizar um evento específico.' },
   { acao: 'evento:editar', descricao: 'Permite editar um evento.' },
   { acao: 'evento:deletar', descricao: 'Permite deletar um evento.' },
-  // As permissões abaixo não são mais necessárias, pois 'evento:editar' agora cobre tudo
-  // { acao: 'evento:gerenciar_promotoras', descricao: 'Permite adicionar/remover promotoras de um evento.' },
-  // { acao: 'evento:gerenciar_fornecedores', descricao: 'Permite adicionar/remover fornecedores de um evento.' },
 
   // Formulários (Admin - Gerenciamento de Templates)
-  // (Novas permissões para o FormularioController)
   { acao: 'formulario:criar', descricao: 'Permite criar novos templates de formulário.' },
   { acao: 'formulario:listar', descricao: 'Permite listar os templates de formulário.' },
   { acao: 'formulario:visualizar', descricao: 'Permite visualizar um template de formulário e suas respostas.' },
@@ -64,8 +74,7 @@ const permissoes = [
   { acao: 'relatorio:rentabilidade', descricao: 'Permite visualizar o relatório de rentabilidade por tipo de evento.' },
   { acao: 'relatorio:fluxo_de_caixa', descricao: 'Permite visualizar o relatório de fluxo de caixa da empresa.' },
 
-  // ---- NOVAS PERMISSÕES (Fluxo de Trabalho da Promotora) ----
-  // (Usadas nas novas rotas: RegistroPontoRoutes e AjusteDiariaRoutes)
+  // ---- (Fluxo de Trabalho da Promotora) ----
   { acao: 'promotora:bater_ponto', descricao: '(Promotora) Permite registrar entrada e saída no app.' },
   { acao: 'promotora:visualizar_ponto', descricao: '(Promotora) Permite ver seu histórico de pontos.' },
   { acao: 'promotora:gerenciar_diaria', descricao: '(Promotora) Permite adicionar/remover gastos e descontos da sua diária.' },

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AvaliacaoEntidadeEnum } from '../interfaces/AvaliacaoEntidadeEnum';
+import { AvaliacaoEntidadeEnum } from '../enum/AvaliacaoEntidadeEnum';
 
 export const createAvaliacaoSchema = z.object({
     body: z.object({

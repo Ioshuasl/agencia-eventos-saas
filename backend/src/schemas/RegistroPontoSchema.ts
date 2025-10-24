@@ -1,7 +1,7 @@
 // Arquivo: src/schemas/RegistroPontoSchema.ts
 
 import { z } from 'zod';
-import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum';
+import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 
 // Schema para o body da requisição de REGISTRO (Entrada/Saída)
 const registrarPontoBodySchema = z.object({

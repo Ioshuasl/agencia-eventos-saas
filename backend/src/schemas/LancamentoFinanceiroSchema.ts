@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { LancamentoTipoEnum } from '../interfaces/LancamentoTipoEnum';
-import { CategoriaEntidadeEnum } from '../interfaces/CategoriaEntidadeEnum';
-import { LancamentoStatusEnum } from '../interfaces/LancamentoStatusEnum';
+import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
+import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 
 const createLancamentoBodySchema = z.object({
   codigo_evento: z.string().optional().nullable(),

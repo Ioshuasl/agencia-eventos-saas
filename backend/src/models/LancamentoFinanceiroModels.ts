@@ -3,9 +3,9 @@ import sequelize from '../config/database';
 import { LancamentoFinanceiroInterface, LancamentoFinanceiroCreationInterface } from '../interfaces/LancamentoFinanceiroInterface';
 
 // Enums
-import { LancamentoTipoEnum } from '../interfaces/LancamentoTipoEnum';
-import { CategoriaEntidadeEnum } from '../interfaces/CategoriaEntidadeEnum';
-import { LancamentoStatusEnum } from '../interfaces/LancamentoStatusEnum';
+import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
+import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 
 // Models para FKs
 import Usuario from './UsuarioModels';

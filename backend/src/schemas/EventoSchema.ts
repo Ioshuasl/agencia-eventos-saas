@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
-import { TipoCampoEnum } from '../interfaces/TipoCampoEnum'; 
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
+import { TipoCampoEnum } from '../enum/TipoCampoEnum'; 
 
 const itemEventoSchema = z.object({
   id: z.number().optional(), 

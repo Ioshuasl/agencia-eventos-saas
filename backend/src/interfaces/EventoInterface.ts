@@ -1,5 +1,5 @@
 import { Optional } from 'sequelize';
-import { EventoStatusEnum } from './EventoStatusEnum';
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
 /**
  * Interface para os atributos de um Evento.

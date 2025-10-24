@@ -1,6 +1,6 @@
 
 import { Optional } from 'sequelize';
-import { AjusteDiariaTipoEnum } from './AjusteDiariaTipoEnum';
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 
 export interface AjusteDiariaInterface {
   id: number;

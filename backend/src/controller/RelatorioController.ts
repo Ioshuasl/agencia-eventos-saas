@@ -13,7 +13,7 @@ import {
   CampoFormulario       // <-- ADICIONADO
 } from '../models';
 // import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum'; // <-- REMOVIDO (usamos DiaTrabalhoPromotora)
-import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum'; // <-- ADICIONADO
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum'; // <-- ADICIONADO
 import sequelize from '../config/database';
 import { Op } from 'sequelize';
 

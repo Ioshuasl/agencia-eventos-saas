@@ -1,7 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { AjusteDiariaInterface, AjusteDiariaCreationInterface } from '../interfaces/AjusteDiariaInterface';
-import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum';
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 import DiaTrabalhoPromotora from './DiaTrabalhoPromotoraModels';
 
 class AjusteDiaria extends Model<AjusteDiariaInterface, AjusteDiariaCreationInterface> implements AjusteDiariaInterface {

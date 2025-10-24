@@ -1,7 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { CampoFormularioInterface, CampoFormularioCreationInterface } from '../interfaces/CampoFormularioInterface';
-import { TipoCampoEnum } from '../interfaces/TipoCampoEnum';
+import { TipoCampoEnum } from '../enum/TipoCampoEnum';
 import Formulario from './FormularioModels';
 
 class CampoFormulario extends Model<CampoFormularioInterface, CampoFormularioCreationInterface> implements CampoFormularioInterface {

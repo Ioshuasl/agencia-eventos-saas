@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TipoCampoEnum } from '../interfaces/TipoCampoEnum';
+import { TipoCampoEnum } from '../enum/TipoCampoEnum';
 
 // Schema para um campo individual dentro do formulário
 const campoSchema = z.object({

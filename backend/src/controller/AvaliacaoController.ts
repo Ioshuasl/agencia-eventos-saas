@@ -1,6 +1,6 @@
 import { Avaliacao, Cliente, Promotora, Fornecedor } from '../models';
 import { AvaliacaoCreationInterface } from '../interfaces/AvaliacaoInterface';
-import { AvaliacaoEntidadeEnum } from '../interfaces/AvaliacaoEntidadeEnum';
+import { AvaliacaoEntidadeEnum } from '../enum/AvaliacaoEntidadeEnum';
 
 class AvaliacaoController {
 

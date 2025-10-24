@@ -18,6 +18,9 @@ import relatorioRoutes from './RelatorioRoutes';
 import usuarioRoutes from './UsuarioRoutes';
 import cors from 'cors'
 import respostaFormularioRoutes from './RespostaFormularioRoutes';
+import ajusteDiariaRoutes from './AjusteDiariaRoutes';
+import produtoFornecedorRoutes from './ProdutoFornecedorRoutes';
+import categoriaFornecedorRoutes from './CategoriaFornecedorRoutes';
 
 const router = Router();
 
@@ -29,10 +32,13 @@ router.use(campoFormularioRoutes);
 router.use(clienteRoutes);
 router.use(eventoFotoRoutes);
 router.use(eventoRoutes);
+router.use(ajusteDiariaRoutes)
 router.use(experienciaRoutes);
 router.use(fechamentoRoutes);
 router.use(formularioRoutes);
 router.use(fornecedorRoutes);
+router.use(categoriaFornecedorRoutes)
+router.use(produtoFornecedorRoutes)
 router.use(lancamentoFinanceiroRoutes);
 router.use(permissaoRoutes);
 router.use(promotoraRoutes);

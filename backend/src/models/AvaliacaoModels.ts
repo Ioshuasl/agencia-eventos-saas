@@ -1,7 +1,7 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { AvaliacaoInterface, AvaliacaoCreationInterface } from '../interfaces/AvaliacaoInterface';
-import { AvaliacaoEntidadeEnum } from '../interfaces/AvaliacaoEntidadeEnum';
+import { AvaliacaoEntidadeEnum } from '../enum/AvaliacaoEntidadeEnum';
 
 class Avaliacao extends Model<AvaliacaoInterface, AvaliacaoCreationInterface> implements AvaliacaoInterface {
   public id!: number;

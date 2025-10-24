@@ -8,6 +8,16 @@ import { createPromotoraSchema, updatePromotoraSchema, loginPromotoraSchema } fr
 const promotoraRoutes = Router();
 
 promotoraRoutes.post(
+  '/promotoras/cadastrar',
+  validate(createPromotoraSchema),
+  async (req, res) => {
+    const resultado = await PromotoraController.createPromotora(req.body);
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(201).json(resultado);
+  }
+);
+
+promotoraRoutes.post(
   '/promotoras',
   authenticateToken,
   can('promotora:criar'),

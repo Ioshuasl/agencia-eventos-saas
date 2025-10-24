@@ -1,7 +1,8 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { FornecedorInterface, FornecedorCreationInterface } from '../interfaces/FornecedorInterface';
-import Endereco from './EnderecoModels'; // Importamos o model Endereco para a associação
+import Endereco from './EnderecoModels'; 
+import CategoriaFornecedor from './CategoriaFornecedorModels';
 
 class Fornecedor extends Model<FornecedorInterface, FornecedorCreationInterface> implements FornecedorInterface {
   public id!: number;
@@ -9,6 +10,7 @@ class Fornecedor extends Model<FornecedorInterface, FornecedorCreationInterface>
   public cnpj!: string;
   public telefone!: string;
   public endereco_id!: number;
+  public categoriaFornecedor_id!: number;
 }
 
 Fornecedor.init(
@@ -39,11 +41,21 @@ Fornecedor.init(
         key: 'id',
       },
     },
+    categoriaFornecedor_id: { 
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: CategoriaFornecedor,
+        key: 'id',
+      },
+      onDelete: 'RESTRICT',
+      onUpdate: 'CASCADE',
+    },
   },
   {
     sequelize,
     tableName: 'fornecedor',
-    timestamps: false, // A tabela 'fornecedor' não possui os campos created_at e updated_at
+    timestamps: false, 
   }
 );
 

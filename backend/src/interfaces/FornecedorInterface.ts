@@ -6,6 +6,7 @@ export interface FornecedorInterface {
   cnpj: string;
   telefone: string;
   endereco_id: number;
+  categoriaFornecedor_id: number;
 }
 
 export interface FornecedorCreationInterface extends Optional<FornecedorInterface, 'id'> {}

@@ -15,56 +15,47 @@ import {
   EventoFoto,
   Formulario,
   CampoFormulario,
-  AjusteDiaria // <-- ADICIONADO (para o include)
+  AjusteDiaria
 } from '../models';
 import { EventoCreationInterface } from '../interfaces/EventoInterface';
 import { ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface';
-import { EventoStatusEnum } from '../interfaces/EventoStatusEnum';
-import { TipoCampoEnum } from '../interfaces/TipoCampoEnum';
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
+import { TipoCampoEnum } from '../enum/TipoCampoEnum';
 
-// ---- TIPOS DE ENTRADA REFATORADOS ----
-
-// Tipo para Diária (REFATORADO)
-// Removemos os campos de gasto/desconto.
-// O Admin só define o cachê base da diária.
 type DadosDiaria = {
   id?: number;
   data_trabalho: Date;
-  cache_dia: number; // <-- Único campo financeiro restante
+  cache_dia: number; 
   horario_entrada?: Date | null;
   horario_saida?: Date | null;
   horas_trabalhadas?: number | null;
-  // REMOVIDO: descricao_gasto_extra
-  // REMOVIDO: valor_gasto_extra
-  // REMOVIDO: descricao_desconto
-  // REMOVIDO: valor_desconto
 };
 
-// ... (Tipos AssociacaoPromotora, AssociacaoFornecedor, FormularioPayload mantidos) ...
 type AssociacaoPromotora = {
   promotora_id: number;
   diarias: DadosDiaria[];
 };
+
 type AssociacaoFornecedor = {
   fornecedor_id: number;
   item_descricao: string;
   valor: number;
 };
+
 type CampoFormularioPayload = {
   id?: number;
   label: string;
   tipo_campo: TipoCampoEnum;
   obrigatorio?: boolean;
 };
+
 type FormularioPayload = {
   id?: number;
   titulo: string;
   descricao?: string | null;
   campos: CampoFormularioPayload[];
 };
-// ----------------------------------------
 
-// Tipo principal para Criação/Atualização
 type EventoCompletoCreation = EventoCreationInterface & {
   itens?: Omit<ItemEventoCreationInterface, 'evento_id'>[];
   promotoras?: AssociacaoPromotora[];
@@ -79,7 +70,6 @@ class EventoController {
    */
   async createEvento(data: EventoCompletoCreation) {
     const { itens, promotoras, fornecedores, formularios, ...dadosEvento } = data;
-    // ... (Validações de Cliente/Usuário mantidas) ...
     try {
       const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
       if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
@@ -96,13 +86,11 @@ class EventoController {
       }
       const novoEvento = await Evento.create(dadosEvento, { transaction: t });
 
-      // ... (Lógica de 'itens' mantida) ...
       if (itens && itens.length > 0) {
         const itensParaCriar = itens.map(item => ({ ...item, evento_id: novoEvento.id }));
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
-      // 5. Cria Alocações de Promotoras e Diárias (REFATORADO)
       if (promotoras && promotoras.length > 0) {
         for (const p of promotoras) {
           const alocacao = await EventoPromotora.create({
@@ -111,7 +99,6 @@ class EventoController {
           }, { transaction: t });
 
           if (p.diarias && p.diarias.length > 0) {
-            // Mapeia explicitamente apenas os campos válidos
             const diariasParaCriar = p.diarias.map(dia => ({
               data_trabalho: dia.data_trabalho,
               cache_dia: dia.cache_dia,
@@ -125,7 +112,6 @@ class EventoController {
         }
       }
 
-      // ... (Lógica de 'fornecedores' e 'formularios' mantida) ...
       if (fornecedores && fornecedores.length > 0) {
         const fornecedoresParaCriar = fornecedores.map(f => ({ ...f, evento_id: novoEvento.id }));
         await EventoFornecedor.bulkCreate(fornecedoresParaCriar, { transaction: t });
@@ -147,7 +133,6 @@ class EventoController {
           }
         }
       }
-      // ------------------------------------------------
 
       await t.commit();
       return this.findEventoById(novoEvento.id);
@@ -158,7 +143,6 @@ class EventoController {
     }
   }
 
-  // ... (findAllEventos e findAllOrcamentos mantidos) ...
   async findAllEventos(filtros: any = {}) {
     try {
       const where: any = {};
@@ -190,7 +174,6 @@ class EventoController {
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
-  // --------------------------------------------------------
 
   /**
    * Busca um evento por ID com todos os detalhes aninhados.

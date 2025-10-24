@@ -1,6 +1,6 @@
 import { LancamentoFinanceiro, Cliente, Promotora, Fornecedor } from '../models';
 import { LancamentoFinanceiroCreationInterface } from '../interfaces/LancamentoFinanceiroInterface';
-import { CategoriaEntidadeEnum } from '../interfaces/CategoriaEntidadeEnum';
+import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
 import { Op, Transaction } from 'sequelize';
 
 class LancamentoFinanceiroController {

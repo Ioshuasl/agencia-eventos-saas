@@ -1,7 +1,7 @@
 import { Optional } from 'sequelize';
-import { LancamentoTipoEnum } from './LancamentoTipoEnum';
-import { CategoriaEntidadeEnum } from './CategoriaEntidadeEnum';
-import { LancamentoStatusEnum } from './LancamentoStatusEnum';
+import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
+import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 
 /**
  * Interface para os atributos de um Lançamento Financeiro.

@@ -1,7 +1,7 @@
 // Arquivo: src/schemas/AjusteDiariaSchema.ts
 
 import { z } from 'zod';
-import { AjusteDiariaTipoEnum } from '../interfaces/AjusteDiariaTipoEnum';
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 
 // Schema para o body da requisição de CRIAÇÃO
 const createAjusteBodySchema = z.object({
