@@ -10,8 +10,12 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
-app.get('/health', (req, res) => {
+app.get('/', (req, res) => {
   res.status(200).send('OK');
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).send('Hello World');
 });
 
 app.use('/api', allRoutes);
