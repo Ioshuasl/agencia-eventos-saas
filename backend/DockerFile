@@ -51,4 +51,4 @@ EXPOSE 3000
 # Comando para iniciar a aplicação
 # Este comando (start:prod) DEVE rodar as migrações ANTES de iniciar o servidor.
 # Veja a seção "Ajustes Necessários" abaixo.
-CMD ["npm", "run"]
+CMD ["npm", "start"]
