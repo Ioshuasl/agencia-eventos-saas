@@ -16,11 +16,11 @@ WORKDIR /app
 
 COPY --from=build /app/package*.json ./
 COPY --from=build /app/dist ./dist
-COPY --from=build /app/.env ./
+COPY --from=build /app
 
 RUN npm install --omit=dev
 
-EXPOSE 4000
+EXPOSE 3000
 
 # Importante: manter o processo rodando
 CMD ["npm", "start"]
