@@ -38,12 +38,6 @@ RUN npm install --omit=dev --production
 # (Irá copiar a pasta 'dist' inteira)
 COPY --from=builder /app/dist ./dist
 
-# Copia os arquivos do Sequelize necessários para as migrações
-# (O .sequelizerc, config e a pasta de migrations)
-COPY --from=builder /app/.sequelizerc ./
-COPY --from=builder /app/src/config ./src/config
-COPY --from=builder /app/src/migrations ./src/migrations
-
 # Expõe a porta que sua aplicação escuta
 # (O valor real será lido de process.env.PORT)
 EXPOSE 3000
