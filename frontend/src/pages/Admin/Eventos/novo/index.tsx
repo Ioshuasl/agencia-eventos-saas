@@ -41,6 +41,7 @@ const NovoEventoPage = () => {
       navigate(`/eventos`); 
       return novoEvento;
     } catch (error: any) {
+      console.log(error)
       setIsSaving(false);
       throw error; 
     }
@@ -82,6 +83,7 @@ const NovoEventoPage = () => {
         <EventoForm
           isEditing={false}
           onSave={handleSave}
+          onRefresh={() => null}
         />
       </main>
     </div>

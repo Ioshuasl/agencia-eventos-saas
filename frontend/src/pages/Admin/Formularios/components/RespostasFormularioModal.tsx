@@ -9,7 +9,7 @@ import {
   DialogTitle, 
   DialogDescription 
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge"; // (opcional, para estilo)
+import { Badge } from "@/components/ui/badge";
 
 interface RespostasFormularioModalProps {
   isOpen: boolean;
@@ -22,7 +22,8 @@ interface RespostasFormularioModalProps {
  */
 const RenderResposta = ({ resposta }: { resposta: RespostaFormularioInterface }) => {
   const { resposta: valor, campo } = resposta;
-  const tipo = campo.tipo_campo || 'texto'; // Usa 'texto' como padrão
+  // Usa 'texto' como padrão se tipo_campo não estiver presente
+  const tipo = campo.tipo_campo || 'texto'; 
 
   switch (tipo) {
     case 'booleano':
@@ -44,17 +45,15 @@ const RenderResposta = ({ resposta }: { resposta: RespostaFormularioInterface })
         </a>
       );
     
-    case 'texto_longo':
-      return (
-        <pre className="text-sm text-gray-800 bg-gray-100 p-2 rounded-md whitespace-pre-wrap font-sans">
-          {valor}
-        </pre>
-      );
+    // --- (Refatorado) 'texto_longo' removido pois não existe no TipoCampoEnum.ts ---
 
     case 'numero':
       return <span className="text-sm text-gray-900 font-medium">{valor}</span>;
       
     case 'texto':
+    case 'email':
+    case 'data':
+    case 'selecao':
     default:
       return <span className="text-sm text-gray-900">{valor}</span>;
   }
@@ -66,7 +65,7 @@ const RespostasFormularioModal = ({
   respostas 
 }: RespostasFormularioModalProps) => {
   
-  // Remove duplicatas (o JSON de exemplo mostra respostas duplicadas)
+  // Remove duplicatas
   const respostasUnicas = Array.from(new Map(respostas.map(r => [r.id, r])).values());
 
   return (

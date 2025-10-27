@@ -2,8 +2,11 @@ import { z } from 'zod';
 
 // Constantes para as regras de validação, facilitando a manutenção
 const MAX_FILE_SIZE_MB = 5;
-const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024; // Corresponde ao limite em s3.ts
+
+// --- (REFATORADO) ---
+// Adicionado 'image/gif' para corresponder ao fileFilter do backend
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 /**
  * Schema para validar um único arquivo de imagem.
@@ -14,7 +17,7 @@ const fileSchema = z.instanceof(File)
     message: `O tamanho máximo do arquivo é ${MAX_FILE_SIZE_MB}MB.`,
   })
   .refine((file) => ALLOWED_IMAGE_TYPES.includes(file.type), {
-    message: 'Formato de arquivo inválido. Apenas .jpg, .png e .webp são permitidos.',
+    message: 'Formato de arquivo inválido. Apenas .jpg, .png, .webp e .gif são permitidos.',
   });
 
 /**
@@ -25,6 +28,7 @@ const fileSchema = z.instanceof(File)
 export const uploadFotoSchema = z.object({
   fotos: z.array(fileSchema)
     .min(1, 'É necessário selecionar pelo menos uma foto.')
+    // Corresponde ao limite .array('fotos', 10) em EventoFotoRoutes.ts
     .max(10, 'Você pode enviar no máximo 10 fotos por vez.'),
 });
 

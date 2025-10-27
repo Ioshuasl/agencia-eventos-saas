@@ -53,7 +53,7 @@ export interface DiariaPromotoraInterface {
   horario_entrada: string | null; 
   horario_saida: string | null; 
   horas_trabalhadas: string | null; 
-  cache_dia: string; 
+  cache_dia: number; 
   ajustes: AjusteDiariaInterface[];
   respostas_formulario: RespostaFormularioInterface[]; // <-- Já estava aqui
 }
@@ -124,13 +124,12 @@ export interface EventoInterface {
   data_inicio: string; 
   data_fim: string | null; 
   tipo_evento: string;
-  
-  valor: string;
-  valor_recebido: string | null;
+  valor: number;
+  valor_recebido: number | null;
   previsao_recebimento: string | null; 
-  valor_promotoras: string | null;
+  valor_promotoras: number | null;
   previsao_pagamento: string | null; 
-  lucro: string | null;
+  lucro: number | null;
 
   cliente?: ClienteInterface;
   usuario?: UsuarioInterface;

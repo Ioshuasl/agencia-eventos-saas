@@ -10,7 +10,13 @@ import {
   type FormularioFormData, 
 } from '@/schemas/FormularioSchema';
 import { type FormularioInterface } from '@/types/Evento/EventoInterface'; 
-import { createFormulario, updateFormulario, type FormularioApiPayload } from '@/api/Formulario/formularioService';
+// --- (Refatorado) Importa os tipos de payload corretos ---
+import { 
+  createFormulario, 
+  updateFormulario, 
+  type FormularioCreateApiPayload,
+  type FormularioUpdateApiPayload
+} from '@/api/Formulario/formularioService';
 
 // Componentes de UI
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -19,27 +25,26 @@ import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 
-// Tipos de campo disponíveis (baseado no JSON)
+// --- (Refatorado) Tipos de campo baseados no TipoCampoEnum.ts do backend ---
 const TIPOS_DE_CAMPO = [
-  { value: "texto", label: "Texto Curto" },
-  { value: "texto_longo", label: "Texto Longo" },
+  { value: "texto", label: "Texto" },
   { value: "numero", label: "Número" },
-  { value: "booleano", label: "Sim/Não" },
   { value: "data", label: "Data" },
-  { value: "email", label: "Email" },
+  { value: "booleano", label: "Sim/Não" },
+  { value: "selecao", label: "Seleção (Opções)" }, // <-- 'selecao_unica' e 'multipla' unificadas
   { value: "arquivo", label: "Envio de Arquivo" },
-  { value: "selecao_unica", label: "Seleção Única" },
-  { value: "selecao_multipla", label: "Seleção Múltipla" },
+  { value: "email", label: "Email" },
 ];
 
-// Componente de Opções que observa o campo 'tipo_campo'
+// --- (Refatorado) Componente de Opções observa 'selecao' ---
 const OpcoesCampo = ({ control, index }: { control: Control<FormularioFormData>, index: number }) => {
   const tipo = useWatch({
     control,
     name: `campos.${index}.tipo_campo`
   });
 
-  const showOpcoes = tipo === 'selecao_unica' || tipo === 'selecao_multipla';
+  // Mostra apenas para 'selecao'
+  const showOpcoes = tipo === 'selecao';
 
   if (!showOpcoes) return null;
 
@@ -108,25 +113,42 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
     }
   }, [isOpen, isEditing, formularioToEdit, reset, eventoId]);
 
+  // --- (Refatorado) Lógica de submit separada para Create vs Update ---
   const onSubmit: SubmitHandler<FormularioFormData> = async (data) => {
     try {
-      // Converte os dados do formulário para o payload da API
-      const payload: FormularioApiPayload = {
-        titulo: data.titulo,
-        descricao: data.descricao,
-        evento_id: eventoId,
-        campos: data.campos.map((c) => ({
-          label: c.label,
-          tipo_campo: c.tipo_campo,
-          obrigatorio: c.obrigatorio,
-          opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
-        }))
-      };
-
       if (isEditing && formularioToEdit) {
+        // --- LÓGICA DE ATUALIZAÇÃO ---
+        const payload: FormularioUpdateApiPayload = {
+          titulo: data.titulo,
+          descricao: data.descricao,
+          // Payload de atualização espera 'id' nos campos para sincronização
+          campos: data.campos.map((c, index) => ({
+            id: c.id, // <-- Envia o ID do campo
+            label: c.label,
+            tipo_campo: c.tipo_campo,
+            obrigatorio: c.obrigatorio,
+            opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
+            ordem: index, // Envia a ordem
+          }))
+        };
         await updateFormulario(formularioToEdit.id, payload);
         toast.success("Formulário atualizado com sucesso!");
+
       } else {
+        // --- LÓGICA DE CRIAÇÃO ---
+        const payload: FormularioCreateApiPayload = {
+          titulo: data.titulo,
+          descricao: data.descricao,
+          evento_id: eventoId,
+          // Payload de criação NÃO deve enviar 'id' nos campos
+          campos: data.campos.map((c, index) => ({
+            label: c.label,
+            tipo_campo: c.tipo_campo,
+            obrigatorio: c.obrigatorio,
+            opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
+            ordem: index, // Envia a ordem
+          }))
+        };
         await createFormulario(payload);
         toast.success("Formulário criado com sucesso!");
       }
@@ -169,10 +191,8 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
             <h4 className="text-lg font-medium text-gray-800 mb-3">Campos do Formulário</h4>
             <div className="space-y-4">
               {camposFields.map((field, index) => (
-                // --- ALTERAÇÃO 2: Grid ajustado ---
                 <div key={field.id} className="grid grid-cols-12 gap-4 p-4 border rounded-md relative items-end">
                   
-                  {/* Título do Campo (maior) */}
                   <div className="col-span-12 md:col-span-6">
                     <Input
                       id={`campos.${index}.label`}
@@ -182,7 +202,6 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                     />
                   </div>
 
-                  {/* Tipo (médio) */}
                   <div className="col-span-12 md:col-span-3">
                     <label htmlFor={`campos.${index}.tipo_campo`} className="block text-sm font-medium text-gray-700">Tipo *</label>
                     <select
@@ -191,6 +210,7 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                       className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                     >
                       <option value="">Selecione...</option>
+                      {/* --- (Refatorado) Mapeia os tipos corretos --- */}
                       {TIPOS_DE_CAMPO.map(tipo => (
                         <option key={tipo.value} value={tipo.value}>{tipo.label}</option>
                       ))}
@@ -198,9 +218,8 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                     {errors.campos?.[index]?.tipo_campo && <p className="mt-1 text-sm text-red-600">{errors.campos?.[index]?.tipo_campo?.message}</p>}
                   </div>
 
-                  {/* Checkbox Obrigatório (pequeno) */}
                   <div className="col-span-8 md:col-span-2">
-                    <div className="flex items-center space-x-2 pb-2"> {/* pb-2 para alinhar com os inputs */}
+                    <div className="flex items-center space-x-2 pb-2">
                       <Checkbox
                         id={`campos.${index}.obrigatorio`}
                         {...register(`campos.${index}.obrigatorio`)}
@@ -209,20 +228,18 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                     </div>
                   </div>
 
-                  {/* Botão Remover (mínimo) */}
                   <div className="col-span-4 md:col-span-1 flex justify-end">
                     <Button
                       type="button"
                       variant="destructive"
                       size="icon"
                       onClick={() => removeCampo(index)}
-                      className="mb-1" // Alinha com o campo de input
+                      className="mb-1"
                     >
                       <TrashIcon size={16} color="red" />
                     </Button>
                   </div>
                   
-                  {/* Campo condicional para Opções */}
                   <OpcoesCampo control={control} index={index} />
 
                 </div>

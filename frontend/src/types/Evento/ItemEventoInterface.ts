@@ -4,7 +4,7 @@ export interface ItemEventoInterface {
   descricao: string;
   tipo_unidade: string;
   quantidade: number; 
-  valor_unitario: string;
+  valor_unitario: number;
   valor_total: string | null;
 }
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema';
+// Importa o schema refatorado
+import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema'; 
 import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum';
 
 import { type EventoInterface } from '../../../../types/Evento/EventoInterface';
@@ -15,7 +16,8 @@ import { getClientes } from '../../../../api/Cliente/ClienteService';
 import { getUsuarios } from '../../../../api/Usuario/usuarioService';
 import { getPromotoras } from '../../../../api/Promotora/promotoraService';
 import { getFornecedores } from '../../../../api/Fornecedor/FornecedorService';
-import { type EventoApiPayload } from '../../../../api/Evento/eventoService';
+// Importa o payload refatorado
+import { type EventoApiPayload } from '../../../../api/Evento/eventoService'; 
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from 'react-toastify';
@@ -27,7 +29,6 @@ import PromotoraFormModal from '../../Promotoras/components/PromotoraFormModal';
 import {
   parseApiNumberToNull,
   parseApiNumber,
-  formatNumberToString,
   dateToDateTimeLocalString,
   safeStringToDate,
   dateToYyyyMmDd
@@ -36,16 +37,15 @@ import {
 import OrcamentoTab from './EventoForm/OrcamentoTab';
 import FornecedoresTab from './EventoForm/FornecedoresTab';
 import PromotorasTab from './EventoForm/PromotorasTab';
-// --- (NOVA IMPORTAÇÃO) ---
-import FormularioTab from './EventoForm/FormularioTab'; // Ajuste o caminho se necessário
+import FormularioTab from './EventoForm/FormularioTab'; 
+import FotosTab from './EventoForm/FotosTab';
 
 
-// --- (INTERFACE ATUALIZADA) ---
 interface EventoFormProps {
   isEditing: boolean;
   initialData?: EventoInterface;
   onSave: (data: EventoApiPayload) => Promise<EventoInterface>;
-  onRefresh: () => void; // <-- Prop necessária para a FormularioTab
+  onRefresh: () => void;
 }
 
 // Tipo para o estado dos modais (exportado para os filhos)
@@ -54,7 +54,6 @@ export type ModalState<T> = {
   data: T | null;
 }
 
-// --- (onRefresh ADICIONADO AOS PROPS) ---
 const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
 
@@ -84,19 +83,18 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     control,
     watch,
     setValue
-  } = useForm<EventoFormData>({
+  } = useForm<EventoFormData>({ // <-- Usa o tipo EventoFormData refatorado
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
     defaultValues: {
-      // ... (valores padrão sem alteração)
       cliente_id: undefined,
       usuario_id: undefined,
       status: EventoStatusEnum.Orcamento,
       data: format(new Date(), 'yyyy-MM-dd'),
       data_inicio: dateToDateTimeLocalString(new Date()),
       tipo_evento: '',
-      valor: 0,
+      valor: undefined, 
       itens: [],
-      promotoras: [],
+      promotoras: [], 
       fornecedores: [],
       codigo: null,
       data_fim: null,
@@ -116,7 +114,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
   const { fields: promotoraFields, append: appendPromotora, remove: removePromotora } = useFieldArray({
     control,
-    name: "promotoras"
+    name: "promotoras" 
   });
 
   const { fields: fornecedorFields, append: appendFornecedor, remove: removeFornecedor } = useFieldArray({
@@ -136,12 +134,12 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     getFornecedores().then(setAllFornecedores);
   }, []);
 
-  // --- useEffect de hidratação (Sem alterações) ---
+  // --- useEffect de hidratação (Atualizado para `diarias`) ---
   useEffect(() => {
     if (isEditing && initialData) {
       const formData = {
         ...initialData,
-        valor: parseApiNumber(initialData.valor, 0),
+        valor: parseApiNumber(initialData.valor, 0), // O schema espera um número
         valor_recebido: parseApiNumberToNull(initialData.valor_recebido),
         valor_promotoras: parseApiNumberToNull(initialData.valor_promotoras),
         lucro: parseApiNumberToNull(initialData.lucro),
@@ -156,28 +154,25 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           quantidade: item.quantidade,
           valor_unitario: parseApiNumber(item.valor_unitario, 0),
         })) || [],
-        promotoras: initialData.detalhesPromotoras?.map(p => {
-          const cacheDiario = p.diarias && p.diarias.length > 0
-            ? p.diarias[0].cache_dia
-            : null;
-
-          return {
-            promotora_id: p.promotora_id,
-            valor: parseApiNumberToNull(cacheDiario)
-          };
-        }) || [],
+        
+        promotoras: initialData.detalhesPromotoras?.map(p => ({
+          promotora_id: p.promotora_id,
+          diarias: p.diarias.map(d => ({
+            data_trabalho: dateToYyyyMmDd(safeStringToDate(d.data_trabalho)) || '',
+            cache_dia: parseApiNumberToNull(d.cache_dia)
+          })) || [] 
+        })) || [],
+        
         fornecedores: initialData.detalhesFornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: parseApiNumberToNull(f.valor),
           item_descricao: f.item_descricao ?? null
         })) || [],
         
-        // O array de formulários não precisa ser mapeado para o RHF (react-hook-form),
-        // pois ele é gerenciado pela FormularioTab e seu próprio modal.
       };
-      reset(formData as any); // Usamos 'as any' porque 'formularios' não está no Zod schema
+      reset(formData as any); 
     } else if (!isEditing) {
-      // ... (reset de criação sem alteração)
+      // Reset para criação
       reset({
         cliente_id: undefined,
         usuario_id: undefined,
@@ -187,7 +182,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         data_fim: null,
         tipo_evento: '',
         codigo: null,
-        valor: 0,
+        valor: undefined,
         itens: [],
         promotoras: [],
         fornecedores: [],
@@ -207,79 +202,112 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     getClientes().then(setClientes);
     setClienteModal({ isOpen: false, data: null });
   };
-
   const handleFornecedorSuccess = () => {
     toast.success("Lista de fornecedores atualizada!");
     getFornecedores().then(setAllFornecedores);
     setFornecedorModal({ isOpen: false, data: null });
   };
-
   const handlePromotoraSuccess = () => {
     toast.success("Lista de promotoras atualizada!");
     getPromotoras().then(setAllPromotoras);
     setPromotoraModal({ isOpen: false, data: null });
   };
 
-  // --- handleFormSubmit (Sem alteração) ---
+  // --- (INÍCIO DA CORREÇÃO) ---
+  // A lógica de submit precisa estar dentro de um `try...catch`
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
-    // ... (lógica de submit sem alteração)
     setApiError(null);
 
+    // Helper para converter datas locais (ou YYYY-MM-DD) para ISO String UTC
+    // Esta função CRIA um objeto Date a partir da string e CHAMA .toISOString() nele.
     const toUtcIsoString = (localDateTime: string | null | undefined): string | null => {
       if (!localDateTime) return null;
       try {
+        // new Date("2025-10-27") -> Cria data UTC
+        // new Date("2025-10-27T14:30") -> Cria data local e converte
         return new Date(localDateTime).toISOString();
       } catch (e) {
         return null;
       }
     };
 
-    const dataInicioUtc = toUtcIsoString(data.data_inicio);
-    if (!dataInicioUtc) {
-      toast.error("Data de Início inválida.");
-      setApiError("Data de Início inválida.");
-      return; 
-    }
-
     try {
+      // Validações manuais de data que o helper não pega
+      const dataUtc = toUtcIsoString(data.data);
+      if (!dataUtc) {
+        toast.error("Data principal inválida.");
+        setApiError("Data principal inválida.");
+        return; 
+      }
+
+      const dataInicioUtc = toUtcIsoString(data.data_inicio);
+      if (!dataInicioUtc) {
+        toast.error("Data de Início inválida.");
+        setApiError("Data de Início inválida.");
+        return; 
+      }
+    
+      // O tipo `data` vindo do useForm já corresponde ao EventoFormData
+      // Precisamos mapeá-lo para o EventoApiPayload
       const apiPayload: EventoApiPayload = {
         codigo: data.codigo ?? null,
         status: data.status,
         cliente_id: data.cliente_id,
         usuario_id: data.usuario_id,
-        data: data.data,
+        data: dataUtc, // Data principal
         data_inicio: dataInicioUtc,
         data_fim: toUtcIsoString(data.data_fim),
         tipo_evento: data.tipo_evento,
-        previsao_recebimento: data.previsao_recebimento ?? null,
-        previsao_pagamento: data.previsao_pagamento ?? null,
-        valor: formatNumberToString(data.valor)!,
-        valor_recebido: formatNumberToString(data.valor_recebido),
-        valor_promotoras: formatNumberToString(data.valor_promotoras),
-        lucro: formatNumberToString(data.lucro),
+        previsao_recebimento: toUtcIsoString(data.previsao_recebimento), // Convertido para UTC
+        previsao_pagamento: toUtcIsoString(data.previsao_pagamento), // Convertido para UTC
+        valor: data.valor!, // O schema garante que é um número
+        valor_recebido: data.valor_recebido ?? 0,
+        valor_promotoras: data.valor_promotoras ?? 0,
+        lucro: data.lucro ?? 0,
         itens: data.itens?.map(item => ({
           ...item,
-          valor_unitario: formatNumberToString(item.valor_unitario)!,
+          valor_unitario: item.valor_unitario!,
         })),
+
+        // ESTA É A FORMA CORRETA
+        // Mapeia os dados do formulário (com diárias) para o payload da API
         promotoras: data.promotoras?.map(p => ({
-          ...p,
-          valor: formatNumberToString(p.valor)
+          promotora_id: p.promotora_id,
+          diarias: p.diarias.map(d => ({
+            // USA A FUNÇÃO HELPER 'toUtcIsoString'
+            // 'd.data_trabalho' é uma string "YYYY-MM-DD"
+            data_trabalho: toUtcIsoString(d.data_trabalho)!, 
+            cache_dia: Number(d.cache_dia) || 0
+          }))
+          .filter(d => d.data_trabalho !== null) 
         })),
+        
         fornecedores: data.fornecedores?.map(f => ({
           ...f,
-          valor: formatNumberToString(f.valor),
+          fornecedor_id: f.fornecedor_id,
+          valor: Number(f.valor) || null,
           item_descricao: f.item_descricao ?? null
         })),
       };
+      
+      console.log("Payload enviado para API:", apiPayload);
 
+      // Envia para a API
       await onSave(apiPayload);
 
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || 'Erro ao salvar o orçamento.';
+      // Este catch agora pega tanto erros locais (como o .toISOString)
+      // quanto erros vindos da API.
+      const errorMessage = error.response?.data?.message // Erro da API
+                         || error.message // Erro local de JavaScript (ex: .toISOString)
+                         || 'Erro ao salvar o orçamento.'; // Erro genérico
+      
+      console.log("Erro no submit:", errorMessage); // <-- Esta linha agora mostra qualquer erro
       toast.error(errorMessage);
       setApiError(errorMessage);
     }
   };
+  // --- (FIM DA CORREÇÃO) ---
 
   const onValidationErrors = (errors: any) => {
     console.error("======= ERROS DE VALIDAÇÃO DO FORMULÁRIO =======");
@@ -293,16 +321,15 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
       <Tabs defaultValue="orcamento" className="w-full">
         
-        {/* --- (TabsList ATUALIZADA para 4 colunas) --- */}
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5">
           <TabsTrigger value="orcamento">Orçamento</TabsTrigger>
           <TabsTrigger value="fornecedores" disabled={!showManagementTabs}>Fornecedores</TabsTrigger>
           <TabsTrigger value="promotoras" disabled={!showManagementTabs}>Promotoras</TabsTrigger>
-          {/* --- (NOVA ABA ADICIONADA) --- */}
           <TabsTrigger value="formularios" disabled={!showManagementTabs}>Formulários</TabsTrigger>
+          <TabsTrigger value="fotos" disabled={!showManagementTabs}>Fotos</TabsTrigger>
         </TabsList>
 
-        {/* --- ABA 1: ORÇAMENTO (Sem alteração) --- */}
+        {/* --- ABA 1: ORÇAMENTO --- */}
         <TabsContent value="orcamento">
           <OrcamentoTab
             control={control}
@@ -326,7 +353,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           />
         </TabsContent>
 
-        {/* --- ABA 2: FORNECEDORES (Sem alteração) --- */}
+        {/* --- ABA 2: FORNECEDORES --- */}
         <TabsContent value="fornecedores">
           <FornecedoresTab
             control={control}
@@ -343,7 +370,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           />
         </TabsContent>
 
-        {/* --- ABA 3: PROMOTORAS (Sem alteração) --- */}
+        {/* --- ABA 3: PROMOTORAS --- */}
         <TabsContent value="promotoras">
           <PromotorasTab
             control={control}
@@ -361,12 +388,21 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           />
         </TabsContent>
 
-        {/* --- (NOVA ABA DE CONTEÚDO ADICIONADA) --- */}
+        {/* --- ABA 4: FORMULÁRIOS --- */}
         <TabsContent value="formularios">
           <FormularioTab
-            // Passa os formulários do evento carregado
             formularios={initialData?.formularios} 
-            // Passa o ID do evento (essencial para o modal criar/associar)
+            eventoId={initialData?.id ?? 0}
+            onRefresh={onRefresh}
+          />
+        </TabsContent>
+
+        {/* --- ABA 5: Fotos do evento --- */}
+        <TabsContent value="fotos">
+          <FotosTab
+            // Passa as fotos do evento carregado
+            fotos={initialData?.fotos} 
+            // Passa o ID do evento (essencial para o modal de upload)
             eventoId={initialData?.id ?? 0}
             // Passa a função de refresh
             onRefresh={onRefresh}
@@ -375,7 +411,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
       </Tabs>
 
-      {/* --- Modais existentes (Sem alteração) --- */}
+      {/* --- Modais --- */}
       {clienteModal.isOpen && (
         <ClienteFormModal
           isOpen={clienteModal.isOpen}

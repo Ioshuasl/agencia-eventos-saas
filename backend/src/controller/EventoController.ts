@@ -168,7 +168,6 @@ class EventoController {
       const eventos = await Evento.findAll({
         where,
         include: [{ model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] }],
-        order: [['data_inicio', 'DESC']],
       });
       return eventos;
     } catch (error: any)
@@ -182,7 +181,6 @@ class EventoController {
       const eventos = await Evento.findAll({
         where: { status: EventoStatusEnum.Orcamento },
         include: [{ model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] }],
-        order: [['data_inicio', 'DESC']],
       });
       return eventos;
     } catch (error: any) {
@@ -351,7 +349,13 @@ class EventoController {
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
       // ... (Lógica de Map de diárias mantida) ...
-      const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [d.data_trabalho.toISOString().split('T')[0], d]));
+
+      // --- (INÍCIO DA CORREÇÃO) ---
+      // Converte a 'data_trabalho' (que vem do DB como string) para um objeto Date
+      // ANTES de chamar .toISOString(), para evitar o erro.
+      const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
+      // --- (FIM DA CORREÇÃO) ---
+      
       const diariasNovasMap = new Map(p.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
 
       // 4a. Deletar Diárias

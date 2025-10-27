@@ -1,67 +1,72 @@
 import api from '../api';
+// Importa as interfaces de resposta da API
+import { type FormularioInterface } from '@/types/Formulario/FormularioInterface';
 
-// --- INTERFACES ATUALIZADAS (com base no JSON) ---
+// --- TIPOS DE PAYLOAD (Para Envio) ---
 
-export interface CampoFormularioInterface {
-  id: number;
-  formulario_id: number;
-  label: string; // <-- Refatorado
-  tipo_campo: string; // <-- Refatorado
-  obrigatorio: boolean;
-  opcoes?: string[] | null; // Assumindo que pode existir
-}
-
-export interface FormularioInterface {
-  id: number;
-  evento_id: number;
-  titulo: string;
-  descricao: string | null;
-  campos: CampoFormularioInterface[]; // JSON mostra que 'campos' sempre vem
-}
-
-// --- TIPOS DE PAYLOAD REFATORADOS ---
-
-// Tipo para um campo ao ser criado (sem ID)
+// Tipo para um campo ao ser criado/atualizado
+// (Baseado no tipo 'CampoPayload' do FormularioController.ts)
 type CampoFormularioPayload = {
+  id?: number; // Opcional, para sincronização
   label: string;
   tipo_campo: string;
   obrigatorio: boolean;
   opcoes: string[] | null;
-  // 'ordem' pode ser adicionada aqui se o backend esperar
+  ordem?: number; // 'ordem' é esperado pela lógica de criação no backend
 };
 
-// Tipo para o payload da API
-export type FormularioApiPayload = {
+/**
+ * Payload para CRIAR um formulário.
+ * (Baseado no tipo 'FormularioCompletoCreation' do FormularioController.ts)
+ */
+export type FormularioCreateApiPayload = {
   titulo: string;
   descricao: string | null;
   evento_id: number;
-  campos: CampoFormularioPayload[];
+  campos: Omit<CampoFormularioPayload, 'id'>[]; // Na criação, não envia 'id'
 };
 
+/**
+ * Payload para ATUALIZAR um formulário.
+ * (Baseado no tipo 'FormularioCompletoUpdate' do FormularioController.ts)
+ * O controller do backend suporta a sincronização de campos.
+ */
+export type FormularioUpdateApiPayload = {
+  titulo?: string;
+  descricao?: string | null;
+  campos?: CampoFormularioPayload[]; // Envia 'id' para campos existentes
+};
+
+
 // --- FUNÇÕES DE API ---
-// (Os endpoints e funções permanecem os mesmos da nossa versão anterior,
-// mas os tipos de entrada/saída estão corretos agora)
 
 /**
  * Cria um novo formulário associado a um evento.
+ * Rota: POST /formularios
  */
-export const createFormulario = async (data: FormularioApiPayload): Promise<FormularioInterface> => {
-  // Assumindo endpoint aninhado
-  const response = await api.post(`/eventos/${data.evento_id}/formularios`, data);
+export const createFormulario = async (data: FormularioCreateApiPayload): Promise<FormularioInterface> => {
+  // Corrigido: Rota baseada em FormularioRoutes.ts
+  const response = await api.post('/formularios', data); 
   return response.data;
 };
 
 /**
  * Atualiza um formulário existente.
+ * Rota: PUT /formularios/:id
  */
-export const updateFormulario = async (id: number, data: Partial<FormularioApiPayload>): Promise<FormularioInterface> => {
+export const updateFormulario = async (id: number, data: FormularioUpdateApiPayload): Promise<FormularioInterface> => {
+  // Rota está correta
+  // O payload 'data' permite o envio de 'campos' para sincronização,
+  // conforme a lógica do FormularioController.ts
   const response = await api.put(`/formularios/${id}`, data);
   return response.data;
 };
 
 /**
  * Deleta um formulário.
+ * Rota: DELETE /formularios/:id
  */
 export const deleteFormulario = async (id: number): Promise<void> => {
+  // Rota está correta
   await api.delete(`/formularios/${id}`);
 };

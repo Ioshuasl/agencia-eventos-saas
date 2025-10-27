@@ -1,4 +1,4 @@
-import { useState } from 'react'; // <-- Importar useState
+import { useState } from 'react';
 import {
   Controller, 
   type Control, 
@@ -7,7 +7,8 @@ import {
   type UseFormWatch,
   type FieldArrayWithId,
   type UseFieldArrayAppend,
-  type UseFieldArrayRemove
+  type UseFieldArrayRemove,
+  useFieldArray // <-- (NOVA IMPORTAÇÃO)
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -19,7 +20,7 @@ import {
   DollarSignIcon,
   CarIcon,
   ClockIcon,
-  FileTextIcon // <-- Ícone para o botão de respostas
+  FileTextIcon
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -31,7 +32,7 @@ import {
   type EventoPromotoraDetalheInterface, 
   type DiariaPromotoraInterface,
   type AjusteDiariaInterface,
-  type RespostaFormularioInterface // <-- Importar Resposta
+  type RespostaFormularioInterface
 } from '@/types/Evento/EventoInterface'; // (Ajuste o caminho se necessário)
 
 // Componentes de UI
@@ -58,12 +59,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-// --- NOVO COMPONENTE DE MODAL ---
 import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
 
-// --- Funções Helper ---
-
-/** Formata um valor monetário (string ou número) para R$ */
+// --- Funções Helper (Sem alterações) ---
 const formatCurrency = (value: string | number | null | undefined) => {
   const numericValue = typeof value === 'string' ? parseFloat(value) : value;
   if (numericValue === null || numericValue === undefined || isNaN(numericValue)) {
@@ -74,8 +72,6 @@ const formatCurrency = (value: string | number | null | undefined) => {
     currency: 'BRL',
   }).format(numericValue);
 };
-
-/** Formata uma string ISO 8601 (data ou datetime) para dd/MM/yyyy */
 const formatDate = (isoString: string | null | undefined) => {
   if (!isoString) return <span className="text-gray-400 italic">N/A</span>;
   try {
@@ -84,28 +80,22 @@ const formatDate = (isoString: string | null | undefined) => {
     return <span className="text-red-500">Data Inválida</span>;
   }
 };
-
-/** Formata uma string ISO 8601 (datetime) para HH:mm */
 const formatTime = (isoString: string | null | undefined) => {
   if (!isoString) return '--:--';
   try {
-    // new Date() irá analisar a string ISO UTC e ajustar para o fuso local
     return format(new Date(isoString), 'HH:mm');
   } catch {
     return 'Inválido';
   }
 };
-
-/** Formata uma string de horas (ex: "8.00") para "8,00h" */
 const formatHours = (hours: string | null | undefined) => {
   if (!hours) return <span className="text-gray-400 italic">N/A</span>;
   return `${hours.replace('.', ',')}h`;
 };
-
-/** Renderiza um valor nulo ou string com um placeholder */
 const renderNull = (value: string | null | undefined) => {
   return value || <span className="text-gray-400 italic">N/A</span>;
 };
+// --- FIM Funções Helper ---
 
 // --- INTERFACE DE PROPS (Sem alteração) ---
 interface PromotorasTabProps {
@@ -138,7 +128,6 @@ const PromotorasTab = ({
   detalhesPromotoras
 }: PromotorasTabProps) => {
 
-  // --- NOVO ESTADO PARA O MODAL DE RESPOSTAS ---
   const [respostasModal, setRespostasModal] = useState<{ 
     isOpen: boolean; 
     data: RespostaFormularioInterface[] 
@@ -154,10 +143,17 @@ const PromotorasTab = ({
           const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
           const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
 
-          // Busca os detalhes completos (diárias, status, dados da promotora)
           const detalhePromotora = detalhesPromotoras?.find(
             d => d.promotora_id === watchedPromotoraId
           );
+
+          // --- (INÍCIO DAS ALTERAÇÕES) ---
+          // Configura o field array ANINHADO para as diárias
+          const { fields: diariaFields, append: appendDiaria, remove: removeDiaria } = useFieldArray({
+            control,
+            name: `promotoras.${index}.diarias`
+          });
+          // --- (FIM DAS ALTERAÇÕES) ---
 
           return (
             <Accordion type="single" collapsible key={field.id} className="w-full bg-white rounded-lg shadow-sm border">
@@ -218,7 +214,9 @@ const PromotorasTab = ({
                   
                   {/* --- 1. SEÇÃO DO FORMULÁRIO (EDITÁVEL) --- */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-4">
-                    <div className="md:col-span-2">
+                    
+                    {/* Combobox da Promotora (sem alteração) */}
+                    <div className="md:col-span-3"> 
                       <label className="block text-sm font-medium text-gray-700 mb-1">Promotora (Campo do Form) *</label>
                       <Controller
                         control={control}
@@ -260,14 +258,59 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
-                    <Input
-                      id={`promotoras.${index}.valor`}
-                      label="Cachê Padrão (Form)"
-                      type="number"
-                      step="0.01"
-                      {...register(`promotoras.${index}.valor`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-                      error={errors.promotoras?.[index]?.valor?.message}
-                    />
+                    {/* --- (INÍCIO DAS ALTERAÇÕES) --- */}
+                    {/* Substituição do Input 'valor' pelo FieldArray 'diarias' */}
+                    <div className="md:col-span-3 border rounded-lg p-3 bg-gray-50/50">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Diárias (Form)</label>
+                      <div className="space-y-3">
+                        {diariaFields.map((diariaField, diariaIndex) => (
+                          <div key={diariaField.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-2 border bg-white rounded shadow-sm">
+                            <Input
+                              id={`promotoras.${index}.diarias.${diariaIndex}.data_trabalho`}
+                              label="Data"
+                              type="date"
+                              {...register(`promotoras.${index}.diarias.${diariaIndex}.data_trabalho`)}
+                              error={errors.promotoras?.[index]?.diarias?.[diariaIndex]?.data_trabalho?.message}
+                              className="flex-1"
+                            />
+                            <Input
+                              id={`promotoras.${index}.diarias.${diariaIndex}.cache_dia`}
+                              label="Cachê"
+                              type="number"
+                              step="0.01"
+                              {...register(`promotoras.${index}.diarias.${diariaIndex}.cache_dia`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+                              error={errors.promotoras?.[index]?.diarias?.[diariaIndex]?.cache_dia?.message}
+                              className="flex-1"
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="mt-0 sm:mt-6" // Ajusta a margem para alinhamento
+                              onClick={() => removeDiaria(diariaIndex)}
+                              aria-label="Remover Diária"
+                            >
+                              <TrashIcon size={16} className="text-red-500" />
+                            </Button>
+                          </div>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => appendDiaria({ data_trabalho: '', cache_dia: null })}
+                          className="border-dashed border-gray-400 text-gray-600"
+                        >
+                          <PlusCircleIcon className="w-4 h-4 mr-2" />
+                          Adicionar Diária
+                        </Button>
+                      </div>
+                      {/* Exibe erro geral do array de diárias, se houver */}
+                      {errors.promotoras?.[index]?.diarias?.message && (
+                        <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.diarias?.message}</p>
+                      )}
+                    </div>
+                    {/* --- (FIM DAS ALTERAÇÕES) --- */}
                   </div>
 
                   {/* --- 2. SEÇÃO DE DETALHES (SOMENTE LEITURA) --- */}
@@ -280,7 +323,7 @@ const PromotorasTab = ({
                   {detalhePromotora && (
                     <div className="space-y-6">
                       
-                      {/* --- Detalhes da Promotora --- */}
+                      {/* --- Detalhes da Promotora (Sem alterações) --- */}
                       <div className="border-t pt-4">
                         <h5 className="text-base font-semibold text-gray-800 mb-3">Dados da Promotora</h5>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-2 text-sm">
@@ -309,7 +352,7 @@ const PromotorasTab = ({
                         </div>
                       </div>
 
-                      {/* --- Lista de Diárias (COM ALTERAÇÕES) --- */}
+                      {/* --- Lista de Diárias (Sem alterações) --- */}
                       <div className="border-t pt-4">
                         <h5 className="text-base font-semibold text-gray-800 mb-3">Diárias Registradas</h5>
                         {detalhePromotora.diarias.length > 0 ? (
@@ -317,14 +360,14 @@ const PromotorasTab = ({
                             {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => (
                               <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border shadow-sm divide-y divide-gray-100">
                                 
-                                {/* Linha 1: Data (Sem alteração) */}
+                                {/* Linha 1: Data */}
                                 <div className="flex justify-between items-center font-semibold pb-2">
                                   <span className="text-blue-700">
                                     Data: {formatDate(diaria.data_trabalho)}
                                   </span>
                                 </div>
 
-                                {/* Linha 2: Horários (Sem alteração) */}
+                                {/* Linha 2: Horários */}
                                 <div className="grid grid-cols-3 gap-2 text-center py-2">
                                   <div>
                                     <span className="text-xs text-gray-500 block">Entrada</span>
@@ -340,7 +383,7 @@ const PromotorasTab = ({
                                   </div>
                                 </div>
                                 
-                                {/* Linha 3: Custos Detalhados (Sem alteração) */}
+                                {/* Linha 3: Custos Detalhados */}
                                 <div className="pt-2 text-xs space-y-1">
                                   <div className="flex justify-between">
                                     <span className="text-gray-600">Cachê Base:</span>
@@ -364,7 +407,7 @@ const PromotorasTab = ({
                                   ))}
                                 </div>
 
-                                {/* --- (NOVA SEÇÃO) Linha 4: Botão de Respostas --- */}
+                                {/* Linha 4: Botão de Respostas */}
                                 <div className="pt-3 text-right">
                                   {diaria.respostas_formulario.length > 0 ? (
                                     <Button
@@ -385,7 +428,6 @@ const PromotorasTab = ({
                                     </span>
                                   )}
                                 </div>
-                                {/* --- FIM DA NOVA SEÇÃO --- */}
 
                               </li>
                             ))}
@@ -405,18 +447,20 @@ const PromotorasTab = ({
           )
         })}
 
-        {/* Botões de Ação Principais (Sem alterações) */}
+        {/* Botões de Ação Principais */}
         <div className="flex space-x-4 mt-6">
           <Button
             type="button"
             variant="outline"
-            onClick={() => appendPromotora({ promotora_id: 0, valor: null })}
+            // --- (ALTERAÇÃO) ---
+            onClick={() => appendPromotora({ promotora_id: 0, diarias: [] })} // <-- Alterado de 'valor: null'
             className="border-blue-500 text-blue-500"
           >
             <PlusCircleIcon className="w-4 h-4 mr-2" />
             Adicionar Promotora
           </Button>
 
+          {/* Botão Cadastrar Nova Promotora (Sem alteração) */}
           <Button
             type="button"
             variant="outline"
@@ -429,7 +473,7 @@ const PromotorasTab = ({
         </div>
       </div>
 
-      {/* --- RENDERIZAÇÃO DO NOVO MODAL --- */}
+      {/* --- RENDERIZAÇÃO DO NOVO MODAL (Sem alteração) --- */}
       {respostasModal.isOpen && (
         <RespostasFormularioModal
           isOpen={respostasModal.isOpen}

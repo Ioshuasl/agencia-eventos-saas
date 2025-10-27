@@ -4,7 +4,6 @@ import type { FornecedorFormData } from '@/schemas/FornecedorSchema';
 
 export const getFornecedores = async (): Promise<FornecedorInterface[]> => {
   const response = await api.get('/fornecedores');
-  console.log("fornecedores",response.data)
   return response.data;
 };
 

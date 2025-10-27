@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react'; // <-- Importar useCallback
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
@@ -25,31 +25,38 @@ const EditarEventoPage = () => {
   const [isSaving, setIsSaving] = useState(false); // Loading para salvar
   const [error, setError] = useState<string | null>(null);
 
-  // Busca os dados do evento quando o ID muda
-  useEffect(() => {
+
+  // --- (INÍCIO DAS ALTERAÇÕES) ---
+  // Mover fetchData para fora do useEffect e envolvê-lo em useCallback
+  // Isso permite que a função seja passada como prop 'onRefresh'
+  const fetchData = useCallback(async () => {
+    // Guarda para evitar execução se eventoId não for válido
     if (!eventoId) {
       toast.error('ID do evento inválido.');
       navigate('/eventos'); // Volta se o ID não for válido
       return;
     }
+    
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getEventoById(eventoId); //
+      setInitialData(data);
+    } catch (err: any) {
+      setError('Erro ao carregar dados do evento.');
+      toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
+      navigate('/eventos'); // Volta para a lista se não conseguir carregar
+    } finally {
+      setIsLoading(false);
+    }
+  }, [eventoId, navigate]); // Dependências do useCallback
 
-    const fetchData = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const data = await getEventoById(eventoId); //
-        setInitialData(data);
-      } catch (err: any) {
-        setError('Erro ao carregar dados do evento.');
-        toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
-        navigate('/eventos'); // Volta para a lista se não conseguir carregar
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
+  // useEffect agora apenas chama a função fetchData
+  useEffect(() => {
     fetchData();
-  }, [eventoId, navigate]);
+  }, [fetchData]); // A dependência agora é a própria função
+  // --- (FIM DAS ALTERAÇÕES) ---
+
 
   /**
    * Função passada para o EventoForm, será chamada no submit.
@@ -62,18 +69,23 @@ const EditarEventoPage = () => {
       toast.success('Evento atualizado com sucesso!');
       
       // 2. Opcional: Atualiza os dados iniciais OU navega de volta
-      // setInitialData(eventoAtualizado); // Atualiza os dados na tela
-      navigate('/eventos'); // Ou volta para a lista após salvar
+      setInitialData(eventoAtualizado); // Atualiza os dados na tela (bom para o onRefresh)
+      // navigate('/eventos'); // Ou volta para a lista após salvar
+      
+      // Atualiza os dados locais após salvar, para refletir mudanças
+      // sem precisar de um reload completo da página.
+      await fetchData(); 
 
       return eventoAtualizado;
     } catch (error: any) {
+      console.log(error.response.data)
       setIsSaving(false);
       // O erro já é tratado e exibido pelo EventoForm (via toast)
       // Mas precisamos parar o loading aqui
       throw error; // Propaga o erro para o EventoForm saber que falhou
     } finally {
-       // Não definimos setIsSaving(false) aqui se navegar
-       // Se ficar na página, defina: setIsSaving(false);
+       // Como ficamos na página, definimos setIsSaving(false)
+       setIsSaving(false);
     }
   };
 
@@ -112,7 +124,6 @@ const EditarEventoPage = () => {
   return (
     <div className="container mx-auto p-4 bg-white">
       <title>Editar Evento</title>
-      {/* Cabeçalho Fixo */}
       <header className="flex justify-between items-center mb-6 pb-4 border-b">
         <div className="flex items-center gap-2"> 
           <Button 
@@ -124,7 +135,7 @@ const EditarEventoPage = () => {
             <ChevronLeftIcon className="w-6 h-6" /> 
           </Button>
           <h1 className="text-3xl font-bold text-gray-800">
-            Editar Evento {initialData.codigo ? `(${initialData.codigo})` : ''}
+            Editar Evento
           </h1>
         </div>
         
@@ -144,7 +155,8 @@ const EditarEventoPage = () => {
           isEditing={true}
           initialData={initialData}
           onSave={handleUpdate}
-          // 'isSaving' não é mais passado para EventoForm
+          // --- (ALTERAÇÃO) ---
+          onRefresh={fetchData} // <-- Passa a função de refresh real
         />
       </main>
     </div>

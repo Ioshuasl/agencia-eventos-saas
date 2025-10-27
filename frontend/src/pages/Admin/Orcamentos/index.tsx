@@ -10,7 +10,6 @@ import { getOrcamentos, deleteEvento } from '../../../api/Evento/eventoService';
 import EventoList from '../Eventos/components/EventoList';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
-import { EventoStatusEnum } from '../../../enum/EventoStatusEnum'; //
 
 const OrcamentosPage = () => {
   const navigate = useNavigate();
@@ -19,15 +18,12 @@ const OrcamentosPage = () => {
   const [eventos, setEventos] = useState<EventoInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [statusFilter, setStatusFilter] = useState<EventoStatusEnum | undefined>(undefined);
-
   // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [eventoToDelete, setEventoToDelete] = useState<EventoInterface | null>(null);
 
   // --- Funções ---
-  const fetchEventos = async (status?: EventoStatusEnum) => {
+  const fetchEventos = async () => {
     setIsLoading(true);
     setError(null);
     try {
@@ -45,8 +41,8 @@ const OrcamentosPage = () => {
 
   // Busca os eventos quando o componente é montado ou o filtro muda
   useEffect(() => {
-    fetchEventos(statusFilter);
-  }, [statusFilter]);
+    fetchEventos();
+  },[]);
 
   // Navega para a página de criação
   const handleNavigateToCreate = () => {
@@ -92,17 +88,6 @@ const OrcamentosPage = () => {
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Eventos</h1>
         <Button onClick={handleNavigateToCreate}>Novo Evento</Button>
       </header>
-
-      <div className="mb-4">
-        <label>Filtrar por Status:</label>
-        <select onChange={(e) => setStatusFilter(e.target.value as EventoStatusEnum || undefined)}>
-          <option value="">Todos</option>
-          <option value={EventoStatusEnum.Orcamento}>Orçamento</option>
-          <option value={EventoStatusEnum.Aprovado}>Aprovado</option>
-          <option value={EventoStatusEnum.Concluido}>Concluído</option>
-          {/*<option value={EventoStatusEnum.CANCELADO}>Cancelado</option>*/}
-        </select>
-      </div>
 
       <main>
         {isLoading && <p className="text-center text-gray-500">Carregando eventos...</p>}

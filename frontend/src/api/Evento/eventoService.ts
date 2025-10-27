@@ -1,7 +1,6 @@
 import api from '../api';
 import type { EventoInterface } from '../../types/Evento/EventoInterface';
 import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
-import type { EventoPromotoraInterface } from '../../types/Evento/EventoPromotoraInterface'; // Necessária para addPromotora
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 
 // Tipo para os dados de criação de um item de evento
@@ -34,6 +33,7 @@ type AssociacaoPromotoraPayload = {
  */
 export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
   const response = await api.get('/eventos', { params: { status } });
+  console.log('eventos',response.data)
   return response.data;
 };
 
@@ -50,6 +50,7 @@ export const getEventoById = async (id: number): Promise<EventoInterface> => {
 
 export const getOrcamentos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/orcamentos');
+  console.log('orcamentos',response.data)
   return response.data;
 };
 
@@ -60,14 +61,23 @@ export const getOrcamentos = async (): Promise<EventoInterface[]> => {
  * @returns Uma Promise que resolve com o objeto do evento recém-criado.
  */
 
+// --- (INÍCIO DAS ALTERAÇÕES) ---
+
+// Tipo para a diária no payload da API
+type EventoDiariaPayload = {
+  data_trabalho: string; // Deve ser uma string ISO (ex: "2025-10-27T00:00:00.000Z")
+  cache_dia: number;
+};
+
+// Payload para promotora, agora espera um array de diárias
 type EventoPromotoraPayload = {
   promotora_id: number;
-  valor: string | null; // ENVIAR COMO STRING
+  diarias: EventoDiariaPayload[]; // <-- Alterado de 'valor' para 'diarias'
 };
 
 type EventoFornecedorPayload = {
   fornecedor_id: number;
-  valor: string | null; // ENVIAR COMO STRING
+  valor: number | null; // ENVIAR COMO STRING
   item_descricao: string | null;
 };
 
@@ -78,9 +88,11 @@ export type EventoApiPayload = Omit<EventoInterface,
 > & {
   // Substitui os arrays omitidos pelos payloads simples
   itens?: ItemEventoCreationPayload[];
-  promotoras?: EventoPromotoraPayload[];
+  promotoras?: EventoPromotoraPayload[]; // <-- Tipo atualizado
   fornecedores?: EventoFornecedorPayload[];
 };
+
+// --- (FIM DAS ALTERAÇÕES) ---
 
 export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
   const response = await api.post('/eventos', data);
@@ -108,29 +120,5 @@ export const updateEvento = async (id: number, data: Partial<EventoApiPayload>):
  */
 export const deleteEvento = async (id: number): Promise<{ message: string }> => {
   const response = await api.delete(`/eventos/${id}`);
-  return response.data;
-};
-
-/**
- * Associa uma promotora a um evento específico.
- * Requer autenticação e permissão 'evento:gerenciar_promotoras'.
- * @param eventoId O ID do evento.
- * @param data Os dados da associação (promotora_id, cache, etc.).
- * @returns Uma Promise que resolve com o objeto da associação criada (EventoPromotoraInterface).
- */
-export const addPromotoraToEvento = async (eventoId: number, data: AssociacaoPromotoraPayload): Promise<EventoPromotoraInterface> => {
-  const response = await api.post(`/eventos/${eventoId}/promotoras`, data);
-  return response.data;
-};
-
-/**
- * Remove a associação de uma promotora de um evento específico.
- * Requer autenticação e permissão 'evento:gerenciar_promotoras'.
- * @param eventoId O ID do evento.
- * @param promotoraId O ID da promotora a ser removida.
- * @returns Uma Promise que resolve com uma mensagem de sucesso.
- */
-export const removePromotoraFromEvento = async (eventoId: number, promotoraId: number): Promise<{ message: string }> => {
-  const response = await api.delete(`/eventos/${eventoId}/promotoras/${promotoraId}`);
   return response.data;
 };
