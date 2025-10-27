@@ -7,6 +7,7 @@ const Sidebar = () => {
 
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: <LayoutDashboard size={18} /> },
+    { label: "Orçamentos", path: "/orcamentos", icon: <Calendar size={18}/>},
     { label: "Eventos", path: "/eventos", icon: <Calendar size={18} /> },
     { label: "Clientes", path: "/clientes", icon: <Users size={18} /> },
     { label: "Promotoras", path: "/promotoras", icon: <Briefcase size={18} /> },

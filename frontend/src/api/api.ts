@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // 1. Cria uma instância do Axios (como no seu original)
 const api = axios.create({
-  baseURL: 'http://localhost:3000/api',
+  baseURL: 'https://projeto-oppus-api.lwcbm0.easypanel.host/api',
   headers: {
     'Content-Type': 'application/json',
   },

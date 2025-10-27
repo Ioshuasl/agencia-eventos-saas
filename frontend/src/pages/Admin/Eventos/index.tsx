@@ -20,7 +20,7 @@ const EventosPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<EventoStatusEnum | undefined>(undefined);
+  const [statusFilter, setStatusFilter] = useState<EventoStatusEnum | undefined>(EventoStatusEnum.Aprovado);
 
   // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
@@ -97,8 +97,8 @@ const EventosPage = () => {
         <label>Filtrar por Status:</label>
         <select onChange={(e) => setStatusFilter(e.target.value as EventoStatusEnum || undefined)}>
           <option value="">Todos</option>
-          <option value={EventoStatusEnum.Orcamento}>Orçamento</option>
           <option value={EventoStatusEnum.Aprovado}>Aprovado</option>
+          <option value={EventoStatusEnum.Orcamento}>Orçamento</option>
           <option value={EventoStatusEnum.Concluido}>Concluído</option>
           {/*<option value={EventoStatusEnum.CANCELADO}>Cancelado</option>*/}
         </select>

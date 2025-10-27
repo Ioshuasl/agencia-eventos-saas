@@ -5,5 +5,5 @@ export interface FormularioInterface {
   evento_id: number;
   titulo: string;
   descricao: string | null;
-  campos?: CampoFormularioInterface[];
+  campos: CampoFormularioInterface[];
 }

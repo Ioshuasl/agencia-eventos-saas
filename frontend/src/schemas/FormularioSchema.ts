@@ -1,23 +1,45 @@
 import { z } from 'zod';
 
-export const createFormularioSchema = z.object({
-  titulo: z.string({
-    message: 'O título do formulário é obrigatório.',
-  }).min(3, 'O título deve ter no mínimo 3 caracteres.'),
+// Lista de tipos de campo permitidos, baseada no JSON
+const tiposDeCampoValidos = z.enum([
+  'texto', 
+  'texto_longo', // Assumido
+  'numero', 
+  'data', 
+  'email', // Assumido
+  'selecao_unica', // Assumido
+  'selecao_multipla', // Assumido
+  'booleano',
+  'arquivo'
+]);
+
+/**
+ * Schema para um único campo (refatorado)
+ */
+export const campoFormularioSchema = z.object({
+  id: z.number().optional(), 
+  label: z.string().min(1, { message: 'O título do campo é obrigatório.' }), // <-- Refatorado
+  tipo_campo: tiposDeCampoValidos, // <-- Refatorado
+  obrigatorio: z.boolean().default(false),
   
-  descricao: z.string()
-    .max(500, 'A descrição deve ter no máximo 500 caracteres.')
-    .optional()
-    .nullable(),
+  // Campo auxiliar para o formulário (será convertido para string[] | null)
+  opcoes_str: z.string().nullable().optional(), 
 });
 
 /**
- * Schema para validar a atualização de um formulário.
- * Todos os campos se tornam opcionais.
+ * Schema principal para o formulário
  */
-export const updateFormularioSchema = createFormularioSchema.partial();
+export const formularioSchema = z.object({
+  titulo: z.string().min(1, { message: 'O título do formulário é obrigatório.' }),
+  descricao: z.string().min(1, { message: 'A descrição é obrigatória.' }).nullable(),
+  evento_id: z.number({ message: 'O ID do evento é necessário.' }),
+  
+  campos: z.array(campoFormularioSchema)
+    .min(1, { message: 'O formulário deve ter pelo menos um campo.' })
+    .optional()
+    .default([]),
+});
 
-
-// Inferindo os tipos TypeScript a partir dos schemas para uso nos formulários
-export type CreateFormularioFormData = z.infer<typeof createFormularioSchema>;
-export type UpdateFormularioFormData = z.infer<typeof updateFormularioSchema>;
+// Tipos inferidos do Zod
+export type FormularioFormData = z.infer<typeof formularioSchema>;
+export type CampoFormularioFormData = z.infer<typeof campoFormularioSchema>;

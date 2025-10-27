@@ -32,7 +32,6 @@ export type PromotoraUpdateData = Partial<Omit<PromotoraInterface, 'id' | 'ender
  */
 export const getPromotoras = async (): Promise<PromotoraInterface[]> => {
   const response = await api.get('/promotoras');
-  console.log("promotoras:", response.data)
   return response.data;
 };
 

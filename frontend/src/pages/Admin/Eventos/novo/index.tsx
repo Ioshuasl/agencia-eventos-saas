@@ -51,7 +51,7 @@ const NovoEventoPage = () => {
   };
 
   return (
-    <div className="container mx-auto p-4">
+    <div className="container mx-auto p-4 bg-white">
       <title>Novo Orçamento</title>
       <header className="flex justify-between items-center mb-6 pb-4 border-b">
         <div className="flex items-center gap-2"> 

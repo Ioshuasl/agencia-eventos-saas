@@ -10,12 +10,12 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
-app.get('/', (req, res) => {
-  res.status(200).send('OK');
+app.get('/api', (req, res) => {
+  res.status(200).send('Hello World');
 });
 
-app.get('/health', (req, res) => {
-  res.status(200).send('Hello World');
+app.get('/api/health', (req, res) => {
+  res.status(200).send('Servidor estável');
 });
 
 app.use('/api', allRoutes);

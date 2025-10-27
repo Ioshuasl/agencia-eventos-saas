@@ -1,3 +1,4 @@
+import { useState } from 'react'; // <-- Importar useState
 import {
   Controller, 
   type Control, 
@@ -14,12 +15,13 @@ import {
   PlusCircleIcon,
   TrashIcon,
   PencilIcon,
-  PhoneIcon,       // <-- Ícone adicionado
-  DollarSignIcon,  // <-- Ícone adicionado
-  CarIcon,         // <-- Ícone adicionado
-  ClockIcon        // <-- Ícone adicionado
+  PhoneIcon,
+  DollarSignIcon,
+  CarIcon,
+  ClockIcon,
+  FileTextIcon // <-- Ícone para o botão de respostas
 } from 'lucide-react';
-import { format } from 'date-fns'; //
+import { format } from 'date-fns';
 
 // Tipos
 import { type EventoFormData } from '@/schemas/EventoSchema';
@@ -27,7 +29,9 @@ import { type PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
 import { type ModalState } from '../EventoForm';
 import { 
   type EventoPromotoraDetalheInterface, 
-  type DiariaPromotoraInterface 
+  type DiariaPromotoraInterface,
+  type AjusteDiariaInterface,
+  type RespostaFormularioInterface // <-- Importar Resposta
 } from '@/types/Evento/EventoInterface'; // (Ajuste o caminho se necessário)
 
 // Componentes de UI
@@ -54,7 +58,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-// --- NOVAS FUNÇÕES HELPER ---
+// --- NOVO COMPONENTE DE MODAL ---
+import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
+
+// --- Funções Helper ---
 
 /** Formata um valor monetário (string ou número) para R$ */
 const formatCurrency = (value: string | number | null | undefined) => {
@@ -131,6 +138,12 @@ const PromotorasTab = ({
   detalhesPromotoras
 }: PromotorasTabProps) => {
 
+  // --- NOVO ESTADO PARA O MODAL DE RESPOSTAS ---
+  const [respostasModal, setRespostasModal] = useState<{ 
+    isOpen: boolean; 
+    data: RespostaFormularioInterface[] 
+  }>({ isOpen: false, data: [] });
+
   return (
     <section className="p-6 bg-white rounded-lg shadow-md border">
       <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Gerenciar Promotoras</h3>
@@ -157,7 +170,6 @@ const PromotorasTab = ({
                       <h4 className="text-lg font-semibold text-gray-900">
                         {promotoraSelecionada ? promotoraSelecionada.nome : "Selecione uma promotora"}
                       </h4>
-                      {/* Subtítulo com Status e Telefone (NOVO) */}
                       {detalhePromotora && (
                         <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
                           <span className="font-medium text-blue-600">
@@ -201,7 +213,7 @@ const PromotorasTab = ({
                   </div>
                 </div>
 
-                {/* --- ACCORDION CONTENT (Totalmente Refatorado) --- */}
+                {/* --- ACCORDION CONTENT --- */}
                 <AccordionContent className="p-4 pt-0 space-y-6">
                   
                   {/* --- 1. SEÇÃO DO FORMULÁRIO (EDITÁVEL) --- */}
@@ -297,25 +309,22 @@ const PromotorasTab = ({
                         </div>
                       </div>
 
-                      {/* --- Lista de Diárias --- */}
+                      {/* --- Lista de Diárias (COM ALTERAÇÕES) --- */}
                       <div className="border-t pt-4">
                         <h5 className="text-base font-semibold text-gray-800 mb-3">Diárias Registradas</h5>
                         {detalhePromotora.diarias.length > 0 ? (
-                          <ul className="space-y-3 max-h-60 overflow-y-auto pr-2 border rounded-md p-3 bg-slate-50">
+                          <ul className="space-y-3 max-h-80 overflow-y-auto pr-2 border rounded-md p-3 bg-slate-50">
                             {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => (
                               <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border shadow-sm divide-y divide-gray-100">
                                 
-                                {/* Linha 1: Data e Total */}
+                                {/* Linha 1: Data (Sem alteração) */}
                                 <div className="flex justify-between items-center font-semibold pb-2">
                                   <span className="text-blue-700">
                                     Data: {formatDate(diaria.data_trabalho)}
                                   </span>
-                                  <span className="text-lg text-green-700">
-                                    Total: {formatCurrency(diaria.total_dia || diaria.cache_dia)}
-                                  </span>
                                 </div>
 
-                                {/* Linha 2: Horários */}
+                                {/* Linha 2: Horários (Sem alteração) */}
                                 <div className="grid grid-cols-3 gap-2 text-center py-2">
                                   <div>
                                     <span className="text-xs text-gray-500 block">Entrada</span>
@@ -331,21 +340,52 @@ const PromotorasTab = ({
                                   </div>
                                 </div>
                                 
-                                {/* Linha 3: Custos Detalhados */}
+                                {/* Linha 3: Custos Detalhados (Sem alteração) */}
                                 <div className="pt-2 text-xs space-y-1">
                                   <div className="flex justify-between">
                                     <span className="text-gray-600">Cachê Base:</span>
                                     <span className="font-medium">{formatCurrency(diaria.cache_dia)}</span>
                                   </div>
-                                  <div className="flex justify-between text-blue-600">
-                                    <span title={diaria.descricao_gasto_extra || ''}>Gasto Extra: {renderNull(diaria.descricao_gasto_extra)}</span>
-                                    <span className="font-medium">{formatCurrency(diaria.valor_gasto_extra)}</span>
-                                  </div>
-                                  <div className="flex justify-between text-red-600">
-                                    <span title={diaria.descricao_desconto || ''}>Desconto: {renderNull(diaria.descricao_desconto)}</span>
-                                    <span className="font-medium">-{formatCurrency(diaria.valor_desconto)}</span>
-                                  </div>
+
+                                  {diaria.ajustes.map((ajuste: AjusteDiariaInterface) => (
+                                    <div 
+                                      key={ajuste.id} 
+                                      className={cn(
+                                        "flex justify-between",
+                                        ajuste.tipo === 'gasto_extra' && "text-blue-600",
+                                        ajuste.tipo === 'desconto' && "text-red-600"
+                                      )}
+                                    >
+                                      <span title={ajuste.descricao}>{ajuste.descricao}</span>
+                                      <span className="font-medium">
+                                        {ajuste.tipo === 'desconto' ? '-' : ''}{formatCurrency(ajuste.valor)}
+                                      </span>
+                                    </div>
+                                  ))}
                                 </div>
+
+                                {/* --- (NOVA SEÇÃO) Linha 4: Botão de Respostas --- */}
+                                <div className="pt-3 text-right">
+                                  {diaria.respostas_formulario.length > 0 ? (
+                                    <Button
+                                      type="button"
+                                      variant="link"
+                                      className="p-0 h-auto text-xs text-blue-600 hover:text-blue-800"
+                                      onClick={() => setRespostasModal({ 
+                                        isOpen: true, 
+                                        data: diaria.respostas_formulario 
+                                      })}
+                                    >
+                                      <FileTextIcon className="w-3 h-3 mr-1" />
+                                      Ver {diaria.respostas_formulario.length} Respostas
+                                    </Button>
+                                  ) : (
+                                    <span className="text-xs text-gray-400 italic">
+                                      Nenhuma resposta de formulário
+                                    </span>
+                                  )}
+                                </div>
+                                {/* --- FIM DA NOVA SEÇÃO --- */}
 
                               </li>
                             ))}
@@ -388,6 +428,16 @@ const PromotorasTab = ({
           </Button>
         </div>
       </div>
+
+      {/* --- RENDERIZAÇÃO DO NOVO MODAL --- */}
+      {respostasModal.isOpen && (
+        <RespostasFormularioModal
+          isOpen={respostasModal.isOpen}
+          onClose={() => setRespostasModal({ isOpen: false, data: [] })}
+          respostas={respostasModal.data}
+        />
+      )}
+
     </section>
   );
 };

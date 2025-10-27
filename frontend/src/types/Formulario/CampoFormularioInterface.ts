@@ -4,8 +4,8 @@ import { type RespostaFormularioInterface } from './RespostaFormularioInterface'
 export interface CampoFormularioInterface {
   id: number;
   formulario_id: number;
-  tipo_campo: TipoCampoEnum;
   label: string;
+  tipo_campo: TipoCampoEnum;
   obrigatorio: boolean;
-  respostas?: RespostaFormularioInterface[];
+  opcoes?: string[] | null;
 }

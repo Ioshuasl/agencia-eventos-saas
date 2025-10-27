@@ -34,7 +34,6 @@ type AssociacaoPromotoraPayload = {
  */
 export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
   const response = await api.get('/eventos', { params: { status } });
-  console.log("eventos", response.data)
   return response.data;
 };
 
@@ -46,7 +45,11 @@ export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInter
  */
 export const getEventoById = async (id: number): Promise<EventoInterface> => {
   const response = await api.get(`/eventos/${id}`);
-  console.log(response.data)
+  return response.data;
+};
+
+export const getOrcamentos = async (): Promise<EventoInterface[]> => {
+  const response = await api.get('/orcamentos');
   return response.data;
 };
 
@@ -81,7 +84,6 @@ export type EventoApiPayload = Omit<EventoInterface,
 
 export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
   const response = await api.post('/eventos', data);
-  console.log(response)
   return response.data;
 };
 

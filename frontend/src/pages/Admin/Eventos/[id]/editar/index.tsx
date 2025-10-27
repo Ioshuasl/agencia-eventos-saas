@@ -110,7 +110,7 @@ const EditarEventoPage = () => {
   }
 
   return (
-    <div className="container mx-auto p-4">
+    <div className="container mx-auto p-4 bg-white">
       <title>Editar Evento</title>
       {/* Cabeçalho Fixo */}
       <header className="flex justify-between items-center mb-6 pb-4 border-b">
