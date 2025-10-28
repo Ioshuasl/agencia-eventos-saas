@@ -21,7 +21,7 @@ eventoFotoRoutes.post(
     '/eventos/:eventoId/fotos',
     authenticateToken, 
     upload.array('fotos', 10), 
-    validate(uploadFotoSchema), // Schema aqui valida params E body se necessário
+    //validate(uploadFotoSchema), // Schema aqui valida params E body se necessário
     async (req: RequestWithUser, res) => {
         const eventoId = parseInt(req.params.eventoId, 10);
         const usuarioIdUpload = req.user!.id; 

@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { PlusCircleIcon, PencilIcon, TrashIcon } from 'lucide-react';
+import { PlusCircleIcon, PencilIcon, TrashIcon, ChevronDownIcon } from 'lucide-react'; // ✅ Import do Chevron
 import { toast } from 'react-toastify';
 
 // Tipos e Serviços
-// Assegure que EventoInterface.ts define FormularioInterface
-// para corresponder ao JSON.
 import { type FormularioInterface } from '@/types/Evento/EventoInterface'; 
 import { deleteFormulario } from '@/api/Formulario/formularioService'; 
 
 // Componentes
+import { cn } from "@/lib/utils"; // ✅ Import do 'cn'
 import { Button } from '@/components/ui/Button';
 import {
   Accordion,
@@ -19,15 +18,11 @@ import {
 import FormularioModal from '@/pages/Admin/Formularios/components/FormularioModal';
 
 interface FormularioTabProps {
-  // A lista de formulários vem do 'initialData.formularios'
   formularios?: FormularioInterface[]; 
-  // O ID do evento é necessário para criar/associar novos formulários
   eventoId: number; 
-  // Função para o EventoForm recarregar os dados do evento
   onRefresh: () => void; 
 }
 
-// Tipo para o estado do modal
 type ModalState = {
   isOpen: boolean;
   data: FormularioInterface | null;
@@ -35,6 +30,9 @@ type ModalState = {
 
 const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabProps) => {
   const [modalState, setModalState] = useState<ModalState>({ isOpen: false, data: null });
+  
+  // ✅ Constante de Estilo de Foco
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const handleOpenModal = (data: FormularioInterface | null) => {
     setModalState({ isOpen: true, data });
@@ -46,7 +44,7 @@ const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabP
 
   const handleSuccess = () => {
     handleCloseModal();
-    onRefresh(); // Informa o EventoForm para recarregar os dados
+    onRefresh(); 
   };
 
   const handleDelete = async (id: number) => {
@@ -63,14 +61,13 @@ const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabP
   };
 
   return (
-    <section className="p-6 bg-white rounded-lg shadow-md border">
-      <div className="flex justify-between items-center mb-4 pb-2 border-b">
-        <h3 className="text-lg font-medium text-gray-700">Gerenciar Formulários</h3>
+    <section className="p-3 bg-white rounded-lg shadow-md">
+      <div className="flex justify-end items-center mb-4 pb-2">
         <Button
           type="button"
           onClick={() => handleOpenModal(null)}
-          className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700"
-          variant="outline"
+          variant="default"
+          className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
         >
           <PlusCircleIcon className="w-4 h-4 mr-2" />
           Cadastrar Novo Formulário
@@ -84,63 +81,76 @@ const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabP
           </p>
         )}
 
-        {/* Itera sobre os formulários recebidos via props */}
-        {formularios.map((form) => (
-          <Accordion type="single" collapsible key={form.id} className="w-full bg-white rounded-lg shadow-sm border">
-            <AccordionItem value={`form-${form.id}`} className="border-b-0">
+        {/* ✅ Accordion "Flush": <Accordion> fora do map */}
+        <Accordion type="single" collapsible className="w-full">
+          {formularios.map((form) => (
+            // ✅ <AccordionItem> dentro do map
+            <AccordionItem value={`form-${form.id}`} key={form.id}>
               
               <div className="flex items-center justify-between w-full p-4">
-                <AccordionTrigger className="p-0 hover:no-underline flex-1 mr-4">
-                  <div className="text-left">
-                    <h4 className="text-lg font-semibold text-gray-900">
-                      {form.titulo} {/* */}
+                <AccordionTrigger className={cn(
+                  "group flex-1 text-left p-0 hover:no-underline mr-4 rounded-sm",
+                  focusStyle
+                )}>
+                  <div className="flex items-center justify-between w-full">
+                    <h4 className="text-lg font-semibold text-[#2d2d2d] group-hover:text-[#e30613] transition-colors">
+                      {form.titulo}
                     </h4>
+                    <ChevronDownIcon className="h-5 w-5 shrink-0 text-gray-500 transition-transform duration-300 group-data-[state=open]:rotate-180" />
                   </div>
                 </AccordionTrigger>
 
-                {/* Botões de Ação (Editar/Remover) */}
+                {/* ✅ Botões de Ação (ghost) */}
                 <div className="flex items-center space-x-2 pl-4" onClick={(e) => e.stopPropagation()}>
                   <Button
                     type="button"
-                    variant="default"
+                    variant="ghost"
                     size="icon"
                     aria-label="Editar Formulário"
                     onClick={() => handleOpenModal(form)}
+                    className={cn("text-gray-600 hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
                   >
-                    <PencilIcon size={16} className="text-amber-600" />
+                    <PencilIcon size={16} />
                   </Button>
                   <Button
                     type="button"
-                    variant="destructive"
+                    variant="ghost"
                     size="icon"
                     aria-label="Remover Formulário"
                     onClick={() => handleDelete(form.id)}
+                    className={cn("text-red-500 hover:text-red-700 hover:bg-red-50", focusStyle)}
                   >
-                    <TrashIcon size={16} color='red' />
+                    <TrashIcon size={16} />
                   </Button>
                 </div>
               </div>
               
-              <AccordionContent className="p-4 pt-0 space-y-4">
-                <div className="border-t pt-4">
-                  <p className="text-sm text-gray-600 mb-4">{form.descricao}</p> {/* */}
+              {/* ✅ Conteúdo com animação de slide */}
+              <AccordionContent className={cn(
+                "p-4 pt-0 space-y-4 overflow-hidden",
+                "data-[state=closed]:animate-accordion-up",
+                "data-[state=open]:animate-accordion-down"
+              )}>
+                <div className="pt-4">
+                  <p className="text-sm text-gray-600 mb-4">{form.descricao}</p>
                   
-                  <h6 className="text-base font-semibold text-gray-800 mb-2">Campos Registrados:</h6>
+                  {/* ✅ Subtítulo com cor #2d2d2d */}
+                  <h6 className="text-base font-semibold text-[#2d2d2d] mb-2">Campos Registrados:</h6>
                   <ul className="list-disc pl-5 space-y-1">
-                    {/* Itera sobre os campos do formulário */}
                     {form.campos.map((campo) => (
                       <li key={campo.id} className="text-sm">
-                        <span className="font-medium text-gray-700">{campo.label}</span> {/* */}
-                        <span className="text-gray-500"> ({campo.tipo_campo})</span> {/* */}
-                        {campo.obrigatorio && <span className="ml-2 text-red-600 font-semibold">(Obrigatório)</span>} {/* */}
+                        {/* ✅ Texto do label mais escuro para hierarquia */}
+                        <span className="font-medium text-gray-800">{campo.label}</span> 
+                        <span className="text-gray-500"> ({campo.tipo_campo})</span>
+                        {campo.obrigatorio && <span className="ml-2 text-red-600 font-semibold">(Obrigatório)</span>}
                       </li>
                     ))}
                   </ul>
                 </div>
               </AccordionContent>
             </AccordionItem>
-          </Accordion>
-        ))}
+          ))}
+        </Accordion>
       </div>
 
       {/* Renderização do Modal */}
