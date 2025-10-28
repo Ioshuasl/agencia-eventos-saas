@@ -11,7 +11,15 @@ export const uploadFotosEvento = async (
 ): Promise<EventoFotoInterface[]> => {
     const formData = new FormData();
     fotos.forEach(foto => { formData.append('fotos', foto); });
-    const response = await api.post(`/eventos/${eventoId}/fotos`, formData);
+    const response = await api.post(
+        `/eventos/${eventoId}/fotos`, 
+        formData,
+        {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        }
+    );
     return response.data;
 };
 

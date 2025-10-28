@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { UploadCloudIcon, XIcon } from 'lucide-react';
+import { UploadCloudIcon } from 'lucide-react';
 
 // Schema e Tipos
 import { 
@@ -26,7 +26,6 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
   const [previews, setPreviews] = useState<string[]>([]);
 
   const {
-    register,
     handleSubmit,
     setValue,
     watch,
@@ -73,6 +72,7 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
       onSuccess();
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao enviar fotos.';
+      console.log(error)
       toast.error(errorMessage);
     }
   };

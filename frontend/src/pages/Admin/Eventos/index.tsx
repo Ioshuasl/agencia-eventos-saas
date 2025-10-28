@@ -80,7 +80,7 @@ const EventosPage = () => {
   };
 
   return (
-    <div className="container mx-auto bg-gray-50 min-h-full">
+    <div className="container p-4 bg-white mx-auto min-h-full">
       <title>Eventos</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Eventos</h1>

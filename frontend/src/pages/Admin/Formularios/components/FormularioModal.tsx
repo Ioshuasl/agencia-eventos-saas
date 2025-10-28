@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, useFieldArray, useWatch, type SubmitHandler, type Resolver, type Control } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch, type SubmitHandler, type Resolver, type Control, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
 import { PlusCircleIcon, TrashIcon } from 'lucide-react';
@@ -10,7 +10,6 @@ import {
   type FormularioFormData, 
 } from '@/schemas/FormularioSchema';
 import { type FormularioInterface } from '@/types/Evento/EventoInterface'; 
-// --- (Refatorado) Importa os tipos de payload corretos ---
 import { 
   createFormulario, 
   updateFormulario, 
@@ -19,33 +18,44 @@ import {
 } from '@/api/Formulario/formularioService';
 
 // Componentes de UI
+import { cn } from "@/lib/utils"; 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+// Import do Select (Funciona após 'npx shadcn-ui@latest add select')
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-// --- (Refatorado) Tipos de campo baseados no TipoCampoEnum.ts do backend ---
+// --- (Sem alteração) ---
 const TIPOS_DE_CAMPO = [
   { value: "texto", label: "Texto" },
   { value: "numero", label: "Número" },
   { value: "data", label: "Data" },
   { value: "booleano", label: "Sim/Não" },
-  { value: "selecao", label: "Seleção (Opções)" }, // <-- 'selecao_unica' e 'multipla' unificadas
+  { value: "selecao", label: "Seleção (Opções)" }, 
   { value: "arquivo", label: "Envio de Arquivo" },
   { value: "email", label: "Email" },
 ];
 
-// --- (Refatorado) Componente de Opções observa 'selecao' ---
-const OpcoesCampo = ({ control, index }: { control: Control<FormularioFormData>, index: number }) => {
+// --- ✅ (CORRIGIDO) Definição de props do OpcoesCampo atualizada ---
+const OpcoesCampo = ({ control, index, focusStyle }: { 
+  control: Control<FormularioFormData>, 
+  index: number, 
+  focusStyle: string // <-- Prop 'focusStyle' adicionada
+}) => {
   const tipo = useWatch({
     control,
     name: `campos.${index}.tipo_campo`
   });
 
-  // Mostra apenas para 'selecao'
   const showOpcoes = tipo === 'selecao';
-
   if (!showOpcoes) return null;
 
   return (
@@ -56,7 +66,7 @@ const OpcoesCampo = ({ control, index }: { control: Control<FormularioFormData>,
       <Textarea
         id={`campos.${index}.opcoes_str`}
         {...control.register(`campos.${index}.opcoes_str`)}
-        className="border-gray-300"
+        className={cn("border-gray-300", focusStyle)} // Foco aplicado
         rows={3}
       />
     </div>
@@ -73,6 +83,8 @@ interface FormularioModalProps {
 
 const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdit }: FormularioModalProps) => {
   const isEditing = !!formularioToEdit;
+
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const {
     register,
@@ -113,40 +125,35 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
     }
   }, [isOpen, isEditing, formularioToEdit, reset, eventoId]);
 
-  // --- (Refatorado) Lógica de submit separada para Create vs Update ---
   const onSubmit: SubmitHandler<FormularioFormData> = async (data) => {
     try {
       if (isEditing && formularioToEdit) {
-        // --- LÓGICA DE ATUALIZAÇÃO ---
         const payload: FormularioUpdateApiPayload = {
           titulo: data.titulo,
           descricao: data.descricao,
-          // Payload de atualização espera 'id' nos campos para sincronização
           campos: data.campos.map((c, index) => ({
-            id: c.id, // <-- Envia o ID do campo
+            id: c.id, 
             label: c.label,
             tipo_campo: c.tipo_campo,
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
-            ordem: index, // Envia a ordem
+            ordem: index, 
           }))
         };
         await updateFormulario(formularioToEdit.id, payload);
         toast.success("Formulário atualizado com sucesso!");
 
       } else {
-        // --- LÓGICA DE CRIAÇÃO ---
         const payload: FormularioCreateApiPayload = {
           titulo: data.titulo,
           descricao: data.descricao,
           evento_id: eventoId,
-          // Payload de criação NÃO deve enviar 'id' nos campos
           campos: data.campos.map((c, index) => ({
             label: c.label,
             tipo_campo: c.tipo_campo,
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
-            ordem: index, // Envia a ordem
+            ordem: index, 
           }))
         };
         await createFormulario(payload);
@@ -161,9 +168,11 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-7xl max-h-[90vh] overflow-y-auto bg-white">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Editar Formulário" : "Novo Formulário"}</DialogTitle>
+          <DialogTitle className="text-[#2d2d2d]">
+            {isEditing ? "Editar Formulário" : "Novo Formulário"}
+          </DialogTitle>
           <DialogDescription>
             {isEditing ? "Altere os dados do formulário." : "Crie um novo formulário para este evento."}
           </DialogDescription>
@@ -175,6 +184,7 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
             label="Título do Formulário *"
             {...register('titulo')}
             error={errors.titulo?.message}
+            className={`${cn(focusStyle)} w-full`}
           />
           <div>
             <label htmlFor="descricao" className="block text-sm font-medium text-gray-700 mb-1">
@@ -183,15 +193,15 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
             <Textarea
               id="descricao"
               {...register('descricao')}
-              className="border-gray-300"
+              className={cn("border-gray-300", focusStyle)}
             />
           </div>
 
-          <div className="border-t pt-4">
-            <h4 className="text-lg font-medium text-gray-800 mb-3">Campos do Formulário</h4>
+          <div>
+            <h4 className="text-lg font-medium text-[#2d2d2d] mb-3">Campos do Formulário</h4>
             <div className="space-y-4">
               {camposFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-12 gap-4 p-4 border rounded-md relative items-end">
+                <div key={field.id} className="grid grid-cols-12 gap-4 p-4 border border-gray-300 rounded-md relative items-end bg-gray-50/70">
                   
                   <div className="col-span-12 md:col-span-6">
                     <Input
@@ -199,22 +209,28 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                       label="Título do Campo *"
                       {...register(`campos.${index}.label`)}
                       error={errors.campos?.[index]?.label?.message}
+                      className={cn(focusStyle)} 
                     />
                   </div>
 
                   <div className="col-span-12 md:col-span-3">
                     <label htmlFor={`campos.${index}.tipo_campo`} className="block text-sm font-medium text-gray-700">Tipo *</label>
-                    <select
-                      id={`campos.${index}.tipo_campo`}
-                      {...register(`campos.${index}.tipo_campo`)}
-                      className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                    >
-                      <option value="">Selecione...</option>
-                      {/* --- (Refatorado) Mapeia os tipos corretos --- */}
-                      {TIPOS_DE_CAMPO.map(tipo => (
-                        <option key={tipo.value} value={tipo.value}>{tipo.label}</option>
-                      ))}
-                    </select>
+                    <Controller
+                      name={`campos.${index}.tipo_campo`}
+                      control={control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                          <SelectTrigger className={cn("w-full mt-1 bg-white", focusStyle)}>
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {TIPOS_DE_CAMPO.map(tipo => (
+                              <SelectItem key={tipo.value} value={tipo.value}>{tipo.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
                     {errors.campos?.[index]?.tipo_campo && <p className="mt-1 text-sm text-red-600">{errors.campos?.[index]?.tipo_campo?.message}</p>}
                   </div>
 
@@ -223,6 +239,7 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                       <Checkbox
                         id={`campos.${index}.obrigatorio`}
                         {...register(`campos.${index}.obrigatorio`)}
+                        className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
                       />
                       <label htmlFor={`campos.${index}.obrigatorio`} className="text-sm font-medium">Obrigatório</label>
                     </div>
@@ -231,16 +248,17 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
                   <div className="col-span-4 md:col-span-1 flex justify-end">
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="ghost"
                       size="icon"
                       onClick={() => removeCampo(index)}
-                      className="mb-1"
+                      className={cn("mb-1 text-red-500 hover:text-red-700 hover:bg-red-50", focusStyle)}
                     >
-                      <TrashIcon size={16} color="red" />
+                      <TrashIcon size={16} />
                     </Button>
                   </div>
                   
-                  <OpcoesCampo control={control} index={index} />
+                  {/* ✅ (CORRIGIDO) Prop 'focusStyle' sendo passada corretamente */}
+                  <OpcoesCampo control={control} index={index} focusStyle={focusStyle} />
 
                 </div>
               ))}
@@ -248,7 +266,7 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
               <Button
                 type="button"
                 variant="outline"
-                className="border-green-500 text-green-500"
+                className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
                 onClick={() => appendCampo({ label: '', tipo_campo: 'texto' as any, obrigatorio: false, opcoes_str: null })}
               >
                 <PlusCircleIcon className="w-4 h-4 mr-2" />
@@ -261,10 +279,14 @@ const FormularioModal = ({ isOpen, onClose, onSuccess, eventoId, formularioToEdi
           </div>
           
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button 
+              type="submit" 
+              disabled={isSubmitting} 
+              className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
+            >
               {isSubmitting ? "Salvando..." : (isEditing ? "Salvar Alterações" : "Criar Formulário")}
             </Button>
           </DialogFooter>

@@ -80,7 +80,7 @@ const OrcamentosPage = () => {
 
   // --- JSX ---
   return (
-    <div className="container mx-auto p-4 md:p-8 bg-gray-50 min-h-full">
+    <div className="container mx-auto p-4 bg-white min-h-full">
       <title>Orçamentos</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Orçamentos</h1>

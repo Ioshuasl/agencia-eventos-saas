@@ -132,9 +132,9 @@ const EditarEventoPage = () => {
 
   // Renderização principal com o formulário
   return (
-    <div className="container mx-auto p-4 bg-gray-50 min-h-screen">
+    <div className="container mx-auto bg-gray-50 min-h-screen">
       <title>Editar Evento</title>
-      <header className="flex justify-between items-center mb-6 pb-4 border-b bg-white p-4 rounded-lg shadow-sm">
+      <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={handleGoBack} aria-label="Voltar">
             <ChevronLeftIcon className="w-6 h-6 text-gray-600" />
