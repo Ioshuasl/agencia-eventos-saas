@@ -16,10 +16,21 @@ const Sidebar = () => {
     { label: "Usuários", path: "/usuarios", icon: <User size={18}/>}
   ];
 
+  // ✅ Classes base do sublinhado (cor do 'after' alterada)
+  const linkBaseClasses = `
+    flex items-center gap-3 px-4 py-2 rounded-md transition-all duration-200 relative
+    after:content-[''] after:absolute after:left-4 after:right-4 after:bottom-1.5 
+    after:h-[1.5px] after:bg-[#e30613] after:origin-left // ✅ Cor do sublinhado
+    after:transition-transform after:duration-300 after:ease-out
+  `;
+
   return (
-    <aside className="w-64 bg-gray-800 text-white flex flex-col fixed h-screen">
+    // ✅ Fundo branco, cor de texto base alterada para um cinza escuro
+    <aside className="w-64 bg-white text-gray-700 flex flex-col fixed h-screen border-r border-gray-200">
+      
       {/* Cabeçalho */}
-      <div className="p-4 text-2xl font-bold border-b border-gray-700 tracking-wide">
+      {/* ✅ Cor do texto do título e borda alterados */}
+      <div className="p-4 text-2xl font-bold border-b border-gray-200 tracking-wide text-[#e30613]">
         Oppus Admin
       </div>
 
@@ -30,11 +41,16 @@ const Sidebar = () => {
             key={item.path}
             to={item.path}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-2 rounded-md transition-all duration-200 ${
-                isActive
-                  ? "bg-gray-700 text-white font-semibold"
-                  : "text-gray-300 hover:bg-gray-700 hover:text-white"
-              }`
+              `
+               ${linkBaseClasses} // Importa as classes base do sublinhado
+               ${
+                 isActive
+                   // ✅ Ativo: Texto vermelho, bold, sublinhado visível
+                   ? "text-[#e30613] font-semibold after:scale-x-100" 
+                   // ✅ Inativo: Texto cinza, sublinhado aparece no hover e texto fica vermelho
+                   : "text-gray-600 hover:text-[#e30613] after:scale-x-0 hover:after:scale-x-100"
+               }
+              `
             }
           >
             {item.icon}
@@ -44,10 +60,15 @@ const Sidebar = () => {
       </nav>
 
       {/* Rodapé / Logout */}
-      <div className="p-4 border-t border-gray-700">
+      {/* ✅ Cor da borda ajustada */}
+      <div className="p-4 border-t border-gray-200">
         <button
           onClick={logout}
-          className="flex items-center gap-3 w-full text-left px-4 py-2 rounded-md hover:bg-red-700 transition-colors"
+          className={`
+            ${linkBaseClasses} 
+            w-full text-left text-gray-600 hover:text-[#e30613] 
+            after:scale-x-0 hover:after:scale-x-100
+          `}
         >
           <LogOut size={18} />
           <span>Sair</span>

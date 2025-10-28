@@ -104,7 +104,7 @@ const ClientesPage = () => {
       <header className="flex justify-between items-center mb-6">
         <title>Clientes</title>
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Clientes</h1>
-        <Button onClick={handleOpenCreateModal}>Novo Cliente</Button>
+        <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">Novo Cliente</Button>
       </header>
 
       <main>

@@ -150,7 +150,7 @@ const EditarEventoPage = () => {
           form="evento-form" // ID do <form> dentro de EventoForm
           isLoading={isSaving}
           disabled={isRefreshing} // Desabilita salvar durante refresh
-          className="bg-blue-600 text-white hover:bg-blue-700"
+          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
         >
           {isSaving ? 'Salvando...' : 'Salvar Alterações'}
         </LoadingButton>

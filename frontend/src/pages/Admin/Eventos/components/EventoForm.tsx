@@ -33,7 +33,8 @@ import {
   formatNumberToString,
   dateToDateTimeLocalString,
   safeStringToDate,
-  dateToYyyyMmDd
+  dateToYyyyMmDd,
+  cn
 } from '../../../../lib/utils'; // Ajuste o caminho
 
 // Importa todas as Tabs
@@ -262,17 +263,34 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     onRefresh(newPage); // Chama onRefresh do pai com a nova página
   };
 
+  const tabTriggerClasses = cn(
+    "inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613]",
+    "disabled:pointer-events-none disabled:opacity-50",
+    "data-[state=active]:bg-[#e30613] data-[state=active]:text-white data-[state=active]:shadow-md"
+  );
+
   return (
     <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit, onValidationErrors)} className="space-y-6">
 
       <Tabs defaultValue="orcamento" className="w-full">
 
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5">
-          <TabsTrigger value="orcamento">Orçamento</TabsTrigger>
-          <TabsTrigger value="fornecedores" disabled={!showManagementTabs}>Fornecedores</TabsTrigger>
-          <TabsTrigger value="promotoras" disabled={!showManagementTabs}>Promotoras</TabsTrigger>
-          <TabsTrigger value="formularios" disabled={!showManagementTabs}>Formulários</TabsTrigger>
-          <TabsTrigger value="fotos" disabled={!showManagementTabs}>Fotos</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5 bg-gray-100 p-1 rounded-lg">
+          <TabsTrigger value="orcamento" className={tabTriggerClasses}>
+            Orçamento
+          </TabsTrigger>
+          <TabsTrigger value="fornecedores" disabled={!showManagementTabs} className={tabTriggerClasses}>
+            Fornecedores
+          </TabsTrigger>
+          <TabsTrigger value="promotoras" disabled={!showManagementTabs} className={tabTriggerClasses}>
+            Promotoras
+          </TabsTrigger>
+          <TabsTrigger value="formularios" disabled={!showManagementTabs} className={tabTriggerClasses}>
+            Formulários
+          </TabsTrigger>
+          <TabsTrigger value="fotos" disabled={!showManagementTabs} className={tabTriggerClasses}>
+            Fotos
+          </TabsTrigger>
         </TabsList>
 
         {/* --- Conteúdo das Abas --- */}

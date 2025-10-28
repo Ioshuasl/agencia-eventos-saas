@@ -8,8 +8,8 @@ import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterfac
 import { PencilIcon, TrashIcon, MoreVertical, CheckCircleIcon } from "lucide-react";
 import { Button } from '../../../../components/ui/Button';
 // Importamos Badge e VariantProps
-import { Badge, badgeVariants } from '../../../../components/ui/badge';
-import { type VariantProps } from 'class-variance-authority';
+import { Badge } from '../../../../components/ui/badge'; // ✅ Não precisamos mais do badgeVariants
+// import { type VariantProps } from 'class-variance-authority'; // ❌ Removido
 
 // Imports do Context Menu
 // TODO: Ajuste os caminhos de importação
@@ -35,7 +35,6 @@ type EventoComCliente = EventoInterface & {
 interface EventoListProps {
   eventos: EventoComCliente[];
   onDelete: (id: number) => void;
-  // onApprove?: (id: number) => void; // Descomente se for aprovar direto da lista
 }
 
 /**
@@ -57,7 +56,6 @@ const formatCurrency = (value: number | null | undefined) => {
 const formatDate = (dateString: string) => {
   try {
     const date = new Date(dateString.includes('T') ? dateString : `${dateString}T00:00:00Z`); // Adiciona Z para UTC
-    // Usa toLocaleDateString com UTC para evitar problemas de fuso no display
     return date.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
   } catch (e) {
     return 'Data inválida';
@@ -68,31 +66,32 @@ const formatDate = (dateString: string) => {
  * Renderiza um Badge com cor e texto corretos para o status do evento.
  */
 const EventoStatusBadge = ({ status }: { status: EventoStatusEnum }) => {
-  let variant: VariantProps<typeof badgeVariants>["variant"] = "secondary";
+  let className = "";
   let text = status.toString();
 
-  switch (status?.toLowerCase()) { // Converte para minúsculo para segurança
+  switch (status?.toLowerCase()) {
     case 'aprovado':
-      variant = "default";
+      className = "bg-green-100 text-green-800 border-green-200";
       text = "Aprovado";
       break;
     case 'orçamento':
-      variant = "secondary";
+      className = "bg-gray-100 text-gray-800 border-gray-200";
       text = "Orçamento";
       break;
     case 'cancelado':
-      variant = "destructive";
+      className = "bg-red-100 text-red-800 border-red-200";
       text = "Cancelado";
       break;
     case 'concluido':
-      variant = "outline";
+      className = "bg-blue-100 text-blue-800 border-blue-200";
       text = "Concluído";
       break;
-    // Adicione outros casos se necessário
+    default:
+      className = "bg-gray-100 text-gray-800 border-gray-200";
   }
 
   return (
-    <Badge variant={variant} className="capitalize">
+    <Badge variant="outline" className={`capitalize ${className}`}>
       {text}
     </Badge>
   );
@@ -101,6 +100,7 @@ const EventoStatusBadge = ({ status }: { status: EventoStatusEnum }) => {
 
 const EventoList = ({ eventos, onDelete }: EventoListProps) => {
   return (
+    // ✅ Fundo branco mantido
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="min-w-full table-auto divide-y divide-gray-200">
@@ -119,7 +119,6 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
           <tbody className="bg-white divide-y divide-gray-200">
             {eventos.length > 0 ? (
               eventos.map((evento) => (
-                // Linha envolvida pelo ContextMenuTrigger
                 <ContextMenu key={evento.id}>
                   <ContextMenuTrigger asChild>
                     <tr className="hover:bg-gray-50 transition-all duration-200 cursor-context-menu">
@@ -144,26 +143,22 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                         {formatCurrency(Number(evento.valor))}
                       </td>
 
-                      {/* Coluna de Ações com Botão Trigger (visível) */}
                       <td className="px-6 py-4 text-sm text-right font-medium">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-600 data-[state=open]:bg-gray-100"> {/* Estilo quando aberto */}
+                            <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-600 data-[state=open]:bg-gray-100">
                               <MoreVertical className="w-5 h-5" />
                               <span className="sr-only">Abrir menu</span>
                             </Button>
                           </DropdownMenuTrigger>
-                          {/* Conteúdo do Dropdown (igual ao ContextMenu) */}
-                          <DropdownMenuContent align="end" className="w-56 bg-white"> {/* 'align="end"' para abrir à esquerda */}
-                            {/* Item Editar */}
-                            <DropdownMenuItem asChild className="cursor-pointer group">
+                          <DropdownMenuContent align="end" className="w-56 bg-white">
+                            <DropdownMenuItem asChild className="cursor-pointer group focus:bg-[#e30613]/10 focus:text-[#e30613]">
                               <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full">
-                                <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
-                                <span>Editar</span>
+                                <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-[#e30613] group-focus:text-[#e30613]" />
+                                <span className="text-gray-700 group-hover:text-[#e30613] group-focus:text-[#e30613]">Editar</span>
                               </Link>
                             </DropdownMenuItem>
 
-                            {/* Item Aprovar (Condicional) */}
                             {evento.status === EventoStatusEnum.Orcamento && (
                               <DropdownMenuItem asChild className="cursor-pointer group text-green-600 focus:text-green-700 focus:bg-green-50">
                                 <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full">
@@ -175,11 +170,10 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
 
                             <DropdownMenuSeparator />
 
-                            {/* Item Excluir */}
                             <DropdownMenuItem
                               className="cursor-pointer group text-red-600 focus:text-red-700 focus:bg-red-50"
                               onSelect={(e: any) => {
-                                e.preventDefault(); // Previne fechar antes da confirmação
+                                e.preventDefault();
                                 onDelete(evento.id);
                               }}
                             >
@@ -192,20 +186,17 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                     </tr>
                   </ContextMenuTrigger>
 
-                  {/* Conteúdo do Menu de Contexto (aparece ao clicar com botão direito) */}
-                  <ContextMenuContent className="w-56 bg-white border-gray-300"> {/* Aumentei um pouco a largura */}
-                    {/* Item Editar */}
-                    <ContextMenuItem asChild className="cursor-pointer group">
-                      <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full text-sm text-gray-700 group-hover:text-gray-900 group-focus:bg-gray-100 group-focus:text-gray-900 rounded p-2">
-                        <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
-                        <span>Editar</span>
+                  <ContextMenuContent className="w-56 bg-white border-gray-300">
+                    <ContextMenuItem asChild className="cursor-pointer group p-2 focus:bg-[#e30613]/10 focus:text-[#e30613]">
+                      <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full text-sm">
+                        <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-[#e30613] group-focus:text-[#e30613]" />
+                        <span className="text-gray-700 group-hover:text-[#e30613] group-focus:text-[#e30613]">Editar</span>
                       </Link>
                     </ContextMenuItem>
 
-                    {/* Item Aprovar (Condicional) */}
                     {evento.status === EventoStatusEnum.Orcamento && (
-                      <ContextMenuItem asChild className="cursor-pointer group">
-                        <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full text-sm text-green-600 group-hover:text-green-700 group-focus:bg-green-50 group-focus:text-green-700 rounded p-2">
+                      <ContextMenuItem asChild className="cursor-pointer group p-2 text-green-600 focus:text-green-700 focus:bg-green-50">
+                        <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full text-sm">
                           <CheckCircleIcon className="mr-2 h-4 w-4" />
                           <span>Aprovar Orçamento</span>
                         </Link>
@@ -214,9 +205,8 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
 
                     <ContextMenuSeparator />
 
-                    {/* Item Excluir */}
                     <ContextMenuItem
-                      className="cursor-pointer group flex items-center w-full text-sm text-red-600 group-hover:text-red-700 group-focus:bg-red-50 group-focus:text-red-700 rounded p-2"
+                      className="cursor-pointer group flex items-center w-full text-sm p-2 text-red-600 focus:text-red-700 focus:bg-red-50"
                       onSelect={(e) => {
                         e.preventDefault();
                         onDelete(evento.id);

@@ -97,7 +97,7 @@ const UsuariosPage = () => {
       <title>Usuários</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Usuários</h1>
-        <Button onClick={handleOpenCreateModal}>Novo Usuário</Button>
+        <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">Novo Usuário</Button>
       </header>
 
       <main>

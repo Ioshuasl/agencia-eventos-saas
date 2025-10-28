@@ -4,10 +4,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
-import { type EventoInterface } from '../../../types/Evento/EventoInterface'; //
-import { getOrcamentos, deleteEvento } from '../../../api/Evento/eventoService'; //
+import { type EventoInterface } from '../../../types/Evento/EventoInterface';
+import { getOrcamentos, deleteEvento } from '../../../api/Evento/eventoService';
 
-import EventoList from '../Eventos/components/EventoList';
+// Você está reutilizando o EventoList, o que é ótimo!
+import EventoList from '../Eventos/components/EventoList'; 
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
 
@@ -18,7 +19,6 @@ const OrcamentosPage = () => {
   const [eventos, setEventos] = useState<EventoInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [eventoToDelete, setEventoToDelete] = useState<EventoInterface | null>(null);
 
@@ -27,11 +27,11 @@ const OrcamentosPage = () => {
     setIsLoading(true);
     setError(null);
     try {
-      // Passa o status para a função da API
       const data = await getOrcamentos();
       setEventos(data);
     } catch (err) {
-      const errorMessage = 'Erro ao carregar a lista de eventos.';
+      // ✅ Texto corrigido
+      const errorMessage = 'Erro ao carregar a lista de orçamentos.';
       setError(errorMessage);
       toast.error(errorMessage);
     } finally {
@@ -39,17 +39,14 @@ const OrcamentosPage = () => {
     }
   };
 
-  // Busca os eventos quando o componente é montado ou o filtro muda
   useEffect(() => {
     fetchEventos();
   },[]);
 
-  // Navega para a página de criação
   const handleNavigateToCreate = () => {
     navigate('/eventos/novo'); // Rota para a página de criação
   };
 
-  // Abrir modal de confirmação
   const confirmDelete = (id: number) => {
     const evento = eventos.find((e) => e.id === id);
     if (!evento) return;
@@ -57,18 +54,19 @@ const OrcamentosPage = () => {
     setIsConfirmModalOpen(true);
   };
 
-  // Confirmação de exclusão
   const handleDeleteEvento = async () => {
     if (!eventoToDelete) return;
 
     try {
-      await deleteEvento(eventoToDelete.id); //
+      await deleteEvento(eventoToDelete.id);
       setEventos((prev) =>
         prev.filter((evento) => evento.id !== eventoToDelete.id)
       );
-      toast.success('Evento excluído com sucesso!');
+      // ✅ Texto corrigido
+      toast.success('Orçamento excluído com sucesso!');
     } catch (err) {
-      toast.error('Erro ao excluir o evento.');
+      // ✅ Texto corrigido
+      toast.error('Erro ao excluir o orçamento.');
     } finally {
       setIsConfirmModalOpen(false);
       setEventoToDelete(null);
@@ -82,15 +80,20 @@ const OrcamentosPage = () => {
 
   // --- JSX ---
   return (
-    <div className="container mx-auto p-4">
-      <title>Eventos</title>
+    <div className="container mx-auto p-4 md:p-8 bg-gray-50 min-h-full">
+      <title>Orçamentos</title>
       <header className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Gestão de Eventos</h1>
-        <Button onClick={handleNavigateToCreate}>Novo Evento</Button>
+        <h1 className="text-3xl font-bold text-gray-800">Gestão de Orçamentos</h1>
+        <Button 
+          onClick={handleNavigateToCreate}
+          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
+        >
+          Novo Orçamento
+        </Button>
       </header>
 
       <main>
-        {isLoading && <p className="text-center text-gray-500">Carregando eventos...</p>}
+        {isLoading && <p className="text-center text-gray-500">Carregando orçamentos...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
         {!isLoading && !error && (
           <EventoList
@@ -100,10 +103,9 @@ const OrcamentosPage = () => {
         )}
       </main>
 
-      {/* Modal de confirmação de exclusão */}
       <ConfirmModal
         isOpen={isConfirmModalOpen}
-        message="Tem certeza que deseja excluir este evento? Esta ação não pode ser desfeita."
+        message="Tem certeza que deseja excluir este orçamento? Esta ação não pode ser desfeita."
         onConfirm={handleDeleteEvento}
         onCancel={handleCancelDelete}
       />

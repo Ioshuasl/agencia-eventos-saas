@@ -97,7 +97,7 @@ const PromotorasPage = () => {
       <title>Promotoras</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Promotoras</h1>
-        <Button onClick={handleOpenCreateModal}>Nova Promotora</Button>
+        <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">Nova Promotora</Button>
       </header>
 
       <main>

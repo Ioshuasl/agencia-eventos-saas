@@ -4,13 +4,13 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
-import { type EventoInterface } from '../../../types/Evento/EventoInterface'; //
-import { getEventos, deleteEvento } from '../../../api/Evento/eventoService'; //
+import { type EventoInterface } from '../../../types/Evento/EventoInterface';
+import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
 
 import EventoList from './components/EventoList';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '../../../components/ui/Button';
-import { EventoStatusEnum } from '../../../enum/EventoStatusEnum'; //
+import { Button } from '../../../components/ui/Button'; // ✅ Componente de Botão
+import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
 
 const EventosPage = () => {
   const navigate = useNavigate();
@@ -31,7 +31,6 @@ const EventosPage = () => {
     setIsLoading(true);
     setError(null);
     try {
-      // Passa o status para a função da API
       const data = await getEventos(status);
       setEventos(data);
     } catch (err) {
@@ -43,17 +42,14 @@ const EventosPage = () => {
     }
   };
 
-  // Busca os eventos quando o componente é montado ou o filtro muda
   useEffect(() => {
     fetchEventos(statusFilter);
   }, [statusFilter]);
 
-  // Navega para a página de criação
   const handleNavigateToCreate = () => {
-    navigate('/eventos/novo'); // Rota para a página de criação
+    navigate('/eventos/novo');
   };
 
-  // Abrir modal de confirmação
   const confirmDelete = (id: number) => {
     const evento = eventos.find((e) => e.id === id);
     if (!evento) return;
@@ -61,12 +57,11 @@ const EventosPage = () => {
     setIsConfirmModalOpen(true);
   };
 
-  // Confirmação de exclusão
   const handleDeleteEvento = async () => {
     if (!eventoToDelete) return;
 
     try {
-      await deleteEvento(eventoToDelete.id); //
+      await deleteEvento(eventoToDelete.id);
       setEventos((prev) =>
         prev.filter((evento) => evento.id !== eventoToDelete.id)
       );
@@ -84,23 +79,34 @@ const EventosPage = () => {
     setEventoToDelete(null);
   };
 
-  // --- JSX ---
   return (
-    <div className="container mx-auto p-4">
+    <div className="container mx-auto bg-gray-50 min-h-full">
       <title>Eventos</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Eventos</h1>
-        <Button onClick={handleNavigateToCreate}>Novo Evento</Button>
+        <Button 
+          onClick={handleNavigateToCreate}
+          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
+        >
+          Novo Evento
+        </Button>
       </header>
 
-      <div className="mb-4">
-        <label>Filtrar por Status:</label>
-        <select onChange={(e) => setStatusFilter(e.target.value as EventoStatusEnum || undefined)}>
+      <div className="mb-6">
+        <label htmlFor="status-filter" className="block text-sm font-medium text-gray-700 mb-1">
+          Filtrar por Status:
+        </label>
+        <select 
+          id="status-filter"
+          onChange={(e) => setStatusFilter(e.target.value as EventoStatusEnum || undefined)}
+          className="block w-full max-w-xs rounded-md border-gray-300 shadow-sm
+                     focus:border-[#e30613] focus:ring focus:ring-[#e30613] focus:ring-opacity-50
+                     transition duration-150 ease-in-out"
+        >
           <option value="">Todos</option>
           <option value={EventoStatusEnum.Aprovado}>Aprovado</option>
           <option value={EventoStatusEnum.Orcamento}>Orçamento</option>
           <option value={EventoStatusEnum.Concluido}>Concluído</option>
-          {/*<option value={EventoStatusEnum.CANCELADO}>Cancelado</option>*/}
         </select>
       </div>
 
@@ -115,7 +121,6 @@ const EventosPage = () => {
         )}
       </main>
 
-      {/* Modal de confirmação de exclusão */}
       <ConfirmModal
         isOpen={isConfirmModalOpen}
         message="Tem certeza que deseja excluir este evento? Esta ação não pode ser desfeita."

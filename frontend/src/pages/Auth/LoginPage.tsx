@@ -1,31 +1,25 @@
-import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../hooks/Auth/useAuth';
 import { Input } from '../../components/ui/Input';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema } from '../../schemas/AuthSchema';
-import type { LoginType, LoginFormData } from '../../types/Auth/AuthInterface';
+import type { LoginFormData } from '../../types/Auth/AuthInterface';
 import { loginService } from '../../api/Auth/AuthService';
-import { toast } from 'react-toastify'; // ✅ Import do toast
+import { toast } from 'react-toastify';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { motion } from 'framer-motion'; // ✅ 1. Importar o 'motion'
 
 const LoginPage = () => {
-  const [loginType, setLoginType] = useState<LoginType>('admin');
   const { login } = useAuth();
 
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm<LoginFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
 
-  useEffect(() => {
-    reset();
-  }, [loginType, reset]);
-
   const onSubmit = async (data: LoginFormData) => {
     try {
-      const responseData = await loginService(data, loginType);
-      login(responseData, loginType);
-
+      const responseData = await loginService(data, 'admin');
+      login(responseData, 'admin');
       toast.success('Login realizado com sucesso!');
     } catch (error: any) {
       const message = error.response?.data?.message || 'Erro inesperado. Tente novamente.';
@@ -33,57 +27,39 @@ const LoginPage = () => {
     }
   };
 
-  const isLoginAdmin = loginType === 'admin';
-  const loginLabel = isLoginAdmin ? 'E-mail' : 'Username';
-  const loginTypeAttr = isLoginAdmin ? 'email' : 'text';
-  const loginPlaceholder = isLoginAdmin ? 'seuemail@exemplo.com' : 'ex: ana.silva';
-  const loginAutoComplete = isLoginAdmin ? 'email' : 'username';
-
   return (
+    // ✅ Fundo 'bg-gray-50' (cinza-claro) mantido
     <main className="flex items-center justify-center min-h-screen bg-gray-50 font-sans">
       <title>Login</title>
-      <div className="w-full max-w-md p-8 space-y-8 bg-white rounded-xl shadow-lg">
+      
+      {/* ✅ 2. Trocar 'div' por 'motion.div' e adicionar animações */}
+      <motion.div
+        className="w-full max-w-md p-8 space-y-8 bg-white rounded-xl shadow-lg 
+                   transition-all duration-300 hover:shadow-xl"
+        initial={{ opacity: 0, y: 20 }} 
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: "easeInOut" }}
+      >
         <div className="text-center">
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">
             Bem-vindo(a) à Oppus
           </h1>
           <p className="mt-2 text-sm text-gray-600">
-            Acesse sua conta para continuar
+            Acesse sua conta de administrador
           </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg">
-          <button
-            onClick={() => setLoginType('admin')}
-            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors
-              ${isLoginAdmin ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:bg-gray-200'}
-            `}
-          >
-            Administrador
-          </button>
-          <button
-            onClick={() => setLoginType('promotora')}
-            className={`px-4 py-2 text-sm font-semibold rounded-md transition-colors
-              ${!isLoginAdmin ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:bg-gray-200'}
-            `}
-          >
-            Promotor(a)
-          </button>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
           <Input
-            key={`login-input-${loginType}`} 
             id="login"
-            label={loginLabel}
-            type={loginTypeAttr}
-            placeholder={loginPlaceholder}
-            autoComplete={loginAutoComplete}
+            label="E-mail"
+            type="email"
+            placeholder="seuemail@exemplo.com"
+            autoComplete="email"
             error={errors.login?.message}
             {...register('login')}
           />
           <Input
-            key={`senha-input-${loginType}`}
             id="senha"
             label="Senha"
             type="password"
@@ -93,11 +69,15 @@ const LoginPage = () => {
             {...register('senha')}
           />
 
-          <LoadingButton type="submit" isLoading={isSubmitting}>
+          <LoadingButton
+            type="submit"
+            isLoading={isSubmitting}
+            className="bg-[#e30613] text-white hover:bg-[#e30613]/90 w-full"
+          >
             {isSubmitting ? 'Entrando...' : 'Entrar'}
           </LoadingButton>
         </form>
-      </div>
+      </motion.div>
     </main>
   );
 };

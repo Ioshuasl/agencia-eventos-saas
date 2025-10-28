@@ -8,7 +8,7 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
-  useFieldArray // <-- (NOVA IMPORTAÇÃO)
+  useFieldArray 
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -19,8 +19,8 @@ import {
   PhoneIcon,
   DollarSignIcon,
   CarIcon,
-  ClockIcon,
-  FileTextIcon
+  FileTextIcon,
+  ChevronDownIcon
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -33,12 +33,13 @@ import {
   type DiariaPromotoraInterface,
   type AjusteDiariaInterface,
   type RespostaFormularioInterface
-} from '@/types/Evento/EventoInterface'; // (Ajuste o caminho se necessário)
+} from '@/types/Evento/EventoInterface'; 
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/badge';
 import {
   Popover,
   PopoverContent,
@@ -59,9 +60,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
+import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal'; // (Ajuste o caminho se necessário)
 
-// --- Funções Helper (Sem alterações) ---
+// --- Funções Helper (CORRIGIDAS) ---
 const formatCurrency = (value: string | number | null | undefined) => {
   const numericValue = typeof value === 'string' ? parseFloat(value) : value;
   if (numericValue === null || numericValue === undefined || isNaN(numericValue)) {
@@ -72,32 +73,41 @@ const formatCurrency = (value: string | number | null | undefined) => {
     currency: 'BRL',
   }).format(numericValue);
 };
-const formatDate = (isoString: string | null | undefined) => {
-  if (!isoString) return <span className="text-gray-400 italic">N/A</span>;
+
+// ✅ Refatorado: Retorna APENAS string ou null
+const formatDate = (isoString: string | null | undefined): string | null => {
+  if (!isoString) return null;
   try {
     return format(new Date(isoString), 'dd/MM/yyyy');
   } catch {
-    return <span className="text-red-500">Data Inválida</span>;
+    return null;
   }
 };
-const formatTime = (isoString: string | null | undefined) => {
-  if (!isoString) return '--:--';
+
+// ✅ Refatorado: Retorna APENAS string ou null
+const formatTime = (isoString: string | null | undefined): string | null => {
+  if (!isoString) return null;
   try {
     return format(new Date(isoString), 'HH:mm');
   } catch {
-    return 'Inválido';
+    return null;
   }
 };
-const formatHours = (hours: string | null | undefined) => {
-  if (!hours) return <span className="text-gray-400 italic">N/A</span>;
+
+// ✅ Refatorado: Retorna APENAS string ou null
+const formatHours = (hours: string | null | undefined): string | null => {
+  if (!hours) return null;
   return `${hours.replace('.', ',')}h`;
 };
+
+// ✅ Adicionada de volta para garantir
 const renderNull = (value: string | null | undefined) => {
   return value || <span className="text-gray-400 italic">N/A</span>;
 };
 // --- FIM Funções Helper ---
 
-// --- INTERFACE DE PROPS (Sem alteração) ---
+
+// --- INTERFACE DE PROPS ---
 interface PromotorasTabProps {
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
@@ -133,44 +143,54 @@ const PromotorasTab = ({
     data: RespostaFormularioInterface[] 
   }>({ isOpen: false, data: [] });
 
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+
+  // ✅ Helper de renderização para JSX (mais seguro)
+  const renderFormatted = (value: string | null) => {
+    return value ? value : <span className="text-gray-400 italic">N/A</span>;
+  };
+
   return (
-    <section className="p-6 bg-white rounded-lg shadow-md border">
-      <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Gerenciar Promotoras</h3>
+    <section className="p-6 bg-white rounded-lg shadow-md">
 
       <div className="space-y-4">
+        <Accordion type="single" collapsible className="w-full">
+          {promotoraFields.map((field, index) => {
+            const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
+            const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
+            const detalhePromotora = detalhesPromotoras?.find(
+              d => d.promotora_id === watchedPromotoraId
+            );
 
-        {promotoraFields.map((field, index) => {
-          const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
-          const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
+            const { fields: diariaFields, append: appendDiaria, remove: removeDiaria } = useFieldArray({
+              control,
+              name: `promotoras.${index}.diarias`
+            });
 
-          const detalhePromotora = detalhesPromotoras?.find(
-            d => d.promotora_id === watchedPromotoraId
-          );
+            return (
+              <AccordionItem value={`item-${index}`} key={field.id}>
 
-          // --- (INÍCIO DAS ALTERAÇÕES) ---
-          // Configura o field array ANINHADO para as diárias
-          const { fields: diariaFields, append: appendDiaria, remove: removeDiaria } = useFieldArray({
-            control,
-            name: `promotoras.${index}.diarias`
-          });
-          // --- (FIM DAS ALTERAÇÕES) ---
-
-          return (
-            <Accordion type="single" collapsible key={field.id} className="w-full bg-white rounded-lg shadow-sm border">
-              <AccordionItem value={`item-${index}`} className="border-b-0">
-
-                {/* --- TRIGGER HEADER (Sem alterações) --- */}
                 <div className="flex items-center justify-between w-full p-4">
-                  <AccordionTrigger className="p-0 hover:no-underline flex-1 mr-4">
-                    <div className="text-left">
-                      <h4 className="text-lg font-semibold text-gray-900">
-                        {promotoraSelecionada ? promotoraSelecionada.nome : "Selecione uma promotora"}
-                      </h4>
+                  <AccordionTrigger className={cn(
+                    "group flex-1 text-left p-0 hover:no-underline mr-4 rounded-sm",
+                    focusStyle
+                  )}>
+                    <div className="flex-1 text-left">
+                      <div className="flex items-center justify-between w-full">
+                        <h4 className="text-lg font-semibold text-[#2d2d2d] group-hover:text-[#e30613] transition-colors">
+                          {promotoraSelecionada ? promotoraSelecionada.nome : "Selecione uma promotora"}
+                        </h4>
+                        <ChevronDownIcon className="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-300 group-data-[state=open]:rotate-180" />
+                      </div>
+                      
                       {detalhePromotora && (
                         <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
-                          <span className="font-medium text-blue-600">
-                            Status: {detalhePromotora.status_alocacao}
-                          </span>
+                          <Badge 
+                            variant="outline" 
+                            className="bg-green-100 text-green-800 border-green-200"
+                          >
+                            {detalhePromotora.status_alocacao}
+                          </Badge>
                           <span>
                             Tel: {detalhePromotora.promotora.telefone}
                           </span>
@@ -179,13 +199,12 @@ const PromotorasTab = ({
                     </div>
                   </AccordionTrigger>
                   
-                  {/* Botões de Ação (Sem alterações) */}
                   <div className="flex items-center space-x-2 pl-4" onClick={(e) => e.stopPropagation()}>
                     <Button
                       type="button"
-                      variant="default"
+                      variant="ghost"
                       size="icon"
-                      className="w-full md:w-auto"
+                      className={cn("text-gray-600 hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
                       aria-label="Editar Promotora"
                       disabled={!watchedPromotoraId}
                       onClick={() => {
@@ -194,28 +213,30 @@ const PromotorasTab = ({
                         }
                       }}
                     >
-                      <PencilIcon size={16} className="text-amber-600" />
+                      <PencilIcon size={16} />
                     </Button>
                     <Button
                       type="button"
-                      variant="destructive"
+                      variant="ghost"
                       size="icon"
-                      className="w-full md:w-auto"
+                      className={cn("text-red-500 hover:text-red-700 hover:bg-red-50", focusStyle)}
                       onClick={() => removePromotora(index)}
                       aria-label="Remover Promotora"
                     >
-                      <TrashIcon size={16} color='red' />
+                      <TrashIcon size={16} />
                     </Button>
                   </div>
                 </div>
 
-                {/* --- ACCORDION CONTENT --- */}
-                <AccordionContent className="p-4 pt-0 space-y-6">
+                <AccordionContent className={cn(
+                  "p-4 pt-0 space-y-6 overflow-hidden",
+                  "data-[state=closed]:animate-accordion-up",
+                  "data-[state=open]:animate-accordion-down"
+                )}>
                   
                   {/* --- 1. SEÇÃO DO FORMULÁRIO (EDITÁVEL) --- */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
                     
-                    {/* Combobox da Promotora (sem alteração) */}
                     <div className="md:col-span-3"> 
                       <label className="block text-sm font-medium text-gray-700 mb-1">Promotora (Campo do Form) *</label>
                       <Controller
@@ -226,25 +247,29 @@ const PromotorasTab = ({
                             open={!!openPromotoraPickers[field.id]}
                             onOpenChange={(isOpen) => setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: isOpen }))}
                           >
-                            <PopoverTrigger asChild className='border-gray-300'>
-                              <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+                            <PopoverTrigger asChild>
+                              <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}>
                                 {promotoraSelecionada ? promotoraSelecionada.nome : "Selecione..."}
                                 <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                              {/* Conteúdo do Command... */}
                               <Command>
                                 <CommandInput placeholder="Buscar promotora..." />
                                 <CommandList>
                                   <CommandEmpty>Nenhuma promotora encontrada.</CommandEmpty>
                                   <CommandGroup>
                                     {allPromotoras.map(promotora => (
-                                      <CommandItem key={promotora.id} value={promotora.nome} onSelect={() => {
-                                        controllerField.onChange(promotora.id);
-                                        setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: false }));
-                                      }}>
-                                        <CheckIcon className={cn("mr-2 h-4 w-4", controllerField.value === promotora.id ? "opacity-100" : "opacity-0")} />
+                                      <CommandItem 
+                                        key={promotora.id} 
+                                        value={promotora.nome} 
+                                        onSelect={() => {
+                                          controllerField.onChange(promotora.id);
+                                          setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: false }));
+                                        }}
+                                        className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
+                                      >
+                                        <CheckIcon className={cn("mr-2 h-4 w-4", controllerField.value === promotora.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
                                         {promotora.nome}
                                       </CommandItem>
                                     ))}
@@ -258,20 +283,18 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
-                    {/* --- (INÍCIO DAS ALTERAÇÕES) --- */}
-                    {/* Substituição do Input 'valor' pelo FieldArray 'diarias' */}
-                    <div className="md:col-span-3 border rounded-lg p-3 bg-gray-50/50">
+                    <div className="md:col-span-3 bg-slate-50 border-b border-[#2d2d2d]">
                       <label className="block text-sm font-medium text-gray-700 mb-2">Diárias (Form)</label>
-                      <div className="space-y-3">
+                      <div className="space-y-3 pb-3">
                         {diariaFields.map((diariaField, diariaIndex) => (
-                          <div key={diariaField.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-2 border bg-white rounded shadow-sm">
+                          <div key={diariaField.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-2 border border-gray-300 bg-white rounded shadow-sm">
                             <Input
                               id={`promotoras.${index}.diarias.${diariaIndex}.data_trabalho`}
                               label="Data"
                               type="date"
                               {...register(`promotoras.${index}.diarias.${diariaIndex}.data_trabalho`)}
                               error={errors.promotoras?.[index]?.diarias?.[diariaIndex]?.data_trabalho?.message}
-                              className="flex-1"
+                              className={cn("flex-1", focusStyle)} 
                             />
                             <Input
                               id={`promotoras.${index}.diarias.${diariaIndex}.cache_dia`}
@@ -280,17 +303,17 @@ const PromotorasTab = ({
                               step="0.01"
                               {...register(`promotoras.${index}.diarias.${diariaIndex}.cache_dia`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
                               error={errors.promotoras?.[index]?.diarias?.[diariaIndex]?.cache_dia?.message}
-                              className="flex-1"
+                              className={cn("flex-1", focusStyle)} 
                             />
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="mt-0 sm:mt-6" // Ajusta a margem para alinhamento
+                              className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 self-end sm:self-center", focusStyle)} 
                               onClick={() => removeDiaria(diariaIndex)}
                               aria-label="Remover Diária"
                             >
-                              <TrashIcon size={16} className="text-red-500" />
+                              <TrashIcon size={16} />
                             </Button>
                           </div>
                         ))}
@@ -299,18 +322,16 @@ const PromotorasTab = ({
                           variant="outline"
                           size="sm"
                           onClick={() => appendDiaria({ data_trabalho: '', cache_dia: null })}
-                          className="border-dashed border-gray-400 text-gray-600"
+                          className={cn("border-dashed border-gray-400 text-gray-600 hover:text-[#e30613] hover:border-[#e30613]", focusStyle)} 
                         >
                           <PlusCircleIcon className="w-4 h-4 mr-2" />
                           Adicionar Diária
                         </Button>
                       </div>
-                      {/* Exibe erro geral do array de diárias, se houver */}
                       {errors.promotoras?.[index]?.diarias?.message && (
                         <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.diarias?.message}</p>
                       )}
                     </div>
-                    {/* --- (FIM DAS ALTERAÇÕES) --- */}
                   </div>
 
                   {/* --- 2. SEÇÃO DE DETALHES (SOMENTE LEITURA) --- */}
@@ -323,9 +344,8 @@ const PromotorasTab = ({
                   {detalhePromotora && (
                     <div className="space-y-6">
                       
-                      {/* --- Detalhes da Promotora (Sem alterações) --- */}
-                      <div className="border-t pt-4">
-                        <h5 className="text-base font-semibold text-gray-800 mb-3">Dados da Promotora</h5>
+                      <div className="pt-4">
+                        <h5 className="text-base font-semibold text-[#2d2d2d] mb-3">Dados da Promotora</h5>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-2 text-sm">
                           <div className="flex items-center">
                             <PhoneIcon className="w-4 h-4 mr-2 text-gray-500" />
@@ -346,44 +366,40 @@ const PromotorasTab = ({
                           <div className="flex items-center md:col-span-2">
                             Pagamento: 
                             <span className="ml-1 font-medium text-gray-700">
-                              {detalhePromotora.data_pagamento ? formatDate(detalhePromotora.data_pagamento) : renderNull(null)}
+                              {renderFormatted(formatDate(detalhePromotora.data_pagamento))}
                             </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* --- Lista de Diárias (Sem alterações) --- */}
-                      <div className="border-t pt-4">
-                        <h5 className="text-base font-semibold text-gray-800 mb-3">Diárias Registradas</h5>
+                      <div className="pt-4">
+                        <h5 className="text-base font-semibold text-[#2d2d2d] mb-3">Diárias Registradas</h5>
                         {detalhePromotora.diarias.length > 0 ? (
-                          <ul className="space-y-3 max-h-80 overflow-y-auto pr-2 border rounded-md p-3 bg-slate-50">
+                          <ul className="space-y-3 max-h-80 overflow-y-auto pr-2 bg-slate-50">
                             {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => (
-                              <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border shadow-sm divide-y divide-gray-100">
+                              <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border border-gray-300 shadow-sm divide-y divide-gray-100">
                                 
-                                {/* Linha 1: Data */}
                                 <div className="flex justify-between items-center font-semibold pb-2">
-                                  <span className="text-blue-700">
-                                    Data: {formatDate(diaria.data_trabalho)}
+                                  <span className="text-[#2d2d2d]-700">
+                                    Data: {renderFormatted(formatDate(diaria.data_trabalho))}
                                   </span>
                                 </div>
 
-                                {/* Linha 2: Horários */}
                                 <div className="grid grid-cols-3 gap-2 text-center py-2">
                                   <div>
                                     <span className="text-xs text-gray-500 block">Entrada</span>
-                                    <span className="font-medium text-gray-800">{formatTime(diaria.horario_entrada)}</span>
+                                    <span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_entrada))}</span>
                                   </div>
                                   <div>
                                     <span className="text-xs text-gray-500 block">Saída</span>
-                                    <span className="font-medium text-gray-800">{formatTime(diaria.horario_saida)}</span>
+                                    <span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_saida))}</span>
                                   </div>
                                   <div>
                                     <span className="text-xs text-gray-500 block">Horas</span>
-                                    <span className="font-medium text-gray-800">{formatHours(diaria.horas_trabalhadas)}</span>
+                                    <span className="font-medium text-gray-800">{renderFormatted(formatHours(diaria.horas_trabalhadas))}</span>
                                   </div>
                                 </div>
                                 
-                                {/* Linha 3: Custos Detalhados */}
                                 <div className="pt-2 text-xs space-y-1">
                                   <div className="flex justify-between">
                                     <span className="text-gray-600">Cachê Base:</span>
@@ -407,13 +423,12 @@ const PromotorasTab = ({
                                   ))}
                                 </div>
 
-                                {/* Linha 4: Botão de Respostas */}
                                 <div className="pt-3 text-right">
                                   {diaria.respostas_formulario.length > 0 ? (
                                     <Button
                                       type="button"
                                       variant="link"
-                                      className="p-0 h-auto text-xs text-blue-600 hover:text-blue-800"
+                                      className={cn("p-0 h-auto text-xs text-[#e30613] hover:text-[#e30613]/90", focusStyle)}
                                       onClick={() => setRespostasModal({ 
                                         isOpen: true, 
                                         data: diaria.respostas_formulario 
@@ -443,29 +458,26 @@ const PromotorasTab = ({
 
                 </AccordionContent>
               </AccordionItem>
-            </Accordion>
-          )
-        })}
+            )
+          })}
+        </Accordion>
 
-        {/* Botões de Ação Principais */}
-        <div className="flex space-x-4 mt-6">
+        <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 mt-6">
           <Button
             type="button"
-            variant="outline"
-            // --- (ALTERAÇÃO) ---
-            onClick={() => appendPromotora({ promotora_id: 0, diarias: [] })} // <-- Alterado de 'valor: null'
-            className="border-blue-500 text-blue-500"
+            variant="default"
+            onClick={() => appendPromotora({ promotora_id: 0, diarias: [] })}
+            className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
           >
             <PlusCircleIcon className="w-4 h-4 mr-2" />
             Adicionar Promotora
           </Button>
 
-          {/* Botão Cadastrar Nova Promotora (Sem alteração) */}
           <Button
             type="button"
-            variant="outline"
+            variant="link"
             onClick={() => setPromotoraModal({ isOpen: true, data: null })}
-            className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700"
+            className={cn("p-0 h-auto text-[#e30613] hover:text-[#e30613]/90 justify-start sm:justify-center", focusStyle)}
           >
             <PlusCircleIcon className="w-4 h-4 mr-2" />
             Cadastrar Nova Promotora
@@ -473,7 +485,6 @@ const PromotorasTab = ({
         </div>
       </div>
 
-      {/* --- RENDERIZAÇÃO DO NOVO MODAL (Sem alteração) --- */}
       {respostasModal.isOpen && (
         <RespostasFormularioModal
           isOpen={respostasModal.isOpen}

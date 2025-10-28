@@ -97,7 +97,7 @@ const FornecedoresPage = () => {
       <title>Fornecedores</title>
       <header className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Gestão de Fornecedores</h1>
-        <Button onClick={handleOpenCreateModal}>Novo(a) Fornecedor</Button>
+        <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">Novo(a) Fornecedor</Button>
       </header>
 
       <main>
