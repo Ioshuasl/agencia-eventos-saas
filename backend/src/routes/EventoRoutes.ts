@@ -47,9 +47,13 @@ eventoRoutes.get(
   can('evento:visualizar'),
   async (req, res) => {
     const id = parseInt(req.params.id, 10);
-    const resultado = await EventoController.findEventoById(id);
+    const page = parseInt(req.query.page as string, 10) || 1; 
+    const pageSize = parseInt(req.query.pageSize as string, 10) || 10;
+    const resultado = await EventoController.findEventoById(id, page, pageSize); 
+
     if (resultado && 'error' in resultado) return res.status(500).json(resultado);
-    if (!resultado) return res.status(404).json({ message: 'Evento não encontrado' });
+    if (!resultado || !resultado.evento) return res.status(404).json({ message: 'Evento não encontrado' }); 
+    
     return res.status(200).json(resultado);
   }
 );

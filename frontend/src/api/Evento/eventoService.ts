@@ -1,67 +1,34 @@
 import api from '../api';
-import type { EventoInterface } from '../../types/Evento/EventoInterface';
+// Importa a interface principal do Evento e ItemEvento
+import type { EventoInterface } from '../../types/Evento/EventoInterface'; 
 import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 
+// --- (NOVO) ---
+// Define a estrutura das informações de paginação retornadas pela API
+export type PaginationInfo = {
+  totalItems: number;
+  totalPages: number;
+  currentPage: number;
+  pageSize: number;
+};
+
+// --- (NOVO) ---
+// Define a estrutura da resposta completa do endpoint getEventoById
+export type GetEventoByIdResponse = {
+  evento: EventoInterface;
+  fotoPagination: PaginationInfo; // Inclui informações de paginação das fotos
+};
+// -------------
+
+// --- Tipos de Payload (mantidos da refatoração anterior) ---
+
 // Tipo para os dados de criação de um item de evento
-type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'>;
-
-// Tipo para os dados de criação do evento, incluindo itens
-// Omitimos 'id' e as associações que não são enviadas na criação
-export type EventoCreationData = Omit<EventoInterface, 'id' | 'cliente' | 'itens' | 'promotoras' | 'fornecedores'> & {
-  // Tornamos 'itens' opcional, mas se enviado, deve seguir o tipo correto
-  itens?: ItemEventoCreationPayload[];
+type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'> & {
+    // Adiciona valor_unitario como number (se o backend espera number) ou string (se espera string)
+    // Vamos assumir que o backend espera number aqui, baseado no EventoController create/update
+    valor_unitario: number; 
 };
-
-// Tipo para os dados de atualização (tudo opcional)
-export type EventoUpdateData = Partial<Omit<EventoInterface, 'id' | 'cliente' | 'itens' | 'promotoras' | 'fornecedores'> & {
-  itens?: ItemEventoCreationPayload[];
-}>;
-
-// Tipo para os dados ao associar uma promotora
-type AssociacaoPromotoraPayload = {
-  promotora_id: number;
-  cache?: number | null;
-  // Outros campos de EventoPromotora podem ser adicionados aqui se necessário
-};
-
-/**
- * Busca a lista de eventos, permitindo filtrar por status.
- * Requer autenticação e permissão 'evento:listar'.
- * @param status Opcional. Filtra os eventos pelo status (ex: 'orçamento', 'aprovado').
- * @returns Uma Promise que resolve com um array de eventos.
- */
-export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
-  const response = await api.get('/eventos', { params: { status } });
-  console.log('eventos',response.data)
-  return response.data;
-};
-
-/**
- * Busca os dados detalhados de um evento específico pelo ID.
- * Requer autenticação e permissão 'evento:visualizar'.
- * @param id O ID do evento.
- * @returns Uma Promise que resolve com o objeto do evento completo.
- */
-export const getEventoById = async (id: number): Promise<EventoInterface> => {
-  const response = await api.get(`/eventos/${id}`);
-  return response.data;
-};
-
-export const getOrcamentos = async (): Promise<EventoInterface[]> => {
-  const response = await api.get('/orcamentos');
-  console.log('orcamentos',response.data)
-  return response.data;
-};
-
-/**
- * Cria um novo evento (geralmente com status 'orçamento'), incluindo seus itens.
- * Requer autenticação e permissão 'evento:criar'.
- * @param data Os dados do novo evento e seus itens.
- * @returns Uma Promise que resolve com o objeto do evento recém-criado.
- */
-
-// --- (INÍCIO DAS ALTERAÇÕES) ---
 
 // Tipo para a diária no payload da API
 type EventoDiariaPayload = {
@@ -69,56 +36,110 @@ type EventoDiariaPayload = {
   cache_dia: number;
 };
 
-// Payload para promotora, agora espera um array de diárias
+// Payload para promotora
 type EventoPromotoraPayload = {
   promotora_id: number;
-  diarias: EventoDiariaPayload[]; // <-- Alterado de 'valor' para 'diarias'
+  diarias: EventoDiariaPayload[]; 
 };
 
+// Payload para fornecedor
 type EventoFornecedorPayload = {
   fornecedor_id: number;
-  valor: number | null; // ENVIAR COMO STRING
+  valor: number | null; // Controller espera number ou null
   item_descricao: string | null;
 };
 
+// Payload principal para Create/Update
 export type EventoApiPayload = Omit<EventoInterface, 
   'id' | 'cliente' | 'usuario' | 'itens' | 
   'detalhesPromotoras' | 'detalhesFornecedores' | 
-  'registros_ponto' | 'fotos'
+  'registros_ponto' | 'fotos' | 'formularios' // formulários também não é enviado diretamente
 > & {
-  // Substitui os arrays omitidos pelos payloads simples
+  // Ajusta tipos numéricos para corresponder ao backend
+  valor: number; 
+  valor_recebido?: number | null; 
+  valor_promotoras?: number | null; 
+  lucro?: number | null; 
+  // Usa os payloads definidos acima
   itens?: ItemEventoCreationPayload[];
-  promotoras?: EventoPromotoraPayload[]; // <-- Tipo atualizado
+  promotoras?: EventoPromotoraPayload[]; 
   fornecedores?: EventoFornecedorPayload[];
 };
 
-// --- (FIM DAS ALTERAÇÕES) ---
+// --- Funções da API ---
 
-export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
-  const response = await api.post('/eventos', data);
+/**
+ * Busca a lista de eventos (sem alterações).
+ */
+export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
+  const response = await api.get('/eventos', { params: { status } });
   return response.data;
 };
 
 /**
- * Atualiza os dados de um evento existente, incluindo a sincronização de seus itens.
- * Usado também para "aprovar" um orçamento mudando seu status.
- * Requer autenticação e permissão 'evento:editar'.
- * @param id O ID do evento a ser atualizado.
- * @param data Os dados a serem modificados (campos opcionais).
- * @returns Uma Promise que resolve com o objeto do evento atualizado.
+ * Busca a lista de orçamentos (sem alterações).
+ */
+export const getOrcamentos = async (): Promise<EventoInterface[]> => {
+  const response = await api.get('/orcamentos');
+  return response.data;
+};
+
+
+/**
+ * Busca os dados detalhados de um evento específico pelo ID,
+ * incluindo paginação para as fotos.
+ * Rota: GET /api/eventos/:id
+ * @param id O ID do evento.
+ * @param page O número da página de fotos a ser buscada (opcional, padrão 1).
+ * @param pageSize O número de fotos por página (opcional, padrão 10).
+ * @returns Uma Promise que resolve com o objeto { evento, fotoPagination }.
+ */
+export const getEventoById = async (
+    id: number, 
+    page?: number,      // <-- Parâmetro opcional
+    pageSize?: number   // <-- Parâmetro opcional
+): Promise<GetEventoByIdResponse> => { // <-- Tipo de retorno atualizado
+  
+  // Monta os query parameters para a paginação
+  const params: { page?: number; pageSize?: number } = {};
+  if (page) params.page = page;
+  if (pageSize) params.pageSize = pageSize;
+
+  // Faz a requisição incluindo os parâmetros de paginação
+  const response = await api.get(`/eventos/${id}`, { params: params }); 
+  
+  // Log para verificar a resposta completa
+  console.log("Resposta getEventoById:", response.data); 
+
+  // Retorna a nova estrutura { evento, fotoPagination }
+  return response.data; 
+};
+
+
+/**
+ * Cria um novo evento (sem alterações).
+ */
+export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
+  const response = await api.post('/eventos', data); // Rota base
+  // A resposta da criação no backend retorna apenas o evento, sem paginação
+  // Se o backend foi alterado para retornar a estrutura paginada, ajuste o tipo de retorno aqui
+  return response.data; 
+};
+
+/**
+ * Atualiza um evento existente (sem alterações).
  */
 export const updateEvento = async (id: number, data: Partial<EventoApiPayload>): Promise<EventoInterface> => {
-  const response = await api.put(`/eventos/${id}`, data);
-  return response.data;
+  const response = await api.put(`/eventos/${id}`, data); // Rota base
+  // A resposta da atualização no backend retorna apenas o evento, sem paginação
+  // Se o backend foi alterado para retornar a estrutura paginada, ajuste o tipo de retorno aqui
+  return response.data; 
 };
 
 /**
- * Deleta um evento do sistema.
- * Requer autenticação e permissão 'evento:deletar'.
- * @param id O ID do evento a ser deletado.
- * @returns Uma Promise que resolve com uma mensagem de sucesso.
+ * Deleta um evento (sem alterações).
  */
 export const deleteEvento = async (id: number): Promise<{ message: string }> => {
-  const response = await api.delete(`/eventos/${id}`);
+  const response = await api.delete(`/eventos/${id}`); // Rota base
   return response.data;
 };

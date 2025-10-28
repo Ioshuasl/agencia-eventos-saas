@@ -1,36 +1,33 @@
 import { z } from 'zod';
 
-// Constantes para as regras de validação, facilitando a manutenção
+// Constantes (sem alterações)
 const MAX_FILE_SIZE_MB = 5;
-const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024; // Corresponde ao limite em s3.ts
-
-// --- (REFATORADO) ---
-// Adicionado 'image/gif' para corresponder ao fileFilter do backend
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
-/**
- * Schema para validar um único arquivo de imagem.
- * Usado no front-end para verificar os arquivos antes do upload.
- */
+// Schema para validar um único arquivo (sem alterações)
 const fileSchema = z.instanceof(File)
-  .refine((file) => file.size <= MAX_FILE_SIZE_BYTES, {
-    message: `O tamanho máximo do arquivo é ${MAX_FILE_SIZE_MB}MB.`,
-  })
-  .refine((file) => ALLOWED_IMAGE_TYPES.includes(file.type), {
-    message: 'Formato de arquivo inválido. Apenas .jpg, .png, .webp e .gif são permitidos.',
-  });
+  .refine(file => file.size <= MAX_FILE_SIZE_BYTES, { message: `O tamanho máximo do arquivo é ${MAX_FILE_SIZE_MB}MB.` })
+  .refine(file => ALLOWED_IMAGE_TYPES.includes(file.type), { message: 'Formato inválido. Apenas .jpg, .png, .webp e .gif.' });
 
-/**
- * Schema para validar o formulário de upload de fotos.
- * No backend, o 'uploadFotoSchema' pode validar outros campos de texto.
- * No frontend, usamos para validar o array de arquivos.
- */
+// Schema para validar o formulário de upload (sem alterações)
 export const uploadFotoSchema = z.object({
   fotos: z.array(fileSchema)
     .min(1, 'É necessário selecionar pelo menos uma foto.')
-    // Corresponde ao limite .array('fotos', 10) em EventoFotoRoutes.ts
     .max(10, 'Você pode enviar no máximo 10 fotos por vez.'),
+  // O schema no backend também validará params, mas não precisamos dele no frontend
+  // params: z.object({ eventoId: z.coerce.number().int().positive() }).optional() 
 });
 
-// Inferindo o tipo TypeScript para o formulário
+// --- NOVO SCHEMA ---
+/**
+ * Schema para validar os parâmetros da rota DELETE /fotos/:fotoId
+ */
+export const deleteFotoParamsSchema = z.object({
+  params: z.object({
+    fotoId: z.coerce.number().int().positive({ message: 'ID da foto inválido.' }),
+  }),
+});
+
+
 export type UploadFotoFormData = z.infer<typeof uploadFotoSchema>;

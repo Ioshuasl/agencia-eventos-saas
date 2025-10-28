@@ -1,148 +1,155 @@
-import { useState, useEffect, useCallback } from 'react'; // <-- Importar useCallback
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
-// TODO: Ajuste os caminhos de importação
-import EventoForm from '../../components/EventoForm'; // Reutiliza o mesmo formulário
-import { getEventoById, updateEvento, type EventoApiPayload } from '@/api/Evento/eventoService';
-import { type EventoInterface } from '@/types/Evento/EventoInterface';
+// Tipos atualizados do service
+import {
+    getEventoById,
+    updateEvento,
+    type EventoApiPayload,
+    // Importa os tipos de resposta e paginação
+    type GetEventoByIdResponse,
+    type PaginationInfo
+} from '@/api/Evento/eventoService'; // Ajuste o caminho
+// Importa EventoInterface para o tipo de retorno de handleUpdate (se necessário)
+import { type EventoInterface } from '@/types/Evento/EventoInterface'; // Ajuste o caminho
+
+import EventoForm from '../../components/EventoForm'; // Ajuste o caminho
 
 // Imports de UI
-// TODO: Ajuste os caminhos de importação
-import { LoadingButton } from '@/components/ui/LoadingButton';
-import { Button } from '@/components/ui/Button';
+import { LoadingButton } from '@/components/ui/LoadingButton'; // Ajuste o caminho
+import { Button } from '@/components/ui/Button'; // Ajuste o caminho
 import { ChevronLeftIcon } from 'lucide-react';
-// Importe um componente de Loading/Spinner se tiver
-// import Spinner from '@/components/ui/Spinner'; 
+// Importe seu componente Spinner
+// import Spinner from '@/components/ui/Spinner';
+
+// Define um tamanho de página padrão para as fotos
+const FOTOS_PAGE_SIZE = 12; // Ajuste conforme necessário
 
 const EditarEventoPage = () => {
   const navigate = useNavigate();
-  const { id } = useParams<{ id: string }>(); // Pega o ID da URL
-  const eventoId = Number(id); // Converte para número
+  const { id } = useParams<{ id: string }>();
+  const eventoId = Number(id);
 
-  const [initialData, setInitialData] = useState<EventoInterface | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(true); // Loading para buscar os dados
+  // Estado armazena a resposta completa da API { evento, fotoPagination }
+  const [initialData, setInitialData] = useState<GetEventoByIdResponse | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true); // Loading inicial
+  const [isRefreshing, setIsRefreshing] = useState(false); // Loading para refresh/paginação
   const [isSaving, setIsSaving] = useState(false); // Loading para salvar
   const [error, setError] = useState<string | null>(null);
 
-
-  // --- (INÍCIO DAS ALTERAÇÕES) ---
-  // Mover fetchData para fora do useEffect e envolvê-lo em useCallback
-  // Isso permite que a função seja passada como prop 'onRefresh'
-  const fetchData = useCallback(async () => {
-    // Guarda para evitar execução se eventoId não for válido
+  // Função para buscar dados, agora aceita 'page'
+  const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
       toast.error('ID do evento inválido.');
-      navigate('/eventos'); // Volta se o ID não for válido
+      navigate('/admin/eventos'); // Ajuste a rota de volta se necessário
       return;
     }
-    
-    setIsLoading(true);
+
+    // Define loading apropriado (inicial vs. refresh)
+    if (!initialData) {
+        setIsLoading(true);
+    } else {
+        setIsRefreshing(true); // Indica refresh para paginação ou pós-save
+    }
     setError(null);
+
     try {
-      const data = await getEventoById(eventoId); //
-      setInitialData(data);
+      // Chama o serviço com paginação
+      const data = await getEventoById(eventoId, page, FOTOS_PAGE_SIZE); //
+      setInitialData(data); // Armazena { evento, fotoPagination }
     } catch (err: any) {
       setError('Erro ao carregar dados do evento.');
       toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
-      navigate('/eventos'); // Volta para a lista se não conseguir carregar
+      // Só navega de volta se for o carregamento inicial que falhou
+      if(!initialData) {
+          navigate('/admin/eventos'); // Ajuste a rota de volta
+      }
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false); // Desativa ambos os loadings
     }
-  }, [eventoId, navigate]); // Dependências do useCallback
+  }, [eventoId, navigate, initialData]); // initialData na dependência ajuda na lógica de loading
 
-  // useEffect agora apenas chama a função fetchData
+  // Busca inicial na montagem do componente
   useEffect(() => {
-    fetchData();
-  }, [fetchData]); // A dependência agora é a própria função
-  // --- (FIM DAS ALTERAÇÕES) ---
+    fetchData(1); // Busca a primeira página ao carregar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventoId]); // Dependência apenas no eventoId para busca inicial
 
-
-  /**
-   * Função passada para o EventoForm, será chamada no submit.
-   */
+  // Função para salvar as alterações
   const handleUpdate = async (formData: EventoApiPayload): Promise<EventoInterface> => {
     setIsSaving(true);
     try {
-      // 1. Chama o service de atualização
-      const eventoAtualizado = await updateEvento(eventoId, formData); 
+      const eventoAtualizado = await updateEvento(eventoId, formData); //
       toast.success('Evento atualizado com sucesso!');
-      
-      // 2. Opcional: Atualiza os dados iniciais OU navega de volta
-      setInitialData(eventoAtualizado); // Atualiza os dados na tela (bom para o onRefresh)
-      // navigate('/eventos'); // Ou volta para a lista após salvar
-      
-      // Atualiza os dados locais após salvar, para refletir mudanças
-      // sem precisar de um reload completo da página.
-      await fetchData(); 
 
+      // Após salvar, recarrega os dados (página 1 das fotos)
+      await fetchData(1);
+
+      // Retorna apenas o evento atualizado (se o Form precisar)
+      // O tipo de retorno de updateEvento é EventoInterface
       return eventoAtualizado;
     } catch (error: any) {
-      console.log(error.response.data)
       setIsSaving(false);
-      // O erro já é tratado e exibido pelo EventoForm (via toast)
-      // Mas precisamos parar o loading aqui
-      throw error; // Propaga o erro para o EventoForm saber que falhou
+      console.error("Erro ao salvar evento:", error.response?.data || error.message);
+      // O erro já deve ser tratado/exibido pelo EventoForm
+      throw error; // Propaga para o EventoForm saber que falhou
     } finally {
-       // Como ficamos na página, definimos setIsSaving(false)
-       setIsSaving(false);
+       setIsSaving(false); // Garante que desativa o loading
     }
   };
 
-  /**
-   * Navega de volta para a lista de eventos
-   */
+  // Navega para a página anterior ou lista
   const handleGoBack = () => {
-    navigate('/eventos'); 
+    navigate(-1); // Ou '/admin/eventos'
   };
 
   // --- Renderização ---
 
-  if (isLoading) {
+  // Mostra loading apenas na busca inicial (antes de ter qualquer 'evento')
+  if (isLoading && !initialData?.evento) {
     return (
       <div className="container mx-auto p-4 flex justify-center items-center h-64">
-        {/* TODO: Substituir por seu componente Spinner */}
-        <p>Carregando dados do evento...</p> 
+        {/* Substitua pelo seu Spinner */}
+        <p>Carregando dados do evento...</p>
       </div>
     );
   }
 
-  if (error || !initialData) {
-    // A mensagem de erro já foi mostrada via toast, aqui apenas evitamos renderizar o form
-    // O useEffect já deve ter redirecionado, mas é uma segurança extra.
+  // Mostra erro se a busca inicial falhou ou não encontrou o evento
+  if (error || !initialData?.evento) {
     return (
        <div className="container mx-auto p-4">
          <p className="text-red-600 text-center">{error || 'Não foi possível carregar o evento.'}</p>
-          <Button variant="outline" onClick={handleGoBack} className="mt-4">
+          <Button variant="outline" onClick={handleGoBack} className="mt-4 mx-auto block">
             <ChevronLeftIcon className="w-4 h-4 mr-2" />
-            Voltar para Eventos
+            Voltar
           </Button>
        </div>
     );
   }
 
+  // Renderização principal com o formulário
   return (
-    <div className="container mx-auto p-4 bg-white">
+    <div className="container mx-auto p-4 bg-gray-50 min-h-screen">
       <title>Editar Evento</title>
-      <header className="flex justify-between items-center mb-6 pb-4 border-b">
-        <div className="flex items-center gap-2"> 
-          <Button 
-            variant="ghost"
-            size="icon"    
-            onClick={handleGoBack} 
-            aria-label="Voltar para Eventos"
-          >
-            <ChevronLeftIcon className="w-6 h-6" /> 
+      <header className="flex justify-between items-center mb-6 pb-4 border-b bg-white p-4 rounded-lg shadow-sm">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={handleGoBack} aria-label="Voltar">
+            <ChevronLeftIcon className="w-6 h-6 text-gray-600" />
           </Button>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Editar Evento
+          <h1 className="text-2xl font-semibold text-gray-800">
+            Editar Evento #{initialData.evento.id} {initialData.evento.codigo ? `(${initialData.evento.codigo})` : ''}
           </h1>
+          {/* Mostra um indicador de refresh durante a paginação */}
+          {isRefreshing && <span className="text-sm text-gray-500 ml-2">(Atualizando fotos...)</span>}
         </div>
-        
         <LoadingButton
           type="submit"
-          form="evento-form" // ID do <form> dentro de EventoForm.tsx
+          form="evento-form" // ID do <form> dentro de EventoForm
           isLoading={isSaving}
+          disabled={isRefreshing} // Desabilita salvar durante refresh
           className="bg-blue-600 text-white hover:bg-blue-700"
         >
           {isSaving ? 'Salvando...' : 'Salvar Alterações'}
@@ -150,13 +157,12 @@ const EditarEventoPage = () => {
       </header>
 
       <main>
-        {/* Renderiza o formulário no modo de edição com dados iniciais */}
+        {/* Passa a resposta completa da API e a função fetchData como onRefresh */}
         <EventoForm
           isEditing={true}
-          initialData={initialData}
+          initialData={initialData} // Passa { evento, fotoPagination }
           onSave={handleUpdate}
-          // --- (ALTERAÇÃO) ---
-          onRefresh={fetchData} // <-- Passa a função de refresh real
+          onRefresh={fetchData} // Passa a função que aceita 'page'
         />
       </main>
     </div>

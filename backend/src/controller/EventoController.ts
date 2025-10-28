@@ -22,6 +22,15 @@ import { EventoCreationInterface } from '../interfaces/EventoInterface';
 import { ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import { TipoCampoEnum } from '../enum/TipoCampoEnum';
+import { Op } from 'sequelize';
+
+// Tipo auxiliar para informações de paginação
+type PaginationInfo = {
+  totalItems: number;
+  totalPages: number;
+  currentPage: number;
+  pageSize: number;
+}
 
 type DadosDiaria = {
   id?: number;
@@ -192,20 +201,37 @@ class EventoController {
   /**
    * Busca um evento por ID com todos os detalhes aninhados.
    */
-  async findEventoById(id: number) {
+  async findEventoById(id: number, page: number = 1, pageSize: number = 10) { // <-- Parâmetros adicionados
     try {
+      // --- Lógica de Paginação ---
+      const currentPage = Math.max(1, page);
+      const limit = Math.max(1, pageSize);
+      const offset = (currentPage - 1) * limit;
+
+      // Conta o total de fotos separadamente
+      const totalFotos = await EventoFoto.count({
+        where: { evento_id: id }
+      });
+      const totalPages = Math.ceil(totalFotos / limit);
+      // --- Fim da Lógica de Paginação ---
+
       const evento = await Evento.findByPk(id, {
         include: [
           { model: Cliente, as: 'cliente' },
           { model: Usuario, as: 'usuario', attributes: { exclude: ['senha'] } },
           { model: ItemEvento, as: 'itens' },
           { model: RegistroPonto, as: 'registros_ponto' },
+          // --- Include de Fotos com Paginação ---
           {
             model: EventoFoto,
             as: 'fotos',
-            include: [{ model: Promotora, as: 'promotora', attributes: ['id', 'nome'] }]
-          },
-          
+            include: [{ model: Promotora, as: 'promotora', attributes: ['id', 'nome'] }],
+            limit: limit,   // <-- Adicionado
+            offset: offset, // <-- Adicionado
+            separate: true, // <-- Adicionado: Necessário para limit/offset em hasMany
+            order: [['data_upload', 'DESC']] // <-- Ordem movida para cá (opcional)
+          } as any, // <-- Asserção de tipo para evitar erro TS
+          // --- Fim do Include de Fotos ---
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
@@ -216,7 +242,7 @@ class EventoController {
                 as: 'diarias',
                 include: [
                   {
-                    model: RespostaFormulario, // Respostas da diária
+                    model: RespostaFormulario,
                     as: 'respostas_formulario',
                     include: [{ model: CampoFormulario, as: 'campo', attributes: ['id', 'label', 'tipo_campo'] }]
                   },
@@ -228,7 +254,6 @@ class EventoController {
               }
             ]
           },
-
           {
             model: EventoFornecedor,
             as: 'detalhesFornecedores',
@@ -243,19 +268,41 @@ class EventoController {
             }]
           }
         ],
-        order: [
+        order: [ // Ordem principal (sem 'fotos')
           [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'],
-          [{ model: EventoFoto, as: 'fotos' }, 'id', 'ASC'],
+          // Mantida a ordem original dos campos de formulário
           [{ model: Formulario, as: 'formularios' }, { model: CampoFormulario, as: 'campos' }, 'id', 'ASC']
-          // Você pode adicionar ordenação para 'ajustes' aqui se necessário
+          // Remover a linha abaixo que ordenava fotos na query principal
+          // [{ model: EventoFoto, as: 'fotos' }, 'id', 'ASC'],
         ]
       });
-      return evento;
+
+      // --- Estrutura de Retorno Atualizada ---
+      if (!evento) {
+          return null; // Mantém o retorno original se não encontrar
+      }
+
+      const eventoData = evento.toJSON();
+      const fotoPagination: PaginationInfo = {
+          totalItems: totalFotos,
+          totalPages: totalPages,
+          currentPage: currentPage,
+          pageSize: limit
+      };
+
+      // Retorna o objeto com evento e informações de paginação
+      return {
+          evento: eventoData,
+          fotoPagination: fotoPagination
+      };
+      // --- Fim da Estrutura de Retorno ---
+
     } catch (error: any) {
       console.error(`Erro ao buscar evento com ID ${id}:`, error);
+      // Mantém o retorno de erro original
       return { error: true, message: error.message || "Erro desconhecido." };
     }
-  }
+  } // Fim de findEventoById
 
   /**
    * Atualiza um evento e sincroniza todos os seus filhos.
