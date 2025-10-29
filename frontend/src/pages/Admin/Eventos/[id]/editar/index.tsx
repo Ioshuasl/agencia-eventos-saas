@@ -41,7 +41,7 @@ const EditarEventoPage = () => {
   const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
       toast.error('ID do evento inválido.');
-      navigate('/admin/eventos'); // Ajuste a rota de volta se necessário
+      navigate(-1); // Ajuste a rota de volta se necessário
       return;
     }
 
@@ -54,15 +54,13 @@ const EditarEventoPage = () => {
     setError(null);
 
     try {
-      // Chama o serviço com paginação
       const data = await getEventoById(eventoId, page, FOTOS_PAGE_SIZE); //
       setInitialData(data); // Armazena { evento, fotoPagination }
     } catch (err: any) {
       setError('Erro ao carregar dados do evento.');
       toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
-      // Só navega de volta se for o carregamento inicial que falhou
       if(!initialData) {
-          navigate('/admin/eventos'); // Ajuste a rota de volta
+          navigate(-1); // Ajuste a rota de volta
       }
     } finally {
       setIsLoading(false);
@@ -73,7 +71,6 @@ const EditarEventoPage = () => {
   // Busca inicial na montagem do componente
   useEffect(() => {
     fetchData(1); // Busca a primeira página ao carregar
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventoId]); // Dependência apenas no eventoId para busca inicial
 
   // Função para salvar as alterações

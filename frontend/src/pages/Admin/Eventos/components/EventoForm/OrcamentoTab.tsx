@@ -21,7 +21,6 @@ import {
 
 // Tipos
 import { type EventoFormData } from '@/schemas/EventoSchema';
-import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 import { type ModalState } from '../EventoForm';
@@ -85,19 +84,13 @@ const OrcamentoTab = ({
   setClienteComboboxOpen,
   usuarioComboboxOpen,
   setUsuarioComboboxOpen,
-  showValoresSection,
   apiError,
   watchedClienteId,
   setClienteModal,
   isDisabled,
   isEditing
 }: OrcamentoTabProps) => {
-
-  // --- Constantes de Estilo ---
-  // ✅ Estilo de foco para <Input> e <Button> (shadcn/ui)
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
-  // ✅ Estilo para <select> nativo
-  const nativeSelectClasses = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#e30613] focus:border-[#e30613] sm:text-sm";
 
   const [isPrinting, setIsPrinting] = useState(false);
 
