@@ -3,14 +3,22 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'react-toastify';
 
-// TODO: Ajuste os caminhos de importação
 import { createExperiencia } from '@/api/Experiencia/experienciaService';
 import type { ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
-import { Input } from '../../../../components/ui/Input';
+
+import { cn } from "@/lib/utils";
+import { Input } from '../../../../components/ui/Input'; 
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogFooter 
+} from "@/components/ui/dialog";
 
-// Schema de validação local para este formulário
+// Schema (sem alteração)
 const quickAddSchema = z.object({
   descricao: z.string().min(1, { message: 'A descrição é obrigatória.' })
 });
@@ -19,7 +27,6 @@ type QuickAddFormData = z.infer<typeof quickAddSchema>;
 interface ExperienciaQuickAddModalProps {
   isOpen: boolean;
   onClose: () => void;
-  // Callback que retorna a nova experiência criada
   onSuccess: (novaExperiencia: ExperienciaInterface) => void; 
 }
 
@@ -28,60 +35,61 @@ const ExperienciaQuickAddModal = ({ isOpen, onClose, onSuccess }: ExperienciaQui
     resolver: zodResolver(quickAddSchema)
   });
 
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+
   const onSubmit = async (data: QuickAddFormData) => {
     try {
-      const novaExperiencia = await createExperiencia(data); //
+      const novaExperiencia = await createExperiencia(data); 
       toast.success(`Experiência "${novaExperiencia.descricao}" criada!`);
-      onSuccess(novaExperiencia); // Retorna a nova experiência para o modal pai
+      onSuccess(novaExperiencia); 
       reset();
-      onClose();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Erro ao criar experiência.');
     }
   };
 
-  // Limpa o formulário ao fechar
   const handleClose = () => {
     reset();
     onClose();
   };
 
-  if (!isOpen) {
-    return null;
-  }
-
   return (
-    // z-index alto (z-60) para ficar SOBRE o modal da promotora (z-50)
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex justify-center items-center z-60 animate-fade-in">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md flex flex-col">
-        <header className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-800">
+    <Dialog open={isOpen} onOpenChange={handleClose}>
+      <DialogContent className="max-w-md bg-white">
+        <DialogHeader>
+          {/* ✅ Título com cor #2d2d2d */}
+          <DialogTitle className="text-xl text-[#2d2d2d] pb-3">
             Cadastrar Nova Experiência
-          </h2>
-        </header>
+          </DialogTitle>
+        </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)}>
-          <div className="p-6">
+          <div className="p-0"> {/* O DialogContent já tem padding, mas o form precisa dele */}
             <Input
               id="descricao"
               label="Descrição da Experiência *"
               {...register('descricao')}
               error={errors.descricao?.message}
               autoFocus
+              className={cn(focusStyle)}
             />
           </div>
 
-          <footer className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end space-x-4">
-            <Button type="button" onClick={handleClose} className="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50">
+          <DialogFooter className="pt-6">
+            <Button type="button" variant="outline" onClick={handleClose} className={cn(focusStyle)}>
               Cancelar
             </Button>
-            <LoadingButton type="submit" isLoading={isSubmitting} className="bg-blue-600 text-white hover:bg-blue-700">
+            <LoadingButton 
+              type="submit" 
+              isLoading={isSubmitting} 
+              className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
+            >
               {isSubmitting ? 'Salvando...' : 'Salvar'}
             </LoadingButton>
-          </footer>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

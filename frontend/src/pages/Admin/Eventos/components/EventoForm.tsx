@@ -30,7 +30,6 @@ import PromotoraFormModal from '../../Promotoras/components/PromotoraFormModal';
 import {
   parseApiNumberToNull,
   parseApiNumber,
-  formatNumberToString,
   dateToDateTimeLocalString,
   safeStringToDate,
   dateToYyyyMmDd,
@@ -128,6 +127,8 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const showManagementTabs = isEditing && currentStatus !== EventoStatusEnum.Orcamento;
   const showValoresSection = isEditing && currentStatus !== EventoStatusEnum.Orcamento;
   const watchedClienteId = watch('cliente_id');
+
+  const isOrcamentoLocked = currentStatus === EventoStatusEnum.Aprovado;
 
   // Carregamento inicial de dados
   useEffect(() => {
@@ -275,7 +276,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
       <Tabs defaultValue="orcamento" className="w-full">
 
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5 bg-gray-100 p-1 rounded-lg">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5 p-1 rounded-lg">
           <TabsTrigger value="orcamento" className={tabTriggerClasses}>
             Orçamento
           </TabsTrigger>
@@ -302,6 +303,8 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             clientes={clientes} usuarios={usuarios} clienteComboboxOpen={clienteComboboxOpen} setClienteComboboxOpen={setClienteComboboxOpen}
             usuarioComboboxOpen={usuarioComboboxOpen} setUsuarioComboboxOpen={setUsuarioComboboxOpen}
             showValoresSection={showValoresSection} apiError={apiError} watchedClienteId={watchedClienteId} setClienteModal={setClienteModal}
+            isDisabled={isOrcamentoLocked}
+            isEditing={isEditing}
           />
         </TabsContent>
 

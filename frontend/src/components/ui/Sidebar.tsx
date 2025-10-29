@@ -7,13 +7,13 @@ const Sidebar = () => {
 
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: <LayoutDashboard size={18} /> },
-    { label: "Orçamentos", path: "/orcamentos", icon: <Calendar size={18}/>},
+    { label: "Orçamentos", path: "/orcamentos", icon: <Calendar size={18} /> },
     { label: "Eventos", path: "/eventos", icon: <Calendar size={18} /> },
     { label: "Clientes", path: "/clientes", icon: <Users size={18} /> },
     { label: "Promotoras", path: "/promotoras", icon: <Briefcase size={18} /> },
     { label: "Fornecedores", path: "/fornecedores", icon: <Factory size={18} /> },
     { label: "Financeiro", path: "/financeiro", icon: <DollarSign size={18} /> },
-    { label: "Usuários", path: "/usuarios", icon: <User size={18}/>}
+    { label: "Usuários", path: "/usuarios", icon: <User size={18} /> }
   ];
 
   const linkBaseClasses = `
@@ -24,48 +24,49 @@ const Sidebar = () => {
   `;
 
   return (
-    <aside className="bg-white text-gray-700 flex flex-col h-screen border-r border-gray-200">
-      
-      <div className="p-4 text-2xl font-bold border-b border-gray-200 tracking-wide text-[#e30613]">
-        Oppus Admin
-      </div>
+    <div className="">
+      <aside className="bg-white text-gray-700 flex flex-col h-screen border-r border-gray-200">
 
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {menuItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              `
+        <div className="p-4 text-2xl font-bold border-b border-gray-200 tracking-wide text-[#e30613]">
+          Oppus Admin
+        </div>
+
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+          {menuItems.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) =>
+                `
                ${linkBaseClasses}
-               ${
-                 isActive
-                   ? "text-[#e30613] font-semibold after:scale-x-100" 
-                   : "text-gray-600 hover:text-[#e30613] after:scale-x-0 hover:after:scale-x-100"
-               }
+               ${isActive
+                  ? "text-[#e30613] font-semibold after:scale-x-100"
+                  : "text-gray-600 hover:text-[#e30613] after:scale-x-0 hover:after:scale-x-100"
+                }
               `
-            }
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+              }
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
 
-      <div className="p-4 border-t border-gray-200">
-        <button
-          onClick={logout}
-          className={`
+        <div className="p-4 border-t border-gray-200">
+          <button
+            onClick={logout}
+            className={`
             ${linkBaseClasses} 
             w-full text-left text-gray-600 hover:text-[#e30613] 
             after:scale-x-0 hover:after:scale-x-100
           `}
-        >
-          <LogOut size={18} />
-          <span>Sair</span>
-        </button>
-      </div>
-    </aside>
+          >
+            <LogOut size={18} />
+            <span>Sair</span>
+          </button>
+        </div>
+      </aside>
+    </div>
   );
 };
 

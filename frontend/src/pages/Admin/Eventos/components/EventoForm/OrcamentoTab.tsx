@@ -1,21 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Controller, 
-  type Control, 
-  type UseFormRegister, 
-  type FieldErrors, 
-  type UseFormWatch, 
+  Controller,
+  type Control,
+  type UseFormRegister,
+  type FieldErrors,
+  type UseFormWatch,
   type UseFormSetValue,
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
 } from 'react-hook-form';
-import { 
-  CheckIcon, 
-  ChevronsUpDownIcon, 
-  PlusCircleIcon, 
-  TrashIcon, 
-  PencilIcon 
+import {
+  CheckIcon,
+  ChevronsUpDownIcon,
+  PlusCircleIcon,
+  TrashIcon,
+  PencilIcon,
+  PrinterIcon
 } from 'lucide-react';
 
 // Tipos
@@ -23,7 +24,7 @@ import { type EventoFormData } from '@/schemas/EventoSchema';
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
-import { type ModalState } from '../EventoForm'; 
+import { type ModalState } from '../EventoForm';
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImpressao';
 
 // Define a forma das props que este componente espera
 interface OrcamentoTabProps {
@@ -64,6 +66,8 @@ interface OrcamentoTabProps {
   apiError: string | null;
   watchedClienteId: number | undefined;
   setClienteModal: React.Dispatch<React.SetStateAction<ModalState<ClienteInterface>>>;
+  isDisabled: boolean;
+  isEditing: boolean;
 }
 
 const OrcamentoTab = ({
@@ -84,7 +88,9 @@ const OrcamentoTab = ({
   showValoresSection,
   apiError,
   watchedClienteId,
-  setClienteModal
+  setClienteModal,
+  isDisabled,
+  isEditing
 }: OrcamentoTabProps) => {
 
   // --- Constantes de Estilo ---
@@ -93,8 +99,11 @@ const OrcamentoTab = ({
   // ✅ Estilo para <select> nativo
   const nativeSelectClasses = "mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#e30613] focus:border-[#e30613] sm:text-sm";
 
+  const [isPrinting, setIsPrinting] = useState(false);
 
-  const watchedDataInicio = watch('data_inicio');
+  const watchedDataInicio = watch('data_inicio'); //
+  const watchedUsuarioId = watch('usuario_id');
+  const formData = watch();
   useEffect(() => {
     if (watchedDataInicio) {
       try {
@@ -108,15 +117,29 @@ const OrcamentoTab = ({
 
   return (
     <div className="space-y-6">
-      {/* --- Seção: Dados Gerais (bg-white mantido) --- */}
       <section className="p-6 bg-white rounded-lg shadow-md">
+        {isEditing && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsPrinting(true)}
+            className={cn(
+              "float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10",
+              focusStyle
+            )}
+          >
+            <PrinterIcon className="w-4 h-4 mr-2" />
+            Imprimir Orçamento
+          </Button>
+        )}
+
         <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Dados Gerais</h3>
-        
+
         <input type="hidden" {...register('data')} />
+        <input type="hidden" {...register('status')} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-
-          {/* Combobox Cliente */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
             <Controller
@@ -125,8 +148,12 @@ const OrcamentoTab = ({
               render={({ field }) => (
                 <Popover open={clienteComboboxOpen} onOpenChange={setClienteComboboxOpen}>
                   <PopoverTrigger asChild>
-                    {/* ✅ Estilo de foco aplicado ao botão do Popover */}
-                    <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
+                      disabled={isDisabled}
+                    >
                       {field.value ? clientes.find(c => c.id === field.value)?.nome_fantasia : "Selecione um cliente..."}
                       <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -145,10 +172,8 @@ const OrcamentoTab = ({
                                 field.onChange(cliente.id);
                                 setClienteComboboxOpen(false);
                               }}
-                              // ✅ Estilo de foco/seleção para os itens
                               className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
                             >
-                              {/* ✅ Ícone de check com a cor da marca */}
                               <CheckIcon className={cn("mr-2 h-4 w-4", field.value === cliente.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
                               {cliente.nome_fantasia}
                             </CommandItem>
@@ -161,26 +186,25 @@ const OrcamentoTab = ({
               )}
             />
             {errors.cliente_id && <p className="mt-1 text-sm text-red-600">{errors.cliente_id.message}</p>}
-            
+
             {/* Botões de Ação Cliente (Criar/Editar) */}
             <div className="flex space-x-2 mt-1">
-              {/* ✅ Botão "Cadastrar" com a cor da marca */}
-              <Button 
-                type="button" 
-                variant="link" 
+              <Button
+                type="button"
+                variant="link"
                 className="p-0 h-auto text-xs text-[#e30613] hover:text-[#e30613]/90"
                 onClick={() => setClienteModal({ isOpen: true, data: null })}
+                disabled={isDisabled}
               >
                 <PlusCircleIcon className="w-3 h-3 mr-1" />
                 Cadastrar novo cliente
               </Button>
-              
-              {/* ✅ Botão "Editar" com cor neutra e hover da marca */}
+
               <Button
                 type="button"
                 variant="link"
                 className="p-0 h-auto text-xs text-gray-600 hover:text-[#e30613] disabled:text-gray-400"
-                disabled={!watchedClienteId}
+                disabled={!watchedClienteId || isDisabled} // <-- MODIFICADO
                 onClick={() => {
                   const client = clientes.find(c => c.id === watchedClienteId);
                   if (client) {
@@ -203,8 +227,12 @@ const OrcamentoTab = ({
               render={({ field }) => (
                 <Popover open={usuarioComboboxOpen} onOpenChange={setUsuarioComboboxOpen}>
                   <PopoverTrigger asChild>
-                    {/* ✅ Estilo de foco aplicado */}
-                    <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
+                      disabled={isDisabled}
+                    >
                       {field.value ? usuarios.find(u => u.id === field.value)?.nome : "Selecione um usuário..."}
                       <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -223,10 +251,8 @@ const OrcamentoTab = ({
                                 field.onChange(usuario.id);
                                 setUsuarioComboboxOpen(false);
                               }}
-                              // ✅ Estilo de foco/seleção para os itens
                               className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
                             >
-                              {/* ✅ Ícone de check com a cor da marca */}
                               <CheckIcon className={cn("mr-2 h-4 w-4", field.value === usuario.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
                               {usuario.nome}
                             </CommandItem>
@@ -242,13 +268,14 @@ const OrcamentoTab = ({
           </div>
 
           {/* Select Status */}
+          {/*
           <div>
             <label htmlFor="status" className="block text-sm font-medium text-gray-700">Status *</label>
-            {/* ✅ Estilo de foco aplicado ao <select> nativo */}
             <select
               id="status"
               {...register('status')}
               className={nativeSelectClasses}
+              disabled={isDisabled}
             >
               {Object.values(EventoStatusEnum).map((status) => (
                 <option key={status} value={status}>{status}</option>
@@ -256,10 +283,17 @@ const OrcamentoTab = ({
             </select>
             {errors.status && <p className="mt-1 text-sm text-red-600">{errors.status.message}</p>}
           </div>
+          */}
 
-          {/* ✅ Estilo de foco aplicado aos Inputs */}
-          <Input id="tipo_evento" label="Tipo de Evento *" {...register('tipo_evento')} error={errors.tipo_evento?.message} className={focusStyle} />
-          
+          <Input
+            id="tipo_evento"
+            label="Tipo de Evento *"
+            {...register('tipo_evento')}
+            error={errors.tipo_evento?.message}
+            className={focusStyle}
+            disabled={isDisabled}
+          />
+
           <Input
             id="valor"
             label="Valor Total *"
@@ -268,14 +302,16 @@ const OrcamentoTab = ({
             {...register('valor', { valueAsNumber: true })}
             error={errors.valor?.message}
             className={focusStyle}
+            disabled={isDisabled}
           />
 
-          <Input 
-            id="codigo" 
-            label="Código (Opcional)" 
-            {...register('codigo')} 
-            error={errors.codigo?.message} 
+          <Input
+            id="codigo"
+            label="Código (Opcional)"
+            {...register('codigo')}
+            error={errors.codigo?.message}
             className={focusStyle}
+            disabled={isDisabled}
           />
 
           <Input
@@ -285,6 +321,7 @@ const OrcamentoTab = ({
             {...register('data_inicio')}
             error={errors.data_inicio?.message}
             className={focusStyle}
+            disabled={isDisabled}
           />
 
           <Input
@@ -294,6 +331,7 @@ const OrcamentoTab = ({
             {...register('data_fim')}
             error={errors.data_fim?.message}
             className={focusStyle}
+            disabled={isDisabled}
           />
 
         </div>
@@ -313,6 +351,7 @@ const OrcamentoTab = ({
                   {...register(`itens.${index}.descricao`)}
                   error={errors.itens?.[index]?.descricao?.message}
                   className={focusStyle}
+                  disabled={isDisabled}
                 />
               </div>
 
@@ -322,6 +361,7 @@ const OrcamentoTab = ({
                 {...register(`itens.${index}.tipo_unidade`)}
                 error={errors.itens?.[index]?.tipo_unidade?.message}
                 className={focusStyle}
+                disabled={isDisabled}
               />
 
               <Input
@@ -332,6 +372,7 @@ const OrcamentoTab = ({
                 {...register(`itens.${index}.quantidade`, { valueAsNumber: true })}
                 error={errors.itens?.[index]?.quantidade?.message}
                 className={focusStyle}
+                disabled={isDisabled}
               />
 
               <Input
@@ -342,10 +383,10 @@ const OrcamentoTab = ({
                 {...register(`itens.${index}.valor_unitario`, { valueAsNumber: true })}
                 error={errors.itens?.[index]?.valor_unitario?.message}
                 className={focusStyle}
+                disabled={isDisabled}
               />
 
               <div className="md:absolute md:top-2 md:right-4 mt-2 md:mt-0 flex justify-end">
-                {/* ✅ Botão de remover ajustado para "ghost" vermelho */}
                 <Button
                   type="button"
                   variant="ghost"
@@ -353,6 +394,7 @@ const OrcamentoTab = ({
                   className="w-full md:w-auto text-red-500 hover:text-red-700 hover:bg-red-50"
                   onClick={() => removeItem(index)}
                   aria-label="Remover Item"
+                  disabled={isDisabled}
                 >
                   <TrashIcon size={16} />
                 </Button>
@@ -366,6 +408,7 @@ const OrcamentoTab = ({
             variant="outline"
             onClick={() => appendItem({ descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: 0 })}
             className={cn("mt-4 border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
+            disabled={isDisabled}
           >
             <PlusCircleIcon className="w-4 h-4 mr-2" />
             Adicionar Item
@@ -374,60 +417,71 @@ const OrcamentoTab = ({
       </section>
 
       {/* --- SEÇÃO DE VALORES (CONDICIONAL) --- */}
-      {showValoresSection && (
-        <section className="p-6 bg-white rounded-lg shadow-md">
-          <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Valores e Pagamentos</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* ✅ Estilo de foco aplicado aos Inputs */}
-            <Input
-              id="valor_recebido"
-              label="Valor Recebido"
-              type="number"
-              step="0.01"
-              {...register('valor_recebido', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-              error={errors.valor_recebido?.message}
-              className={focusStyle}
-            />
-            <Input
-              id="previsao_recebimento"
-              label="Previsão Recebimento"
-              type="datetime-local"
-              {...register('previsao_recebimento')}
-              error={errors.previsao_recebimento?.message}
-              className={focusStyle}
-            />
-            <Input
-              id="valor_promotoras"
-              label="Custo Promotoras"
-              type="number"
-              step="0.01"
-              {...register('valor_promotoras', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-              error={errors.valor_promotoras?.message}
-              className={focusStyle}
-            />
-            <Input
-              id="previsao_pagamento"
-              label="Previsão Pagamento"
-              type="datetime-local"
-              {...register('previsao_pagamento')}
-              error={errors.previsao_pagamento?.message}
-              className={focusStyle}
-            />
-            <Input
-              id="lucro"
-              label="Lucro"
-              type="number"
-              step="0.01"
-              {...register('lucro', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-              error={errors.lucro?.message}
-              className={focusStyle}
-            />
-          </div>
-        </section>
-      )}
+      <section className="p-6 bg-white rounded-lg shadow-md">
+        <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Valores e Pagamentos</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Input
+            id="valor_recebido"
+            label="Valor a Receber"
+            type="number"
+            step="0.01"
+            {...register('valor_recebido', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+            error={errors.valor_recebido?.message}
+            className={focusStyle}
+            disabled={isDisabled}
+          />
+          <Input
+            id="previsao_recebimento"
+            label="Previsão Recebimento"
+            type="datetime-local"
+            {...register('previsao_recebimento')}
+            error={errors.previsao_recebimento?.message}
+            className={focusStyle}
+            disabled={isDisabled}
+          />
+          <Input
+            id="valor_promotoras"
+            label="Custo Promotoras"
+            type="number"
+            step="0.01"
+            {...register('valor_promotoras', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+            error={errors.valor_promotoras?.message}
+            className={focusStyle}
+            disabled={isDisabled}
+          />
+          <Input
+            id="previsao_pagamento"
+            label="Previsão Pagamento"
+            type="datetime-local"
+            {...register('previsao_pagamento')}
+            error={errors.previsao_pagamento?.message}
+            className={focusStyle}
+            disabled={isDisabled}
+          />
+          <Input
+            id="lucro"
+            label="Lucro"
+            type="number"
+            step="0.01"
+            {...register('lucro', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+            error={errors.lucro?.message}
+            className={focusStyle}
+            disabled={isDisabled}
+          />
+        </div>
+      </section>
 
       {apiError && (
         <p className="text-sm text-red-600 text-center">{apiError}</p>
+      )}
+
+      {isPrinting && (
+        <OrcamentoImpressao
+          data={formData}
+          cliente={clientes.find(c => c.id === watchedClienteId)}
+          usuario={usuarios.find(u => u.id === watchedUsuarioId)}
+          onClose={() => setIsPrinting(false)}
+        />
       )}
     </div>
   );

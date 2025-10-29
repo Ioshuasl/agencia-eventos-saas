@@ -84,7 +84,7 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
 
   return (
     <Dialog open={isOpen} onOpenChange={handleCloseModal}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
         <DialogHeader>
           <DialogTitle>Adicionar Fotos ao Evento</DialogTitle>
           <DialogDescription>

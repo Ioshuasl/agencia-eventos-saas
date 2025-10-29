@@ -11,6 +11,15 @@ import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { consultaCnpjApi } from '@/api/Consulta/ConsultaCnpjService';
 import { Search } from 'lucide-react';
+import { cn } from "@/lib/utils"; // ✅ Import do 'cn'
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogDescription, 
+  DialogFooter 
+} from "@/components/ui/dialog"; // ✅ Import do Shadcn Dialog
 
 // Define as propriedades que o componente espera receber
 interface ClienteFormModalProps {
@@ -25,6 +34,8 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
   const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
 
   const isEditing = !!clienteToEdit;
+
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue } = useForm<ClienteFormData>({
     resolver: zodResolver(clienteSchema),
@@ -100,22 +111,26 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 animate-fade-in">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[90vh] flex flex-col">
-        <header className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-800">
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0 bg-white">
+        <DialogHeader className="p-6 s">
+          <DialogTitle className="text-2xl text-[#2d2d2d]">
             {isEditing ? 'Editar Cliente' : 'Novo Cliente'}
-          </h2>
-        </header>
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing ? 'Altere os dados do cliente.' : 'Preencha os dados para criar um novo cliente.'}
+          </DialogDescription>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex-1 overflow-y-auto p-6">
-          <div className="space-y-6">
-            {/* Seção de Dados da Empresa */}
+        <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
+          
+          <div className="flex-1 overflow-y-auto p-4 space-y-2">
             <section>
-              <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados da Empresa</h3>
+              <h3 className="text-lg font-medium text-[#2d2d2d] mb-4">Dados da Empresa</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input id="nome_fantasia" label="Nome Fantasia *" {...register('nome_fantasia')} error={errors.nome_fantasia?.message} />
-                <Input id="razao_social" label="Razão Social" {...register('razao_social')} error={errors.razao_social?.message} />
+                <Input id="nome_fantasia" label="Nome Fantasia *" {...register('nome_fantasia')} error={errors.nome_fantasia?.message} className={cn(focusStyle)} />
+                <Input id="razao_social" label="Razão Social" {...register('razao_social')} error={errors.razao_social?.message} className={cn(focusStyle)} />
+                
                 <div className="relative">
                   <Input
                     id="cnpj"
@@ -123,65 +138,77 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                     {...register('cnpj')}
                     error={errors.cnpj?.message}
                     disabled={isConsultingCnpj}
+                    className={cn("pr-12", focusStyle)} 
                   />
                   <LoadingButton
                     type="button"
                     onClick={handleConsultaCnpj}
-                    isLoading={isConsultingCnpj || isSubmitting}
+                    isLoading={isConsultingCnpj}
                     disabled={isConsultingCnpj || isSubmitting}
-
-                    className="absolute right-1 bottom-[4px] p-2"
+                    className={cn(
+                      "absolute right-[0px] bottom-[0px] h-[calc(67%-2px)] aspect-square p-0",
+                      "flex items-center justify-center",
+                      "rounded-l-none rounded-r-md border-l border-gray-300",
+                      "bg-gray-50 text-gray-600 hover:bg-gray-100",
+                      focusStyle
+                    )}
                   >
                     <Search size={16} />
                   </LoadingButton>
                 </div>
-                <Input id="telefone_empresa" label="Telefone da Empresa *" {...register('telefone_empresa')} error={errors.telefone_empresa?.message} />
-                <Input id="inscricao_estadual" label="Inscrição Estadual" {...register('inscricao_estadual')} error={errors.inscricao_estadual?.message} />
-                <Input id="inscricao_municipal" label="Inscrição Municipal" {...register('inscricao_municipal')} error={errors.inscricao_municipal?.message} />
+                
+                <Input id="telefone_empresa" label="Telefone da Empresa *" {...register('telefone_empresa')} error={errors.telefone_empresa?.message} className={cn(focusStyle)} />
+                <Input id="inscricao_estadual" label="Inscrição Estadual" {...register('inscricao_estadual')} error={errors.inscricao_estadual?.message} className={cn(focusStyle)} />
+                <Input id="inscricao_municipal" label="Inscrição Municipal" {...register('inscricao_municipal')} error={errors.inscricao_municipal?.message} className={cn(focusStyle)} />
               </div>
             </section>
 
             {/* Seção de Dados do Representante */}
             <section>
-              <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados do Representante</h3>
+              <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados do Representante</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input id="representante" label="Nome do Representante *" {...register('representante')} error={errors.representante?.message} />
-                <Input id="cpf_representante" label="CPF do Representante" {...register('cpf_representante')} error={errors.cpf_representante?.message} />
-                <Input id="telefone_representante" label="Telefone do Representante *" {...register('telefone_representante')} error={errors.telefone_representante?.message} />
+                <Input id="representante" label="Nome do Representante *" {...register('representante')} error={errors.representante?.message} className={cn(focusStyle)} />
+                <Input id="cpf_representante" label="CPF do Representante" {...register('cpf_representante')} error={errors.cpf_representante?.message} className={cn(focusStyle)} />
+                <Input id="telefone_representante" label="Telefone do Representante *" {...register('telefone_representante')} error={errors.telefone_representante?.message} className={cn(focusStyle)} />
               </div>
             </section>
 
             {/* Seção de Endereço */}
             <section>
-              <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Endereço</h3>
+              <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
-                  <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} />
+                  <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                 </div>
-                <Input id="endereco.numero" label="Número *" {...register('endereco.numero')} error={errors.endereco?.numero?.message} />
-                <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} />
-                <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} />
-                <Input id="endereco.cep" label="CEP *" {...register('endereco.cep')} error={errors.endereco?.cep?.message} />
-                <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} />
-                <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} />
+                <Input id="endereco.numero" label="Número *" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
+                <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
+                <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
+                <Input id="endereco.cep" label="CEP *" {...register('endereco.cep')} error={errors.endereco?.cep?.message} className={cn(focusStyle)} />
+                <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
+                <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} className={cn(focusStyle)} />
               </div>
             </section>
 
             {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
           </div>
-        </form>
 
-        {/* Rodapé do modal com os botões */}
-        <footer className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end space-x-4">
-          <Button type="button" onClick={onClose} className="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50">
-            Cancelar
-          </Button>
-          <LoadingButton type="submit" onClick={handleSubmit(onSubmit)} isLoading={isSubmitting} className="bg-blue-600 text-white hover:bg-blue-700">
-            {isSubmitting ? 'Salvando...' : 'Salvar Cliente'}
-          </LoadingButton>
-        </footer>
-      </div>
-    </div>
+          {/* ✅ Rodapé do modal (sticky) */}
+          <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
+              Cancelar
+            </Button>
+            {/* ✅ Botão Salvar com cor da marca */}
+            <LoadingButton 
+              type="submit" 
+              isLoading={isSubmitting} 
+              className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
+            >
+              {isSubmitting ? 'Salvando...' : 'Salvar Cliente'}
+            </LoadingButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };
 

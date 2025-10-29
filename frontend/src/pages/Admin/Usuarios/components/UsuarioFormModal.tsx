@@ -17,7 +17,14 @@ import { getPermissoes } from '../../../../api/Permissao/PermissaoService'; //
 import { Button } from '../../../../components/ui/Button';
 import { Input } from '../../../../components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-// NOVOS IMPORTS DE TABS E CHECKBOX
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogDescription, 
+  DialogFooter 
+} from "@/components/ui/dialog";
 import {
   Tabs,
   TabsContent,
@@ -26,6 +33,7 @@ import {
 } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { cn } from '@/lib/utils';
 
 interface UsuarioFormModalProps {
   isOpen: boolean;
@@ -40,7 +48,8 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
 
   const [isFetchingDetails, setIsFetchingDetails] = useState(false);
   const [availablePermissoes, setAvailablePermissoes] = useState<PermissaoInterface[]>([]);
-  // Estado 'isComboboxOpen' removido
+  
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control } = useForm<UsuarioFormData>({
     resolver: zodResolver(usuarioSchema),
@@ -145,53 +154,61 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-50 animate-fade-in">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col relative">
-
-        {/* Overlay de Loading */}
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
+        
         {isFetchingDetails && (
           <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
-            <p className="text-lg font-semibold text-gray-700">Carregando dados do usuário...</p>
+            <p className="text-lg font-semibold text-gray-700">Carregando dados...</p>
           </div>
         )}
 
-        <header className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-800">
+        <DialogHeader className="p-6 pb-4">
+          {/* ✅ Título com cor #2d2d2d */}
+          <DialogTitle className="text-2xl text-[#2d2d2d]">
             {isEditing ? 'Editar Usuário' : 'Novo Usuário'}
-          </h2>
-        </header>
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing ? 'Altere os dados e permissões do usuário.' : 'Preencha os dados para criar um novo usuário.'}
+          </DialogDescription>
+        </DialogHeader>
 
-        {/* 4. O <form> agora tem um ID e envolve as Tabs */}
-        <form
-          id="usuario-form"
-          onSubmit={handleSubmit(onSubmit)}
-          className="flex-1 flex flex-col overflow-y-hidden" // Permite que o conteúdo da aba role
-        >
+        {/* ✅ Form envolve o conteúdo E o rodapé */}
+        <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-y-hidden">
+          
           <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-y-hidden">
 
-            {/* Abas (Triggers) */}
-            <TabsList className="mx-6 mt-4 flex-shrink-0">
-              <TabsTrigger value="dados">Dados do Usuário</TabsTrigger>
-              <TabsTrigger value="permissoes">Permissões</TabsTrigger>
+            {/* ✅ Abas Estilizadas */}
+            <TabsList className="mx-6 flex-shrink-0 bg-gray-100 p-1 rounded-lg">
+              <TabsTrigger 
+                value="dados" 
+                className={cn("flex-1 data-[state=active]:bg-[#e30613] data-[state=active]:text-white data-[state=active]:shadow-md rounded-md", focusStyle)}
+              >
+                Dados do Usuário
+              </TabsTrigger>
+              <TabsTrigger 
+                value="permissoes"
+                className={cn("flex-1 data-[state=active]:bg-[#e30613] data-[state=active]:text-white data-[state=active]:shadow-md rounded-md", focusStyle)}
+              >
+                Permissões
+              </TabsTrigger>
             </TabsList>
 
             {/* Conteúdo da Aba 1 (Dados) */}
             <TabsContent value="dados" className="flex-1 overflow-y-auto p-6">
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <section>
-                  <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Dados do Usuário</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} />
-                    <Input id="email" label="Email *" type="email" {...register('email')} error={errors.email?.message} />
-                    <Input id="cpf" label="CPF" {...register('cpf')} error={errors.cpf?.message} />
+                    <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
+                    <Input id="email" label="Email *" type="email" {...register('email')} error={errors.email?.message} className={cn(focusStyle)} />
+                    <Input id="cpf" label="CPF" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
                   </div>
                 </section>
 
                 <section>
-                  <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Acesso</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} />
-                    <Input id="senha" label={isEditing ? 'Nova Senha (deixe em branco para não alterar)' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} />
+                    <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
+                    <Input id="senha" label={isEditing ? 'Nova Senha (deixe em branco para não alterar)' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
                   </div>
                 </section>
               </div>
@@ -200,22 +217,20 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
             {/* Conteúdo da Aba 2 (Permissões) */}
             <TabsContent value="permissoes" className="flex-1 overflow-y-auto p-6">
               <section>
-                <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Permissões do Usuário</h3>
 
-                {/* 5. Controller para o grupo de Checkboxes */}
                 <Controller
                   control={control}
                   name="permissoes"
                   render={({ field }) => (
                     <div className="space-y-4">
                       {availablePermissoes.map((permissao) => {
-                        // Verifica se a permissão está no array 'field.value'
                         const isSelected = field.value?.includes(permissao.id);
 
                         return (
+                          // ✅ Layout do Checkbox refatorado
                           <div
                             key={permissao.id}
-                            className="flex items-start space-x-3 p-3 rounded-md border border-gray-200 hover:bg-gray-50"
+                            className="flex items-center space-x-3 p-3 rounded-md border border-gray-200 hover:bg-gray-50"
                           >
                             <Checkbox
                               id={`perm-${permissao.id}`}
@@ -223,29 +238,26 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                               onCheckedChange={(checked) => {
                                 const currentIds = field.value || [];
                                 if (checked) {
-                                  // Adiciona o ID
                                   field.onChange([...currentIds, permissao.id]);
                                 } else {
-                                  // Remove o ID
                                   field.onChange(currentIds.filter((id) => id !== permissao.id));
                                 }
                               }}
+                              // ✅ Cor da marca no checkbox
+                              className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
                             />
-                            <div className="grid gap-1.5 leading-none">
-                              <Label
-                                htmlFor={`perm-${permissao.id}`}
-                                className="font-medium text-gray-800"
-                              >
-                                {permissao.descricao} {/* */}
-                              </Label>
-                            </div>
+                            <Label
+                              htmlFor={`perm-${permissao.id}`}
+                              className="font-medium text-gray-800 cursor-pointer"
+                            >
+                              {permissao.descricao}
+                            </Label>
                           </div>
                         );
                       })}
                     </div>
                   )}
                 />
-
                 {errors.permissoes && <p className="mt-4 text-sm text-red-600">{errors.permissoes.message}</p>}
               </section>
             </TabsContent>
@@ -254,24 +266,23 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
               <p className="text-sm text-red-600 text-center px-6 pb-4">{apiError}</p>
             )}
           </Tabs>
-        </form>
 
-        {/* Rodapé do modal */}
-        <footer className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end space-x-4 flex-shrink-0">
-          <Button type="button" onClick={onClose} className="bg-white text-gray-700 border border-gray-300 hover:bg-gray-50" disabled={isFetchingDetails}>
-            Cancelar
-          </Button>
-          <LoadingButton
-            type="submit"
-            form="usuario-form" // 6. Conecta o botão ao <form> pelo ID
-            isLoading={isSubmitting || isFetchingDetails}
-            className="bg-blue-600 text-white hover:bg-blue-700"
-          >
-            {isFetchingDetails ? 'Carregando...' : (isSubmitting ? 'Salvando...' : 'Salvar Usuário')}
-          </LoadingButton>
-        </footer>
-      </div>
-    </div>
+          {/* ✅ Rodapé do modal (sticky) */}
+          <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50 flex-shrink-0">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isFetchingDetails || isSubmitting} className={cn(focusStyle)}>
+              Cancelar
+            </Button>
+            <LoadingButton
+              type="submit" // ✅ type="submit" funciona pois está dentro do <form>
+              isLoading={isSubmitting || isFetchingDetails}
+              className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
+            >
+              {isFetchingDetails ? 'Carregando...' : (isSubmitting ? 'Salvando...' : 'Salvar Usuário')}
+            </LoadingButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };
 

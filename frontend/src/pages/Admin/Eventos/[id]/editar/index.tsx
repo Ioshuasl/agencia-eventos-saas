@@ -9,7 +9,6 @@ import {
     type EventoApiPayload,
     // Importa os tipos de resposta e paginação
     type GetEventoByIdResponse,
-    type PaginationInfo
 } from '@/api/Evento/eventoService'; // Ajuste o caminho
 // Importa EventoInterface para o tipo de retorno de handleUpdate (se necessário)
 import { type EventoInterface } from '@/types/Evento/EventoInterface'; // Ajuste o caminho

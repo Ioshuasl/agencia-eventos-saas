@@ -146,7 +146,7 @@ const FornecedoresTab = ({
                   "data-[state=closed]:animate-accordion-up",
                   "data-[state=open]:animate-accordion-down"
                 )}>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 border-t pt-4">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
 
                     {/* Combobox Fornecedor */}
                     <div className="md:col-span-2">

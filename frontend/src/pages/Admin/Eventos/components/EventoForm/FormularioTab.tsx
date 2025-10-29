@@ -131,7 +131,8 @@ const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabP
                 "data-[state=closed]:animate-accordion-up",
                 "data-[state=open]:animate-accordion-down"
               )}>
-                <div className="pt-4">
+                <div className="">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Descrição:</label>
                   <p className="text-sm text-gray-600 mb-4">{form.descricao}</p>
                   
                   {/* ✅ Subtítulo com cor #2d2d2d */}
