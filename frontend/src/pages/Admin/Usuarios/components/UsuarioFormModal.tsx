@@ -58,6 +58,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
       email: '',
       username: '',
       cpf: '',
+      numero_telefone: '',
       senha: '',
       permissoes: [],
     }
@@ -121,6 +122,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         email: '',
         username: '',
         cpf: '',
+        numero_telefone: '',
         senha: '',
         permissoes: [],
       });
@@ -164,7 +166,6 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         )}
 
         <DialogHeader className="p-6 pb-4">
-          {/* ✅ Título com cor #2d2d2d */}
           <DialogTitle className="text-2xl text-[#2d2d2d]">
             {isEditing ? 'Editar Usuário' : 'Novo Usuário'}
           </DialogTitle>
@@ -173,12 +174,10 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
           </DialogDescription>
         </DialogHeader>
 
-        {/* ✅ Form envolve o conteúdo E o rodapé */}
         <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-y-hidden">
           
           <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-y-hidden">
 
-            {/* ✅ Abas Estilizadas */}
             <TabsList className="mx-6 flex-shrink-0 bg-gray-100 p-1 rounded-lg">
               <TabsTrigger 
                 value="dados" 
@@ -202,6 +201,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                     <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
                     <Input id="email" label="Email *" type="email" {...register('email')} error={errors.email?.message} className={cn(focusStyle)} />
                     <Input id="cpf" label="CPF" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
+                    <Input id="numero_telefone" label="Telefone (WhatsApp)" {...register('numero_telefone')} error={errors.numero_telefone?.message} className={cn(focusStyle)} />
                   </div>
                 </section>
 

@@ -203,7 +203,6 @@ class EventoController {
    */
   async findEventoById(id: number, page: number = 1, pageSize: number = 10) { // <-- Parâmetros adicionados
     try {
-      // --- Lógica de Paginação ---
       const currentPage = Math.max(1, page);
       const limit = Math.max(1, pageSize);
       const offset = (currentPage - 1) * limit;
@@ -213,7 +212,6 @@ class EventoController {
         where: { evento_id: id }
       });
       const totalPages = Math.ceil(totalFotos / limit);
-      // --- Fim da Lógica de Paginação ---
 
       const evento = await Evento.findByPk(id, {
         include: [
@@ -221,17 +219,15 @@ class EventoController {
           { model: Usuario, as: 'usuario', attributes: { exclude: ['senha'] } },
           { model: ItemEvento, as: 'itens' },
           { model: RegistroPonto, as: 'registros_ponto' },
-          // --- Include de Fotos com Paginação ---
           {
             model: EventoFoto,
             as: 'fotos',
             include: [{ model: Promotora, as: 'promotora', attributes: ['id', 'nome'] }],
-            limit: limit,   // <-- Adicionado
-            offset: offset, // <-- Adicionado
-            separate: true, // <-- Adicionado: Necessário para limit/offset em hasMany
-            order: [['data_upload', 'DESC']] // <-- Ordem movida para cá (opcional)
-          } as any, // <-- Asserção de tipo para evitar erro TS
-          // --- Fim do Include de Fotos ---
+            limit: limit,   
+            offset: offset, 
+            separate: true,
+            order: [['data_upload', 'DESC']] 
+          } as any, 
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
@@ -327,7 +323,7 @@ class EventoController {
         }
       }
 
-      // 3. Sincroniza Promotoras e Diárias (REFATORADO)
+      // 3. Sincroniza Promotoras e Diárias
       if (promotoras) {
         // A função auxiliar 'sincronizarPromotoras' foi atualizada abaixo
         await this.sincronizarPromotoras(id, promotoras, t);
@@ -351,7 +347,6 @@ class EventoController {
    * Método auxiliar para sincronizar promotoras e diárias (lógica de diff).
    */
   private async sincronizarPromotoras(evento_id: number, novasPromotoras: AssociacaoPromotora[], t: Transaction) {
-    // ... (Lógica de 'findAll', 'promotorasAtuaisIds', 'promotorasNovasIds' mantida) ...
     const alocacoesAtuais = await EventoPromotora.findAll({
       where: { evento_id },
       include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }],
@@ -361,13 +356,13 @@ class EventoController {
     const promotorasAtuaisIds = alocacoesAtuais.map(a => a.promotora_id);
     const promotorasNovasIds = novasPromotoras.map(p => p.promotora_id);
 
-    // 2. DELETAR (REFATORADO)
+    // 2. DELETAR
     for (const alocacao of alocacoesAtuais.filter(a => !promotorasNovasIds.includes(a.promotora_id))) {
       const diariaIds = alocacao.diarias.map(d => d.id);
       if (diariaIds.length > 0) {
         // Deleta os "netos" (Respostas e Ajustes)
         await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
-        await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t }); // <-- ADICIONADO
+        await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t }); 
       }
       // Deleta os "filhos" (Diárias)
       await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacao.id }, transaction: t });
@@ -375,7 +370,7 @@ class EventoController {
       await alocacao.destroy({ transaction: t });
     }
 
-    // 3. CRIAR (REFATORADO)
+    // 3. CRIAR
     for (const p of novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id))) {
       const novaAlocacao = await EventoPromotora.create({ evento_id, promotora_id: p.promotora_id }, { transaction: t });
       if (p.diarias && p.diarias.length > 0) {
@@ -392,30 +387,22 @@ class EventoController {
       }
     }
 
-    // 4. ATUALIZAR (REFATORADO)
+    // 4. ATUALIZAR
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
-      // ... (Lógica de Map de diárias mantida) ...
-
-      // --- (INÍCIO DA CORREÇÃO) ---
-      // Converte a 'data_trabalho' (que vem do DB como string) para um objeto Date
-      // ANTES de chamar .toISOString(), para evitar o erro.
       const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
-      // --- (FIM DA CORREÇÃO) ---
-      
       const diariasNovasMap = new Map(p.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
 
-      // 4a. Deletar Diárias
       for (const [dataStr, diariaAtual] of diariasAtuaisMap.entries()) {
         if (!diariasNovasMap.has(dataStr)) {
           // Deleta filhos (Respostas e Ajustes)
           await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
-          await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t }); // <-- ADICIONADO
+          await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t }); 
           await diariaAtual.destroy({ transaction: t });
         }
       }
       
-      // 4b. Criar / Atualizar Diárias (REFATORADO)
+      // 4b. Criar / Atualizar Diárias
       for (const [dataStr, diariaNova] of diariasNovasMap.entries()) {
         const diariaExistente = diariasAtuaisMap.get(dataStr);
         if (!diariaExistente) {
@@ -566,7 +553,6 @@ class EventoController {
       await EventoFornecedor.destroy({ where: { evento_id: id }, transaction: t });
       await RegistroPonto.destroy({ where: { evento_id: id }, transaction: t });
       await EventoFoto.destroy({ where: { evento_id: id }, transaction: t });
-      // Adicione aqui outros models que tenham evento_id, como LancamentoFinanceiro se aplicável
       await LancamentoFinanceiro.destroy({ where: { evento_id: id }, transaction: t }); 
 
       // 4. Finalmente, deleta o Evento

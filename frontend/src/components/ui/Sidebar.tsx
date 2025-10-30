@@ -1,11 +1,17 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../hooks/Auth/useAuth";
-import { LayoutDashboard, Calendar, Users, Briefcase, Factory, DollarSign, LogOut, User } from "lucide-react";
+import { LayoutDashboard, Calendar, Users, Briefcase, Factory, DollarSign, LogOut, User, FileText } from "lucide-react";
+
+interface MenuItems {
+  label: string;
+  path: string;
+  icon: any
+}
 
 const Sidebar = () => {
   const { logout } = useAuth();
 
-  const menuItems = [
+  const menuItems: MenuItems[] = [
     { label: "Dashboard", path: "/dashboard", icon: <LayoutDashboard size={18} /> },
     { label: "Orçamentos", path: "/orcamentos", icon: <Calendar size={18} /> },
     { label: "Eventos", path: "/eventos", icon: <Calendar size={18} /> },
@@ -13,7 +19,8 @@ const Sidebar = () => {
     { label: "Promotoras", path: "/promotoras", icon: <Briefcase size={18} /> },
     { label: "Fornecedores", path: "/fornecedores", icon: <Factory size={18} /> },
     { label: "Financeiro", path: "/financeiro", icon: <DollarSign size={18} /> },
-    { label: "Usuários", path: "/usuarios", icon: <User size={18} /> }
+    { label: "Usuários", path: "/usuarios", icon: <User size={18} /> },
+    { label: "Formulários", path: "/formularios", icon: <FileText size={16}/>}
   ];
 
   const linkBaseClasses = `

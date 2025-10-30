@@ -7,5 +7,6 @@ export interface UsuarioInterface {
   email: string;
   username: string;
   password: string;
+  numero_telefone: string | null;
   permissoes: PermissaoInterface[];
 }

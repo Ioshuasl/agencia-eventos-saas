@@ -28,15 +28,13 @@ const LoginPage = () => {
   };
 
   return (
-    // ✅ Fundo 'bg-gray-50' (cinza-claro) mantido
     <main className="flex items-center justify-center min-h-screen bg-gray-50 font-sans">
       <title>Login</title>
-      
-      {/* ✅ 2. Trocar 'div' por 'motion.div' e adicionar animações */}
+
       <motion.div
         className="w-full max-w-md p-8 space-y-8 bg-white rounded-xl shadow-lg 
                    transition-all duration-300 hover:shadow-xl"
-        initial={{ opacity: 0, y: 20 }} 
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeInOut" }}
       >

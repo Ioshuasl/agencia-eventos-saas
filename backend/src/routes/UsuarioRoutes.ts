@@ -1,15 +1,14 @@
 import { Router } from 'express';
 import UsuarioController from '../controller/UsuarioController';
-// Futuramente, você importará seus middlewares de autenticação, autorização e validação aqui
-// import { authenticateToken } from '../middlewares/authMiddleware';
-// import { can } from '../middlewares/authorization';
+import { createUserSchema, loginSchema, updateUserSchema } from '../schemas/UsuarioSchema';
+import { validate } from '../middlewares/validationMiddleware';
 
 const usuarioRoutes = Router();
 
 // --- Rotas de Autenticação ---
 
 // Rota para login de usuário
-usuarioRoutes.post('/login', async (req, res) => {
+usuarioRoutes.post('/login', validate(loginSchema), async (req, res) => {
   const { email, senha } = req.body;
 
   if (!email || !senha) {
@@ -19,7 +18,6 @@ usuarioRoutes.post('/login', async (req, res) => {
   const resultado = await UsuarioController.login(email, senha);
 
   if (resultado && 'error' in resultado) {
-    // Retorna 401 Unauthorized para credenciais inválidas
     return res.status(401).json(resultado);
   }
   return res.status(200).json(resultado);
@@ -29,8 +27,7 @@ usuarioRoutes.post('/login', async (req, res) => {
 // --- Rotas CRUD para Usuários ---
 
 // Rota para criar um novo usuário
-// TODO: Proteger esta rota, talvez apenas para administradores
-usuarioRoutes.post('/usuarios', async (req, res) => {
+usuarioRoutes.post('/usuarios', validate(createUserSchema), async (req, res) => {
   const resultado = await UsuarioController.createUser(req.body);
 
   if (resultado && 'error' in resultado) {
@@ -40,7 +37,6 @@ usuarioRoutes.post('/usuarios', async (req, res) => {
 });
 
 // Rota para listar todos os usuários
-// TODO: Proteger esta rota
 usuarioRoutes.get('/usuarios', async (req, res) => {
   const resultado = await UsuarioController.findAllUsers();
 
@@ -51,7 +47,6 @@ usuarioRoutes.get('/usuarios', async (req, res) => {
 });
 
 // Rota para buscar um usuário por ID (já inclui as permissões)
-// TODO: Proteger esta rota (permitir que o próprio usuário ou um admin acesse)
 usuarioRoutes.get('/usuarios/:id', async (req, res) => {
   const id = parseInt(req.params.id, 10);
   const resultado = await UsuarioController.findUserById(id);
@@ -66,19 +61,17 @@ usuarioRoutes.get('/usuarios/:id', async (req, res) => {
 });
 
 // Rota para atualizar um usuário
-// TODO: Proteger esta rota
-usuarioRoutes.put('/usuarios/:id', async (req, res) => {
+usuarioRoutes.put('/usuarios/:id', validate(updateUserSchema), async (req, res) => {
   const id = parseInt(req.params.id, 10);
   const resultado = await UsuarioController.updateUser(id, req.body);
 
   if (resultado && 'error' in resultado) {
-    return res.status(404).json(resultado); // Pode ser 404 se não encontrou
+    return res.status(404).json(resultado);
   }
   return res.status(200).json(resultado);
 });
 
 // Rota para deletar um usuário
-// TODO: Proteger esta rota
 usuarioRoutes.delete('/usuarios/:id', async (req, res) => {
   const id = parseInt(req.params.id, 10);
   const resultado = await UsuarioController.deleteUser(id);
@@ -93,7 +86,6 @@ usuarioRoutes.delete('/usuarios/:id', async (req, res) => {
 // --- Rotas para Gerenciamento de Permissões ---
 
 // Rota para adicionar uma permissão a um usuário
-// TODO: Proteger esta rota (apenas para admins)
 usuarioRoutes.post('/usuarios/:id/permissoes', async (req, res) => {
   const usuario_id = parseInt(req.params.id, 10);
   const { permissao_id } = req.body;
@@ -111,7 +103,6 @@ usuarioRoutes.post('/usuarios/:id/permissoes', async (req, res) => {
 });
 
 // Rota para remover uma permissão de um usuário
-// TODO: Proteger esta rota (apenas para admins)
 usuarioRoutes.delete('/usuarios/:id/permissoes/:permissaoId', async (req, res) => {
   const usuario_id = parseInt(req.params.id, 10);
   const permissao_id = parseInt(req.params.permissaoId, 10);

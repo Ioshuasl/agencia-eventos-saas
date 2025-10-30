@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const phoneRegex = /^\d{2}9\d{8}$/;
+
 // Schema para a criação de um novo usuário
 export const createUserSchema = z.object({
   body: z.object({
@@ -8,6 +10,10 @@ export const createUserSchema = z.object({
     username: z.string().min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
     senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),
     cpf: z.string().length(11, { message: 'O CPF deve ter 11 dígitos.' }).optional().nullable(),
+    numero_telefone: z.string()
+      .regex(phoneRegex, { message: 'Formato de telefone inválido. Use 11 dígitos: DD9XXXXXXXX.' })
+      .optional()
+      .nullable(),
     permissoes: z.array(z.number().int().positive()).optional(),
   }),
 });

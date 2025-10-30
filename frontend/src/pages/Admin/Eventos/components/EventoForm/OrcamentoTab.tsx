@@ -118,7 +118,7 @@ const OrcamentoTab = ({
             size="sm"
             onClick={() => setIsPrinting(true)}
             className={cn(
-              "float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10",
+              "float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]",
               focusStyle
             )}
           >

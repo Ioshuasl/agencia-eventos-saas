@@ -106,6 +106,7 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
         <table className="min-w-full table-auto divide-y divide-gray-200">
           <thead className="bg-gray-100">
             <tr>
+              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">ID</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Cliente</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Tipo de Evento</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Data</th>
@@ -122,6 +123,10 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                 <ContextMenu key={evento.id}>
                   <ContextMenuTrigger asChild>
                     <tr className="hover:bg-gray-50 transition-all duration-200 cursor-context-menu">
+
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {evento.id}
+                      </td>
                       
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {evento.cliente?.nome_fantasia || 'N/A'}

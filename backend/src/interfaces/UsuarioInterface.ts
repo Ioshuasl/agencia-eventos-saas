@@ -7,6 +7,7 @@ export interface UsuarioInterface {
   email: string;
   username: string;
   senha?: string; 
+  numero_telefone: string | null;
   created_at: Date;
   updated_at: Date;
 }

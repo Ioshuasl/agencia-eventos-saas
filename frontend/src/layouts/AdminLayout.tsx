@@ -29,7 +29,7 @@ const AdminLayout = () => {
         defaultSize={82} 
         className="overflow-y-auto" // Controla o scroll principal
       >
-        <main className="p-4"> 
+        <main className=""> 
           <Outlet />
         </main>
       </ResizablePanel>

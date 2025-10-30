@@ -52,9 +52,9 @@ const NovoEventoPage = () => {
   };
 
   return (
-    <div className="container mx-auto p-4 bg-white">
+    <div className="container mx-auto bg-gray-50 min-h-screen">
       <title>Novo Orçamento</title>
-      <header className="flex justify-between items-center mb-6 pb-4 border-b">
+      <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
         <div className="flex items-center gap-2"> 
           <Button 
             variant="ghost" // Fica mais sutil
@@ -72,7 +72,7 @@ const NovoEventoPage = () => {
           type="submit"
           form="evento-form" // ID do <form> dentro de EventoForm.tsx
           isLoading={isSaving}
-          className="bg-blue-600 text-white hover:bg-blue-700"
+          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
         >
           {isSaving ? 'Salvando...' : 'Salvar e Continuar'}
         </LoadingButton>

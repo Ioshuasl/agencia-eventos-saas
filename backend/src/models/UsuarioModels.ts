@@ -9,6 +9,7 @@ class Usuario extends Model<UsuarioInterface, UsuarioInterfaceCreationAttributes
   public email!: string;
   public username!: string;
   public senha!: string;
+  public numero_telefone!: string | null;
 
   // Timestamps
   public readonly created_at!: Date;
@@ -44,6 +45,11 @@ Usuario.init(
     senha: {
         type: new DataTypes.STRING(255),
         allowNull: false,
+    },
+    numero_telefone: {
+        type: new DataTypes.STRING(11),
+        allowNull: true,
+        unique: false,
     },
     created_at: {
         type: DataTypes.DATE,
