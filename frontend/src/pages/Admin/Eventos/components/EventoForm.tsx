@@ -326,7 +326,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             detalhesPromotoras={eventoData?.detalhesPromotoras} // Passa dados do eventoData
           />
         </TabsContent>
-
+        {/*
         <TabsContent value="formularios">
           <FormularioTab
             formularios={eventoData?.formularios} // Passa dados do eventoData
@@ -344,6 +344,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             onRefresh={() => onRefresh(currentFotoPage)} // Refresh (upload/delete) mantém a página atual
           />
         </TabsContent>
+        */}
 
       </Tabs>
 
