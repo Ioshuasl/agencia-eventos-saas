@@ -104,9 +104,10 @@ const EventosPage = () => {
                      transition duration-150 ease-in-out"
         >
           <option value="">Todos</option>
-          <option value={EventoStatusEnum.Aprovado}>Aprovado</option>
+          <option value={EventoStatusEnum.Aprovado} selected>Aprovado</option>
           <option value={EventoStatusEnum.Orcamento}>Orçamento</option>
           <option value={EventoStatusEnum.Concluido}>Concluído</option>
+          <option value={EventoStatusEnum.Finalizado}>Finalizado</option>
         </select>
       </div>
 

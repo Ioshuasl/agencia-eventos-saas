@@ -39,6 +39,8 @@ const promotoraSchema = z.object({
     .min(1, { message: 'Pelo menos uma diária é necessária por promotora.' }),
 });
 
+// --- INÍCIO DA REATORAÇÃO ---
+
 // Schema para os campos de um formulário dinâmico
 const campoFormularioSchema = z.object({
   id: z.number().optional(),
@@ -56,6 +58,18 @@ const formularioSchema = z.object({
     .min(1, { message: 'O formulário deve ter pelo menos um campo.' }),
 });
 
+// Schema para a associação de fornecedores (estrutura ATUALIZADA)
+const fornecedorEventoSchema = z.object({
+  fornecedor_id: z.number({ message: 'O ID do fornecedor deve ser um número.' })
+    .positive({ message: 'O ID do fornecedor é obrigatório.' }),
+  valor: z.number({ message: 'O valor do fornecedor deve ser um número.' })
+    .nonnegative({ message: 'O valor não pode ser negativo.' }),
+  data_previsao_pagamento: z.coerce.date().nullable().optional(),
+});
+
+// --- FIM DA REATORAÇÃO ---
+
+
 // Schema principal para o CORPO (body) da criação de um Evento
 const createEventoBodySchema = z.object({
   cliente_id: z.number({ message: 'O ID do cliente deve ser um número.' })
@@ -72,6 +86,11 @@ const createEventoBodySchema = z.object({
   
   itens: z.array(itemEventoSchema).optional(),
   promotoras: z.array(promotoraSchema).optional(),
+
+  // --- CAMPOS ADICIONADOS À VALIDAÇÃO ---
+  fornecedores: z.array(fornecedorEventoSchema).optional(),
+  formularios: z.array(formularioSchema).optional(),
+  // ------------------------------------
 
   codigo: z.string().optional().nullable(),
   valor_recebido: z.number({ message: 'O valor recebido deve ser um número.' })
@@ -96,5 +115,6 @@ export const updateEventoSchema = z.object({
       .transform(Number),
   }),
   // Reutiliza o schema do body, mas torna todos os campos opcionais
+  // Esta linha pegará automaticamente as validações de 'fornecedores' e 'formularios'
   body: createEventoBodySchema.partial(),
 });

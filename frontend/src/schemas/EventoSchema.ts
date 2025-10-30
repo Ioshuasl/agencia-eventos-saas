@@ -17,11 +17,10 @@ const itemEventoSchema = z.object({
     .nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
 });
 
-// NOVO: Schema para o item no useFieldArray "fornecedores"
 const fornecedorSchema = z.object({
   fornecedor_id: z.number().positive({ message: "Selecione um fornecedor." }),
-  valor: numberToNull.optional(), // O valor (custo) é opcional
-  item_descricao: stringToNull.optional(), // A descrição do serviço é opcional
+  valor: numberToNull.optional(), 
+  data_previsao_pagamento: stringToNull.optional(),
 });
 
 
@@ -96,6 +95,6 @@ export const eventoSchema = z.object({
 
 export type EventoFormData = z.infer<typeof eventoSchema>;
 export type ItemEventoFormData = z.infer<typeof itemEventoSchema>;
-export type PromotoraFormData = z.infer<typeof promotoraSchema>; // <-- Tipo atualizado
+export type PromotoraFormData = z.infer<typeof promotoraSchema>;
 export type DiariaFormData = z.infer<typeof diariaSchema>; // NOVO
 export type FornecedorFormData = z.infer<typeof fornecedorSchema>;

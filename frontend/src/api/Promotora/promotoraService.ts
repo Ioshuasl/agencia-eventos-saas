@@ -98,3 +98,16 @@ export const loginPromotoraService = async (data: LoginFormData): Promise<AuthRe
   const response = await api.post<AuthResponse>('/promotoras/login', payload);
   return response.data;
 };
+
+/**
+ * Permite que uma promotora se cadastre (rota pública).
+ * Rota: POST /api/promotoras/cadastrar
+ * @param data Os dados completos do formulário de auto-cadastro.
+ * @returns Uma Promise que resolve com o objeto da promotora recém-criada.
+ */
+export const autoCadastroPromotora = async (data: PromotoraFormData): Promise<PromotoraInterface> => {
+  // Nesta rota, o schema Zod já deve garantir a senha.
+  // A API /promotoras/cadastrar é pública e não precisa de token.
+  const response = await api.post('/promotoras/cadastrar', data);
+  return response.data;
+};

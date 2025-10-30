@@ -8,9 +8,10 @@ class EventoFornecedor extends Model<EventoFornecedorInterface, EventoFornecedor
   public id!: number;
   public evento_id!: number;
   public fornecedor_id!: number;
-  public item_descricao!: string;
+  // public item_descricao!: string; // <-- REMOVIDO
   public valor!: number;
-  public data_pagamento!: Date | null;
+  // public data_pagamento!: Date | null; // <-- REMOVIDO
+  public data_previsao_pagamento!: Date | null; // <-- ADICIONADO
 }
 
 EventoFornecedor.init(
@@ -36,15 +37,11 @@ EventoFornecedor.init(
         key: 'id',
       },
     },
-    item_descricao: {
-      type: new DataTypes.STRING(200),
-      allowNull: false,
-    },
     valor: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
     },
-    data_pagamento: {
+    data_previsao_pagamento: { // <-- ADICIONADO
       type: DataTypes.DATE,
       allowNull: true,
     },
@@ -53,10 +50,10 @@ EventoFornecedor.init(
     sequelize,
     tableName: 'evento_fornecedor',
     timestamps: false,
-    indexes: [ // Adicionando o constraint UNIQUE que existe no SQL
+    indexes: [ 
       {
         unique: true,
-        fields: ['evento_id', 'fornecedor_id', 'item_descricao']
+        fields: ['evento_id', 'fornecedor_id'] 
       }
     ]
   }

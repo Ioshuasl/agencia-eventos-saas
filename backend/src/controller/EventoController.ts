@@ -48,8 +48,8 @@ type AssociacaoPromotora = {
 
 type AssociacaoFornecedor = {
   fornecedor_id: number;
-  item_descricao: string;
   valor: number;
+  data_previsao_pagamento?: Date | null; 
 };
 
 type CampoFormularioPayload = {
@@ -314,7 +314,7 @@ class EventoController {
       // 1. Atualiza dados do Evento
       await evento.update(dadosEvento, { transaction: t });
 
-      // 2. Sincroniza Itens (lógica mantida)
+      // 2. Sincroniza Itens
       if (itens) {
         await ItemEvento.destroy({ where: { evento_id: id }, transaction: t });
         if (itens.length > 0) {
@@ -329,9 +329,14 @@ class EventoController {
         await this.sincronizarPromotoras(id, promotoras, t);
       }
       
-      // 4. Sincroniza Formulários (lógica mantida)
+      // 4. Sincroniza Formulários
       if (formularios) {
         await this.sincronizarFormularios(id, formularios, t);
+      }
+
+      //5. Sincroniza Fornecedores
+      if (fornecedores) {
+        await this.sincronizarFornecedores(id, fornecedores, t);
       }
 
       await t.commit();
@@ -495,6 +500,40 @@ class EventoController {
           obrigatorio: campo.obrigatorio
         }, { transaction: t });
       }
+    }
+  }
+
+  private async sincronizarFornecedores(
+    evento_id: number, 
+    novosFornecedores: AssociacaoFornecedor[], 
+    t: Transaction
+  ) {
+    try {
+      // 1. Destrói todas as associações de fornecedores existentes
+      await EventoFornecedor.destroy({
+        where: { evento_id: evento_id },
+        transaction: t
+      });
+
+      // 2. Recria as associações com os novos dados
+      if (novosFornecedores && novosFornecedores.length > 0) {
+        
+        // Mapeia os dados atualizados
+        const fornecedoresParaCriar = novosFornecedores.map(f => ({
+          fornecedor_id: f.fornecedor_id,
+          valor: f.valor,
+          data_previsao_pagamento: f.data_previsao_pagamento || null,
+          evento_id: evento_id
+        }));
+        
+        await EventoFornecedor.bulkCreate(fornecedoresParaCriar, { 
+          transaction: t 
+        });
+      }
+    } catch (error: any) {
+      console.error(`Erro ao sincronizar fornecedores para o evento ${evento_id}:`, error);
+      // Propaga o erro (ex: violação da nova UNIQUE constraint)
+      throw new Error(`Falha ao sincronizar fornecedores: ${error.message}`);
     }
   }
 

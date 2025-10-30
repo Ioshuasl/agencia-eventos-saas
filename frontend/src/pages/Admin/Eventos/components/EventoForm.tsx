@@ -40,7 +40,6 @@ import {
 import OrcamentoTab from './EventoForm/OrcamentoTab'; // Ajuste o caminho
 import FornecedoresTab from './EventoForm/FornecedoresTab'; // Ajuste o caminho
 import PromotorasTab from './EventoForm/PromotorasTab'; // Ajuste o caminho
-import FormularioTab from './EventoForm/FormularioTab'; // Ajuste o caminho
 import FotosTab from './EventoForm/FotosTab'; // Ajuste o caminho
 
 // Interface de Props Atualizada
@@ -174,7 +173,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         fornecedores: eventoData.detalhesFornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: parseApiNumberToNull(f.valor),
-          item_descricao: f.item_descricao ?? null
+          data_previsao_pagamento: dateToYyyyMmDd(safeStringToDate(f.data_previsao_pagamento)) || null
         })) || [],
       };
       reset(formData as any); // Usa 'as any' para compatibilidade inicial
@@ -235,8 +234,8 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         })),
         fornecedores: data.fornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
-          valor: f.valor ?? null, // Backend espera number ou null
-          item_descricao: f.item_descricao ?? null
+          valor: f.valor ?? null,
+          data_previsao_pagamento: toUtcIsoString(f.data_previsao_pagamento)
         })),
       };
 
@@ -276,7 +275,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
       <Tabs defaultValue="orcamento" className="w-full">
 
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5 p-1 rounded-lg">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-4 p-1 rounded-lg">
           <TabsTrigger value="orcamento" className={tabTriggerClasses}>
             Orçamento
           </TabsTrigger>
@@ -285,9 +284,6 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           </TabsTrigger>
           <TabsTrigger value="promotoras" disabled={!showManagementTabs} className={tabTriggerClasses}>
             Promotoras
-          </TabsTrigger>
-          <TabsTrigger value="formularios" disabled={!showManagementTabs} className={tabTriggerClasses}>
-            Formulários
           </TabsTrigger>
           <TabsTrigger value="fotos" disabled={!showManagementTabs} className={tabTriggerClasses}>
             Fotos
@@ -326,15 +322,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             detalhesPromotoras={eventoData?.detalhesPromotoras} // Passa dados do eventoData
           />
         </TabsContent>
-        {/*
-        <TabsContent value="formularios">
-          <FormularioTab
-            formularios={eventoData?.formularios} // Passa dados do eventoData
-            eventoId={eventoData?.id ?? 0}
-            onRefresh={() => onRefresh(currentFotoPage)} // Refresh mantém a página atual das fotos
-          />
-        </TabsContent>
-
+        
         <TabsContent value="fotos">
           <FotosTab
             fotos={eventoData?.fotos} // Passa a página atual de fotos
@@ -344,7 +332,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             onRefresh={() => onRefresh(currentFotoPage)} // Refresh (upload/delete) mantém a página atual
           />
         </TabsContent>
-        */}
+        
 
       </Tabs>
 

@@ -205,18 +205,15 @@ const FornecedoresTab = ({
                       error={errors.fornecedores?.[index]?.valor?.message}
                       className={focusStyle}
                     />
-                    
-                    <div></div> 
 
-                    <div className="md:col-span-4">
-                      <Input
-                        id={`fornecedores.${index}.item_descricao`}
-                        label="Item/Serviço Fornecido"
-                        {...register(`fornecedores.${index}.item_descricao`)}
-                        error={errors.fornecedores?.[index]?.item_descricao?.message}
-                        className={focusStyle}
-                      />
-                    </div>
+                    <Input
+                      id={`fornecedores.${index}.data_previsao_pagamento`}
+                      label="Previsão Pagamento"
+                      type="date"
+                      {...register(`fornecedores.${index}.data_previsao_pagamento`)}
+                      error={errors.fornecedores?.[index]?.data_previsao_pagamento?.message}
+                      className={focusStyle}
+                    />
                   </div>
                 </AccordionContent>
               </AccordionItem>
@@ -228,7 +225,11 @@ const FornecedoresTab = ({
           <Button
             type="button"
             variant="default"
-            onClick={() => appendFornecedor({ fornecedor_id: 0, valor: null, item_descricao: null })}
+            onClick={() => appendFornecedor({ 
+              fornecedor_id: 0, 
+              valor: null, 
+              data_previsao_pagamento: null
+            })}
             className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
           >
             <PlusCircleIcon className="w-4 h-4 mr-2" />

@@ -12,59 +12,114 @@ import EventosPage from '@/pages/Admin/Eventos';
 import NovoEventoPage from '@/pages/Admin/Eventos/novo';
 import EditarEventoPage from '@/pages/Admin/Eventos/[id]/editar';
 import OrcamentosPage from '@/pages/Admin/Orcamentos';
+import PromotoraLoginPage from '../pages/Auth/PromotoraLoginPage';
+import PromotoraAutoCadastroPage from '@/pages/Promotora/AutoCadastro/PromotoraAutoCadastroPage';
+import { Button } from '@/components/ui/Button';
 
-// Crie componentes de página de exemplo para as rotas
-const DashboardPage = () => <div><h1>Dashboard</h1></div>;
-//const EventosPage = () => <div><h1>Eventos</h1></div>;
-const PromotoraDashboardPage = () => <div><h1>Dashboard da Promotora</h1></div>;
+
+// Componentes de página de exemplo para as rotas
+const PromotoraDashboardPage = () => {
+  const { logout } = useAuth();
+  const handleLogout = () => { logout(); };
+  return (
+    <div className="p-6">
+      <title>Dashboard Promotora</title>
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold">Dashboard da Promotora</h1>
+        <Button
+          variant="outline"
+          onClick={handleLogout}
+          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
+        >
+          Sair (Logout)
+        </Button>
+      </div>
+    </div>
+  );
+};
 const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
 
 
 const AppRoutes = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return <div>Carregando...</div>;
   }
 
+  const LoginRedirect = () => {
+    if (user?.userType === 'admin') {
+      return <Navigate to="/dashboard" replace />;
+    }
+    if (user?.userType === 'promotora') {
+      return <Navigate to="/promotora/dashboard" replace />;
+    }
+    return <Navigate to="/" replace />;
+  };
+  const RootRedirect = () => {
+    if (user?.userType === 'admin') {
+      return <Navigate to="/dashboard" replace />;
+    }
+    if (user?.userType === 'promotora') {
+      return <Navigate to="/promotora/dashboard" replace />;
+    }
+    return <Navigate to="/login" replace />;
+  };
+  // ---------------------------------------------
+
   return (
     <>
-    <Routes>
-      {/* Rota de Login (Pública) */}
-      <Route path="/login" element={isAuthenticated ? <Navigate to="/" /> : <LoginPage />} />
-      <Route path="/unauthorized" element={<UnauthorizedPage />} />
+      <Routes>
+        <Route
+          path="/login"
+          element={isAuthenticated ? <LoginRedirect /> : <LoginPage />}
+        />
+        <Route
+          path="/promotora/login"
+          element={isAuthenticated ? <LoginRedirect /> : <PromotoraLoginPage />}
+        />
+        <Route
+          path="/promotora/cadastrar"
+          element={isAuthenticated ? <LoginRedirect /> : <PromotoraAutoCadastroPage />}
+        />
 
-      {/* Rotas Protegidas para Administradores */}
-      <Route element={<ProtectedRoute allowedUserType="admin" />}>
-        <Route element={<AdminLayout />}>
-          <Route path="/" element={<Navigate to="/dashboard" />} />
-          <Route path="/dashboard" element={<EmDesenvolvimentoPage />} />
-          <Route path="/orcamentos" element={<OrcamentosPage />} />
-          <Route path="/eventos" element={<EventosPage />} />
-          <Route path="/eventos/novo" element={<NovoEventoPage />} />
-          <Route path="/eventos/:id/editar" element={<EditarEventoPage />} />
-          <Route path="/clientes" element={<ClientesPage />} />
-          <Route path="/fornecedores" element={<FornecedoresPage />} />
-          <Route path="/promotoras" element={<PromotorasPage />} />
-          <Route path="/financeiro" element={<EmDesenvolvimentoPage />} />
-          <Route path="/usuarios" element={<UsuariosPage />} />
-          <Route path="/formularios" element={<EmDesenvolvimentoPage />} />
+        <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+        {/* Rotas Protegidas para Administradores (Sem alteração) */}
+        <Route element={<ProtectedRoute allowedUserType="admin" />}>
+          <Route element={<AdminLayout />}>
+            <Route path="/dashboard" element={<EmDesenvolvimentoPage />} />
+            <Route path="/orcamentos" element={<OrcamentosPage />} />
+            <Route path="/eventos" element={<EventosPage />} />
+            <Route path="/eventos/novo" element={<NovoEventoPage />} />
+            <Route path="/eventos/:id/editar" element={<EditarEventoPage />} />
+            <Route path="/clientes" element={<ClientesPage />} />
+            <Route path="/fornecedores" element={<FornecedoresPage />} />
+            <Route path="/promotoras" element={<PromotorasPage />} />
+            <Route path="/financeiro" element={<EmDesenvolvimentoPage />} />
+            <Route path="/usuarios" element={<UsuariosPage />} />
+            <Route path="/formularios" element={<EmDesenvolvimentoPage />} />
+          </Route>
         </Route>
-      </Route>
-      
-      {/* Rotas Protegidas para Promotoras */}
-      <Route element={<ProtectedRoute allowedUserType="promotora" />}>
-        {/* Você pode criar um PromotoraLayout aqui se precisar */}
-        <Route path="/promotora/dashboard" element={<PromotoraDashboardPage />} />
-        {/* Adicione outras rotas da promotora aqui */}
-      </Route>
 
-      {/* Rota para redirecionar caso nenhuma outra corresponda */}
-      <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
+        {/* Rotas Protegidas para Promotoras (Sem alteração) */}
+        <Route
+          element={<ProtectedRoute
+            allowedUserType="promotora"
+            redirectPath="/promotora/login"
+          />}
+        >
+          <Route path="/promotora/dashboard" element={<PromotoraDashboardPage />} />
+          {/* Adicione outras rotas da promotora aqui */}
+        </Route>
 
-    <ToastContainer
+        {/* Rota para redirecionar caso nenhuma outra corresponda (Sem alteração) */}
+        <Route path="/" element={<RootRedirect />} />
+        <Route path="*" element={<RootRedirect />} />
+      </Routes>
+
+      <ToastContainer
         position="top-right"
         autoClose={3000}
         hideProgressBar={false}

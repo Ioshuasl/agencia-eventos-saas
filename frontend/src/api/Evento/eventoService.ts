@@ -4,7 +4,6 @@ import type { EventoInterface } from '../../types/Evento/EventoInterface';
 import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 
-// --- (NOVO) ---
 // Define a estrutura das informações de paginação retornadas pela API
 export type PaginationInfo = {
   totalItems: number;
@@ -13,20 +12,15 @@ export type PaginationInfo = {
   pageSize: number;
 };
 
-// --- (NOVO) ---
 // Define a estrutura da resposta completa do endpoint getEventoById
 export type GetEventoByIdResponse = {
   evento: EventoInterface;
-  fotoPagination: PaginationInfo; // Inclui informações de paginação das fotos
+  fotoPagination: PaginationInfo; 
 };
-// -------------
 
-// --- Tipos de Payload (mantidos da refatoração anterior) ---
 
 // Tipo para os dados de criação de um item de evento
 type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'> & {
-    // Adiciona valor_unitario como number (se o backend espera number) ou string (se espera string)
-    // Vamos assumir que o backend espera number aqui, baseado no EventoController create/update
     valor_unitario: number; 
 };
 
@@ -45,22 +39,19 @@ type EventoPromotoraPayload = {
 // Payload para fornecedor
 type EventoFornecedorPayload = {
   fornecedor_id: number;
-  valor: number | null; // Controller espera number ou null
-  item_descricao: string | null;
+  valor: number | null; 
+  data_previsao_pagamento: string | null; 
 };
 
-// Payload principal para Create/Update
 export type EventoApiPayload = Omit<EventoInterface, 
   'id' | 'cliente' | 'usuario' | 'itens' | 
   'detalhesPromotoras' | 'detalhesFornecedores' | 
-  'registros_ponto' | 'fotos' | 'formularios' // formulários também não é enviado diretamente
+  'registros_ponto' | 'fotos' | 'formularios'
 > & {
-  // Ajusta tipos numéricos para corresponder ao backend
   valor: number; 
   valor_recebido?: number | null; 
   valor_promotoras?: number | null; 
   lucro?: number | null; 
-  // Usa os payloads definidos acima
   itens?: ItemEventoCreationPayload[];
   promotoras?: EventoPromotoraPayload[]; 
   fornecedores?: EventoFornecedorPayload[];

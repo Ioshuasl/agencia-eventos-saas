@@ -82,9 +82,8 @@ export interface EventoFornecedorDetalheInterface {
   id: number;
   evento_id: number;
   fornecedor_id: number;
-  item_descricao: string | null;
   valor: string | null; 
-  data_pagamento: string | null;
+  data_previsao_pagamento: string | null;
   fornecedor: FornecedorInterface; 
 }
 

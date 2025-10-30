@@ -7,7 +7,9 @@ import type { LoginFormData } from '../../types/Auth/AuthInterface';
 import { loginService } from '../../api/Auth/AuthService';
 import { toast } from 'react-toastify';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-import { motion } from 'framer-motion'; // ✅ 1. Importar o 'motion'
+import { motion } from 'framer-motion';
+//@ts-ignore
+import OppusLogo from '../../assets/logo-oppus.jpeg'
 
 const LoginPage = () => {
   const { login } = useAuth();
@@ -28,7 +30,7 @@ const LoginPage = () => {
   };
 
   return (
-    <main className="flex items-center justify-center min-h-screen bg-gray-50 font-sans">
+    <main className="flex items-center justify-center min-h-screen bg-gray-100 font-sans">
       <title>Login</title>
 
       <motion.div
@@ -39,6 +41,11 @@ const LoginPage = () => {
         transition={{ duration: 0.5, ease: "easeInOut" }}
       >
         <div className="text-center">
+          {/*
+          <div className="mb-8">
+            <img src={OppusLogo} alt="Logo da Oppus" className="mx-auto h-20 sm:h-24 object-contain" />
+          </div>
+          */}
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">
             Bem-vindo(a) à Oppus
           </h1>
@@ -52,7 +59,7 @@ const LoginPage = () => {
             id="login"
             label="E-mail"
             type="email"
-            placeholder="seuemail@exemplo.com"
+            placeholder="email"
             autoComplete="email"
             error={errors.login?.message}
             {...register('login')}
