@@ -1,0 +1,15 @@
+# Arquivo: .dockerignore
+
+# Ignora dependências (serão instaladas dentro do container)
+node_modules
+
+# Ignora a pasta de build (será gerada dentro do container)
+dist
+
+# Ignora arquivos de ambiente - NUNCA inclua segredos na imagem
+.env
+*.env
+
+# Ignora logs e arquivos do sistema
+npm-debug.log
+.DS_Store
