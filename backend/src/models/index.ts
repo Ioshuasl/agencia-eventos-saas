@@ -24,6 +24,7 @@ import LancamentoFinanceiro from './LancamentoFinanceiroModels';
 import EventoFoto from './EventoFotoModels';
 import ProdutoFornecedor from './ProdutoFornecedorModels';
 import CategoriaFornecedor from './CategoriaFornecedorModels';
+import TipoEvento from './TipoEventoModels';
 
 // ---- DEFINIÇÃO DAS ASSOCIAÇÕES ----
 
@@ -212,7 +213,6 @@ DiaTrabalhoPromotora.belongsTo(EventoPromotora, {
   as: 'alocacao'
 });
 
-// ADICIONADO: Relação 1-N: Diária (DiaTrabalhoPromotora) -> Ajustes (AjusteDiaria)
 // Cada diária pode ter múltiplos lançamentos de gastos ou descontos.
 DiaTrabalhoPromotora.hasMany(AjusteDiaria, {
   foreignKey: 'dia_trabalho_id',
@@ -223,9 +223,6 @@ AjusteDiaria.belongsTo(DiaTrabalhoPromotora, {
   foreignKey: 'dia_trabalho_id',
   as: 'dia_trabalho'
 });
-
-// -----------------------------------------------------------------
-
 
 // Relação N-N: Evento <-> Fornecedor
 Evento.belongsToMany(Fornecedor, {
@@ -286,14 +283,25 @@ Evento.hasMany(RegistroPonto, {
   as: 'registros_ponto'
 });
 
-// Relação Evento -> Formulario -> CampoFormulario
-Formulario.belongsTo(Evento, {
-  foreignKey: 'evento_id',
-  as: 'evento'
+
+// Um tipo de evento pode ter vários eventos, mas um evento só tem um tipo.
+TipoEvento.hasMany(Evento, {
+  foreignKey: 'tipo_evento_id',
+  as: 'eventos'
 });
-Evento.hasMany(Formulario, {
-  foreignKey: 'evento_id',
+Evento.belongsTo(TipoEvento, {
+  foreignKey: 'tipo_evento_id',
+  as: 'tipo_evento'
+});
+
+// Um tipo de evento pode ter vários formulários padrão.
+TipoEvento.hasMany(Formulario, {
+  foreignKey: 'tipo_evento_id',
   as: 'formularios'
+});
+Formulario.belongsTo(TipoEvento, {
+  foreignKey: 'tipo_evento_id',
+  as: 'tipo_evento'
 });
 
 CampoFormulario.belongsTo(Formulario, {
@@ -305,8 +313,6 @@ Formulario.hasMany(CampoFormulario, {
   as: 'campos'
 });
 
-
-// ---- Relação RespostaFormulario ----
 
 // Relação N-1: RespostaFormulario -> CampoFormulario
 RespostaFormulario.belongsTo(CampoFormulario, {
@@ -328,9 +334,6 @@ DiaTrabalhoPromotora.hasMany(RespostaFormulario, {
   foreignKey: 'dia_trabalho_id',
   as: 'respostas_formulario'
 });
-
-// -----------------------------------------------------------------
-
 
 // Relações de LancamentoFinanceiro
 LancamentoFinanceiro.belongsTo(Usuario, { foreignKey: 'usuario_lancamento', as: 'usuario' });
@@ -379,5 +382,6 @@ export {
   LancamentoFinanceiro,
   EventoFoto,
   ProdutoFornecedor,
-  CategoriaFornecedor
+  CategoriaFornecedor,
+  TipoEvento
 };

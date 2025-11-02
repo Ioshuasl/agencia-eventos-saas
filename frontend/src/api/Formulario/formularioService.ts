@@ -1,51 +1,65 @@
+// services/formularioService.ts
+
 import api from '../api';
-// Importa as interfaces de resposta da API
 import { type FormularioInterface } from '@/types/Formulario/FormularioInterface';
 
 // --- TIPOS DE PAYLOAD (Para Envio) ---
 
-// Tipo para um campo ao ser criado/atualizado
-// (Baseado no tipo 'CampoPayload' do FormularioController.ts)
 type CampoFormularioPayload = {
-  id?: number; // Opcional, para sincronização
+  id?: number; 
   label: string;
   tipo_campo: string;
   obrigatorio: boolean;
   opcoes: string[] | null;
-  ordem?: number; // 'ordem' é esperado pela lógica de criação no backend
+  ordem?: number;
 };
 
-/**
- * Payload para CRIAR um formulário.
- * (Baseado no tipo 'FormularioCompletoCreation' do FormularioController.ts)
- */
 export type FormularioCreateApiPayload = {
   titulo: string;
   descricao: string | null;
-  evento_id: number;
-  campos: Omit<CampoFormularioPayload, 'id'>[]; // Na criação, não envia 'id'
+  tipo_evento_id: number;
+  campos: Omit<CampoFormularioPayload, 'id'>[];
 };
 
-/**
- * Payload para ATUALIZAR um formulário.
- * (Baseado no tipo 'FormularioCompletoUpdate' do FormularioController.ts)
- * O controller do backend suporta a sincronização de campos.
- */
 export type FormularioUpdateApiPayload = {
   titulo?: string;
   descricao?: string | null;
-  campos?: CampoFormularioPayload[]; // Envia 'id' para campos existentes
+  campos?: CampoFormularioPayload[];
 };
 
 
 // --- FUNÇÕES DE API ---
 
+// --- (INÍCIO DA REFATORAÇÃO) ---
+// ADICIONADO: Funções para buscar dados
+
 /**
- * Cria um novo formulário associado a um evento.
+ * Busca a lista de todos os formulários (templates).
+ * Rota: GET /formularios
+ */
+export const getFormularios = async (): Promise<FormularioInterface[]> => {
+  const response = await api.get('/formularios');
+  console.log(response.data)
+  return response.data;
+};
+
+/**
+ * Busca um formulário específico pelo ID, com todos os detalhes.
+ * Rota: GET /formularios/:id
+ */
+export const getFormularioById = async (id: number): Promise<FormularioInterface> => {
+  const response = await api.get(`/formularios/${id}`);
+  console.log(response.data)
+  return response.data;
+};
+// --- (FIM DA REFATORAÇÃO) ---
+
+
+/**
+ * Cria um novo formulário associado a um Tipo de Evento.
  * Rota: POST /formularios
  */
 export const createFormulario = async (data: FormularioCreateApiPayload): Promise<FormularioInterface> => {
-  // Corrigido: Rota baseada em FormularioRoutes.ts
   const response = await api.post('/formularios', data); 
   return response.data;
 };
@@ -55,9 +69,6 @@ export const createFormulario = async (data: FormularioCreateApiPayload): Promis
  * Rota: PUT /formularios/:id
  */
 export const updateFormulario = async (id: number, data: FormularioUpdateApiPayload): Promise<FormularioInterface> => {
-  // Rota está correta
-  // O payload 'data' permite o envio de 'campos' para sincronização,
-  // conforme a lógica do FormularioController.ts
   const response = await api.put(`/formularios/${id}`, data);
   return response.data;
 };
@@ -66,7 +77,7 @@ export const updateFormulario = async (id: number, data: FormularioUpdateApiPayl
  * Deleta um formulário.
  * Rota: DELETE /formularios/:id
  */
-export const deleteFormulario = async (id: number): Promise<void> => {
-  // Rota está correta
-  await api.delete(`/formularios/${id}`);
+export const deleteFormulario = async (id: number): Promise<{ message: string }> => { // <-- Corrigido o tipo de retorno
+  const response = await api.delete(`/formularios/${id}`);
+  return response.data; // O backend geralmente retorna { message: "..." }
 };

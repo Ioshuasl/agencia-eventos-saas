@@ -5,6 +5,7 @@ import { type ItemEventoInterface } from './ItemEventoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum'; 
 import { type ClienteInterface } from '../Cliente/ClienteInterface'; 
 import { type UsuarioInterface } from '../Usuario/UsuarioInterface'; 
+import type { TipoEventoInterface } from './TipoEventoInterface';
 
 // -------------------------------------------------------------------
 // (INTERFACE ATUALIZADA)
@@ -102,17 +103,12 @@ export interface CampoFormularioInterface {
 
 export interface FormularioInterface {
   id: number;
-  evento_id: number;
+  tipo_evento_id: number;
   titulo: string;
-  descricao: string | null; // JSON mais recente tem string, não null
+  descricao: string | null;
   campos: CampoFormularioInterface[];
 }
 
-
-// -------------------------------------------------------------------
-// (INTERFACE PRINCIPAL ATUALIZADA - Sem alteração nesta parte)
-// types/Evento/EventoInterface.ts
-// -------------------------------------------------------------------
 export interface EventoInterface {
   id: number;
   codigo: string | null;
@@ -122,7 +118,10 @@ export interface EventoInterface {
   data: string; 
   data_inicio: string; 
   data_fim: string | null; 
-  tipo_evento: string;
+
+  tipo_evento_id: number;
+  tipo_evento?: TipoEventoInterface;
+
   valor: number;
   valor_recebido: number | null;
   previsao_recebimento: string | null; 
@@ -139,5 +138,4 @@ export interface EventoInterface {
   
   registros_ponto?: any[];
   fotos?: any[];
-  formularios?: FormularioInterface[];
 }

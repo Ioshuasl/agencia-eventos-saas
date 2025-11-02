@@ -1,3 +1,5 @@
+// EventoForm.tsx (Refatorado)
+
 import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,6 +11,7 @@ import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum'; // Ajuste 
 import {
   type EventoInterface,
 } from '../../../../types/Evento/EventoInterface'; // Ajuste o caminho
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface'; // Ajuste o caminho
 import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface'; // Ajuste o caminho
 import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface'; // Ajuste o caminho
@@ -19,6 +22,9 @@ import { getUsuarios } from '../../../../api/Usuario/usuarioService'; // Ajuste 
 import { getPromotoras } from '../../../../api/Promotora/promotoraService'; // Ajuste o caminho
 import { getFornecedores } from '../../../../api/Fornecedor/FornecedorService'; // Ajuste o caminho
 import { type EventoApiPayload, type GetEventoByIdResponse } from '../../../../api/Evento/eventoService'; // Payload para salvar // Ajuste o caminho
+
+// ADICIONADO: Importa o serviço para buscar os tipos de evento
+import { getTiposEvento } from '@/api/Evento/tipoEventoService';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"; // Ajuste o caminho
 import { toast } from 'react-toastify';
@@ -58,6 +64,26 @@ export type ModalState<T> = {
   data: T | null;
 }
 
+const formDefaultValues: EventoFormData = {
+  cliente_id: 0,
+  usuario_id: 0,
+  status: EventoStatusEnum.Orcamento,
+  data: format(new Date(), 'yyyy-MM-dd'),
+  data_inicio: dateToDateTimeLocalString(new Date()),
+  tipo_evento_id: 0,
+  valor: 0,
+  itens: [],
+  promotoras: [],
+  fornecedores: [],
+  codigo: null,
+  data_fim: null,
+  valor_recebido: null,
+  previsao_recebimento: null,
+  valor_promotoras: null,
+  previsao_pagamento: null,
+  lucro: null,
+};
+
 const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
 
@@ -73,10 +99,15 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
   const [allPromotoras, setAllPromotoras] = useState<PromotoraInterface[]>([]);
   const [allFornecedores, setAllFornecedores] = useState<FornecedorInterface[]>([]);
+  
+  // ADICIONADO: Estado para Tipos de Evento
+  const [tiposEvento, setTiposEvento] = useState<TipoEventoInterface[]>([]);
 
   // Estados dos Comboboxes e Modais
   const [clienteComboboxOpen, setClienteComboboxOpen] = useState(false);
   const [usuarioComboboxOpen, setUsuarioComboboxOpen] = useState(false);
+  // ADICIONADO: Estado para Combobox de Tipo de Evento
+  const [tipoEventoComboboxOpen, setTipoEventoComboboxOpen] = useState(false);
   const [openPromotoraPickers, setOpenPromotoraPickers] = useState<Record<string, boolean>>({});
   const [openFornecedorPickers, setOpenFornecedorPickers] = useState<Record<string, boolean>>({});
   const [clienteModal, setClienteModal] = useState<ModalState<ClienteInterface>>({ isOpen: false, data: null });
@@ -94,14 +125,14 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     setValue
   } = useForm<EventoFormData>({
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
-    // Default values adaptados ao schema atualizado
+    // Default values atualizados para o schema refatorado
     defaultValues: {
       cliente_id: undefined,
       usuario_id: undefined,
       status: EventoStatusEnum.Orcamento,
       data: format(new Date(), 'yyyy-MM-dd'),
       data_inicio: dateToDateTimeLocalString(new Date()),
-      tipo_evento: '',
+      tipo_evento_id: undefined, // <-- ALTERADO (era tipo_evento: '')
       valor: undefined,
       itens: [],
       promotoras: [],
@@ -131,10 +162,12 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
   // Carregamento inicial de dados
   useEffect(() => {
-    getClientes().then(setClientes);
-    getUsuarios().then(setUsuarios);
-    getPromotoras().then(setAllPromotoras);
-    getFornecedores().then(setAllFornecedores);
+    getClientes().then(setClientes); //
+    getUsuarios().then(setUsuarios); //
+    getPromotoras().then(setAllPromotoras); //
+    getFornecedores().then(setAllFornecedores); //
+    // ADICIONADO: Carrega os tipos de evento
+    getTiposEvento().then(setTiposEvento);
   }, []);
 
   // Hidratação do formulário a partir de initialData
@@ -144,46 +177,47 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
     if (isEditing && eventoData) {
       const formData = {
-        ...eventoData,
+        ...eventoData, // O eventoData já tem 'tipo_evento_id'
         // Conversões de tipo/formato
-        valor: parseApiNumber(eventoData.valor, undefined),
-        valor_recebido: parseApiNumberToNull(eventoData.valor_recebido),
-        valor_promotoras: parseApiNumberToNull(eventoData.valor_promotoras),
-        lucro: parseApiNumberToNull(eventoData.lucro),
-        data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'),
-        data_inicio: dateToDateTimeLocalString(eventoData.data_inicio),
-        data_fim: dateToDateTimeLocalString(eventoData.data_fim) || null,
-        previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null,
-        previsao_pagamento: dateToDateTimeLocalString(eventoData.previsao_pagamento) || null,
+        valor: parseApiNumber(eventoData.valor, undefined), //
+        valor_recebido: parseApiNumberToNull(eventoData.valor_recebido), //
+        valor_promotoras: parseApiNumberToNull(eventoData.valor_promotoras), //
+        lucro: parseApiNumberToNull(eventoData.lucro), //
+        data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'), //
+        data_inicio: dateToDateTimeLocalString(eventoData.data_inicio), //
+        data_fim: dateToDateTimeLocalString(eventoData.data_fim) || null, //
+        previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null, //
+        previsao_pagamento: dateToDateTimeLocalString(eventoData.previsao_pagamento) || null, //
         // Mapeamento de arrays aninhados
         itens: eventoData.itens?.map(item => ({
           descricao: item.descricao,
           tipo_unidade: item.tipo_unidade,
           quantidade: item.quantidade,
           valor_unitario: parseApiNumber(item.valor_unitario, 0),
-        })) || [],
+        })) || [], //
         promotoras: eventoData.detalhesPromotoras?.map(p => ({
           promotora_id: p.promotora_id,
           // Mapeia diárias para o formato do formulário
           diarias: p.diarias.map(d => ({
             data_trabalho: dateToYyyyMmDd(safeStringToDate(d.data_trabalho)) || '',
-            cache_dia: parseApiNumberToNull(d.cache_dia) // Usa parseApiNumberToNull
+            cache_dia: parseApiNumberToNull(d.cache_dia)
           })) || []
-        })) || [],
+        })) || [], //
         fornecedores: eventoData.detalhesFornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: parseApiNumberToNull(f.valor),
           data_previsao_pagamento: dateToYyyyMmDd(safeStringToDate(f.data_previsao_pagamento)) || null
-        })) || [],
+        })) || [], //
       };
-      reset(formData as any); // Usa 'as any' para compatibilidade inicial
+      // O 'reset' vai mapear 'tipo_evento_id' do formData para o schema
+      reset(formData as any); //
     } else if (!isEditing) {
       // Reset para modo de criação
-      reset({ /* ... valores padrão ... */ });
+      reset(formDefaultValues); //
     }
   }, [isEditing, initialData, reset]); // Depende de initialData para re-hidratar
 
-  // Handlers dos Modais (sem alterações)
+  // Handlers dos Modais
   const handleClienteSuccess = () => { getClientes().then(setClientes); setClienteModal({ isOpen: false, data: null }); };
   const handleFornecedorSuccess = () => { getFornecedores().then(setAllFornecedores); setFornecedorModal({ isOpen: false, data: null }); };
   const handlePromotoraSuccess = () => { getPromotoras().then(setAllPromotoras); setPromotoraModal({ isOpen: false, data: null }); };
@@ -203,7 +237,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
       const dataInicioUtc = toUtcIsoString(data.data_inicio);
       if (!dataInicioUtc) throw new Error("Data de Início inválida.");
 
-      // Monta o payload para a API
+      // Monta o payload para a API (atualizado)
       const apiPayload: EventoApiPayload = {
         codigo: data.codigo ?? null,
         status: data.status,
@@ -212,25 +246,29 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         data: dataUtc,
         data_inicio: dataInicioUtc,
         data_fim: toUtcIsoString(data.data_fim),
-        tipo_evento: data.tipo_evento,
+        
+        // --- ALTERADO ---
+        tipo_evento_id: data.tipo_evento_id, //
+        // tipo_evento: data.tipo_evento, // <-- REMOVIDO
+
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
         previsao_pagamento: toUtcIsoString(data.previsao_pagamento),
         // Conversão para números (backend espera number)
         valor: data.valor!,
-        valor_recebido: data.valor_recebido ?? null, // Envia null se vazio
-        valor_promotoras: data.valor_promotoras ?? null, // Envia null se vazio
-        lucro: data.lucro ?? null, // Envia null se vazio
-        // Mapeamento de arrays aninhados para o formato da API
+        valor_recebido: data.valor_recebido ?? null,
+        valor_promotoras: data.valor_promotoras ?? null,
+        lucro: data.lucro ?? null,
+        // Mapeamento de arrays aninhados
         itens: data.itens?.map(item => ({
           ...item,
-          valor_unitario: item.valor_unitario!, // Assume que backend espera number
+          valor_unitario: item.valor_unitario!,
         })),
         promotoras: data.promotoras?.map(p => ({
           promotora_id: p.promotora_id,
           diarias: p.diarias.map(d => ({
-            data_trabalho: toUtcIsoString(d.data_trabalho)!, // Converte YYYY-MM-DD para ISO UTC
-            cache_dia: Number(d.cache_dia) || 0 // Garante que é número
-          })).filter(d => d.data_trabalho !== null) // Filtra diárias com data inválida
+            data_trabalho: toUtcIsoString(d.data_trabalho)!,
+            cache_dia: Number(d.cache_dia) || 0
+          })).filter(d => d.data_trabalho !== null)
         })),
         fornecedores: data.fornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
@@ -293,11 +331,15 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         {/* --- Conteúdo das Abas --- */}
 
         <TabsContent value="orcamento">
+          {/* Passando os novos props para o OrcamentoTab */}
           <OrcamentoTab
             control={control} register={register} errors={errors} watch={watch} setValue={setValue}
             itemFields={itemFields} appendItem={appendItem} removeItem={removeItem}
-            clientes={clientes} usuarios={usuarios} clienteComboboxOpen={clienteComboboxOpen} setClienteComboboxOpen={setClienteComboboxOpen}
+            clientes={clientes} usuarios={usuarios} 
+            tiposEvento={tiposEvento} // <-- ADICIONADO
+            clienteComboboxOpen={clienteComboboxOpen} setClienteComboboxOpen={setClienteComboboxOpen}
             usuarioComboboxOpen={usuarioComboboxOpen} setUsuarioComboboxOpen={setUsuarioComboboxOpen}
+            tipoEventoComboboxOpen={tipoEventoComboboxOpen} setTipoEventoComboboxOpen={setTipoEventoComboboxOpen} // <-- ADICIONADO
             showValoresSection={showValoresSection} apiError={apiError} watchedClienteId={watchedClienteId} setClienteModal={setClienteModal}
             isDisabled={isOrcamentoLocked}
             isEditing={isEditing}

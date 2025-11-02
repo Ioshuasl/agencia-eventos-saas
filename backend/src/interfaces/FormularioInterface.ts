@@ -5,7 +5,7 @@ import { Optional } from 'sequelize';
  */
 export interface FormularioInterface {
   id: number;
-  evento_id: number;
+  tipo_evento_id: number; // <-- ALTERADO
   titulo: string;
   descricao: string | null;
 }

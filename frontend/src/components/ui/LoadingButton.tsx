@@ -9,7 +9,7 @@ interface LoadingButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const LoadingButton = ({ 
   children, 
   isLoading = false, 
-  className, // ✅ Extraia 'className' das props
+  className,
   ...props 
 }: LoadingButtonProps) => {
   return (

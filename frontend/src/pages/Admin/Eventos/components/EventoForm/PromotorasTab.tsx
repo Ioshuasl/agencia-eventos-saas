@@ -1,3 +1,5 @@
+// PromotorasTab.tsx (Refatorado)
+
 import { useState } from 'react';
 import {
   Controller, 
@@ -8,7 +10,7 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
-  useFieldArray 
+  useFieldArray // <-- Hook é usado no componente-pai (PromotorasTab) e no filho
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -62,7 +64,7 @@ import {
 
 import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal'; // (Ajuste o caminho se necessário)
 
-// --- Funções Helper (CORRIGIDAS) ---
+// --- Funções Helper (Mantidas) ---
 const formatCurrency = (value: string | number | null | undefined) => {
   const numericValue = typeof value === 'string' ? parseFloat(value) : value;
   if (numericValue === null || numericValue === undefined || isNaN(numericValue)) {
@@ -73,8 +75,6 @@ const formatCurrency = (value: string | number | null | undefined) => {
     currency: 'BRL',
   }).format(numericValue);
 };
-
-// ✅ Refatorado: Retorna APENAS string ou null
 const formatDate = (isoString: string | null | undefined): string | null => {
   if (!isoString) return null;
   try {
@@ -83,8 +83,6 @@ const formatDate = (isoString: string | null | undefined): string | null => {
     return null;
   }
 };
-
-// ✅ Refatorado: Retorna APENAS string ou null
 const formatTime = (isoString: string | null | undefined): string | null => {
   if (!isoString) return null;
   try {
@@ -93,21 +91,101 @@ const formatTime = (isoString: string | null | undefined): string | null => {
     return null;
   }
 };
-
-// ✅ Refatorado: Retorna APENAS string ou null
 const formatHours = (hours: string | null | undefined): string | null => {
   if (!hours) return null;
   return `${hours.replace('.', ',')}h`;
 };
-
-// ✅ Adicionada de volta para garantir
 const renderNull = (value: string | null | undefined) => {
   return value || <span className="text-gray-400 italic">N/A</span>;
 };
 // --- FIM Funções Helper ---
 
 
-// --- INTERFACE DE PROPS ---
+// --- (INÍCIO DA REFATORAÇÃO) ---
+
+/**
+ * Componente Helper para o Array Aninhado de Diárias
+ * Este componente pode chamar 'useFieldArray' com segurança em seu nível superior.
+ */
+interface PromotoraDiariasFormProps {
+  parentIndex: number; // O 'index' da promotora
+  control: Control<EventoFormData>;
+  register: UseFormRegister<EventoFormData>;
+  errors: FieldErrors<EventoFormData>;
+  focusStyle: string;
+}
+
+const PromotoraDiariasForm = ({ 
+  parentIndex, 
+  control, 
+  register, 
+  errors, 
+  focusStyle 
+}: PromotoraDiariasFormProps) => {
+  
+  // ✅ CORREÇÃO: Hook 'useFieldArray' chamado no nível superior do *novo* componente
+  const { fields: diariaFields, append: appendDiaria, remove: removeDiaria } = useFieldArray({
+    control,
+    name: `promotoras.${parentIndex}.diarias`
+  });
+
+  return (
+    <div className="md:col-span-3 bg-slate-50 border-b border-[#2d2d2d]">
+      <label className="block text-sm font-medium text-gray-700 mb-2">Diárias (Form)</label>
+      <div className="space-y-3 pb-3">
+        {diariaFields.map((diariaField, diariaIndex) => (
+          <div key={diariaField.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-2 border border-gray-300 bg-white rounded shadow-sm">
+            <Input
+              id={`promotoras.${parentIndex}.diarias.${diariaIndex}.data_trabalho`}
+              label="Data"
+              type="date"
+              {...register(`promotoras.${parentIndex}.diarias.${diariaIndex}.data_trabalho`)}
+              error={errors.promotoras?.[parentIndex]?.diarias?.[diariaIndex]?.data_trabalho?.message}
+              className={cn("flex-1", focusStyle)} 
+            />
+            <Input
+              id={`promotoras.${parentIndex}.diarias.${diariaIndex}.cache_dia`}
+              label="Cachê"
+              type="number"
+              step="0.01"
+              {...register(`promotoras.${parentIndex}.diarias.${diariaIndex}.cache_dia`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+              error={errors.promotoras?.[parentIndex]?.diarias?.[diariaIndex]?.cache_dia?.message}
+              className={cn("flex-1", focusStyle)} 
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 self-end sm:self-center", focusStyle)} 
+              onClick={() => removeDiaria(diariaIndex)}
+              aria-label="Remover Diária"
+            >
+              <TrashIcon size={16} />
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => appendDiaria({ data_trabalho: '', cache_dia: null })}
+          className={cn("border-dashed border-gray-400 text-gray-600 hover:text-[#e30613] hover:border-[#e30613]", focusStyle)} 
+        >
+          <PlusCircleIcon className="w-4 h-4 mr-2" />
+          Adicionar Diária
+        </Button>
+      </div>
+      {/* Exibe erros do array de diárias */ }
+      {errors.promotoras?.[parentIndex]?.diarias?.message && (
+        <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[parentIndex]?.diarias?.message}</p>
+      )}
+    </div>
+  );
+}
+// --- (FIM DA REFATORAÇÃO) ---
+
+
+// --- INTERFACE DE PROPS (Mantida) ---
 interface PromotorasTabProps {
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
@@ -138,10 +216,11 @@ const PromotorasTab = ({
   detalhesPromotoras
 }: PromotorasTabProps) => {
 
+  // ✅ Hook 'useState' chamado no nível superior (Correto)
   const [respostasModal, setRespostasModal] = useState<{ 
     isOpen: boolean; 
     data: RespostaFormularioInterface[] 
-  }>({ isOpen: false, data: [] });
+  }>({ isOpen: false, data: [] }); //
 
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
@@ -155,21 +234,21 @@ const PromotorasTab = ({
 
       <div className="space-y-4">
         <Accordion type="single" collapsible className="w-full">
-          {promotoraFields.map((field, index) => {
+          {promotoraFields.map((field, index) => { //
             const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
             const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
             const detalhePromotora = detalhesPromotoras?.find(
               d => d.promotora_id === watchedPromotoraId
             );
 
-            const { fields: diariaFields, append: appendDiaria, remove: removeDiaria } = useFieldArray({
-              control,
-              name: `promotoras.${index}.diarias`
-            });
+            // --- (INÍCIO DA REFATORAÇÃO) ---
+            // ❌ Chamada 'useFieldArray' REMOVIDA daqui
+            // --- (FIM DA REFATORAÇÃO) ---
 
             return (
               <AccordionItem value={`item-${index}`} key={field.id}>
 
+                {/* Cabeçalho do Accordion (Trigger e Botões) */}
                 <div className="flex items-center justify-between w-full p-4">
                   <AccordionTrigger className={cn(
                     "group flex-1 text-left p-0 hover:no-underline mr-4 rounded-sm",
@@ -199,6 +278,7 @@ const PromotorasTab = ({
                     </div>
                   </AccordionTrigger>
                   
+                  {/* Botões de Ação (Editar/Remover Promotora) */}
                   <div className="flex items-center space-x-2 pl-4" onClick={(e) => e.stopPropagation()}>
                     <Button
                       type="button"
@@ -228,6 +308,7 @@ const PromotorasTab = ({
                   </div>
                 </div>
 
+                {/* Conteúdo do Accordion */}
                 <AccordionContent className={cn(
                   "p-4 pt-0 space-y-6 overflow-hidden",
                   "data-[state=closed]:animate-accordion-up",
@@ -237,6 +318,7 @@ const PromotorasTab = ({
                   {/* --- 1. SEÇÃO DO FORMULÁRIO (EDITÁVEL) --- */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
                     
+                    {/* Combobox de seleção de Promotora */}
                     <div className="md:col-span-3"> 
                       <label className="block text-sm font-medium text-gray-700 mb-1">Promotora (Campo do Form) *</label>
                       <Controller
@@ -283,55 +365,16 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
-                    <div className="md:col-span-3 bg-slate-50 border-b border-[#2d2d2d]">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Diárias (Form)</label>
-                      <div className="space-y-3 pb-3">
-                        {diariaFields.map((diariaField, diariaIndex) => (
-                          <div key={diariaField.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-2 border border-gray-300 bg-white rounded shadow-sm">
-                            <Input
-                              id={`promotoras.${index}.diarias.${diariaIndex}.data_trabalho`}
-                              label="Data"
-                              type="date"
-                              {...register(`promotoras.${index}.diarias.${diariaIndex}.data_trabalho`)}
-                              error={errors.promotoras?.[index]?.diarias?.[diariaIndex]?.data_trabalho?.message}
-                              className={cn("flex-1", focusStyle)} 
-                            />
-                            <Input
-                              id={`promotoras.${index}.diarias.${diariaIndex}.cache_dia`}
-                              label="Cachê"
-                              type="number"
-                              step="0.01"
-                              {...register(`promotoras.${index}.diarias.${diariaIndex}.cache_dia`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-                              error={errors.promotoras?.[index]?.diarias?.[diariaIndex]?.cache_dia?.message}
-                              className={cn("flex-1", focusStyle)} 
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 self-end sm:self-center", focusStyle)} 
-                              onClick={() => removeDiaria(diariaIndex)}
-                              aria-label="Remover Diária"
-                            >
-                              <TrashIcon size={16} />
-                            </Button>
-                          </div>
-                        ))}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => appendDiaria({ data_trabalho: '', cache_dia: null })}
-                          className={cn("border-dashed border-gray-400 text-gray-600 hover:text-[#e30613] hover:border-[#e30613]", focusStyle)} 
-                        >
-                          <PlusCircleIcon className="w-4 h-4 mr-2" />
-                          Adicionar Diária
-                        </Button>
-                      </div>
-                      {errors.promotoras?.[index]?.diarias?.message && (
-                        <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.diarias?.message}</p>
-                      )}
-                    </div>
+                    {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+                    {/* ✅ Renderiza o novo componente, passando o índice pai */}
+                    <PromotoraDiariasForm
+                      parentIndex={index}
+                      control={control}
+                      register={register}
+                      errors={errors}
+                      focusStyle={focusStyle}
+                    />
+                    {/* --- (FIM DA REFATORAÇÃO) --- */}
                   </div>
 
                   {/* --- 2. SEÇÃO DE DETALHES (SOMENTE LEITURA) --- */}
@@ -462,6 +505,7 @@ const PromotorasTab = ({
           })}
         </Accordion>
 
+        {/* Botões "Adicionar Promotora" e "Cadastrar Nova" */}
         <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 mt-6">
           <Button
             type="button"
@@ -485,6 +529,7 @@ const PromotorasTab = ({
         </div>
       </div>
 
+      {/* Modal de Respostas */}
       {respostasModal.isOpen && (
         <RespostasFormularioModal
           isOpen={respostasModal.isOpen}

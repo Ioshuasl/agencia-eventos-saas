@@ -1,10 +1,15 @@
 // Localização: src/pages/Admin/Eventos/components/EventoForm/OrcamentoImpressao.tsx
+// (REFATORADO)
 
 import { PrinterIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
+
+// --- (INÍCIO DA REFATORAÇÃO) ---
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; // (Caminho assumido)
+// --- (FIM DA REFATORAÇÃO) ---
 
 // --- IMPORTAÇÃO DA LOGO ---
 import logoOppus from '../../../../assets/logo-oppus.jpeg';
@@ -30,34 +35,38 @@ const formatDate = (dateString: string | null | undefined) => {
   }
 };
 
-// --- Props do Componente (Sem alteração) ---
+// --- Props do Componente (Refatorado) ---
 interface OrcamentoImpressaoProps {
-  data: EventoFormData;
+  data: EventoFormData; // (Agora tem 'tipo_evento_id')
   cliente: ClienteInterface | undefined;
   usuario: UsuarioInterface | undefined;
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  tipoEvento: TipoEventoInterface | undefined; // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
   onClose: () => void;
 }
 
-const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpressaoProps) => {
+const OrcamentoImpressao = ({ 
+  data, 
+  cliente, 
+  usuario, 
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  tipoEvento, // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
+  onClose 
+}: OrcamentoImpressaoProps) => {
   
-  // --- INÍCIO DA CORREÇÃO ---
+  // --- Lógica de Impressão (Mantida) ---
   const handlePrint = () => {
-    // 1. Encontrar a div de impressão pelo ID
     const printableArea = document.getElementById('printable-budget');
     if (!printableArea) {
       console.error('Erro: Div com id "printable-budget" não encontrada.');
       return;
     }
-    
-    // MUDANÇA: Usar .outerHTML para incluir o div #printable-budget
     const printableContent = printableArea.outerHTML;
-
-    // 2. Coletar todas as tags de estilo e links de CSS
     const styles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style'))
                         .map(el => el.outerHTML)
                         .join('\n');
-
-    // 3. Criar um iframe oculto
     const iframe = document.createElement('iframe');
     iframe.style.position = 'absolute';
     iframe.style.width = '0';
@@ -65,8 +74,6 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
     iframe.style.border = '0';
     iframe.style.top = '-9999px';
     document.body.appendChild(iframe);
-
-    // 4. Obter o documento do iframe e escrever o conteúdo
     const doc = iframe.contentWindow?.document;
     if (!doc) {
       console.error('Não foi possível criar o documento de impressão.');
@@ -83,19 +90,15 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
           <style>
             @page {
               size: A4;
-              margin: 0 !important; /* Remove as margens */
+              margin: 0 !important;
             }
-            
-            /* MUDANÇA: Garantir altura total */
             html, body {
               margin: 0;
               padding: 0;
-              height: 100%; /* Garante que o body ocupe a altura da página */
+              height: 100%;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
             }
-
-            /* MUDANÇA: O seletor #printable-budget agora funciona */
             #printable-budget {
               width: 100% !important;
               max-width: 100% !important;
@@ -103,13 +106,8 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
               border: none !important;
               margin: 0 !important;
               box-sizing: border-box; 
-              
-              /* Nossas classes flex (que já estão no elemento) farão o rodapé grudar */
-              /* Apenas garantimos a altura mínima para a página A4 */
-              min-height: 100%; /* MUDANÇA de 1123px para 100% da página */
+              min-height: 100%;
             }
-            
-            /* Esta classe (que está no .innerHTML) fará o conteúdo crescer */
             .printable-content-grow {
               flex-grow: 1;
             }
@@ -122,7 +120,6 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
     `);
     doc.close();
 
-    // 5. Esperar o iframe carregar e então chamar a impressão
     iframe.onload = () => {
       try {
         iframe.contentWindow?.focus();
@@ -130,14 +127,13 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
       } catch (e) {
         console.error('Erro ao tentar imprimir:', e);
       } finally {
-        // 6. Remover o iframe após a impressão
         setTimeout(() => {
           document.body.removeChild(iframe);
         }, 500); 
       }
     };
   };
-  // --- FIM DA CORREÇÃO ---
+  // --- Fim da Lógica de Impressão ---
 
   const totalItens = data.itens?.reduce((acc, item) => {
     return acc + (item.quantidade || 0) * (item.valor_unitario || 0);
@@ -147,22 +143,22 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
 
   return (
     <>
-      {/* Bloco de CSS para esconder a scrollbar (mantido) */}
       <style>
         {`
           .modal-scroll-overlay::-webkit-scrollbar {
-            display: none; /* Chrome, Safari, Edge */
+            display: none;
           }
           .modal-scroll-overlay {
-            -ms-overflow-style: none;  /* IE e Edge */
-            scrollbar-width: none;  /* Firefox */
+            -ms-overflow-style: none;
+            scrollbar-width: none;
           }
         `}
       </style>
 
-      {/* Overlay. Classe 'modal-scroll-overlay' mantida para o CSS acima */}
+      {/* Overlay */}
       <div className="fixed inset-0 bg-black/70 z-50 flex justify-center items-start p-4 sm:p-8 overflow-y-auto modal-scroll-overlay">
         
+        {/* Botões de Ação Fixos */}
         <div className="fixed top-4 right-4 flex flex-col sm:flex-row gap-2 z-50">
           <Button
             onClick={handlePrint}
@@ -177,15 +173,12 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
           </Button>
         </div>
 
-        {/* Container A4 com 'flex flex-col' (mantido)
-          O ID 'printable-budget' agora será copiado para o iframe
-        */}
+        {/* Container A4 */}
         <div 
           id="printable-budget"
           className="printable-area bg-white rounded-lg shadow-xl my-16 p-10 sm:p-14 w-[794px] min-h-[1123px] flex flex-col"
         >
           
-          {/* Wrapper com 'flex-grow' (mantido) */}
           <div className="flex-grow printable-content-grow">
 
             {/* --- Cabeçalho --- */}
@@ -207,7 +200,7 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
               </div>
             </header>
 
-            {/* --- Informações do Cliente --- */}
+            {/* --- Informações do Cliente (Refatorado) --- */}
             <section className="mt-10">
               <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
                 INFORMAÇÕES DO CLIENTE
@@ -220,19 +213,25 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
                   <p>ENDEREÇO:</p>
                   <p>TELEFONE:</p>
                   <p>RESPONSÁVEL:</p>
+                  {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+                  <p>TIPO DE EVENTO:</p> {/* <-- ADICIONADO */}
+                  {/* --- (FIM DA REFATORAÇÃO) --- */}
                 </div>
                 {/* Coluna da Direita (Dados) */}
                 <div className="flex flex-col gap-1 text-gray-700">
                   <p>{cliente?.nome_fantasia || 'N/A'}</p>
                   <p>{cliente?.cnpj || 'N/A'}</p>
-                  <p>{`${cliente?.endereco?.logradouro}, ${cliente?.endereco?.bairro} ${cliente?.endereco?.cidade}-${cliente?.endereco?.estado}` || 'N/A'}</p>
+                  <p>{`${cliente?.endereco?.logradouro || ''}, ${cliente?.endereco?.bairro || ''} ${cliente?.endereco?.cidade || ''}-${cliente?.endereco?.estado || ''}`}</p>
                   <p>{cliente?.telefone_empresa || 'N/A'}</p>
                   <p>{usuario?.nome || 'N/A'}</p>
+                  {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+                  <p>{tipoEvento?.nome || 'N/A'}</p> {/* <-- ADICIONADO */}
+                  {/* --- (FIM DA REFATORAÇÃO) --- */}
                 </div>
               </div>
             </section>
 
-            {/* --- Tabela de Itens --- */}
+            {/* --- Tabela de Itens (Mantida) --- */}
             <section className="mt-10">
               <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
                 SERVIÇOS INCLUÍDOS
@@ -275,7 +274,7 @@ const OrcamentoImpressao = ({ data, cliente, usuario, onClose }: OrcamentoImpres
           {/* --- FIM DO DIV WRAPPER --- */}
 
 
-          {/* --- Rodapé (Total e Data) --- */}
+          {/* --- Rodapé (Total e Data) (Mantido) --- */}
           <footer className="flex justify-between items-end mt-16 pt-8 border-t-2 border-gray-300">
             <div>
               <p className="text-sm font-bold text-gray-700">DATA DO LANÇAMENTO</p>

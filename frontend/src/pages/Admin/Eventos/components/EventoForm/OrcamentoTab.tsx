@@ -1,3 +1,5 @@
+// OrcamentoTab.tsx (Refatorado)
+
 import { useEffect, useState } from 'react';
 import {
   Controller,
@@ -24,6 +26,9 @@ import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 import { type ModalState } from '../EventoForm';
+// --- (INÍCIO DA REFATORAÇÃO) ---
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; // <-- ADICIONADO
+// --- (FIM DA REFATORAÇÃO) ---
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
@@ -46,7 +51,6 @@ import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImp
 
 // Define a forma das props que este componente espera
 interface OrcamentoTabProps {
-  // ... (definições de props) ...
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
   errors: FieldErrors<EventoFormData>;
@@ -57,10 +61,21 @@ interface OrcamentoTabProps {
   removeItem: UseFieldArrayRemove;
   clientes: ClienteInterface[];
   usuarios: UsuarioInterface[];
+  
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  tiposEvento: TipoEventoInterface[]; // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
+
   clienteComboboxOpen: boolean;
   setClienteComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   usuarioComboboxOpen: boolean;
   setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  tipoEventoComboboxOpen: boolean; // <-- ADICIONADO
+  setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>; // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
+
   showValoresSection: boolean;
   apiError: string | null;
   watchedClienteId: number | undefined;
@@ -80,10 +95,17 @@ const OrcamentoTab = ({
   removeItem,
   clientes,
   usuarios,
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  tiposEvento, // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
   clienteComboboxOpen,
   setClienteComboboxOpen,
   usuarioComboboxOpen,
   setUsuarioComboboxOpen,
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  tipoEventoComboboxOpen, // <-- ADICIONADO
+  setTipoEventoComboboxOpen, // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
   apiError,
   watchedClienteId,
   setClienteModal,
@@ -91,12 +113,16 @@ const OrcamentoTab = ({
   isEditing
 }: OrcamentoTabProps) => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
-
   const [isPrinting, setIsPrinting] = useState(false);
 
-  const watchedDataInicio = watch('data_inicio'); //
+  const watchedDataInicio = watch('data_inicio');
   const watchedUsuarioId = watch('usuario_id');
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  const watchedTipoEventoId = watch('tipo_evento_id'); // <-- ADICIONADO
+  const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId); // <-- ADICIONADO
+  // --- (FIM DA REFATORAÇÃO) ---
   const formData = watch();
+
   useEffect(() => {
     if (watchedDataInicio) {
       try {
@@ -133,6 +159,8 @@ const OrcamentoTab = ({
         <input type="hidden" {...register('status')} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          
+          {/* Combobox Cliente */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
             <Controller
@@ -197,7 +225,7 @@ const OrcamentoTab = ({
                 type="button"
                 variant="link"
                 className="p-0 h-auto text-xs text-gray-600 hover:text-[#e30613] disabled:text-gray-400"
-                disabled={!watchedClienteId || isDisabled} // <-- MODIFICADO
+                disabled={!watchedClienteId || isDisabled}
                 onClick={() => {
                   const client = clientes.find(c => c.id === watchedClienteId);
                   if (client) {
@@ -260,32 +288,56 @@ const OrcamentoTab = ({
             {errors.usuario_id && <p className="mt-1 text-sm text-red-600">{errors.usuario_id.message}</p>}
           </div>
 
-          {/* Select Status */}
-          {/*
+          {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+          {/* Combobox Tipo de Evento */}
           <div>
-            <label htmlFor="status" className="block text-sm font-medium text-gray-700">Status *</label>
-            <select
-              id="status"
-              {...register('status')}
-              className={nativeSelectClasses}
-              disabled={isDisabled}
-            >
-              {Object.values(EventoStatusEnum).map((status) => (
-                <option key={status} value={status}>{status}</option>
-              ))}
-            </select>
-            {errors.status && <p className="mt-1 text-sm text-red-600">{errors.status.message}</p>}
+            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
+            <Controller
+              control={control}
+              name="tipo_evento_id"
+              render={({ field }) => (
+                <Popover open={tipoEventoComboboxOpen} onOpenChange={setTipoEventoComboboxOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
+                      disabled={isDisabled}
+                    >
+                      {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione um tipo..."}
+                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                    <Command>
+                      <CommandInput placeholder="Buscar tipo..." />
+                      <CommandList>
+                        <CommandEmpty>Nenhum tipo encontrado.</CommandEmpty>
+                        <CommandGroup>
+                          {tiposEvento.map(tipo => (
+                            <CommandItem
+                              key={tipo.id}
+                              value={tipo.nome}
+                              onSelect={() => {
+                                field.onChange(tipo.id);
+                                setTipoEventoComboboxOpen(false);
+                              }}
+                              className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
+                            >
+                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                              {tipo.nome}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              )}
+            />
+            {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
           </div>
-          */}
-
-          <Input
-            id="tipo_evento"
-            label="Tipo de Evento *"
-            {...register('tipo_evento')}
-            error={errors.tipo_evento?.message}
-            className={focusStyle}
-            disabled={isDisabled}
-          />
+          {/* --- (FIM DA REFATORAÇÃO) --- */}
 
           <Input
             id="valor"
@@ -395,7 +447,6 @@ const OrcamentoTab = ({
             </div>
           ))}
 
-          {/* ✅ Botão "Adicionar Item" com a cor da marca */}
           <Button
             type="button"
             variant="outline"
@@ -468,14 +519,18 @@ const OrcamentoTab = ({
         <p className="text-sm text-red-600 text-center">{apiError}</p>
       )}
 
+      {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+      {/* Passando o objeto 'tipoEventoObj' para o componente de impressão */}
       {isPrinting && (
         <OrcamentoImpressao
           data={formData}
           cliente={clientes.find(c => c.id === watchedClienteId)}
           usuario={usuarios.find(u => u.id === watchedUsuarioId)}
+          tipoEvento={tipoEventoObj} // <-- ADICIONADO
           onClose={() => setIsPrinting(false)}
         />
       )}
+      {/* --- (FIM DA REFATORAÇÃO) --- */}
     </div>
   );
 };

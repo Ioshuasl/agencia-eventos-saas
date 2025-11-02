@@ -1,66 +1,50 @@
-import api from "../api";
+// services/respostaFormularioService.ts
 
+import api from "../api";
+import type { RespostaFormularioInterface } from "@/types/Formulario/RespostaFormularioInterface";
 /**
- * Interface para representar uma única resposta a um campo de formulário.
+ * Interface para uma única resposta individual no payload.
+ * (Alinhado com o 'RespostaPayload' do RespostaFormularioController.ts)
  */
-export interface RespostaIndividualInterface {
-  campo_formulario_id: number;
-  valor: string | number | string[] | null; // Pode ser texto, número ou um array para seleção múltipla
+export interface RespostaIndividualPayload {
+  campo_id: number;
+  resposta: string;
 }
 
 /**
- * Interface para o payload completo ao enviar as respostas de um formulário.
- * A promotora que está enviando é identificada pelo token de autenticação no backend.
+ * Interface para o payload completo ao enviar as respostas.
+ * (Alinhado com o 'BulkRespostasPayload' do RespostaFormularioController.ts)
  */
 export interface RespostaFormularioPayload {
-  formulario_id: number;
-  evento_id: number;
-  respostas: RespostaIndividualInterface[];
+  dia_trabalho_id: number; // <-- ALTERADO (era formulario_id e evento_id)
+  respostas: RespostaIndividualPayload[];
 }
 
 /**
- * Interface para representar um conjunto de respostas salvas,
- * conforme retornado pela API.
- */
-export interface RespostaFormularioSalvaInterface {
-  id: number;
-  formulario_id: number;
-  evento_id: number;
-  promotora_id: number;
-  data_envio: Date;
-  respostas: Array<{
-    campo_formulario_id: number;
-    valor: string | number | string[] | null;
-  }>;
-}
-
-/**
- * Envia as respostas de um formulário preenchido pela promotora.
- * Rota hipotética: POST /api/respostas-formulario
- * @param data O payload contendo os IDs do formulário/evento e o array de respostas.
- * @returns Uma Promise que resolve com o objeto da resposta salva.
+ * Envia as respostas de um formulário preenchido pela promotora para uma diária específica.
+ * Rota: POST /api/respostas-formulario/bulk
+ * (Baseado no RespostaFormularioController.createBulkRespostas)
  */
 export const submitRespostasFormulario = async (
   data: RespostaFormularioPayload
-): Promise<RespostaFormularioSalvaInterface> => {
-  // A URL exata pode variar, mas '/respostas-formulario' é um padrão REST comum.
-  const response = await api.post('/respostas-formulario', data);
+): Promise<RespostaFormularioInterface[]> => { // Retorna um array de respostas
+  
+  // Endpoint atualizado para 'bulk' (baseado no controller)
+  const response = await api.post('/respostas-formulario/bulk', data); 
   return response.data;
 };
 
 /**
- * Busca todas as respostas enviadas para um formulário específico em um determinado evento.
- * Rota hipotética: GET /api/eventos/:eventoId/formularios/:formularioId/respostas
- * @param eventoId O ID do evento.
- * @param formularioId O ID do formulário.
- * @returns Uma Promise que resolve com um array de respostas salvas.
+ * Busca todas as respostas enviadas para uma diária de trabalho específica.
+ * Rota: GET /api/respostas-formulario/dia/:diaTrabalhoId
+ * (Baseado no RespostaFormularioController.findRespostasByDiaTrabalho)
  */
-export const getRespostasByEventoAndFormulario = async (
-  eventoId: number,
-  formularioId: number
-): Promise<RespostaFormularioSalvaInterface[]> => {
+export const getRespostasByDiaTrabalho = async (
+  diaTrabalhoId: number
+): Promise<RespostaFormularioInterface[]> => {
+  // Rota atualizada para buscar pela diária
   const response = await api.get(
-    `/eventos/${eventoId}/formularios/${formularioId}/respostas`
+    `/respostas-formulario/dia/${diaTrabalhoId}`
   );
   return response.data;
 };

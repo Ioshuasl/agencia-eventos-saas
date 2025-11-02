@@ -15,6 +15,7 @@ import OrcamentosPage from '@/pages/Admin/Orcamentos';
 import PromotoraLoginPage from '../pages/Auth/PromotoraLoginPage';
 import PromotoraAutoCadastroPage from '@/pages/Promotora/AutoCadastro/PromotoraAutoCadastroPage';
 import { Button } from '@/components/ui/Button';
+import FormularioPage from '@/pages/Admin/Formularios';
 
 
 // Componentes de página de exemplo para as rotas
@@ -99,7 +100,7 @@ const AppRoutes = () => {
             <Route path="/promotoras" element={<PromotorasPage />} />
             <Route path="/financeiro" element={<EmDesenvolvimentoPage />} />
             <Route path="/usuarios" element={<UsuariosPage />} />
-            <Route path="/formularios" element={<EmDesenvolvimentoPage />} />
+            <Route path="/formularios" element={<FormularioPage />} />
           </Route>
         </Route>
 

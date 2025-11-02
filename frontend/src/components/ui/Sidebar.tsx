@@ -19,8 +19,8 @@ const Sidebar = () => {
     { label: "Promotoras", path: "/promotoras", icon: <Briefcase size={18} /> },
     { label: "Fornecedores", path: "/fornecedores", icon: <Factory size={18} /> },
     { label: "Financeiro", path: "/financeiro", icon: <DollarSign size={18} /> },
+    { label: "Formulários", path: "/formularios", icon: <FileText size={16}/>},
     { label: "Usuários", path: "/usuarios", icon: <User size={18} /> },
-    { label: "Formulários", path: "/formularios", icon: <FileText size={16}/>}
   ];
 
   const linkBaseClasses = `

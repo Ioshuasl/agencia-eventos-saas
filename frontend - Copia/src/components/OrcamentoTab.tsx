@@ -1,0 +1,394 @@
+import { useEffect } from 'react';
+import {
+  Controller, 
+  type Control, 
+  type UseFormRegister, 
+  type FieldErrors, 
+  type UseFormWatch, 
+  type UseFormSetValue,
+  type FieldArrayWithId,
+  type UseFieldArrayAppend,
+  type UseFieldArrayRemove,
+} from 'react-hook-form';
+import { 
+  CheckIcon, 
+  ChevronsUpDownIcon, 
+  PlusCircleIcon, 
+  TrashIcon, 
+  PencilIcon 
+} from 'lucide-react';
+
+// Tipos
+import { type EventoFormData } from '@/schemas/EventoSchema';
+import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
+import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
+import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
+import { type ModalState } from '../EventoForm'; // Assumindo que ModalState será exportado do EventoForm
+
+// Componentes de UI
+import { cn } from "@/lib/utils";
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+
+// Define a forma das props que este componente espera
+interface OrcamentoTabProps {
+  // Funções do React Hook Form
+  control: Control<EventoFormData>;
+  register: UseFormRegister<EventoFormData>;
+  errors: FieldErrors<EventoFormData>;
+  watch: UseFormWatch<EventoFormData>;
+  setValue: UseFormSetValue<EventoFormData>;
+
+  // Funções do useFieldArray para 'itens'
+  itemFields: FieldArrayWithId<EventoFormData, "itens", "id">[];
+  appendItem: UseFieldArrayAppend<EventoFormData, "itens">;
+  removeItem: UseFieldArrayRemove;
+  
+  // Dados e Estados do formulário pai
+  clientes: ClienteInterface[];
+  usuarios: UsuarioInterface[];
+  clienteComboboxOpen: boolean;
+  setClienteComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  usuarioComboboxOpen: boolean;
+  setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  showValoresSection: boolean;
+  apiError: string | null;
+  
+  // Lógica dos Modais
+  watchedClienteId: number | undefined;
+  setClienteModal: React.Dispatch<React.SetStateAction<ModalState<ClienteInterface>>>;
+}
+
+const OrcamentoTab = ({
+  control,
+  register,
+  errors,
+  watch,
+  setValue,
+  itemFields,
+  appendItem,
+  removeItem,
+  clientes,
+  usuarios,
+  clienteComboboxOpen,
+  setClienteComboboxOpen,
+  usuarioComboboxOpen,
+  setUsuarioComboboxOpen,
+  showValoresSection,
+  apiError,
+  watchedClienteId,
+  setClienteModal
+}: OrcamentoTabProps) => {
+
+  // A lógica de sincronização de data_inicio -> data
+  // vem junto com as props que ela precisa (watch, setValue)
+  const watchedDataInicio = watch('data_inicio');
+  useEffect(() => {
+    if (watchedDataInicio) {
+      try {
+        const datePart = watchedDataInicio.split('T')[0];
+        setValue('data', datePart, { shouldValidate: true });
+      } catch (e) {
+        // Ignora erros
+      }
+    }
+  }, [watchedDataInicio, setValue]);
+
+  return (
+    <div className="space-y-6">
+      {/* --- Seção: Dados Gerais --- */}
+      <section className="p-6 bg-white rounded-lg shadow-md">
+        <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Dados Gerais</h3>
+        
+        {/* O campo 'data' ainda é controlado pelo formulário principal */}
+        <input type="hidden" {...register('data')} />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+          {/* Combobox Cliente */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
+            <Controller
+              control={control}
+              name="cliente_id"
+              render={({ field }) => (
+                <Popover open={clienteComboboxOpen} onOpenChange={setClienteComboboxOpen}>
+                  <PopoverTrigger asChild className='border-gray-300'>
+                    <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+                      {field.value ? clientes.find(c => c.id === field.value)?.nome_fantasia : "Selecione um cliente..."}
+                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                    <Command>
+                      <CommandInput placeholder="Buscar cliente..." />
+                      <CommandList>
+                        <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
+                        <CommandGroup>
+                          {clientes.map(cliente => (
+                            <CommandItem key={cliente.id} value={cliente.nome_fantasia} onSelect={() => {
+                              field.onChange(cliente.id);
+                              setClienteComboboxOpen(false);
+                            }}>
+                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === cliente.id ? "opacity-100" : "opacity-0")} />
+                              {cliente.nome_fantasia}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              )}
+            />
+            {errors.cliente_id && <p className="mt-1 text-sm text-red-600">{errors.cliente_id.message}</p>}
+            
+            {/* Botões de Ação Cliente (Criar/Editar) */}
+            <div className="flex space-x-2 mt-1">
+              <Button 
+                type="button" 
+                variant="link" 
+                className="p-0 h-auto text-xs text-blue-600"
+                onClick={() => setClienteModal({ isOpen: true, data: null })}
+              >
+                <PlusCircleIcon className="w-3 h-3 mr-1" />
+                Cadastrar novo cliente
+              </Button>
+              
+              <Button
+                type="button"
+                variant="link"
+                className="p-0 h-auto text-xs text-amber-600 disabled:text-gray-400"
+                disabled={!watchedClienteId}
+                onClick={() => {
+                  const client = clientes.find(c => c.id === watchedClienteId);
+                  if (client) {
+                    setClienteModal({ isOpen: true, data: client });
+                  }
+                }}
+              >
+                <PencilIcon className="w-3 h-3 mr-1" />
+                Editar
+              </Button>
+            </div>
+          </div>
+
+          {/* Combobox Usuário Responsável */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Responsável *</label>
+            <Controller
+              control={control}
+              name="usuario_id"
+              render={({ field }) => (
+                <Popover open={usuarioComboboxOpen} onOpenChange={setUsuarioComboboxOpen}>
+                  <PopoverTrigger asChild className='border-gray-300'>
+                    <Button variant="outline" role="combobox" className="w-full justify-between font-normal">
+                      {field.value ? usuarios.find(u => u.id === field.value)?.nome : "Selecione um usuário..."}
+                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                    <Command>
+                      <CommandInput placeholder="Buscar usuário..." />
+                      <CommandList>
+                        <CommandEmpty>Nenhum usuário encontrado.</CommandEmpty>
+                        <CommandGroup>
+                          {usuarios.map(usuario => (
+                            <CommandItem key={usuario.id} value={usuario.nome} onSelect={() => {
+                              field.onChange(usuario.id);
+                              setUsuarioComboboxOpen(false);
+                            }}>
+                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === usuario.id ? "opacity-100" : "opacity-0")} />
+                              {usuario.nome}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              )}
+            />
+            {errors.usuario_id && <p className="mt-1 text-sm text-red-600">{errors.usuario_id.message}</p>}
+          </div>
+
+          {/* Select Status */}
+          <div>
+            <label htmlFor="status" className="block text-sm font-medium text-gray-700">Status *</label>
+            <select
+              id="status"
+              {...register('status')}
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+            >
+              {Object.values(EventoStatusEnum).map((status) => (
+                <option key={status} value={status}>{status}</option>
+              ))}
+            </select>
+            {errors.status && <p className="mt-1 text-sm text-red-600">{errors.status.message}</p>}
+          </div>
+
+          <Input id="tipo_evento" label="Tipo de Evento *" {...register('tipo_evento')} error={errors.tipo_evento?.message} />
+
+          <Input
+            id="data_inicio"
+            label="Data/Hora Início *"
+            type="datetime-local"
+            {...register('data_inicio')}
+            error={errors.data_inicio?.message}
+          />
+
+          <Input
+            id="data_fim"
+            label="Data/Hora Fim"
+            type="datetime-local"
+            {...register('data_fim')}
+            error={errors.data_fim?.message}
+          />
+
+          <Input
+            id="valor"
+            label="Valor Total *"
+            type="number"
+            step="0.01"
+            {...register('valor', { valueAsNumber: true })}
+            error={errors.valor?.message}
+          />
+        </div>
+      </section>
+
+      {/* --- Seção: Itens do Evento --- */}
+      <section className="p-6 bg-white rounded-lg shadow-md">
+        <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Itens do Orçamento</h3>
+        <div className="space-y-4">
+          {itemFields.map((field, index) => (
+            <div key={field.id} className="grid grid-cols-1 md:grid-cols-5 gap-3 p-4 border border-gray-300 rounded-md relative">
+
+              <div className="md:col-span-2">
+                <Input
+                  id={`itens.${index}.descricao`}
+                  label="Descrição do Item *"
+                  {...register(`itens.${index}.descricao`)}
+                  error={errors.itens?.[index]?.descricao?.message}
+                />
+              </div>
+
+              <Input
+                id={`itens.${index}.tipo_unidade`}
+                label="Unidade (ex: hora, un, dia) *"
+                {...register(`itens.${index}.tipo_unidade`)}
+                error={errors.itens?.[index]?.tipo_unidade?.message}
+              />
+
+              <Input
+                id={`itens.${index}.quantidade`}
+                label="Quantidade *"
+                type="number"
+                step="1"
+                {...register(`itens.${index}.quantidade`, { valueAsNumber: true })}
+                error={errors.itens?.[index]?.quantidade?.message}
+              />
+
+              <Input
+                id={`itens.${index}.valor_unitario`}
+                label="Valor Unitário *"
+                type="number"
+                step="0.01"
+                {...register(`itens.${index}.valor_unitario`, { valueAsNumber: true })}
+                error={errors.itens?.[index]?.valor_unitario?.message}
+              />
+
+              <div className="md:absolute md:top-2 md:right-4 mt-2 md:mt-0 flex justify-end">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="w-full md:w-auto"
+                  onClick={() => removeItem(index)}
+                  aria-label="Remover Item"
+                >
+                  <TrashIcon size={16} color='red' />
+                </Button>
+              </div>
+            </div>
+          ))}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => appendItem({ descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: 0 })}
+            className="mt-4 border-green-500 text-green-500"
+          >
+            <PlusCircleIcon className="w-4 h-4 mr-2" />
+            Adicionar Item
+          </Button>
+        </div>
+      </section>
+
+      {/* --- SEÇÃO DE VALORES (CONDICIONAL) --- */}
+      {showValoresSection && (
+        <section className="p-6 bg-white rounded-lg shadow-md border">
+          <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b">Valores e Pagamentos</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Input
+              id="valor_recebido"
+              label="Valor Recebido"
+              type="number"
+              step="0.01"
+              {...register('valor_recebido', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+              error={errors.valor_recebido?.message}
+            />
+            <Input
+              id="previsao_recebimento"
+              label="Previsão Recebimento"
+              type="datetime-local"
+              {...register('previsao_recebimento')}
+              error={errors.previsao_recebimento?.message}
+            />
+            <Input
+              id="valor_promotoras"
+              label="Custo Promotoras"
+              type="number"
+              step="0.01"
+              {...register('valor_promotoras', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+              error={errors.valor_promotoras?.message}
+            />
+            <Input
+              id="previsao_pagamento"
+              label="Previsão Pagamento"
+              type="datetime-local"
+              {...register('previsao_pagamento')}
+              error={errors.previsao_pagamento?.message}
+            />
+            <Input
+              id="lucro"
+              label="Lucro"
+              type="number"
+              step="0.01"
+              {...register('lucro', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
+              error={errors.lucro?.message}
+            />
+          </div>
+        </section>
+      )}
+
+      {apiError && (
+        <p className="text-sm text-red-600 text-center">{apiError}</p>
+      )}
+    </div>
+  );
+};
+
+export default OrcamentoTab;

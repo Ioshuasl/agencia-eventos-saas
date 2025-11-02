@@ -1,53 +1,59 @@
+// controllers/FechamentoController.ts
+
 import sequelize from '../config/database';
 import { 
   Evento, 
   EventoPromotora, 
   Promotora,
-  DiaTrabalhoPromotora, // <-- ADICIONADO
-  AjusteDiaria          // <-- ADICIONADO
+  DiaTrabalhoPromotora,
+  AjusteDiaria,
+  TipoEvento // <-- ADICIONADO
 } from '../models';
 import LancamentoFinanceiroController from './LancamentoFinanceiroController';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
-// Importações dos Enums (já estavam corretas)
 import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
-import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum'; // <-- ADICIONADO
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 
 class FechamentoController {
 
   /**
-   * Executa o fechamento financeiro das promotoras de um evento,
-   * calculando o total das diárias e seus ajustes (gastos/descontos),
-   * e gerando as contas a pagar no sistema financeiro.
-   * @param eventoId O ID do evento a ser fechado.
-   * @param data_vencimento A data em que os pagamentos devem ser realizados.
+   * Executa o fechamento financeiro das promotoras de um evento.
    */
   async fecharPagamentosPromotoras(eventoId: number, data_vencimento: Date) {
     const t = await sequelize.transaction();
     try {
-      // 1. ATUALIZAR O INCLUDE para buscar a árvore completa de dados
+      // 1. ATUALIZAR O INCLUDE para buscar o TipoEvento
       const evento = await Evento.findByPk(eventoId, {
-        include: [{
-          model: EventoPromotora,
-          as: 'detalhesPromotoras',
-          include: [
-            { 
-              model: Promotora, 
-              as: 'promotora', 
-              attributes: ['nome'] 
-            },
-            {
-              model: DiaTrabalhoPromotora, // <-- Inclui as diárias
-              as: 'diarias',
-              include: [{
-                model: AjusteDiaria,      // <-- Inclui os ajustes de cada diária
-                as: 'ajustes'
-              }]
-            }
-          ]
-        }]
+        include: [
+          // ADICIONADO: Inclui o Tipo de Evento para buscar o nome
+          {
+            model: TipoEvento,
+            as: 'tipo_evento',
+            attributes: ['nome']
+          },
+          {
+            model: EventoPromotora,
+            as: 'detalhesPromotoras',
+            include: [
+              { 
+                model: Promotora, 
+                as: 'promotora', 
+                attributes: ['nome'] 
+              },
+              {
+                model: DiaTrabalhoPromotora, 
+                as: 'diarias',
+                include: [{
+                  model: AjusteDiaria,
+                  as: 'ajustes'
+                }]
+              }
+            ]
+          }
+        ]
       });
 
       if (!evento) {
@@ -58,7 +64,7 @@ class FechamentoController {
         throw new Error('Este evento já foi fechado e os pagamentos já foram gerados.');
       }
 
-      // Tipagem para o TS entender a nova estrutura profunda
+      // ... (Tipagem mantida) ...
       const participacoes = (evento as any).detalhesPromotoras as (EventoPromotora & {
         promotora: Promotora;
         diarias: (DiaTrabalhoPromotora & {
@@ -70,18 +76,15 @@ class FechamentoController {
         throw new Error('Nenhuma promotora para realizar o fechamento neste evento.');
       }
 
+      // ATUALIZADO: Pega o nome do tipo de evento (ou um fallback)
+      const tipoEventoNome = (evento as any).tipo_evento?.nome || `Evento #${evento.id}`;
+
       for (const p of participacoes) {
         const promotoraNome = p.promotora.nome;
         
-        // 2. SUBSTITUIR O CÁLCULO DO VALOR
-        // Remove: const valorAPagar = p.valor_pago;
-        
-        // Adiciona: Cálculo do total somando todas as diárias e seus ajustes
+        // 2. CÁLCULO DO VALOR (Lógica mantida)
         const valorAPagar = p.diarias.reduce((totalPromotora, dia) => {
-          // Começa com o cachê base do dia
           let totalDia = dia.cache_dia || 0;
-
-          // Soma/Subtrai os ajustes (gastos/descontos)
           const totalAjustes = dia.ajustes.reduce((acc, ajuste) => {
             if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) {
               return acc + (ajuste.valor || 0);
@@ -91,20 +94,19 @@ class FechamentoController {
             }
             return acc;
           }, 0);
-
           return totalPromotora + totalDia + totalAjustes;
-        }, 0); // Começa a soma total da promotora do zero
+        }, 0); 
 
-        // Se o total a pagar for 0 ou negativo, pula para a próxima
         if (valorAPagar <= 0) continue;
 
-        // 3. A CRIAÇÃO DO LANÇAMENTO (lógica mantida, 'valorAPagar' está atualizado)
+        // 3. CRIAÇÃO DO LANÇAMENTO (Descrição atualizada)
         await LancamentoFinanceiroController.createLancamento({
           tipo: LancamentoTipoEnum.Pagar,
           categoria_entidade: CategoriaEntidadeEnum.Promotora,
           entidade_id: p.promotora_id,
-          descricao: `Pagamento da promotora ${promotoraNome} no evento "${evento.tipo_evento}"`,
-          valor: valorAPagar, // <-- Usa o novo valor calculado
+          // ATUALIZADO: Usa o nome do tipo de evento
+          descricao: `Pagamento da promotora ${promotoraNome} no evento "${tipoEventoNome}"`,
+          valor: valorAPagar,
           data_vencimento,
           status: LancamentoStatusEnum.Pendente,
           evento_id: evento.id,

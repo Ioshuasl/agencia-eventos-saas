@@ -1,19 +1,21 @@
+// controllers/RelatorioController.ts
+
 import {
   Evento,
   EventoPromotora,
   Promotora,
-  RegistroPonto, // Mantido (embora a lógica principal use DiaTrabalhoPromotora)
+  RegistroPonto,
   EventoFornecedor,
   Cliente,
   Avaliacao,
   LancamentoFinanceiro,
-  DiaTrabalhoPromotora, // <-- ADICIONADO
-  AjusteDiaria,         // <-- ADICIONADO
-  RespostaFormulario,   // <-- ADICIONADO
-  CampoFormulario       // <-- ADICIONADO
+  DiaTrabalhoPromotora,
+  AjusteDiaria,
+  RespostaFormulario,
+  CampoFormulario,
+  TipoEvento // <-- ADICIONADO
 } from '../models';
-// import { TipoRegistroEnum } from '../interfaces/TipoRegistroEnum'; // <-- REMOVIDO (usamos DiaTrabalhoPromotora)
-import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum'; // <-- ADICIONADO
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 import sequelize from '../config/database';
 import { Op } from 'sequelize';
 
@@ -25,19 +27,26 @@ class RelatorioController {
    */
   async gerarRelatorioAtividadesPromotoras(eventoId: number) {
     try {
-      // 1. A consulta principal agora busca a árvore completa
+      // 1. A consulta principal agora busca a árvore completa + TipoEvento
       const evento = await Evento.findByPk(eventoId, {
-        attributes: ['id', 'tipo_evento'],
+        attributes: ['id'], // <-- 'tipo_evento' removido daqui
         include: [
           {
             model: Cliente,
             as: 'cliente',
             attributes: ['nome_fantasia']
           },
+          // ADICIONADO: Inclui o Tipo de Evento para buscar o nome
+          {
+            model: TipoEvento,
+            as: 'tipo_evento',
+            attributes: ['nome']
+          },
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
-            attributes: ['id'], // Campos financeiros removidos daqui
+            // ... (includes de promotoras, diarias, etc. mantidos) ...
+            attributes: ['id'], 
             include: [
               {
                 model: Promotora,
@@ -49,11 +58,11 @@ class RelatorioController {
                 as: 'diarias',
                 include: [
                   {
-                    model: AjusteDiaria, // <-- Inclui os ajustes (gastos/descontos)
+                    model: AjusteDiaria, 
                     as: 'ajustes'
                   },
                   {
-                    model: RespostaFormulario, // <-- Inclui as respostas
+                    model: RespostaFormulario, 
                     as: 'respostas_formulario',
                     include: [{ model: CampoFormulario, as: 'campo', attributes: ['label'] }]
                   }
@@ -63,6 +72,7 @@ class RelatorioController {
           }
         ],
         order: [
+          // ... (ordem mantida) ...
           [{ model: EventoPromotora, as: 'detalhesPromotoras' }, 'id', 'ASC'],
           [
             { model: EventoPromotora, as: 'detalhesPromotoras' },
@@ -76,6 +86,7 @@ class RelatorioController {
         throw new Error('Evento não encontrado.');
       }
 
+      // ... (Tipagem e lógica de processamento mantidas) ...
       // Tipagem para o TS entender a nova estrutura profunda
       const participacoes = (evento as any).detalhesPromotoras as (EventoPromotora & {
         promotora: Promotora;
@@ -92,7 +103,6 @@ class RelatorioController {
         // 2a. Mapeia os detalhes de cada diária
         const detalhesDosDias = diarias.map(dia => {
           
-          // Calcula o total de ajustes (gastos/descontos) para esta diária
           const totalAjustes = dia.ajustes.reduce((acc, ajuste) => {
             if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA) {
               return acc + (ajuste.valor || 0);
@@ -111,8 +121,6 @@ class RelatorioController {
             horario_saida: dia.horario_saida,
             horas_trabalhadas: dia.horas_trabalhadas,
             cache_dia: dia.cache_dia,
-            // A lógica de horas do RegistroPonto foi substituída
-            // pelos dados oficiais do DiaTrabalhoPromotora
             ajustes_do_dia: dia.ajustes.map(a => ({
               tipo: a.tipo,
               descricao: a.descricao,
@@ -156,15 +164,18 @@ class RelatorioController {
         return {
           promotora_id: promotora?.id,
           nome_promotora: promotora?.nome,
-          financeiro_promotora: financeiroPromotora, // Objeto com os totais
+          financeiro_promotora: financeiroPromotora,
           total_horas_trabalhadas: totalHorasTrabalhadas.toFixed(2),
-          dias_trabalhados: detalhesDosDias // Array com o detalhe de cada dia
+          dias_trabalhados: detalhesDosDias 
         };
       });
+      // --- Fim da lógica de processamento ---
+
 
       return {
         evento_id: evento.id,
-        tipo_evento: evento.tipo_evento,
+        // ATUALIZADO: Acessa o nome do tipo de evento
+        tipo_evento: (evento as any).tipo_evento?.nome,
         cliente: (evento as any).cliente?.nome_fantasia,
         relatorio_promotoras: relatorioPromotoras
       };
@@ -180,15 +191,22 @@ class RelatorioController {
    */
   async gerarRelatorioFinanceiroEvento(eventoId: number) {
     try {
-      const evento = await Evento.findByPk(eventoId);
+      // ATUALIZADO: Inclui TipoEvento para buscar o nome
+      const evento = await Evento.findByPk(eventoId, {
+        include: [{
+          model: TipoEvento,
+          as: 'tipo_evento',
+          attributes: ['nome']
+        }]
+      });
       if (!evento) throw new Error('Evento não encontrado.');
 
+      // ... (lógica de custo de fornecedores mantida) ...
       const custoFornecedores = (await EventoFornecedor.sum('valor', {
         where: { evento_id: eventoId }
       })) || 0;
 
-      // --- CÁLCULO DO CUSTO DE PROMOTORAS REFATORADO ---
-      // A lógica de EventoPromotora.sum('valor_pago') foi removida
+      // ... (lógica de custo de promotoras mantida) ...
       const alocacoes = await EventoPromotora.findAll({
         where: { evento_id: eventoId },
         include: [{ 
@@ -197,7 +215,6 @@ class RelatorioController {
           include: [{ model: AjusteDiaria, as: 'ajustes' }]
         }]
       });
-
       const custoPromotoras = alocacoes.reduce((totalEvento, alocacao) => {
         const totalPromotora = (alocacao as any).diarias.reduce((totalDiarias: number, dia: any) => {
           const totalAjustes = dia.ajustes.reduce((acc: number, ajuste: AjusteDiaria) => {
@@ -216,14 +233,15 @@ class RelatorioController {
 
       return {
         evento_id: evento.id,
-        tipo_evento: evento.tipo_evento,
+        // ATUALIZADO: Acessa o nome do tipo de evento
+        tipo_evento: (evento as any).tipo_evento?.nome,
         receita: {
           valor_contratado: evento.valor,
           valor_efetivamente_recebido: evento.valor_recebido,
         },
         despesas: {
           custo_total_fornecedores: custoFornecedores,
-          custo_total_promotoras: custoPromotoras, // <-- Novo valor calculado
+          custo_total_promotoras: custoPromotoras,
           despesas_totais: despesasTotais,
         },
         resultado: {
@@ -280,13 +298,20 @@ class RelatorioController {
    */
   async gerarRelatorioRentabilidadePorTipo() {
     try {
-      // 1. Include refatorado para buscar a árvore de custos
+      // 1. Include refatorado para buscar a árvore de custos E o nome do tipo
       const eventos = await Evento.findAll({
         include: [
+          // ADICIONADO: Inclui TipoEvento para buscar o nome
+          {
+            model: TipoEvento,
+            as: 'tipo_evento',
+            attributes: ['nome']
+          },
           { 
             model: EventoPromotora, 
             as: 'detalhesPromotoras', 
-            attributes: ['id'], // Campo 'valor_pago' removido daqui
+            // ... (includes de promotoras/diarias/ajustes mantidos) ...
+            attributes: ['id'],
             include: [{
               model: DiaTrabalhoPromotora,
               as: 'diarias',
@@ -309,7 +334,12 @@ class RelatorioController {
       const relatorio: { [key: string]: any } = {};
 
       for (const evento of eventos) {
-        const tipo = (evento as any).tipo_evento;
+        // ATUALIZADO: Usa o nome do tipo de evento para agrupar
+        const tipo = (evento as any).tipo_evento?.nome;
+        
+        // Pula eventos sem tipo (caso existam dados antigos)
+        if (!tipo) continue; 
+
         if (!relatorio[tipo]) {
           relatorio[tipo] = {
             tipo_evento: tipo,
@@ -320,7 +350,7 @@ class RelatorioController {
           };
         }
 
-        // 2. Custo de Promotoras refatorado (lógica de 'valor_pago' removida)
+        // 2. Custo de Promotoras (lógica mantida)
         const custoPromotoras = (evento as any).detalhesPromotoras.reduce((totalEvento: number, alocacao: any) => {
           const totalPromotora = alocacao.diarias.reduce((totalDiarias: number, dia: any) => {
             const totalAjustes = dia.ajustes.reduce((acc: number, ajuste: AjusteDiaria) => {
@@ -361,6 +391,7 @@ class RelatorioController {
    * @Dados (Sem alterações, este método não foi afetado)
    */
   async gerarRelatorioFluxoDeCaixa(dataInicio: Date, dataFim: Date) {
+    // ... (lógica original mantida)
     try {
       const totalRecebido = (await LancamentoFinanceiro.sum('valor', {
         where: { tipo: 'receber', status: 'recebido', data_liquidacao: { [Op.between]: [dataInicio, dataFim] } }

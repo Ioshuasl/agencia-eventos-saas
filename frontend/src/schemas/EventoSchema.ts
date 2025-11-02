@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
+// (Helpers mantidos)
 const stringToNull = z.preprocess((val) => (val === "" ? null : val), z.string().nullable());
 const numberToNull = z.preprocess(
   (val) => (val === "" || val === null || (typeof val === 'number' && isNaN(val)) ? null : Number(val)),
   z.number().nullable()
 );
 
-
+// (Schemas aninhados mantidos - itemEventoSchema, fornecedorSchema, diariaSchema, promotoraSchema)
 const itemEventoSchema = z.object({
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
@@ -23,12 +24,7 @@ const fornecedorSchema = z.object({
   data_previsao_pagamento: stringToNull.optional(),
 });
 
-
-// --- (INÍCIO DA REFATORAÇÃO) ---
-
-// NOVO: Schema para a diária (aninhado dentro de promotora)
 const diariaSchema = z.object({
-  // O input type="date" retorna uma string "YYYY-MM-DD"
   data_trabalho: z.string().min(1, { message: "A data da diária é obrigatória." }), 
   cache_dia: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
@@ -38,16 +34,11 @@ const diariaSchema = z.object({
   ),
 });
 
-// Schema para o item no useFieldArray "promotoras" (ATUALIZADO)
 const promotoraSchema = z.object({
   promotora_id: z.number().positive({ message: "Selecione uma promotora." }),
-  // O campo 'valor' foi substituído pelo array 'diarias'
   diarias: z.array(diariaSchema)
     .min(1, { message: "A promotora deve ter pelo menos uma diária." }),
 });
-
-// --- (FIM DA REFATORAÇÃO) ---
-
 
 // =======================================================
 // Schema Principal (Atualizado)
@@ -63,38 +54,40 @@ export const eventoSchema = z.object({
 
   data: z.string().min(1, { message: 'A data principal do evento é obrigatória.' }),
   data_inicio: z.string().min(1, { message: 'A data de início é obrigatória.' }),
-  data_fim: stringToNull.optional(), // Permite string vazia -> null
+  data_fim: stringToNull.optional(),
 
-  tipo_evento: z.string().min(1, { message: 'O tipo de evento é obrigatório.' }),
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  // O campo 'tipo_evento' (string) foi substituído por 'tipo_evento_id' (number)
+  // para alinhar com o EventoModels.ts e EventoController.ts do backend.
+  tipo_evento_id: z.number({ message: 'Selecione um tipo de evento.' })
+    .positive({ message: 'Selecione um tipo de evento.' }),
+  // tipo_evento: z.string().min(1, { message: 'O tipo de evento é obrigatório.' }), // <-- REMOVIDO
+  // --- (FIM DA REFATORAÇÃO) ---
   
-  // Usamos o 'numberToNull' para o valor principal para permitir campo vazio
   valor: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
     z.number({ message: "O valor total é obrigatório."})
       .positive({ message: 'O valor total deve ser maior que zero.' })
   ),
   
-  // Array de itens (existente)
   itens: z.array(itemEventoSchema).optional(),
 
-  // Campos de Valores
-  valor_recebido: numberToNull.optional(), // Ajustado para numberToNull
+  // (Campos de Valores e Arrays de Promotoras/Fornecedores mantidos)
+  valor_recebido: numberToNull.optional(),
   previsao_recebimento: stringToNull.optional(),
   valor_promotoras: numberToNull.optional(),
   previsao_pagamento: stringToNull.optional(),
   lucro: numberToNull.optional(),
-
-  // --- NOSSAS ADIÇÕES ---
-  promotoras: z.array(promotoraSchema).optional(), // <-- Agora usa o schema atualizado
+  promotoras: z.array(promotoraSchema).optional(),
   fornecedores: z.array(fornecedorSchema).optional(),
 });
 
 // =======================================================
 // Types (Atualizados)
 // =======================================================
-
+// (Nenhuma mudança aqui, o 'infer' pega as alterações automaticamente)
 export type EventoFormData = z.infer<typeof eventoSchema>;
 export type ItemEventoFormData = z.infer<typeof itemEventoSchema>;
 export type PromotoraFormData = z.infer<typeof promotoraSchema>;
-export type DiariaFormData = z.infer<typeof diariaSchema>; // NOVO
+export type DiariaFormData = z.infer<typeof diariaSchema>;
 export type FornecedorFormData = z.infer<typeof fornecedorSchema>;

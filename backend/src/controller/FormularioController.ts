@@ -1,9 +1,11 @@
+// controllers/FormularioController.ts
+
 import sequelize from '../config/database';
 import { Transaction } from 'sequelize';
 import {
   Formulario,
   CampoFormulario,
-  Evento,
+  TipoEvento, // <-- Certifique-se que está importado
   RespostaFormulario,
   DiaTrabalhoPromotora,
   EventoPromotora, 
@@ -16,7 +18,7 @@ type CampoPayload = Omit<CampoFormularioCreationInterface, 'formulario_id'> & { 
 type FormularioCompletoCreation = FormularioCreationInterface & {
   campos?: Omit<CampoFormularioCreationInterface, 'formulario_id'>[];
 };
-type FormularioCompletoUpdate = Partial<Omit<FormularioCreationInterface, 'evento_id'>> & {
+type FormularioCompletoUpdate = Partial<Omit<FormularioCreationInterface, 'tipo_evento_id'>> & {
   campos?: CampoPayload[];
 };
 
@@ -24,15 +26,16 @@ type FormularioCompletoUpdate = Partial<Omit<FormularioCreationInterface, 'event
 class FormularioController {
 
   /**
-   * Cria um novo formulário e seus campos associados.
+   * Cria um novo formulário (template) e seus campos, associado a um Tipo de Evento.
+   * (Mantido - Sem alterações)
    */
   async createFormulario(data: FormularioCompletoCreation) {
     const t = await sequelize.transaction();
     try {
       const { campos, ...dadosFormulario } = data;
-      const evento = await Evento.findByPk(dadosFormulario.evento_id);
-      if (!evento) {
-        throw new Error(`Evento com ID ${dadosFormulario.evento_id} não encontrado.`);
+      const tipoEvento = await TipoEvento.findByPk(dadosFormulario.tipo_evento_id);
+      if (!tipoEvento) {
+        throw new Error(`Tipo de Evento com ID ${dadosFormulario.tipo_evento_id} não encontrado.`);
       }
 
       const novoFormulario = await Formulario.create(dadosFormulario, { transaction: t });
@@ -55,12 +58,20 @@ class FormularioController {
     }
   }
 
+  // --- (INÍCIO DA REFATORAÇÃO) ---
   /**
    * Busca todos os formulários.
+   * (Atualizado para incluir TipoEvento e Campos)
    */
   async findAllFormularios() {
     try {
       const formularios = await Formulario.findAll({
+        include: [
+          // Inclui o nome do Tipo de Evento
+          { model: TipoEvento, as: 'tipo_evento', attributes: ['id', 'nome'] },
+          // Inclui os campos (para podermos contar quantos campos o form tem)
+          { model: CampoFormulario, as: 'campos', attributes: ['id'] }
+        ],
         order: [['titulo', 'ASC']],
       });
       return formularios;
@@ -73,11 +84,14 @@ class FormularioController {
   /**
    * Busca um formulário por ID, incluindo seus campos, as respostas
    * e um novo objeto agrupando as respostas por promotora.
+   * (Atualizado para incluir TipoEvento)
    */
   async findFormularioById(id: number) {
     try {
       const formulario = await Formulario.findByPk(id, {
         include: [
+          // Inclui o Tipo de Evento
+          { model: TipoEvento, as: 'tipo_evento', attributes: ['id', 'nome'] },
           {
             model: CampoFormulario,
             as: 'campos',
@@ -112,7 +126,7 @@ class FormularioController {
         return null;
       }
       
-      // Objeto temporário para agrupar
+      // ... (Lógica de agrupamento mantida) ...
       const agrupamento: {
         [promotoraId: number]: {
           promotora: { id: number; nome: string };
@@ -124,8 +138,6 @@ class FormularioController {
           }
         }
       } = {};
-
-      // Tipagem para o TS entender a estrutura aninhada
       const formularioData = formulario.toJSON() as Formulario & {
         campos: (CampoFormulario & {
           respostas: (RespostaFormulario & {
@@ -137,37 +149,25 @@ class FormularioController {
           })[]
         })[]
       };
-
-      // Itera sobre os campos e suas respostas para construir o agrupamento
       for (const campo of formularioData.campos) {
         for (const resposta of campo.respostas) {
-          
           const promotoraInfo = resposta.dia_trabalho?.alocacao?.promotora;
           const diaInfo = resposta.dia_trabalho;
-
-          // Pula se a resposta não tiver promotora ou diária associada
           if (!promotoraInfo || !diaInfo) continue;
-
           const promotoraId = promotoraInfo.id;
           const dataTrabalho = new Date(diaInfo.data_trabalho).toISOString().split('T')[0];
-
-          // Cria a entrada da promotora se não existir
           if (!agrupamento[promotoraId]) {
             agrupamento[promotoraId] = {
               promotora: promotoraInfo,
               dias_respondidos: {}
             };
           }
-
-          // Cria a entrada da data (diária) se não existir
           if (!agrupamento[promotoraId].dias_respondidos[dataTrabalho]) {
             agrupamento[promotoraId].dias_respondidos[dataTrabalho] = {
               dia_trabalho_id: diaInfo.id,
               respostas: []
             };
           }
-
-          // Adiciona a resposta (pergunta/resposta)
           agrupamento[promotoraId].dias_respondidos[dataTrabalho].respostas.push({
             campo_id: campo.id,
             pergunta: campo.label,
@@ -175,24 +175,23 @@ class FormularioController {
           });
         }
       }
-
-      // 3. Anexa o resultado agrupado ao objeto do formulário
-      //    (Convertemos o objeto 'agrupamento' em um array para um JSON mais limpo)
       (formularioData as any).respostas_agrupadas_por_promotora = Object.values(agrupamento);
+      // ... (Fim da lógica de agrupamento) ...
 
-      return formularioData; // Retorna o formulário original + o novo campo agrupado
+      return formularioData;
 
     } catch (error: any) {
       console.error(`Erro ao buscar formulário com ID ${id}:`, error);
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
+  // --- (FIM DA REFATORAÇÃO) ---
 
   /**
    * Atualiza um formulário e sincroniza (cria, atualiza, deleta) seus campos.
+   * (Mantido - Sem alterações)
    */
   async updateFormulario(id: number, data: FormularioCompletoUpdate) {
-    // ... (Lógica de atualização mantida, sem alterações)
     const t = await sequelize.transaction();
     try {
       const { campos, ...dadosFormulario } = data;
@@ -223,9 +222,9 @@ class FormularioController {
 
   /**
    * Deleta um formulário e seus filhos (campos, respostas) de forma transacional.
+   * (Mantido - Sem alterações)
    */
   async deleteFormulario(id: number) {
-    // ... (Lógica de deleção mantida, sem alterações)
     const t = await sequelize.transaction();
     try {
       const formulario = await Formulario.findByPk(id, {
@@ -266,6 +265,7 @@ class FormularioController {
 
   /**
    * Método auxiliar para sincronizar os campos de um formulário.
+   * (Mantido - Sem alterações)
    */
   private async sincronizarCampos(
     formulario_id: number, 
@@ -273,7 +273,7 @@ class FormularioController {
     camposNovos: CampoPayload[] = [],
     t: Transaction
   ) {
-    // ... (Lógica de sincronização mantida, sem alterações)
+    // ... (Toda a lógica de sincronização de campos está mantida) ...
     const camposAtuaisIds = camposAtuais.map(c => c.id);
     const camposNovosIds = camposNovos.map(c => c.id).filter(id => id) as number[];
 

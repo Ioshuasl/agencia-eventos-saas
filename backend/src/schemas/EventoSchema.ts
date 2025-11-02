@@ -1,9 +1,12 @@
+// schemas/EventoSchema.ts
+
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
-import { TipoCampoEnum } from '../enum/TipoCampoEnum'; 
+// Importação de TipoCampoEnum e schemas de formulário removidos (não são mais necessários aqui)
 
-// Schema para os itens de um evento
+// Schema para os itens de um evento (Mantido)
 const itemEventoSchema = z.object({
+  // ... (conteúdo igual)
   id: z.number().optional(), 
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
@@ -13,8 +16,9 @@ const itemEventoSchema = z.object({
     .nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
 });
 
-// Schema para a diária de uma promotora
+// Schema para a diária de uma promotora (Mantido)
 const diariaSchema = z.object({
+  // ... (conteúdo igual)
   id: z.number().optional(), 
   data_trabalho: z.coerce.date({ message: 'A data de trabalho é obrigatória ou está em formato inválido.' }),
   cache_dia: z.number({ message: 'O cachê do dia deve ser um número.' })
@@ -31,8 +35,9 @@ const diariaSchema = z.object({
     .nonnegative({ message: 'O valor do desconto não pode ser negativo.' }).optional(),
 });
 
-// Schema para a promotora e suas diárias
+// Schema para a promotora e suas diárias (Mantido)
 const promotoraSchema = z.object({
+  // ... (conteúdo igual)
   promotora_id: z.number({ message: 'O ID da promotora deve ser um número.' })
     .positive({ message: 'O ID da promotora é obrigatório.' }),
   diarias: z.array(diariaSchema)
@@ -41,25 +46,12 @@ const promotoraSchema = z.object({
 
 // --- INÍCIO DA REATORAÇÃO ---
 
-// Schema para os campos de um formulário dinâmico
-const campoFormularioSchema = z.object({
-  id: z.number().optional(),
-  label: z.string().min(1, { message: 'O label do campo é obrigatório.' }),
-  tipo_campo: z.nativeEnum(TipoCampoEnum, { message: 'Tipo de campo inválido.' }),
-  obrigatorio: z.boolean().optional().default(false),
-});
+// Schemas 'campoFormularioSchema' e 'formularioSchema' REMOVIDOS
+// Não validamos mais a criação de formulários junto com o evento.
 
-// Schema para o formulário dinâmico
-const formularioSchema = z.object({
-  id: z.number().optional(),
-  titulo: z.string().min(1, { message: 'O título do formulário é obrigatório.' }),
-  descricao: z.string().nullable().optional(),
-  campos: z.array(campoFormularioSchema)
-    .min(1, { message: 'O formulário deve ter pelo menos um campo.' }),
-});
-
-// Schema para a associação de fornecedores (estrutura ATUALIZADA)
+// Schema para a associação de fornecedores (Mantido)
 const fornecedorEventoSchema = z.object({
+  // ... (conteúdo igual)
   fornecedor_id: z.number({ message: 'O ID do fornecedor deve ser um número.' })
     .positive({ message: 'O ID do fornecedor é obrigatório.' }),
   valor: z.number({ message: 'O valor do fornecedor deve ser um número.' })
@@ -80,17 +72,22 @@ const createEventoBodySchema = z.object({
   data: z.coerce.date({ message: 'A data do evento é obrigatória ou está em formato inválido.' }),
   data_inicio: z.coerce.date({ message: 'A data de início é obrigatória ou está em formato inválido.' }),
   data_fim: z.coerce.date().optional().nullable(),
-  tipo_evento: z.string().min(1, { message: 'O tipo de evento é obrigatório.' }),
+  
+  // --- CAMPO ATUALIZADO ---
+  tipo_evento_id: z.number({ message: 'O ID do tipo de evento deve ser um número.' }) // <-- ALTERADO
+    .positive({ message: 'O ID do tipo de evento é obrigatório.' }), // <-- ALTERADO
+  // -------------------------
+
   valor: z.number({ message: 'O valor total deve ser um número.' })
     .nonnegative({ message: 'O valor total não pode ser negativo.' }),
   
   itens: z.array(itemEventoSchema).optional(),
   promotoras: z.array(promotoraSchema).optional(),
-
-  // --- CAMPOS ADICIONADOS À VALIDAÇÃO ---
   fornecedores: z.array(fornecedorEventoSchema).optional(),
-  formularios: z.array(formularioSchema).optional(),
-  // ------------------------------------
+  
+  // --- CAMPO REMOVIDO ---
+  // formularios: z.array(formularioSchema).optional(), // <-- REMOVIDO
+  // ------------------------
 
   codigo: z.string().optional().nullable(),
   valor_recebido: z.number({ message: 'O valor recebido deve ser um número.' })
@@ -110,11 +107,10 @@ export const createEventoSchema = z.object({
 // Schema para a rota de ATUALIZAÇÃO (PUT /eventos/:id)
 export const updateEventoSchema = z.object({
   params: z.object({
-    id: z.string() // Mantém a validação simples no 'params'
+    id: z.string() 
       .regex(/^\d+$/, { message: "O ID do evento na URL deve ser um número." })
       .transform(Number),
   }),
-  // Reutiliza o schema do body, mas torna todos os campos opcionais
-  // Esta linha pegará automaticamente as validações de 'fornecedores' e 'formularios'
+  // Reutiliza o schema do body (já atualizado) e torna os campos opcionais
   body: createEventoBodySchema.partial(),
 });

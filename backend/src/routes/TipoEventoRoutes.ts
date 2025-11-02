@@ -1,0 +1,122 @@
+import { Router, Request, Response } from 'express';
+import TipoEventoController from '../controller/TipoEventoController'; // Assumindo que o controller existe
+import { authenticateToken } from '../middlewares/authMiddleware';
+import { can } from '../middlewares/authorization';
+import { validate } from '../middlewares/validationMiddleware';
+import {
+  createTipoEventoSchema,
+  updateTipoEventoSchema,
+  idParamSchema,
+  findAllTipoEventoSchema
+} from '../schemas/TipoEventoSchema'; // Importando os schemas Zod
+
+const tipoEventoRoutes = Router();
+
+/**
+ * POST /api/tipos-evento
+ * Cria um novo Tipo de Evento.
+ */
+tipoEventoRoutes.post(
+  '/tipos-evento',
+  authenticateToken,
+  can('admin:geral'), // Ajuste a permissão conforme sua regra de negócio
+  validate(createTipoEventoSchema),
+  async (req: Request, res: Response) => {
+    const resultado = await TipoEventoController.create(req.body);
+    
+    // Tratamento de erro (baseado no EventoRoutes.ts)
+    if (resultado && 'error' in resultado && resultado.message.includes('Já existe')) {
+      return res.status(409).json(resultado); // 409 Conflict (nome duplicado)
+    }
+    if (resultado && 'error' in resultado) {
+      return res.status(400).json(resultado);
+    }
+    return res.status(201).json(resultado);
+  }
+);
+
+/**
+ * GET /api/tipos-evento
+ * Lista todos os Tipos de Evento (ativos por padrão).
+ */
+tipoEventoRoutes.get(
+  '/tipos-evento',
+  authenticateToken,
+  can('evento:listar'), // Permissão para listar/visualizar
+  validate(findAllTipoEventoSchema),
+  async (req: Request, res: Response) => {
+    // O middleware 'validate' já processou e padronizou o req.query
+    const { incluirInativos } = req.query as any; 
+    const resultado = await TipoEventoController.findAll(incluirInativos);
+
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+/**
+ * GET /api/tipos-evento/:id
+ * Busca um Tipo de Evento específico pelo ID.
+ */
+tipoEventoRoutes.get(
+  '/tipos-evento/:id',
+  authenticateToken,
+  can('evento:visualizar'),
+  validate(idParamSchema),
+  async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id, 10);
+    const resultado = await TipoEventoController.findById(id);
+
+    if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    if (!resultado) return res.status(404).json({ message: 'Tipo de Evento não encontrado' });
+    
+    return res.status(200).json(resultado);
+  }
+);
+
+/**
+ * PUT /api/tipos-evento/:id
+ * Atualiza um Tipo de Evento.
+ */
+tipoEventoRoutes.put(
+  '/tipos-evento/:id',
+  authenticateToken,
+  can('admin:geral'), // Ajuste a permissão
+  validate(updateTipoEventoSchema),
+  async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id, 10);
+    const resultado = await TipoEventoController.update(id, req.body);
+    
+    if (resultado && 'error' in resultado && resultado.message.includes('não encontrado')) {
+      return res.status(404).json(resultado);
+    }
+    if (resultado && 'error' in resultado && resultado.message.includes('Já existe')) {
+      return res.status(409).json(resultado); // 409 Conflict
+    }
+    if (resultado && 'error' in resultado) {
+      return res.status(400).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
+/**
+ * DELETE /api/tipos-evento/:id
+ * Desativa (soft delete) um Tipo de Evento.
+ */
+tipoEventoRoutes.delete(
+  '/tipos-evento/:id',
+  authenticateToken,
+  can('admin:geral'), // Ajuste a permissão
+  validate(idParamSchema),
+  async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id, 10);
+    // Usando o 'softDelete' que definimos no controller
+    const resultado = await TipoEventoController.softDelete(id); 
+    
+    if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+export default tipoEventoRoutes;

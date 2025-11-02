@@ -21,6 +21,7 @@ import respostaFormularioRoutes from './RespostaFormularioRoutes';
 import ajusteDiariaRoutes from './AjusteDiariaRoutes';
 import produtoFornecedorRoutes from './ProdutoFornecedorRoutes';
 import categoriaFornecedorRoutes from './CategoriaFornecedorRoutes';
+import tipoEventoRoutes from './TipoEventoRoutes';
 
 const router = Router();
 
@@ -46,5 +47,6 @@ router.use(registroPontoRoutes);
 router.use(relatorioRoutes);
 router.use(usuarioRoutes);
 router.use(respostaFormularioRoutes)
+router.use(tipoEventoRoutes)
 
 export default router;

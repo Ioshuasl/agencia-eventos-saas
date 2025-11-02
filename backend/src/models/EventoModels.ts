@@ -1,9 +1,12 @@
+// models/EventoModels.ts
+
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { EventoInterface, EventoCreationInterface } from '../interfaces/EventoInterface';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import Cliente from './ClienteModels';
 import Usuario from './UsuarioModels';
+import TipoEvento from './TipoEventoModels'; // <-- ADICIONADO
 
 class Evento extends Model<EventoInterface, EventoCreationInterface> implements EventoInterface {
   public id!: number;
@@ -14,7 +17,7 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public data!: Date;
   public data_inicio!: Date;
   public data_fim!: Date | null;
-  public tipo_evento!: string;
+  public tipo_evento_id!: number; // <-- ALTERADO
   public valor!: number;
   public valor_recebido!: number | null;
   public previsao_recebimento!: Date | null;
@@ -38,7 +41,7 @@ Evento.init(
     status: {
       type: DataTypes.ENUM(...Object.values(EventoStatusEnum)),
       allowNull: false,
-      defaultValue: EventoStatusEnum.Orcamento, // <-- AJUSTE: O valor padrão agora é 'orçamento'
+      defaultValue: EventoStatusEnum.Orcamento,
     },
     cliente_id: {
       type: DataTypes.INTEGER,
@@ -68,10 +71,16 @@ Evento.init(
       type: DataTypes.DATE,
       allowNull: true,
     },
-    tipo_evento: {
-      type: new DataTypes.STRING(100),
+    tipo_evento_id: { 
+      type: DataTypes.INTEGER,
       allowNull: false,
+      references: {
+        model: TipoEvento,
+        key: 'id',
+      },
+      defaultValue: 1
     },
+    // -------------------------
     valor: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
