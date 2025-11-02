@@ -10,7 +10,7 @@
     "test": "cross-env NODE_ENV=test jest",
     "generate:services": "node ../scripts/generateServices.js",
     "db:migrate": "sequelize-cli db:migrate",
-    "start:prod": "npm run db:migrate && npm run start"
+    "start:prod": "npm run start"
   },
   "keywords": [],
   "author": "",
