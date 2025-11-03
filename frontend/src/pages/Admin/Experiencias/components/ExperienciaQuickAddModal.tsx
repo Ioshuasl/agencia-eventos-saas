@@ -7,8 +7,8 @@ import { createExperiencia } from '@/api/Experiencia/experienciaService';
 import type { ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
 
 import { cn } from "@/lib/utils";
-import { Input } from '../../../../components/ui/Input'; 
-import { Button } from '../../../../components/ui/Button';
+import { Input } from '@/components/ui/Input'; 
+import { Button } from '@/components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   Dialog, 

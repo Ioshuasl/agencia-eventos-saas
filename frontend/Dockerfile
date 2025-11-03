@@ -1,7 +1,7 @@
 # --- Estágio 1: Build da Aplicação ---
 # Utiliza uma imagem Node.js na versão LTS (Long Term Support) para construir o projeto.
 # A tag 'alpine' indica uma versão leve do sistema operacional.
-FROM node:20-alpine AS build
+FROM node:22-alpine AS builder
 
 # Define o diretório de trabalho dentro do contêiner.
 WORKDIR /app

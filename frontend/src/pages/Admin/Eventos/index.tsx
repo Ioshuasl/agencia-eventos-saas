@@ -9,7 +9,7 @@ import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
 
 import EventoList from './components/EventoList';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '../../../components/ui/Button'; // ✅ Componente de Botão
+import { Button } from '@/components/ui/Button';
 import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
 
 const EventosPage = () => {

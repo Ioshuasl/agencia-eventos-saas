@@ -7,7 +7,7 @@ import { getUsuarios, deleteUsuario } from '../../../api/Usuario/usuarioService'
 import UsuarioList from './components/UsuarioList';
 import UsuarioFormModal from './components/UsuarioFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '../../../components/ui/Button';
+import { Button } from '@/components/ui/Button';
 
 const UsuariosPage = () => {
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);

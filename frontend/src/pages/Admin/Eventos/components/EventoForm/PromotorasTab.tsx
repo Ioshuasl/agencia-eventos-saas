@@ -1,5 +1,3 @@
-// PromotorasTab.tsx (Refatorado)
-
 import { useState } from 'react';
 import {
   Controller, 
@@ -10,7 +8,7 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
-  useFieldArray // <-- Hook é usado no componente-pai (PromotorasTab) e no filho
+  useFieldArray 
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -62,7 +60,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
-import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal'; // (Ajuste o caminho se necessário)
+import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
 
 // --- Funções Helper (Mantidas) ---
 const formatCurrency = (value: string | number | null | undefined) => {
@@ -95,13 +93,6 @@ const formatHours = (hours: string | null | undefined): string | null => {
   if (!hours) return null;
   return `${hours.replace('.', ',')}h`;
 };
-const renderNull = (value: string | null | undefined) => {
-  return value || <span className="text-gray-400 italic">N/A</span>;
-};
-// --- FIM Funções Helper ---
-
-
-// --- (INÍCIO DA REFATORAÇÃO) ---
 
 /**
  * Componente Helper para o Array Aninhado de Diárias

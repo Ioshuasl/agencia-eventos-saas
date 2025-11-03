@@ -1,5 +1,4 @@
 import { TipoCampoEnum } from '../../enum/TipoCampoEnum';
-import { type RespostaFormularioInterface } from './RespostaFormularioInterface';
 
 export interface CampoFormularioInterface {
   id: number;

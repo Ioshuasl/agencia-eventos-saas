@@ -10,12 +10,12 @@ import {
   createUsuario,
   updateUsuario,
   getUsuarioById
-} from '../../../../api/Usuario/usuarioService'; //
-import { type PermissaoInterface } from '../../../../types/Permissao/PermissaoInterface'; //
-import { getPermissoes } from '../../../../api/Permissao/PermissaoService'; //
+} from '../../../../api/Usuario/usuarioService';
+import { type PermissaoInterface } from '../../../../types/Permissao/PermissaoInterface';
+import { getPermissoes } from '../../../../api/Permissao/PermissaoService';
 
-import { Button } from '../../../../components/ui/Button';
-import { Input } from '../../../../components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   Dialog, 

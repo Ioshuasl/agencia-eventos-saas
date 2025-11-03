@@ -10,7 +10,7 @@ import { getOrcamentos, deleteEvento } from '../../../api/Evento/eventoService';
 // Você está reutilizando o EventoList, o que é ótimo!
 import EventoList from '../Eventos/components/EventoList'; 
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '../../../components/ui/Button';
+import { Button } from '@/components/ui/Button';
 
 const OrcamentosPage = () => {
   const navigate = useNavigate();

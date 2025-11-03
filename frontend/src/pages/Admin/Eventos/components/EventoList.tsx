@@ -1,12 +1,10 @@
-// EventoList.tsx (Refatorado)
-
 import { Link } from 'react-router-dom';
 import { type EventoInterface } from "../../../../types/Evento/EventoInterface";
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';
 import { PencilIcon, TrashIcon, MoreVertical, CheckCircleIcon } from "lucide-react";
-import { Button } from '../../../../components/ui/Button';
-import { Badge } from '../../../../components/ui/badge';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/badge';
 import {
   ContextMenu,
   ContextMenuContent,

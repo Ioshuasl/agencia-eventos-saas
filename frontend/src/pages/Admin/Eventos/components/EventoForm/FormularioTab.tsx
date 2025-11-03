@@ -19,7 +19,6 @@ import FormularioModal from '@/pages/Admin/Formularios/components/FormularioModa
 
 interface FormularioTabProps {
   formularios?: FormularioInterface[]; 
-  eventoId: number; 
   onRefresh: () => void; 
 }
 
@@ -28,7 +27,7 @@ type ModalState = {
   data: FormularioInterface | null;
 }
 
-const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabProps) => {
+const FormularioTab = ({ formularios = [], onRefresh }: FormularioTabProps) => {
   const [modalState, setModalState] = useState<ModalState>({ isOpen: false, data: null });
   
   // ✅ Constante de Estilo de Foco
@@ -160,7 +159,6 @@ const FormularioTab = ({ formularios = [], eventoId, onRefresh }: FormularioTabP
           isOpen={modalState.isOpen}
           onClose={handleCloseModal}
           onSuccess={handleSuccess}
-          eventoId={eventoId}
           formularioToEdit={modalState.data}
         />
       )}

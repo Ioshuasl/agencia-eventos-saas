@@ -15,7 +15,7 @@ import { consultaCepApi } from '@/api/Consulta/ConsultaCepService';
 
 // Componentes de UI Refatorados
 import { cn } from "@/lib/utils"; 
-import { Button } from '../../../../components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox'; 
 import { Label } from '@/components/ui/label';
 import { Input } from '../../../../components/ui/Input'; // ✅ Caminho corrigido

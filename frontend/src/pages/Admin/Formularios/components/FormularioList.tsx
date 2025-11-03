@@ -19,8 +19,6 @@ interface FormularioListProps {
 }
 
 const FormularioList = ({ formularios, onEdit, onDelete, isLoading }: FormularioListProps) => {
-  
-  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   return (
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
