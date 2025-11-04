@@ -19,6 +19,7 @@ import PromotoraAutoCadastroPage from '@/pages/Promotora/AutoCadastro/PromotoraA
 import FormularioPage from '@/pages/Admin/Formularios';
 import PromotoraDashboardPage from '@/pages/Promotora/DashBoard';
 import PromotoraEventoPage from '@/pages/Promotora/Evento/PromotoraEventoPage';
+import PromotoraDiariaDetalhePage from '@/pages/Promotora/Diaria/PromotoraDiariaDetalhePage';
 
 const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
@@ -94,12 +95,15 @@ const AppRoutes = () => {
         >
           <Route path="/promotora/dashboard" element={<PromotoraDashboardPage />} />
           
-          {/* ================== ROTA ADICIONADA ================== */}
           <Route 
             path="/promotora/eventos/:eventoId" 
             element={<PromotoraEventoPage />} 
           />
-          {/* ==================================================== */}
+
+          <Route 
+            path="/promotora/diaria/:diariaId" 
+            element={<PromotoraDiariaDetalhePage />} 
+          />
           
           {/* Adicione outras rotas da promotora aqui */}
         </Route>

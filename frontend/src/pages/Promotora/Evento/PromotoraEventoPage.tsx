@@ -1,5 +1,3 @@
-// src/pages/Promotora/Evento/PromotoraEventoPage.tsx
-
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/Auth/useAuth';
@@ -7,7 +5,6 @@ import { toast } from 'react-toastify';
 
 // --- Serviços de API ---
 import { getEventoById } from '@/api/Evento/eventoService'; 
-// Importa o TIPO DE RESPOSTA CORRETO que acabamos de definir
 import { registrarPonto, type RegistroPontoResponse } from '@/api/Evento/registroPontoService';
 
 // --- Componentes da UI ---
@@ -16,10 +13,9 @@ import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   ArrowLeft, 
   Clock, 
-  FileText, 
-  DollarSign, 
   CheckCircle2, 
-  AlertCircle 
+  AlertCircle,
+  ChevronRight 
 } from 'lucide-react';
 
 // --- Tipos ---
@@ -27,23 +23,20 @@ import { TipoRegistroEnum } from '@/enum/TipoRegistroEnum';
 import type { EventoInterface } from '@/types/Evento/EventoInterface';
 import type { PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
 import type { ClienteInterface } from '@/types/Cliente/ClienteInterface';
+// ================== ADICIONADO DE VOLTA ==================
 import type { CampoFormularioInterface } from '@/types/Formulario/CampoFormularioInterface';
 import type { FormularioInterface } from '@/types/Formulario/FormularioInterface';
+// ========================================================
 
-// (Placeholders para os Modais)
-// import { AjusteDiariaModal } from './components/AjusteDiariaModal';
-// import { FormularioModal } from './components/FormularioModal';
-
-// --- Interfaces Locais (O que esperamos da API 'findEventoById') ---
+// --- Interfaces Locais (Corrigidas) ---
 interface DiaTrabalho {
   id: number;
   data_trabalho: string;
-  cache_dia: number;
   horario_entrada: string | null;
   horario_saida: string | null;
-  horas_trabalhadas: number | null;
 }
 
+// ================== ADICIONADO DE VOLTA ==================
 interface FormularioComCampos extends FormularioInterface {
   campos: CampoFormularioInterface[];
 }
@@ -51,8 +44,9 @@ interface FormularioComCampos extends FormularioInterface {
 interface TipoEventoComFormularios {
   id: number;
   nome: string;
-  formularios: FormularioComCampos[];
+  formularios: FormularioComCampos[]; //
 }
+// ========================================================
 
 interface PromotoraAlocacao {
   id: number;
@@ -61,17 +55,13 @@ interface PromotoraAlocacao {
   diarias: DiaTrabalho[];
 }
 
-// ================== CORREÇÃO DE TIPO (ERRO 1 e 2) ==================
-// Usamos Omit para remover as chaves conflitantes da 'EventoInterface' global
-// antes de adicionar nossas definições locais mais detalhadas.
-interface EventoCompleto extends Omit<EventoInterface, 'cliente' | 'tipo_evento' | 'detalhesPromotoras'> {
-  // O erro indicava que 'cliente' podia ser undefined
-  cliente?: ClienteInterface; 
-  tipo_evento: TipoEventoComFormularios;
+// ================== INTERFACE CORRIGIDA ==================
+interface EventoCompleto extends Omit<EventoInterface, 'cliente' | 'detalhesPromotoras' | 'tipo_evento'> {
+  cliente?: ClienteInterface;
   detalhesPromotoras: PromotoraAlocacao[];
+  tipo_evento: TipoEventoComFormularios; // <-- Adicionado de volta
 }
-// ==================================================================
-
+// ========================================================
 
 // --- Funções Helper ---
 const formatDate = (dateString: string) => {
@@ -102,10 +92,6 @@ const PromotoraEventoPage = () => {
   const [isRegisteringPonto, setIsRegisteringPonto] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedDiaria, setSelectedDiaria] = useState<DiaTrabalho | null>(null);
-  const [isAjusteModalOpen, setIsAjusteModalOpen] = useState(false);
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-
   // 1. --- BUSCA DE DADOS ---
   useEffect(() => {
     if (!eventoId) {
@@ -118,12 +104,7 @@ const PromotoraEventoPage = () => {
       try {
         setIsLoading(true);
         const response = await getEventoById(Number(eventoId)); 
-        
-        // ================== CORREÇÃO DE TIPO (ERRO 2) ==================
-        // Fazemos o 'cast' para nossa interface local 'EventoCompleto'
         setEvento(response.evento as EventoCompleto); 
-        // ==============================================================
-        
       } catch (err: any) {
         setError(err.response?.data?.message || "Erro ao carregar dados do evento.");
         toast.error("Erro ao carregar dados do evento.");
@@ -141,13 +122,20 @@ const PromotoraEventoPage = () => {
   );
   
   const diarias = promotoraAlocacao?.diarias || [];
-  const formularios = evento?.tipo_evento.formularios || [];
-
+  
+  // ================== LINHA CORRIGIDA (ERRO da Imagem) ==================
+  // Adiciona optional chaining '?' em 'tipo_evento'
+  const formularios = evento?.tipo_evento?.formularios || [];
+  // ====================================================================
+  
   const todayISO = getTodayISO();
   const diariaDeHoje = diarias.find(d => d.data_trabalho.startsWith(todayISO));
 
   // 3. --- FUNÇÕES DE AÇÃO ---
 
+  /**
+   * TAREFA 1: REGISTRAR O PONTO
+   */
   const handleRegistrarPonto = async (tipo: TipoRegistroEnum) => {
     if (!eventoId) return;
 
@@ -167,16 +155,12 @@ const PromotoraEventoPage = () => {
     try {
       const localizacao = await getLocation();
       
-      // ================== CORREÇÃO DE TIPO (ERRO 3, 4, 5) ==================
-      // A 'response' agora tem o tipo correto 'RegistroPontoResponse'
-      // que importamos do serviço.
       const response: RegistroPontoResponse = await registrarPonto({
         evento_id: Number(eventoId),
         tipo_registro: tipo,
         localizacao: localizacao
       });
 
-      // Agora 'response.mensagem' existe
       toast.success(response.mensagem || `Registro de ${tipo} realizado!`);
       
       setEvento((prev) => {
@@ -186,7 +170,6 @@ const PromotoraEventoPage = () => {
             return {
               ...p,
               diarias: p.diarias.map(d => {
-                // Agora 'response.status_diaria' existe
                 if (d.id === response.status_diaria.id) {
                   return response.status_diaria; 
                 }
@@ -198,23 +181,12 @@ const PromotoraEventoPage = () => {
         });
         return { ...prev, detalhesPromotoras: novasDiarias };
       });
-      // ====================================================================
 
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Erro ao registrar ponto.");
     } finally {
       setIsRegisteringPonto(false);
     }
-  };
-
-  const handleOpenFormularios = (diaria: DiaTrabalho) => {
-    setSelectedDiaria(diaria); 
-    setIsFormModalOpen(true);
-  };
-
-  const handleOpenAjustes = (diaria: DiaTrabalho) => {
-    setSelectedDiaria(diaria); 
-    setIsAjusteModalOpen(true);
   };
 
 
@@ -237,7 +209,6 @@ const PromotoraEventoPage = () => {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
-      {/* O cliente é opcional, então checamos antes de exibir */}
       <title>{`Evento: ${evento.cliente?.nome_fantasia || 'Evento'}`}</title>
       
       {/* --- CABEÇALHO DA PÁGINA --- */}
@@ -251,8 +222,9 @@ const PromotoraEventoPage = () => {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
             {evento.cliente?.nome_fantasia || 'Evento sem cliente'}
           </h1>
+          {/* Agora 'tipo_evento' existe e podemos exibir o nome */}
           <p className="text-md text-gray-600">
-            {evento.tipo_evento.nome}
+            {evento.tipo_evento?.nome || 'Evento'}
           </p>
         </div>
       </div>
@@ -300,75 +272,46 @@ const PromotoraEventoPage = () => {
         </div>
       )}
 
-      {/* --- SEÇÃO TAREFA 2 e 3: DIÁRIAS (FORMULÁRIOS E GASTOS) --- */}
+      {/* --- SEÇÃO TAREFA 2 e 3: LISTA DE DIÁRIAS --- */}
       <div className="space-y-4">
         <h2 className="text-xl font-semibold">Minhas Diárias de Trabalho</h2>
         {diarias.length > 0 ? (
-          diarias.map((diaria) => (
-            <div 
-              key={diaria.id} 
-              className={`bg-white p-4 rounded-lg shadow-md border ${diaria.id === diariaDeHoje?.id ? 'border-blue-500' : 'border-gray-200'}`}
-            >
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center">
+          <div className="bg-white rounded-lg shadow-md border border-gray-200 divide-y divide-gray-200">
+            {diarias.map((diaria) => (
+              <Link 
+                key={diaria.id}
+                to={`/promotora/diaria/${diaria.id}`}
+                // Passa os dados necessários para a próxima página
+                state={{ 
+                  diaria: diaria, 
+                  formularios: formularios, // Agora 'formularios' está definido
+                  eventoInfo: { 
+                    id: evento.id,
+                    cliente_nome: evento.cliente?.nome_fantasia
+                  }
+                }}
+                className={`flex justify-between items-center p-4 transition-colors hover:bg-gray-50 ${diaria.id === diariaDeHoje?.id ? 'bg-blue-50' : 'bg-white'}`}
+              >
                 <div>
                   <h3 className="text-lg font-semibold">
                     {formatDate(diaria.data_trabalho)}
                   </h3>
                   <p className="text-sm text-gray-600">
-                    ID da Diária: {diaria.id}
+                    {diaria.horario_entrada ? 'Ponto iniciado' : 'Ponto pendente'}
                   </p>
                 </div>
                 
-                <div className="flex gap-2 mt-4 sm:mt-0">
-                  <Button
-                    variant="outline"
-                    onClick={() => handleOpenFormularios(diaria)}
-                  >
-                    <FileText className="w-4 h-4 mr-2" />
-                    Formulário(s)
-                  </Button>
-                  
-                  <Button
-                    variant="outline"
-                    onClick={() => handleOpenAjustes(diaria)}
-                  >
-                    <DollarSign className="w-4 h-4 mr-2" />
-                    Lançar Gastos
-                  </Button>
+                <div className="flex items-center gap-2 text-blue-600">
+                  <span className="text-sm font-medium">Detalhes</span>
+                  <ChevronRight className="w-5 h-5" />
                 </div>
-              </div>
-            </div>
-          ))
+              </Link>
+            ))}
+          </div>
         ) : (
           <p className="text-gray-600">Nenhuma diária de trabalho encontrada para você neste evento.</p>
         )}
       </div>
-
-      {/* --- MODAIS (PLACEHOLDERS) --- */}
-      {isAjusteModalOpen && selectedDiaria && (
-        <div className="fixed inset-0 bg-black/50 z-50 p-4">
-            <div className="bg-white p-6 rounded-lg max-w-lg mx-auto mt-20">
-              <h2 className="text-xl font-bold">Modal de Lançamento de Gastos</h2>
-              <p>Dia ID: {selectedDiaria.id}</p>
-              <Button variant="outline" onClick={() => setIsAjusteModalOpen(false)} className="mt-4">
-                Fechar Modal (Placeholder)
-              </Button>
-            </div>
-        </div>
-      )}
-
-      {isFormModalOpen && selectedDiaria && (
-         <div className="fixed inset-0 bg-black/50 z-50 p-4">
-            <div className="bg-white p-6 rounded-lg max-w-lg mx-auto mt-20">
-              <h2 className="text-xl font-bold">Modal de Preenchimento de Formulário</h2>
-              <p>Dia ID: {selectedDiaria.id}</p>
-              <p>Aqui você renderizaria {formularios.length} formulário(s) dinamicamente.</p>
-              <Button variant="outline" onClick={() => setIsFormModalOpen(false)} className="mt-4">
-                Fechar Modal (Placeholder)
-              </Button>
-            </div>
-        </div>
-      )}
 
     </div>
   );
