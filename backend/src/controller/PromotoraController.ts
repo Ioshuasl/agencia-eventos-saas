@@ -88,8 +88,8 @@ class PromotoraController {
         include: [
           { model: Endereco, as: 'endereco' },
           { model: Avaliacao, as: 'avaliacoes' },
-          { 
-            model: Experiencia, 
+          {
+            model: Experiencia,
             as: 'experiencias',
             through: { attributes: ['tempo_em_meses'] } // Inclui o campo extra da tabela de junção
           }
@@ -108,6 +108,12 @@ class PromotoraController {
   async updatePromotora(id: number, data: Partial<PromotoraCompletaCreation>) {
     const t = await sequelize.transaction();
     try {
+      
+      if (data.senha) {
+        const salt = await bcrypt.genSalt(10);
+        data.senha = await bcrypt.hash(data.senha, salt);
+      }
+
       const promotora = await Promotora.findByPk(id);
       if (!promotora) throw new Error('Promotora não encontrada.');
 
@@ -149,7 +155,7 @@ class PromotoraController {
     try {
       const promotora = await Promotora.findByPk(id);
       if (!promotora) throw new Error('Promotora não encontrada.');
-      
+
       const enderecoId = promotora.endereco_id;
 
       // As associações em 'promotora_experiencia' serão deletadas em cascata (ON DELETE CASCADE)
