@@ -1,31 +1,34 @@
-// Arquivo: src/routes/RegistroPontoRoutes.ts
+// src/routes/RegistroPontoRoutes.ts
 
 import { Router } from 'express';
 import RegistroPontoController from '../controller/RegistroPontoController';
 import { authenticateToken } from '../middlewares/authMiddleware';
-import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
 import { 
   registrarPontoSchema, 
   findRegistrosSchema 
-} from '../schemas/RegistroPontoSchema';
+} from '../schemas/RegistroPontoSchema'; // Este schema também será atualizado
 
 const registroPontoRoutes = Router();
 
 /**
- * Endpoint para a promotora BATER O PONTO (Entrada ou Saída).
- * Esta é a rota principal do workflow diário.
+ * Endpoint para a promotora BATER O PONTO (Entrada ou Saída) para uma diária.
+ * [REFATORADO]
  */
 registroPontoRoutes.post(
-  '/registro-ponto/registrar',
+  '/registro-ponto/diaria/:dia_trabalho_id', // <-- Rota alterada
   authenticateToken,
   validate(registrarPontoSchema),
   async (req, res) => {
-    // @ts-ignore (req.user é injetado pelo authenticateToken)
+    // @ts-ignore
     const promotora_id_logada = req.user.id; 
+    const { dia_trabalho_id } = req.params as any;
+    const { tipo_registro, localizacao } = req.body; // <-- Payload do body
 
     const resultado = await RegistroPontoController.registrarPonto(
-      req.body,
+      dia_trabalho_id,
+      tipo_registro,
+      localizacao,
       promotora_id_logada
     );
     
@@ -36,10 +39,11 @@ registroPontoRoutes.post(
 
 /**
  * Endpoint para a promotora LISTAR seu histórico de pontos
- * em um evento específico.
+ * (Rota mantida)
  */
 registroPontoRoutes.get(
   '/registro-ponto/evento/:evento_id',
+  // ... (rota inalterada)
   authenticateToken,
   validate(findRegistrosSchema),
   async (req, res) => {

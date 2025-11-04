@@ -25,25 +25,44 @@ class RegistroPontoController {
    * 3. Calcula as horas trabalhadas na Saída.
    */
   async registrarPonto(
-    data: RegistroPontoPayload, 
-    promotora_id_logada: number // <-- ID vindo do token JWT
+    dia_trabalho_id: number,     // <-- Alterado
+    tipo_registro: TipoRegistroEnum, // <-- Alterado
+    localizacao: string,           // <-- Alterado
+    promotora_id_logada: number  // <-- ID vindo do token JWT
   ) {
     const t = await sequelize.transaction();
     try {
-      const { evento_id, tipo_registro, localizacao } = data;
       const agora = new Date();
       
       // Formata a data de HOJE (ex: '2025-10-24')
       const dataHoje = new Date().toISOString().split('T')[0];
 
-      // 1. Encontrar a Diária de Trabalho correspondente
-      const diaTrabalho = await this.findDiaTrabalhoDeHoje(
-        promotora_id_logada, 
-        evento_id, 
-        dataHoje
-      );
+      // 1. Encontrar a Diária de Trabalho pelo ID e verificar a posse
+      const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id, {
+        include: [{
+          model: EventoPromotora,
+          as: 'alocacao',
+          required: true,
+          attributes: ['promotora_id', 'evento_id'] // Pega o evento_id para o log
+        }]
+      });
 
-      // 2. Validações de fluxo
+      if (!diaTrabalho) {
+        throw new Error('Diária de trabalho não encontrada.');
+      }
+
+      // @ts-ignore
+      if (diaTrabalho.alocacao.promotora_id !== promotora_id_logada) {
+        throw new Error('Acesso negado. Esta diária não pertence a você.');
+      }
+      
+      // 2. Validação de Negócio: Só pode bater ponto no dia de hoje
+      const dataDiaria = new Date(diaTrabalho.data_trabalho).toISOString().split('T')[0];
+      if (dataDiaria !== dataHoje) {
+        throw new Error('Você só pode bater o ponto para a diária de hoje.');
+      }
+
+      // 3. Validações de fluxo (Entrada/Saída)
       if (tipo_registro === TipoRegistroEnum.Entrada && diaTrabalho.horario_entrada) {
         throw new Error('Você já registrou a entrada hoje.');
       }
@@ -51,16 +70,17 @@ class RegistroPontoController {
         throw new Error('Você já registrou a saída hoje.');
       }
 
-      // 3. Cria o log de auditoria (RegistroPonto)
+      // 4. Cria o log de auditoria (RegistroPonto)
       const novoRegistro = await RegistroPonto.create({
         promotora_id: promotora_id_logada,
-        evento_id: evento_id,
+        // @ts-ignore
+        evento_id: diaTrabalho.alocacao.evento_id, // Pega o ID do evento
         hora_registro: agora,
         tipo_registro: tipo_registro,
         localizacao: localizacao
       }, { transaction: t });
 
-      // 4. Atualiza a Diária de Trabalho oficial
+      // 5. Atualiza a Diária de Trabalho oficial
       if (tipo_registro === TipoRegistroEnum.Entrada) {
         await diaTrabalho.update({ horario_entrada: agora }, { transaction: t });
       } 
@@ -69,7 +89,6 @@ class RegistroPontoController {
           throw new Error('Erro: Você precisa registrar a entrada antes de registrar a saída.');
         }
 
-        // Calcula as horas trabalhadas
         const entradaTime = new Date(diaTrabalho.horario_entrada).getTime();
         const saidaTime = agora.getTime();
         const diffMs = saidaTime - entradaTime;
@@ -83,13 +102,12 @@ class RegistroPontoController {
 
       await t.commit();
       
-      // Recarrega o 'diaTrabalho' para retornar os dados atualizados
       await diaTrabalho.reload();
       
       return { 
         mensagem: `Registro de ${tipo_registro} realizado com sucesso.`,
         registro_log: novoRegistro,
-        status_diaria: diaTrabalho
+        status_diaria: diaTrabalho // Retorna a diária atualizada
       };
 
     } catch (error: any) {
