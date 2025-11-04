@@ -1,11 +1,13 @@
 import sequelize from '../config/database';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { Promotora, Endereco, Experiencia, PromotoraExperiencia, Avaliacao } from '../models';
+import { Promotora, Endereco, Experiencia, PromotoraExperiencia, Avaliacao, Evento, EventoPromotora, Cliente, TipoEvento } from '../models';
 import { PromotoraCreationInterface } from '../interfaces/PromotoraInterface';
 import { EnderecoCreationInterface } from '../interfaces/EnderecoInterface';
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
+const JWT_SECRET = String(process.env.JWT_SECRET);
+console.log(JWT_SECRET)
 
 // Tipo para os dados de entrada, incluindo endereço e um array opcional de experiências
 type ExperienciaPayload = {
@@ -102,6 +104,50 @@ class PromotoraController {
     }
   }
 
+  async findEventosPromotora(promotora_id_logada: number) {
+    try {
+
+      const eventos = await Evento.findAll({
+        
+        // 1. Filtra apenas eventos com status 'Aprovado'
+        where: {
+          status: EventoStatusEnum.Aprovado 
+        },
+        
+        // 2. Faz o JOIN para garantir que a promotora logada está no evento
+        include: [
+          {
+            model: EventoPromotora,
+            as: 'detalhesPromotoras',
+            required: true, // Garante que é um INNER JOIN
+            where: {
+              promotora_id: promotora_id_logada
+            },
+            attributes: [] // Não precisamos dos dados da tabela de junção no retorno
+          },
+          // 3. (Opcional) Inclui dados básicos do evento para o dashboard
+          {
+            model: Cliente,
+            as: 'cliente',
+            attributes: ['id', 'nome_fantasia']
+          },
+          {
+            model: TipoEvento,
+            as: 'tipo_evento',
+            attributes: ['id', 'nome']
+          }
+        ],
+        order: [['data_inicio', 'DESC']] // Ordena pelos eventos mais recentes
+      });
+
+      return eventos;
+
+    } catch (error: any) {
+      console.error("Erro ao buscar eventos da promotora:", error);
+      return { error: true, message: error.message || "Erro desconhecido." };
+    }
+  }
+
   /**
    * Atualiza uma promotora, seu endereço e suas experiências.
    */
@@ -183,8 +229,14 @@ class PromotoraController {
         return { error: true, message: 'Credenciais inválidas.' };
       }
 
-      // O payload do token pode ser diferente do de usuário, se necessário
-      const payload = { id: promotora.id, nome: promotora.nome, tipo: 'promotora' };
+      // ================== ALTERAÇÃO AQUI ==================
+      // Adiciona 'as const' para melhor tipagem com o payload unificado
+      const payload = { 
+        id: promotora.id, 
+        nome: promotora.nome, 
+        tipo: 'promotora' as const 
+      };
+      // ====================================================
       const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
 
       const { senha, ...promotoraSemSenha } = promotora.get({ plain: true });

@@ -1,3 +1,5 @@
+// src/routes/index.tsx
+
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/Auth/useAuth';
 import LoginPage from '../pages/Auth/LoginPage';
@@ -14,30 +16,10 @@ import EditarEventoPage from '@/pages/Admin/Eventos/[id]/editar';
 import OrcamentosPage from '@/pages/Admin/Orcamentos';
 import PromotoraLoginPage from '../pages/Auth/PromotoraLoginPage';
 import PromotoraAutoCadastroPage from '@/pages/Promotora/AutoCadastro/PromotoraAutoCadastroPage';
-import { Button } from '@/components/ui/Button';
 import FormularioPage from '@/pages/Admin/Formularios';
+import PromotoraDashboardPage from '@/pages/Promotora/DashBoard';
+import PromotoraEventoPage from '@/pages/Promotora/Evento/PromotoraEventoPage';
 
-
-// Componentes de página de exemplo para as rotas
-const PromotoraDashboardPage = () => {
-  const { logout } = useAuth();
-  const handleLogout = () => { logout(); };
-  return (
-    <div className="p-6">
-      <title>Dashboard Promotora</title>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Dashboard da Promotora</h1>
-        <Button
-          variant="outline"
-          onClick={handleLogout}
-          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
-        >
-          Sair (Logout)
-        </Button>
-      </div>
-    </div>
-  );
-};
 const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
 
@@ -67,7 +49,6 @@ const AppRoutes = () => {
     }
     return <Navigate to="/login" replace />;
   };
-  // ---------------------------------------------
 
   return (
     <>
@@ -104,7 +85,7 @@ const AppRoutes = () => {
           </Route>
         </Route>
 
-        {/* Rotas Protegidas para Promotoras (Sem alteração) */}
+        {/* Rotas Protegidas para Promotoras (ALTERADO) */}
         <Route
           element={<ProtectedRoute
             allowedUserType="promotora"
@@ -112,6 +93,14 @@ const AppRoutes = () => {
           />}
         >
           <Route path="/promotora/dashboard" element={<PromotoraDashboardPage />} />
+          
+          {/* ================== ROTA ADICIONADA ================== */}
+          <Route 
+            path="/promotora/eventos/:eventoId" 
+            element={<PromotoraEventoPage />} 
+          />
+          {/* ==================================================== */}
+          
           {/* Adicione outras rotas da promotora aqui */}
         </Route>
 

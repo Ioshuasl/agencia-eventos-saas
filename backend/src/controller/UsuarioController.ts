@@ -4,7 +4,8 @@ import { Usuario, Permissao, UsuarioPermissao } from '../models';
 import sequelize from '../config/database';
 import { type UsuarioInterfaceCreationAttributes } from '../interfaces/UsuarioInterface';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
+const JWT_SECRET = String(process.env.JWT_SECRET);
+console.log(JWT_SECRET)
 
 class UsuarioController {
 
@@ -73,7 +74,14 @@ class UsuarioController {
       }
 
       // 3. Gera o Token JWT
-      const payload = { id: usuario.id, email: usuario.email };
+      // ================== ALTERAÇÃO AQUI ==================
+      // Adiciona o 'tipo' para padronizar o payload
+      const payload = { 
+        id: usuario.id, 
+        email: usuario.email, 
+        tipo: 'usuario' as const 
+      };
+      // ====================================================
       const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
 
       // 4. Retorna o token e os dados do usuário (sem a senha)

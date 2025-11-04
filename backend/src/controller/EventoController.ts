@@ -35,7 +35,7 @@ type PaginationInfo = {
 type DadosDiaria = {
   id?: number;
   data_trabalho: Date;
-  cache_dia: number; 
+  cache_dia: number;
   horario_entrada?: Date | null;
   horario_saida?: Date | null;
   horas_trabalhadas?: number | null;
@@ -47,7 +47,7 @@ type AssociacaoPromotora = {
 type AssociacaoFornecedor = {
   fornecedor_id: number;
   valor: number;
-  data_previsao_pagamento?: Date | null; 
+  data_previsao_pagamento?: Date | null;
 };
 
 // --- Tipo de Criação ATUALIZADO ---
@@ -55,6 +55,20 @@ type EventoCompletoCreation = EventoCreationInterface & {
   itens?: Omit<ItemEventoCreationInterface, 'evento_id'>[];
   promotoras?: AssociacaoPromotora[];
   fornecedores?: AssociacaoFornecedor[];
+};
+
+/**
+ * Normaliza uma entrada de data (Date ou string ISO) para uma
+ * chave de string YYYY-MM-DD, sem usar o new Date() em strings.
+ */
+const normalizeDateKey = (dateInput: Date | string): string => {
+  if (typeof dateInput === 'string') {
+    // Se for string, apenas pega os primeiros 10 caracteres
+    // (ex: "2025-11-03" ou "2025-11-03T...")
+    return dateInput.substring(0, 10);
+  }
+  // Se for um objeto Date (do Sequelize), converte para ISO e pega os 10 primeiros
+  return dateInput.toISOString().substring(0, 10);
 };
 
 class EventoController {
@@ -68,7 +82,7 @@ class EventoController {
     try {
       const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
       if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
-      
+
       const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
       if (!usuario) return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
 
@@ -131,7 +145,7 @@ class EventoController {
       // A lógica que existia aqui foi removida.
 
       await t.commit();
-      return this.findEventoById(novoEvento.id); 
+      return this.findEventoById(novoEvento.id);
     } catch (error: any) {
       await t.rollback();
       console.error("Erro ao criar evento/orçamento:", error);
@@ -150,13 +164,12 @@ class EventoController {
         include: [
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
           // ADICIONADO: Inclui o TipoEvento para a lista
-          { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] } 
+          { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
         ],
         order: [['data_inicio', 'DESC']] // Adicionado uma ordem padrão
       });
       return eventos;
-    } catch (error: any)
-    {
+    } catch (error: any) {
       console.error("Erro ao buscar eventos:", error);
       return { error: true, message: error.message || "Erro desconhecido." };
     }
@@ -208,11 +221,11 @@ class EventoController {
             as: 'fotos',
             // ... (lógica de paginação de fotos mantida) ...
             include: [{ model: Promotora, as: 'promotora', attributes: ['id', 'nome'] }],
-            limit: limit,   
-            offset: offset, 
+            limit: limit,
+            offset: offset,
             separate: true,
-            order: [['data_upload', 'DESC']] 
-          } as any, 
+            order: [['data_upload', 'DESC']]
+          } as any,
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
@@ -261,14 +274,14 @@ class EventoController {
         ],
         order: [ // Ordem principal
           [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'],
-          
+
           // --- ORDEM ATUALIZADA ---
           // Ordena os campos dentro dos formulários, que estão dentro do tipo de evento
           [
             { model: TipoEvento, as: 'tipo_evento' },
-            { model: Formulario, as: 'formularios' }, 
-            { model: CampoFormulario, as: 'campos' }, 
-            'id', 
+            { model: Formulario, as: 'formularios' },
+            { model: CampoFormulario, as: 'campos' },
+            'id',
             'ASC'
           ]
           // ------------------------
@@ -277,18 +290,18 @@ class EventoController {
 
       // --- Estrutura de Retorno (Mantida) ---
       if (!evento) {
-          return null; 
+        return null;
       }
       const eventoData = evento.toJSON();
       const fotoPagination: PaginationInfo = {
-          totalItems: totalFotos,
-          totalPages: totalPages,
-          currentPage: currentPage,
-          pageSize: limit
+        totalItems: totalFotos,
+        totalPages: totalPages,
+        currentPage: currentPage,
+        pageSize: limit
       };
       return {
-          evento: eventoData,
-          fotoPagination: fotoPagination
+        evento: eventoData,
+        fotoPagination: fotoPagination
       };
       // --- Fim da Estrutura de Retorno ---
 
@@ -328,7 +341,7 @@ class EventoController {
       if (promotoras) {
         await this.sincronizarPromotoras(id, promotoras, t);
       }
-      
+
       // 4. Sincroniza Formulários (REMOVIDO)
       // if (formularios) {
       //   await this.sincronizarFormularios(id, formularios, t);
@@ -359,7 +372,7 @@ class EventoController {
       include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }],
       transaction: t
     }) as (EventoPromotora & { diarias: DiaTrabalhoPromotora[] })[];
-    
+
     const promotorasAtuaisIds = alocacoesAtuais.map(a => a.promotora_id);
     const promotorasNovasIds = novasPromotoras.map(p => p.promotora_id);
 
@@ -368,7 +381,7 @@ class EventoController {
       const diariaIds = alocacao.diarias.map(d => d.id);
       if (diariaIds.length > 0) {
         await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
-        await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t }); 
+        await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
       }
       await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacao.id }, transaction: t });
       await alocacao.destroy({ transaction: t });
@@ -393,22 +406,29 @@ class EventoController {
     // 4. ATUALIZAR
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
-      const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
-      const diariasNovasMap = new Map(p.diarias.map(d => [new Date(d.data_trabalho).toISOString().split('T')[0], d]));
+      const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [
+        normalizeDateKey(d.data_trabalho),
+        d
+      ]));
+      const diariasNovasMap = new Map(p.diarias.map(d => [
+        normalizeDateKey(d.data_trabalho),
+        d
+      ]));
 
       for (const [dataStr, diariaAtual] of diariasAtuaisMap.entries()) {
         if (!diariasNovasMap.has(dataStr)) {
           await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
-          await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t }); 
+          await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
           await diariaAtual.destroy({ transaction: t });
         }
       }
-      
+
       for (const [dataStr, diariaNova] of diariasNovasMap.entries()) {
         const diariaExistente = diariasAtuaisMap.get(dataStr);
+
         if (!diariaExistente) {
           await DiaTrabalhoPromotora.create({
-            data_trabalho: diariaNova.data_trabalho,
+            data_trabalho: dataStr as unknown as Date,
             cache_dia: diariaNova.cache_dia,
             horario_entrada: diariaNova.horario_entrada || null,
             horario_saida: diariaNova.horario_saida || null,
@@ -416,6 +436,7 @@ class EventoController {
             evento_promotora_id: alocacaoExistente.id
           }, { transaction: t });
         } else {
+          // Bloco de "ATUALIZAR"
           await diariaExistente.update({
             cache_dia: diariaNova.cache_dia,
             horario_entrada: diariaNova.horario_entrada || null,
@@ -438,8 +459,8 @@ class EventoController {
    * (Mantido)
    */
   private async sincronizarFornecedores(
-    evento_id: number, 
-    novosFornecedores: AssociacaoFornecedor[], 
+    evento_id: number,
+    novosFornecedores: AssociacaoFornecedor[],
     t: Transaction
   ) {
     // ... (Toda a lógica deste método permanece a mesma)
@@ -455,8 +476,8 @@ class EventoController {
           data_previsao_pagamento: f.data_previsao_pagamento || null,
           evento_id: evento_id
         }));
-        await EventoFornecedor.bulkCreate(fornecedoresParaCriar, { 
-          transaction: t 
+        await EventoFornecedor.bulkCreate(fornecedoresParaCriar, {
+          transaction: t
         });
       }
     } catch (error: any) {
@@ -488,7 +509,7 @@ class EventoController {
       // --- Lógica de Formulário/Campo REMOVIDA daqui ---
 
       // 3. Deleta em ordem reversa
-      
+
       // 3a. Netos da Promotora (Mantido)
       if (diariaIds.length > 0) {
         await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaIds }, transaction: t });
@@ -499,7 +520,7 @@ class EventoController {
       if (alocacaoIds.length > 0) {
         await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacaoIds }, transaction: t });
       }
-      
+
       // 3c. Filhos do Evento (Mantido)
       await EventoPromotora.destroy({ where: { evento_id: id }, transaction: t });
 
@@ -510,7 +531,7 @@ class EventoController {
       await EventoFornecedor.destroy({ where: { evento_id: id }, transaction: t });
       await RegistroPonto.destroy({ where: { evento_id: id }, transaction: t });
       await EventoFoto.destroy({ where: { evento_id: id }, transaction: t });
-      await LancamentoFinanceiro.destroy({ where: { evento_id: id }, transaction: t }); 
+      await LancamentoFinanceiro.destroy({ where: { evento_id: id }, transaction: t });
 
       // 4. Finalmente, deleta o Evento (Mantido)
       await evento.destroy({ transaction: t });

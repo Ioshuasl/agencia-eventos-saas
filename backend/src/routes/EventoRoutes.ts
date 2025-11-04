@@ -44,7 +44,6 @@ eventoRoutes.get(
 eventoRoutes.get(
   '/eventos/:id',
   authenticateToken,
-  can('evento:visualizar'),
   async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const page = parseInt(req.query.page as string, 10) || 1; 

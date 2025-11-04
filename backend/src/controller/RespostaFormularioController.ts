@@ -1,3 +1,5 @@
+// src/controller/RespostaFormularioController.ts
+
 import sequelize from '../config/database';
 import { 
   RespostaFormulario, 
@@ -12,44 +14,73 @@ type RespostaPayload = {
 };
 
 type BulkRespostasPayload = {
-  dia_trabalho_id: number; // <-- Alterado de evento_id e promotora_id
+  dia_trabalho_id: number;
   respostas: RespostaPayload[];
 };
 
 class RespostaFormularioController {
+
+  // ================== FUNÇÃO DE VERIFICAÇÃO ADICIONADA ==================
   /**
-     * Verifica se uma promotora logada tem permissão para acessar uma diária de trabalho.
-     * Retorna a diária se a permissão for válida, senão lança um erro.
-     */
+   * Verifica se uma promotora logada tem permissão para acessar uma diária de trabalho.
+   * Retorna a diária se a permissão for válida, senão lança um erro.
+   */
+  private async verificarPermissaoDiaria(
+    dia_trabalho_id: number, 
+    promotora_id_logada: number
+  ): Promise<DiaTrabalhoPromotora> {
+    
+    const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id, {
+      include: [{
+        model: EventoPromotora,
+        as: 'alocacao',
+        attributes: ['promotora_id']
+      }]
+    });
+
+    if (!diaTrabalho) {
+      throw new Error('Diária de trabalho não encontrada.');
+    }
+
+    // Verifica se a promotora logada é a "dona" desta diária
+    // @ts-ignore
+    if (diaTrabalho.alocacao.promotora_id !== promotora_id_logada) {
+      throw new Error('Acesso negado. Você não tem permissão para responder formulários para esta diária.');
+    }
+
+    return diaTrabalho;
+  }
+  // ======================================================================
 
   /**
    * Cria múltiplas respostas de um formulário para uma diária de trabalho específica.
    */
-  async createBulkRespostas(data: BulkRespostasPayload) {
+  async createBulkRespostas(
+    data: BulkRespostasPayload,
+    promotora_id_logada: number // <-- ADICIONADO
+  ) {
     const t = await sequelize.transaction();
     try {
-      // 1. Alterado para buscar a diária
       const { dia_trabalho_id, respostas } = data;
 
-      // 2. Validações básicas
       if (!respostas || respostas.length === 0) {
         throw new Error('Nenhuma resposta foi enviada.');
       }
       
-      // 3. Valida a existência da diária de trabalho
-      const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id);
-      if (!diaTrabalho) {
-        throw new Error(`Diária de trabalho com ID ${dia_trabalho_id} não encontrada.`);
-      }
-      // 4. Validações de Evento e Promotora removidas (não são mais necessárias aqui)
+      // ================== VERIFICAÇÃO ADICIONADA ==================
+      // 1. Valida a existência da diária E a permissão da promotora
+      await this.verificarPermissaoDiaria(dia_trabalho_id, promotora_id_logada);
+      // ============================================================
 
-      // 5. Prepara os dados para inserção em massa (com a chave correta)
+      // (Validação antiga removida, pois 'verificarPermissaoDiaria' já faz isso)
+      // const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id);
+      // if (!diaTrabalho) { ... }
+
       const dadosParaCriar = respostas.map(r => ({
         ...r,
-        dia_trabalho_id: dia_trabalho_id, // <-- Chave estrangeira corrigida
+        dia_trabalho_id: dia_trabalho_id,
       }));
 
-      // 6. Insere todas as respostas
       const novasRespostas = await RespostaFormulario.bulkCreate(dadosParaCriar, { transaction: t });
 
       await t.commit();
@@ -65,14 +96,14 @@ class RespostaFormularioController {
    * Busca todas as respostas de uma diária de trabalho específica.
    */
   async findRespostasByDiaTrabalho(dia_trabalho_id: number) {
+    // ... (este método está correto, pois é usado pelo Admin com permissão)
     try {
       const respostas = await RespostaFormulario.findAll({
-        // 1. Condição 'where' corrigida para buscar pela diária
         where: { dia_trabalho_id: dia_trabalho_id },
         include: [{
           model: CampoFormulario,
           as: 'campo',
-          attributes: ['label', 'tipo_campo'], // Inclui o "título" da pergunta
+          attributes: ['label', 'tipo_campo'],
         }],
         order: [['id', 'ASC']],
       });

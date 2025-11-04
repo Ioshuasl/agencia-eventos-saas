@@ -73,14 +73,23 @@ const formatCurrency = (value: string | number | null | undefined) => {
     currency: 'BRL',
   }).format(numericValue);
 };
+
 const formatDate = (isoString: string | null | undefined): string | null => {
   if (!isoString) return null;
   try {
-    return format(new Date(isoString), 'dd/MM/yyyy');
+    const date = new Date(isoString); // Cria o objeto Date
+    // Formata a data especificamente em UTC
+    return new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'UTC',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    }).format(date);
   } catch {
     return null;
   }
 };
+
 const formatTime = (isoString: string | null | undefined): string | null => {
   if (!isoString) return null;
   try {

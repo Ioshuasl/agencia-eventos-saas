@@ -4,6 +4,8 @@ import type { EnderecoInterface } from '../../types/Endereco/EnderecoInterface';
 import type { AuthResponse } from '@/types/Auth/AuthInterface';
 import type { LoginFormData } from '@/types/Auth/AuthInterface';
 import type { PromotoraFormData } from '../../schemas/PromotoraSchema';
+// Presumindo a existência da interface de Evento
+import type { EventoInterface } from '@/types/Evento/EventoInterface';
 
 // Tipo para os dados de criação, incluindo endereço e experiências
 // Omitimos 'id' e as propriedades opcionais que vêm na resposta
@@ -22,7 +24,7 @@ export type PromotoraCreationData = Omit<PromotoraInterface, 'id' | 'endereco' |
 export type PromotoraUpdateData = Partial<Omit<PromotoraInterface, 'id' | 'endereco' | 'experiencias'> & {
   senha?: string;
   endereco?: Partial<Omit<EnderecoInterface, 'id'>>;
-  experiencias?: ExperienciaPayload[];
+  experiências?: ExperienciaPayload[];
 }>;
 
 /**
@@ -109,5 +111,16 @@ export const autoCadastroPromotora = async (data: PromotoraFormData): Promise<Pr
   // Nesta rota, o schema Zod já deve garantir a senha.
   // A API /promotoras/cadastrar é pública e não precisa de token.
   const response = await api.post('/promotoras/cadastrar', data);
+  return response.data;
+};
+
+/**
+ * Busca os eventos da promotora logada.
+ * Rota: GET /api/promotora/meus-eventos
+ * Requer autenticação como promotora.
+ * @returns Uma Promise que resolve com um array de eventos.
+ */
+export const getMeusEventos = async (): Promise<EventoInterface[]> => {
+  const response = await api.get('/promotora/meus-eventos');
   return response.data;
 };

@@ -1,3 +1,4 @@
+// /middlewares/authMiddleware.ts
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
@@ -7,16 +8,30 @@ if (!JWT_SECRET) {
   throw new Error('JWT_SECRET não está definido no arquivo .env');
 }
 
-// Interface para o payload que guardamos dentro do token
-interface TokenPayload {
+// ================== ALTERAÇÕES AQUI ==================
+
+// Interface para o payload do Usuário (Admin)
+interface UsuarioPayload {
   id: number;
   email: string;
+  tipo: 'usuario';
 }
+
+// Interface para o payload da Promotora
+interface PromotoraPayload {
+  id: number;
+  nome: string;
+  tipo: 'promotora';
+}
+
+// O Payload total é a união dos dois tipos
+type TokenPayload = UsuarioPayload | PromotoraPayload;
 
 // Estendemos a interface Request do Express para adicionar nossa propriedade 'user'
 export interface RequestWithUser extends Request {
   user?: TokenPayload;
 }
+// ====================================================
 
 /**
  * Middleware para verificar o token JWT de autenticação.
@@ -34,8 +49,9 @@ export const authenticateToken = (req: RequestWithUser, res: Response, next: Nex
   try {
     // Verifica se o token é válido usando a chave secreta
     const payload = jwt.verify(token, JWT_SECRET) as TokenPayload;
+    // ====================================================
     
-    // Anexa o payload decodificado (com id e email do usuário) à requisição
+    // Anexa o payload decodificado (agora do tipo correto) à requisição
     req.user = payload;
 
     // Passa para o próximo middleware ou para o controller
@@ -47,4 +63,24 @@ export const authenticateToken = (req: RequestWithUser, res: Response, next: Nex
     }
     return res.status(403).json({ message: 'Token inválido.' });
   }
+};
+
+// ================== NOVO MIDDLEWARE ADICIONADO ==================
+/**
+ * Middleware de AUTORIZAÇÃO para verificar se o usuário logado é uma Promotora.
+ * Deve ser usado *depois* do 'authenticateToken'.
+ */
+export const authorizePromotora = (req: RequestWithUser, res: Response, next: NextFunction) => {
+  if (!req.user) {
+    // Isso não deve acontecer se 'authenticateToken' rodar primeiro
+    return res.status(401).json({ message: 'Nenhum usuário autenticado.' });
+  }
+
+  if (req.user.tipo !== 'promotora') {
+    // 403 Forbidden: O usuário está autenticado, mas não tem permissão (é um Usuário Admin)
+    return res.status(403).json({ message: 'Acesso restrito a promotoras.' });
+  }
+
+  // O usuário é uma promotora, pode seguir
+  next();
 };

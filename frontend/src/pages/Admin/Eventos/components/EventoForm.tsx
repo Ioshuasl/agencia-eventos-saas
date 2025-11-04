@@ -199,7 +199,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           promotora_id: p.promotora_id,
           // Mapeia diárias para o formato do formulário
           diarias: p.diarias.map(d => ({
-            data_trabalho: dateToYyyyMmDd(safeStringToDate(d.data_trabalho)) || '',
+            data_trabalho: d.data_trabalho ? d.data_trabalho.substring(0, 10) : '',
             cache_dia: parseApiNumberToNull(d.cache_dia)
           })) || []
         })) || [], //
