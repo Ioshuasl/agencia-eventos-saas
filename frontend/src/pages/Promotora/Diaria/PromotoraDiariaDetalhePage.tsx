@@ -1,56 +1,29 @@
-// src/pages/Promotora/Diaria/PromotoraDiariaDetalhePage.tsx
-
 import { useState, useEffect } from 'react';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
-import { useForm, Controller } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-
-// --- Serviços de API ---
 import { 
-  createAjuste, 
   getAjustesByDia, 
   deleteAjuste 
-} from '@/api/AjusteDiaria/AjusteDiariaService'; //
-import { 
-  submitRespostasFormulario, 
-  type RespostaFormularioPayload 
-} from '@/api/Formulario/respostaFormularioService'; //
-import { registrarPonto, type RegistroPontoResponse } from '@/api/RegistroPonto/registroPontoService'; //
-
-// --- Schemas Zod ---
-import { ajusteDiariaSchema, type AjusteDiariaFormData } from '@/schemas/AjusteDiariaSchema'; //
-
-// --- Componentes da UI ---
+} from '@/api/AjusteDiaria/AjusteDiariaService';
+import { registrarPonto, type RegistroPontoResponse } from '@/api/RegistroPonto/registroPontoService';
 import { Button } from '@/components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-import { Input } from '@/components/ui/Input'; //
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Label } from '@/components/ui/label'; //
 import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogDescription,
-  DialogFooter
-} from "@/components/ui/dialog";
-import { 
-  ArrowLeft, DollarSign, FileText, Trash2, Plus,
+  ArrowLeft, DollarSign, Trash2,
   Clock, CheckCircle2, AlertCircle, Lock, UploadCloud 
 } from 'lucide-react';
-import UploadFotosModal from '@/pages/Admin/Eventos/components/Fotos/UploadFotosModal'; //
+import UploadFotosModal from '@/pages/Admin/Eventos/components/Fotos/UploadFotosModal';
 
-// --- Tipos e Enums ---
-import { AjusteDiariaTipoEnum } from '@/enum/AjusteDiariaTipoEnum'; //
+import { AjusteDiariaTipoEnum } from '@/enum/AjusteDiariaTipoEnum';
 import type { AjusteDiariaInterface } from '@/types/AjusteDiaria/AjusteDiariaInterface';
 import type { CampoFormularioInterface } from '@/types/Formulario/CampoFormularioInterface';
 import type { FormularioInterface } from '@/types/Formulario/FormularioInterface';
-import { TipoCampoEnum } from '@/enum/TipoCampoEnum'; //
-import { TipoRegistroEnum } from '@/enum/TipoRegistroEnum'; //
+import { TipoRegistroEnum } from '@/enum/TipoRegistroEnum';
 import type { DiaTrabalhoPromotoraInterface } from '@/types/Evento/EventoPromotoraInterface';
 import type { RespostaFormularioInterface } from '@/types/Formulario/RespostaFormularioInterface';
+import FormularioObrigatorioModal from './components/FormularioObrigatorioModal';
+import AjusteDiariaForm from './components/AjusteDiariaForm';
+
 
 // --- Interfaces Locais ---
 type DiaTrabalho = DiaTrabalhoPromotoraInterface; 
@@ -64,161 +37,12 @@ interface EventoInfo {
 }
 type FormTriggerContext = 'entrada' | 'saida' | null;
 
-// ===============================================
-// --- COMPONENTE DE FORMULÁRIO DE GASTOS (TAREFA 3) ---
-// ===============================================
-interface AjusteFormProps { diaTrabalhoId: number; onAjusteSubmit: () => void; }
-const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSubmit }) => {
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control } = useForm({
-    resolver: zodResolver(ajusteDiariaSchema),
-    defaultValues: { tipo: AjusteDiariaTipoEnum.GASTO_EXTRA, descricao: "", valor: undefined }
-  });
-
-  const onSubmit = async (data: AjusteDiariaFormData) => {
-    try {
-      await createAjuste(diaTrabalhoId, data);
-      toast.success("Gasto/Ajuste lançado com sucesso!");
-      reset();
-      onAjusteSubmit(); 
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Erro ao salvar ajuste.");
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-4 bg-gray-50 rounded-lg border">
-      <h3 className="text-lg font-semibold">Lançar Novo Ajuste</h3>
-      <Controller name="tipo" control={control} render={({ field }) => (
-        <Select onValueChange={field.onChange} defaultValue={field.value}>
-          <SelectTrigger><SelectValue placeholder="Tipo de ajuste" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={AjusteDiariaTipoEnum.GASTO_EXTRA}>Gasto Extra (Ex: Uber, Almoço)</SelectItem>
-            <SelectItem value={AjusteDiariaTipoEnum.DESCONTO}>Desconto (Ex: Atraso)</SelectItem>
-          </SelectContent>
-        </Select>
-      )} />
-      <Input label="Descrição" placeholder="Ex: Almoço" error={errors.descricao?.message} {...register('descricao')} />
-      <Input label="Valor (R$)" type="number" step="0.01" placeholder="15.50" error={errors.valor?.message} {...register('valor')} />
-      <LoadingButton type="submit" isLoading={isSubmitting} className="w-full">
-        <Plus className="w-4 h-4 mr-2" /> Adicionar Lançamento
-      </LoadingButton>
-    </form>
-  );
-};
-
 // --- Helper para checar data ---
 const getTodayISO = () => {
   const today = new Date();
   today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
   return today.toISOString().split('T')[0];
 };
-
-// ===============================================
-// --- COMPONENTE DO MODAL DE FORMULÁRIO (TAREFA 2 e 4) ---
-// ===============================================
-interface FormularioObrigatorioModalProps {
-  isOpen: boolean;
-  trigger: FormTriggerContext;
-  diariaId: number;
-  formularios: FormularioComCampos[];
-  onFormSubmitSuccess: (novasRespostas: RespostaFormularioInterface[]) => void;
-}
-
-const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
-  isOpen, trigger, diariaId, formularios, onFormSubmitSuccess
-}) => {
-  const { control, handleSubmit, formState: { isSubmitting }, reset } = useForm();
-
-  const onFormularioSubmit = async (data: any) => {
-    const respostasPayload = Object.keys(data).map(key => ({
-      campo_id: parseInt(key.replace('campo_', '')),
-      resposta: data[key]
-    }));
-
-    const payload: RespostaFormularioPayload = {
-      dia_trabalho_id: diariaId,
-      respostas: respostasPayload
-    };
-
-    try {
-      // O backend cria um novo conjunto de respostas
-      const novasRespostas = await submitRespostasFormulario(payload); 
-      toast.success(`Formulário de ${trigger} enviado com sucesso!`);
-      reset(); // Limpa o formulário do modal
-      onFormSubmitSuccess(novasRespostas); // Envia as novas respostas para a página pai
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Erro ao enviar respostas. Tente novamente.");
-    }
-  };
-
-  const title = trigger === 'entrada' ? 'Formulário de Entrada' : 'Formulário de Saída';
-  const description = `Preenchimento obrigatório para registrar o ponto de ${trigger}.`;
-
-  return (
-    // 'onOpenChange' é desabilitado para forçar o preenchimento
-    <Dialog open={isOpen}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-
-        {formularios.length > 0 ? (
-          <form onSubmit={handleSubmit(onFormularioSubmit)} className="space-y-6 py-4">
-            {formularios.map(form => (
-              <div key={form.id} className="space-y-4">
-                <h3 className="text-lg font-semibold text-gray-800">{form.titulo}</h3>
-                {form.campos.map(campo => (
-                  <Controller
-                    key={campo.id}
-                    name={`campo_${campo.id}`}
-                    control={control}
-                    defaultValue=""
-                    render={({ field }) => (
-                      <div>
-                        {campo.tipo_campo === TipoCampoEnum.Texto && (
-                          <div className="space-y-2">
-                            <Label htmlFor={field.name}>{`${campo.label}${campo.obrigatorio ? '*' : ''}`}</Label>
-                            <Textarea id={field.name} {...field} />
-                          </div>
-                        )}
-                        {(campo.tipo_campo === TipoCampoEnum.Numero || campo.tipo_campo === TipoCampoEnum.Email) && (
-                          <Input
-                            id={field.name}
-                            label={`${campo.label}${campo.obrigatorio ? '*' : ''}`}
-                            type={campo.tipo_campo === TipoCampoEnum.Numero ? 'number' : 'email'}
-                            {...field}
-                          />
-                        )}
-                        {/* Adicionar outros tipos de campo (Data, Booleano) se necessário */}
-                      </div>
-                    )}
-                  />
-                ))}
-              </div>
-            ))}
-            <DialogFooter>
-              <LoadingButton
-                type="submit"
-                isLoading={isSubmitting}
-                className="w-full"
-              >
-                Salvar e Continuar
-              </LoadingButton>
-            </DialogFooter>
-          </form>
-        ) : (
-          <p className="text-gray-600 py-4">Nenhum formulário associado a este tipo de evento.</p>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-
-// ===============================================
-// --- COMPONENTE PRINCIPAL DA PÁGINA ---
-// ===============================================
 
 const PromotoraDiariaDetalhePage = () => {
   const { diariaId } = useParams<{ diariaId: string }>();
@@ -296,9 +120,8 @@ const PromotoraDiariaDetalhePage = () => {
     try {
       const localizacao = await getLocation();
       
-      // Chama o serviço refatorado
       const response: RegistroPontoResponse = await registrarPonto(
-        Number(diariaId), // Passa o ID da diária
+        Number(diariaId), 
         {
           tipo_registro: tipo,
           localizacao: localizacao
@@ -311,7 +134,6 @@ const PromotoraDiariaDetalhePage = () => {
       setDiaria(response.status_diaria as DiaTrabalho);
 
       // --- DISPARA O FLUXO SEQUENCIAL ---
-      // Se for 'entrada' OU 'saida', abre o modal de formulário
       setFormTrigger(tipo); 
       setIsFormModalOpen(true); 
 
@@ -327,10 +149,8 @@ const PromotoraDiariaDetalhePage = () => {
    */
   const handleFormSubmitSuccess = (novasRespostas: RespostaFormularioInterface[]) => {
     // Atualiza o estado da diária local com as novas respostas
-    // (Isso é crucial para o cálculo da lógica de bloqueio)
     setDiaria(prevDiaria => {
       if (!prevDiaria) return null;
-      // O backend já está adaptado para múltiplos envios, então concatenamos as respostas
       const respostasAtuais = prevDiaria.respostas_formulario || [];
       return {
         ...prevDiaria,
@@ -340,7 +160,17 @@ const PromotoraDiariaDetalhePage = () => {
     
     // Fecha o modal
     setIsFormModalOpen(false);
-    setFormTrigger(null);
+    
+    // ================== ALTERAÇÃO REQUERIDA ==================
+    // Se o formulário que acabou de ser enviado foi o de 'saida'...
+    if (formTrigger === 'saida') {
+      toast.success("Diária concluída! Redirecionando...");
+      // Redireciona para o Dashboard
+      navigate('/promotora/dashboard'); 
+    }
+    // =========================================================
+
+    setFormTrigger(null); // Limpa o gatilho
   };
   
   /**
@@ -368,7 +198,6 @@ const PromotoraDiariaDetalhePage = () => {
   // 5. --- RENDERIZAÇÃO ---
   
   if (!diaria) {
-    // Este estado é alcançado se a promotora recarregar a página (F5)
     return <div className="p-8 text-center">Carregando...</div>; 
   }
   
@@ -386,10 +215,8 @@ const PromotoraDiariaDetalhePage = () => {
   const totalRespostasEnviadas = diaria.respostas_formulario?.length || 0;
   
   // Estado 2 (Form Entrada) foi concluído?
-  // Verifica se o número de respostas é Pelo Menos o total de campos
   const formEntradaCompleto = totalRespostasEnviadas >= totalCamposObrigatorios;
   // Estado 4 (Form Saída) foi concluído?
-  // Verifica se o número de respostas é Pelo Menos o DOBRO (entrada + saída)
   const formSaidaCompleto = totalRespostasEnviadas >= (totalCamposObrigatorios * 2);
   
   // Define o estado mestre de bloqueio
@@ -403,7 +230,7 @@ const PromotoraDiariaDetalhePage = () => {
         
         {/* --- CABEÇALHO DA PÁGINA --- */}
         <div className="mb-6 flex items-center gap-4">
-          <Button variant="outline" size="icon" asChild>
+          <Button variant="default" size="icon" asChild>
             <Link to={`/promotora/eventos/${eventoInfo.id}`}>
               <ArrowLeft className="w-4 h-4" />
             </Link>
@@ -419,7 +246,6 @@ const PromotoraDiariaDetalhePage = () => {
         </div>
 
         {/* --- SEÇÃO TAREFA 1: BATER PONTO --- */}
-        {/* Só mostra o ponto se o dia não estiver 100% concluído */}
         {!diaConcluido ? (
           isHoje ? (
             <div className="bg-white p-4 rounded-lg shadow-lg border border-gray-200 mb-6">
@@ -488,7 +314,7 @@ const PromotoraDiariaDetalhePage = () => {
             </div>
           )}
           
-          <div className={`bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200 ${!podeTrabalhar ? 'opacity-50' : ''}`}>
+          <div className={`bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200 ${!podeTrabalhar || diaConcluido ? 'opacity-50' : ''}`}>
             <h2 className="text-xl font-semibold mb-4 flex items-center">
               <UploadCloud className="w-5 h-5 mr-2 text-purple-600" />
               Upload de Fotos
@@ -500,6 +326,7 @@ const PromotoraDiariaDetalhePage = () => {
         </div>
         
         {/* --- SEÇÃO TAREFA 2: FORMULÁRIOS (Apenas informativo) --- */}
+        {/*
         <div className="relative mb-6">
           <div className={`bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200`}>
             <h2 className="text-xl font-semibold mb-4 flex items-center">
@@ -511,6 +338,7 @@ const PromotoraDiariaDetalhePage = () => {
             </p>
           </div>
         </div>
+        */}
 
         {/* --- SEÇÃO TAREFA 3: AJUSTES/GASTOS (COM REGRA DE NEGÓCIO) --- */}
         <div className="relative">
@@ -524,7 +352,7 @@ const PromotoraDiariaDetalhePage = () => {
             </div>
           )}
           
-          <div className={`bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200 ${!podeTrabalhar ? 'opacity-50' : ''}`}>
+          <div className={`bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200 ${!podeTrabalhar || diaConcluido ? 'opacity-50' : ''}`}>
             <h2 className="text-xl font-semibold mb-4 flex items-center">
               <DollarSign className="w-5 h-5 mr-2 text-green-600" />
               Meus Lançamentos (Gastos / Descontos)

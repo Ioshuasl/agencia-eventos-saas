@@ -24,6 +24,7 @@ import type { PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
 import type { ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import type { CampoFormularioInterface } from '@/types/Formulario/CampoFormularioInterface';
 import type { FormularioInterface } from '@/types/Formulario/FormularioInterface';
+import { Badge } from '@/components/ui/badge';
 
 // --- Interfaces Locais (Inalteradas) ---
 interface DiaTrabalho {
@@ -62,6 +63,34 @@ const formatDate = (dateString: string) => {
   }
 };
 // (Removido getTodayISO pois não é mais necessário aqui)
+
+/**
+ * Componente de Badge para o status da diária.
+ */
+const DiariaStatusBadge = ({ entrada, saida }: { entrada: string | null, saida: string | null }) => {
+  // 3. Diária Concluída
+  if (entrada && saida) {
+    return (
+      <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">
+        Diária Concluída
+      </Badge>
+    );
+  }
+  // 2. Ponto Iniciado
+  if (entrada && !saida) {
+    return (
+      <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200">
+        Ponto Iniciado
+      </Badge>
+    );
+  }
+  // 1. Ponto Pendente
+  return (
+    <Badge variant="outline" className="bg-gray-100 text-gray-800 border-gray-200">
+      Ponto Pendente
+    </Badge>
+  );
+};
 
 // ===============================================
 // --- COMPONENTE PRINCIPAL DA PÁGINA ---
@@ -135,7 +164,7 @@ const PromotoraEventoPage = () => {
       
       {/* --- CABEÇALHO DA PÁGINA --- */}
       <div className="mb-6 flex items-center gap-4">
-        <Button variant="outline" size="icon" asChild>
+        <Button variant="default" size="icon" asChild>
           <Link to="/promotora/dashboard">
             <ArrowLeft className="w-4 h-4" />
           </Link>
@@ -153,45 +182,49 @@ const PromotoraEventoPage = () => {
       {/* --- SEÇÃO TAREFA 1: BATER PONTO (REMOVIDA DAQUI) --- */}
 
       {/* --- SEÇÃO TAREFA 2 e 3: LISTA DE DIÁRIAS --- */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Minhas Diárias de Trabalho</h2>
-        {diarias.length > 0 ? (
-          <div className="bg-white rounded-lg shadow-md border border-gray-200 divide-y divide-gray-200">
-            {diarias.map((diaria) => (
-              <Link 
-                key={diaria.id}
-                to={`/promotora/diaria/${diaria.id}`}
-                state={{ 
-                  diaria: diaria, // Passa a diária
-                  formularios: formularios, // Passa os formulários
-                  eventoInfo: { 
-                    id: evento.id,
-                    cliente_nome: evento.cliente?.nome_fantasia,
-                    evento_nome: evento.tipo_evento?.nome
-                  }
-                }}
-                className={`flex justify-between items-center p-4 transition-colors hover:bg-gray-50`}
-              >
-                <div>
-                  <h3 className="text-lg font-semibold">
-                    {formatDate(diaria.data_trabalho)}
-                  </h3>
-                  <p className="text-sm text-gray-600">
-                    {diaria.horario_entrada ? 'Ponto iniciado' : 'Ponto pendente'}
-                  </p>
-                </div>
-                
-                <div className="flex items-center gap-2 text-blue-600">
-                  <span className="text-sm font-medium">Detalhes</span>
-                  <ChevronRight className="w-5 h-5" />
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <p className="text-gray-600">Nenhuma diária de trabalho encontrada para você neste evento.</p>
-        )}
-      </div>
+      <div className="space-y-4 mb-8">
+          <h2 className="text-xl font-semibold">Minhas Diárias de Trabalho</h2>
+          {diarias.length > 0 ? (
+            <div className="bg-white rounded-lg shadow-md border border-gray-200 divide-y divide-gray-200">
+              {diarias.map((diaria) => (
+                <Link 
+                  key={diaria.id}
+                  to={`/promotora/diaria/${diaria.id}`}
+                  state={{ 
+                    diaria: diaria, 
+                    formularios: formularios,
+                    eventoInfo: { 
+                      id: evento.id,
+                      cliente_nome: evento.cliente?.nome_fantasia,
+                      evento_nome: evento.tipo_evento?.nome
+                    }
+                  }}
+                  className={`flex justify-between items-center p-4 transition-colors hover:bg-gray-50`}
+                >
+                  <div>
+                    <h3 className="text-lg font-semibold">
+                      {formatDate(diaria.data_trabalho)}
+                    </h3>
+                    {/* ================== ALTERAÇÃO AQUI ================== */}
+                    {/* Substitui o <p> tag pelo Badge */}
+                    <DiariaStatusBadge 
+                      entrada={diaria.horario_entrada} 
+                      saida={diaria.horario_saida} 
+                    />
+                    {/* ==================================================== */}
+                  </div>
+                  
+                  <div className="flex items-center gap-2 text-blue-600">
+                    <span className="text-sm font-medium">Detalhes</span>
+                    <ChevronRight className="w-5 h-5" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-600">Nenhuma diária de trabalho encontrada para você neste evento.</p>
+          )}
+        </div>
 
     </div>
   );

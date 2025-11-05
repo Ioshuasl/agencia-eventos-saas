@@ -229,7 +229,6 @@ class EventoController {
           {
             model: EventoPromotora,
             as: 'detalhesPromotoras',
-            // ... (lógica de inclusão de promotoras/diarias/respostas mantida) ...
             include: [
               { model: Promotora, as: 'promotora', attributes: { exclude: ['senha'] } },
               {
@@ -245,7 +244,9 @@ class EventoController {
                     model: AjusteDiaria,
                     as: 'ajustes'
                   }
-                ]
+                ],
+                order: [['data_trabalho', 'ASC']],
+                separate: true
               }
             ]
           },

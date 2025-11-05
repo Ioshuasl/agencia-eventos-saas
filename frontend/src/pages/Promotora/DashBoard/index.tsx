@@ -1,5 +1,3 @@
-// src/pages/Promotora/DashBoard/index.tsx
-
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/Auth/useAuth';
@@ -7,9 +5,7 @@ import { getMeusEventos } from '@/api/Promotora/promotoraService';
 import type { EventoInterface } from '@/types/Evento/EventoInterface';
 import { Button } from '@/components/ui/Button';
 import { toast } from 'react-toastify';
-// ================== ALTERAÇÃO AQUI ==================
-import { Eye, LogOut } from 'lucide-react'; // Adiciona o ícone LogOut
-// ====================================================
+import { Eye, LogOut } from 'lucide-react';
 
 // --- Função Helper Mantida ---
 
@@ -54,10 +50,6 @@ const PromotoraDashboardPage = () => {
   return (
     <div className="p-4 sm:p-6 lg:p-8">
       <title>Meus Eventos</title>
-      
-      {/* =================================================== */}
-      {/* CABEÇALHO REFATORADO (Moderno e Intuitivo)     */}
-      {/* =================================================== */}
       <div className="flex justify-between items-center mb-6">
         <div>
           {/* Título responsivo: menor no celular, maior no desktop */}
@@ -68,7 +60,7 @@ const PromotoraDashboardPage = () => {
             Acompanhe seus eventos.
           </p>
         </div>
-        
+
         {/* Botão de Logout como ícone */}
         <Button
           variant="ghost" // 'Ghost' é mais simples e moderno
@@ -80,11 +72,8 @@ const PromotoraDashboardPage = () => {
           <LogOut className="w-5 h-5" />
         </Button>
       </div>
-      {/* =================================================== */}
-      {/* FIM DA REFATORAÇÃO DO CABEÇALHO                  */}
-      {/* =================================================== */}
 
-      {/* Conteúdo (Lista de Eventos) - Sem alteração */}
+      {/* Conteúdo (Lista de Eventos)*/}
       <div>
         {/* Estado de Carregamento */}
         {isLoading && (
@@ -100,47 +89,49 @@ const PromotoraDashboardPage = () => {
           </div>
         )}
 
-        {/* Lógica de Responsividade (Cards/Tabela) - Sem alteração */}
+        {/* Lógica de Responsividade (Cards/Tabela)*/}
         {!isLoading && eventos.length > 0 && (
           <div>
-            
+
             {/* 1. VISÃO DE CARDS (CELULAR) */}
             <div className="space-y-4 sm:hidden">
               {eventos.map((evento) => (
-                <div 
-                  key={evento.id} 
-                  className="bg-white shadow-lg rounded-lg p-4 border border-gray-200"
-                >
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900">
-                        {evento.cliente?.nome_fantasia || 'N/A'}
-                      </h3>
-                      <p className="text-sm text-gray-600">
-                        {evento.tipo_evento?.nome || 'N/A'}
-                      </p>
+                <Link to={`/promotora/eventos/${evento.id}`} title="Visualizar Detalhes">
+                  <div
+                    key={evento.id}
+                    className="bg-white shadow-lg rounded-lg p-4 border border-gray-200"
+                  >
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">
+                          {evento.cliente?.nome_fantasia || 'N/A'}
+                        </h3>
+                        <p className="text-sm text-gray-600">
+                          {evento.tipo_evento?.nome || 'N/A'}
+                        </p>
+                      </div>
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link to={`/promotora/eventos/${evento.id}`} title="Visualizar Detalhes">
+                          <Eye className="w-5 h-5 text-gray-500" />
+                        </Link>
+                      </Button>
                     </div>
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link to={`/promotora/eventos/${evento.id}`} title="Visualizar Detalhes">
-                        <Eye className="w-5 h-5 text-gray-500" />
-                      </Link>
-                    </Button>
+                    <div className="mt-4 border-t border-gray-100 pt-4 grid grid-cols-2 gap-x-4 gap-y-2">
+                      <div className="text-sm">
+                        <span className="text-gray-500">Data Início:</span>
+                        <strong className="block text-gray-800">
+                          {formatDate(evento.data_inicio)}
+                        </strong>
+                      </div>
+                      <div className="text-sm">
+                        <span className="text-gray-500">Data Fim:</span>
+                        <strong className="block text-gray-800">
+                          {formatDate(evento.data_fim)}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-4 border-t border-gray-100 pt-4 grid grid-cols-2 gap-x-4 gap-y-2">
-                    <div className="text-sm">
-                      <span className="text-gray-500">Data Início:</span>
-                      <strong className="block text-gray-800">
-                        {formatDate(evento.data_inicio)}
-                      </strong>
-                    </div>
-                     <div className="text-sm">
-                      <span className="text-gray-500">Data Fim:</span>
-                      <strong className="block text-gray-800">
-                        {formatDate(evento.data_fim)}
-                      </strong>
-                    </div>
-                  </div>
-                </div>
+                </Link>
               ))}
             </div>
 
