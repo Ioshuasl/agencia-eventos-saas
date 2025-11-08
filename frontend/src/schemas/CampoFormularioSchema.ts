@@ -1,9 +1,17 @@
 import { z } from 'zod';
 import { TipoCampoEnum } from '@/enum/TipoCampoEnum';
+import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum';
 
 /**
  * Schema base com as regras comuns para criação e atualização de um campo de formulário.
  */
+
+const momentosValidos = z.enum([
+  'entrada',
+  'saida',
+  'ambos',
+]);
+
 const campoFormularioBaseSchema = z.object({
   label: z.string({
     message: 'O rótulo (label) do campo é obrigatório.',
@@ -21,6 +29,7 @@ const campoFormularioBaseSchema = z.object({
     .nullable(),
   
   obrigatorio: z.boolean().default(false),
+  momento_preenchimento: momentosValidos.default('ambos'),
 });
 
 /**

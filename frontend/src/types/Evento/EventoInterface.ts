@@ -14,8 +14,7 @@ import type { TipoEventoInterface } from './TipoEventoInterface';
 export interface CampoRespostaInterface {
   id: number;
   label: string;
-  tipo_campo?: string; // <-- Essencial para formatar a resposta. 
-                       // Assumindo que este campo vem da API, conforme JSON anterior.
+  tipo_campo?: string;
 }
 
 // -------------------------------------------------------------------
@@ -31,7 +30,7 @@ export interface RespostaFormularioInterface {
 }
 
 // -------------------------------------------------------------------
-// (INTERFACE ATUALIZADA - Sem alteração nesta parte)
+// (INTERFACE ATUALIZADA)
 // Define a estrutura para o array 'ajustes' dentro de 'diarias'
 // -------------------------------------------------------------------
 export interface AjusteDiariaInterface {
@@ -44,7 +43,7 @@ export interface AjusteDiariaInterface {
 }
 
 // -------------------------------------------------------------------
-// (INTERFACE ATUALIZADA - Sem alteração nesta parte)
+// (INTERFACE ATUALIZADA - *** REFATORAÇÃO PRINCIPAL AQUI ***)
 // Define a estrutura para o array 'diarias' dentro de 'detalhesPromotoras'
 // -------------------------------------------------------------------
 export interface DiariaPromotoraInterface {
@@ -55,13 +54,20 @@ export interface DiariaPromotoraInterface {
   horario_saida: string | null; 
   horas_trabalhadas: string | null; 
   cache_dia: number; 
+
+  // --- ADICIONADO PARA SUPORTE AO INTERVALO ---
+  teve_intervalo: boolean;
+  horario_inicio_intervalo: string | null;
+  horario_fim_intervalo: string | null;
+  // ----------------------------------------
+
   ajustes: AjusteDiariaInterface[];
-  respostas_formulario: RespostaFormularioInterface[]; // <-- Já estava aqui
+  respostas_formulario: RespostaFormularioInterface[];
 }
 
 
 // -------------------------------------------------------------------
-// (INTERFACE ATUALIZADA - Sem alteração nesta parte)
+// (INTERFACE ATUALIZADA)
 // types/Evento/EventoPromotoraDetalheInterface.ts
 // -------------------------------------------------------------------
 export interface EventoPromotoraDetalheInterface {
@@ -71,12 +77,12 @@ export interface EventoPromotoraDetalheInterface {
   data_pagamento: string | null;
   status_alocacao: string; 
   promotora: PromotoraInterface; 
-  diarias: DiariaPromotoraInterface[]; 
+  diarias: DiariaPromotoraInterface[]; // <-- Esta linha agora usa a interface correta
 }
 
 
 // -------------------------------------------------------------------
-// (INTERFACE ATUALIZADA - Sem alteração nesta parte)
+// (INTERFACE ATUALIZADA)
 // types/Evento/EventoFornecedorDetalheInterface.ts
 // -------------------------------------------------------------------
 export interface EventoFornecedorDetalheInterface {
@@ -89,7 +95,7 @@ export interface EventoFornecedorDetalheInterface {
 }
 
 // -------------------------------------------------------------------
-// (INTERFACE ATUALIZADA - Sem alteração nesta parte)
+// (INTERFACE ATUALIZADA)
 // Define a estrutura para o novo array 'formularios' na raiz do Evento
 // -------------------------------------------------------------------
 export interface CampoFormularioInterface {
@@ -98,7 +104,7 @@ export interface CampoFormularioInterface {
   tipo_campo: string;
   label: string;
   obrigatorio: boolean;
-  opcoes?: string[] | null; // Adicionado para consistência
+  opcoes?: string[] | null;
 }
 
 export interface FormularioInterface {
@@ -109,6 +115,10 @@ export interface FormularioInterface {
   campos: CampoFormularioInterface[];
 }
 
+// -------------------------------------------------------------------
+// (INTERFACE ATUALIZADA)
+// Interface principal do Evento
+// -------------------------------------------------------------------
 export interface EventoInterface {
   id: number;
   codigo: string | null;

@@ -1,32 +1,63 @@
+// LancamentoFinanceiroSchema.ts (REFATORADO)
+
 import { z } from 'zod';
+// Importe os Enums corretos que espelham o backend
 import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
-import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 
-const createLancamentoBodySchema = z.object({
-  codigo_evento: z.string().optional().nullable(),
-  tipo: z.nativeEnum(LancamentoTipoEnum),
-  categoria_entidade: z.nativeEnum(CategoriaEntidadeEnum),
-  entidade_id: z.number().positive().optional().nullable(),
-  descricao: z.string().min(1, { message: 'A descrição é obrigatória.' }),
-  valor: z.number().positive({ message: 'O valor deve ser positivo.' }),
-  data_vencimento: z.coerce.date().optional().nullable(),
-  data_liquidacao: z.coerce.date().optional().nullable(),
-  status: z.nativeEnum(LancamentoStatusEnum).optional(),
-  forma_pagamento: z.string().optional().nullable(),
-  usuario_lancamento: z.number().positive().optional().nullable(),
-  evento_id: z.number().positive().optional().nullable(),
-  evento_promotora_id: z.number().positive().optional().nullable(),
-  evento_fornecedor_id: z.number().positive().optional().nullable(),
-});
-
+/**
+ * Schema para validar a criação de um novo lançamento financeiro.
+ * Agora ele espelha a 'LancamentoFinanceiroInterface' e as expectativas do backend.
+ */
 export const createLancamentoSchema = z.object({
-  body: createLancamentoBodySchema,
-});
-
-export const updateLancamentoSchema = z.object({
-  params: z.object({
-    id: z.string().regex(/^\d+$/, "O ID deve ser um número.").transform(Number),
+  descricao: z.string({
+    message: 'A descrição é obrigatória.',
+  }).min(3, 'A descrição deve ter no mínimo 3 caracteres.'),
+  
+  valor: z.coerce.number({
+    message: 'O valor é obrigatório.',
+  }).positive('O valor deve ser positivo.'),
+  
+  // CORRIGIDO: Usa o Enum 'LancamentoTipoEnum' (receber, pagar, outros)
+  tipo: z.nativeEnum(LancamentoTipoEnum, {
+    message: 'O tipo do lançamento é obrigatório.',
   }),
-  body: createLancamentoBodySchema.partial(),
+  
+  data_vencimento: z.coerce.date({
+    message: 'A data de vencimento é obrigatória.',
+  }),
+
+  // CORRIGIDO: Renomeado de 'data_pagamento' para 'data_liquidacao'
+  data_liquidacao: z.coerce.date().optional().nullable(),
+  
+  // --- CAMPOS POLIMÓRFICOS OBRIGATÓRIOS ---
+  // ADICIONADO: Agora o schema valida a categoria da entidade
+  categoria_entidade: z.nativeEnum(CategoriaEntidadeEnum, {
+    message: 'A categoria da entidade é obrigatória.',
+  }),
+
+  // ADICIONADO: Valida o ID da entidade (Cliente, Promotora, etc.)
+  // O formulário no frontend será responsável por preencher este ID
+  // com base na categoria_entidade selecionada.
+  entidade_id: z.number().int().positive().optional().nullable(),
+  // ----------------------------------------
+
+  evento_id: z.number().int().positive().optional().nullable(),
+  
+  // Opcional: Adicionar outros campos da interface se o formulário for controlá-los
+  forma_pagamento: z.string().optional().nullable(),
 });
+// REMOVIDO: 'fornecedor_id' e 'promotora_id'
+// O formulário deve ter uma lógica para:
+// SE categoria_entidade === 'promotora', ENTÃO entidade_id = (id da promotora selecionada)
+
+/**
+ * Schema para validar a atualização de um lançamento financeiro.
+ * Todos os campos se tornam opcionais.
+ */
+export const updateLancamentoSchema = createLancamentoSchema.partial();
+
+
+// Inferindo os tipos TypeScript
+export type CreateLancamentoFormData = z.infer<typeof createLancamentoSchema>;
+export type UpdateLancamentoFormData = z.infer<typeof updateLancamentoSchema>;

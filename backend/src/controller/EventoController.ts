@@ -1,5 +1,3 @@
-// controllers/EventoController.ts
-
 import sequelize from '../config/database';
 import { Transaction } from 'sequelize';
 import {
@@ -63,8 +61,6 @@ type EventoCompletoCreation = EventoCreationInterface & {
  */
 const normalizeDateKey = (dateInput: Date | string): string => {
   if (typeof dateInput === 'string') {
-    // Se for string, apenas pega os primeiros 10 caracteres
-    // (ex: "2025-11-03" ou "2025-11-03T...")
     return dateInput.substring(0, 10);
   }
   // Se for um objeto Date (do Sequelize), converte para ISO e pega os 10 primeiros
@@ -86,7 +82,6 @@ class EventoController {
       const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
       if (!usuario) return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
 
-      // ADICIONADO: Verifica se o Tipo de Evento existe
       const tipoEvento = await TipoEvento.findByPk(dadosEvento.tipo_evento_id);
       if (!tipoEvento) return { error: true, message: `Tipo de Evento com ID ${dadosEvento.tipo_evento_id} não encontrado.` };
 
@@ -106,14 +101,12 @@ class EventoController {
 
       // 4. Cria Itens (Mantido)
       if (itens && itens.length > 0) {
-        // ... (lógica mantida)
         const itensParaCriar = itens.map(item => ({ ...item, evento_id: novoEvento.id }));
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
       // 5. Cria Alocações de Promotoras e Diárias (Mantido)
       if (promotoras && promotoras.length > 0) {
-        // ... (lógica mantida)
         for (const p of promotoras) {
           const alocacao = await EventoPromotora.create({
             evento_id: novoEvento.id,
@@ -163,7 +156,6 @@ class EventoController {
         where,
         include: [
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
-          // ADICIONADO: Inclui o TipoEvento para a lista
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
         ],
         order: [['data_inicio', 'DESC']] // Adicionado uma ordem padrão
@@ -181,7 +173,6 @@ class EventoController {
         where: { status: EventoStatusEnum.Orcamento },
         include: [
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
-          // ADICIONADO: Inclui o TipoEvento para a lista
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
         ],
         order: [['data_inicio', 'DESC']] // Adicionado uma ordem padrão
@@ -219,7 +210,6 @@ class EventoController {
           {
             model: EventoFoto,
             as: 'fotos',
-            // ... (lógica de paginação de fotos mantida) ...
             include: [{ model: Promotora, as: 'promotora', attributes: ['id', 'nome'] }],
             limit: limit,
             offset: offset,
@@ -255,8 +245,6 @@ class EventoController {
             as: 'detalhesFornecedores',
             include: [{ model: Fornecedor, as: 'fornecedor' }]
           },
-
-          // --- SEÇÃO DE FORMULÁRIO ATUALIZADA ---
           {
             model: TipoEvento, // 1. Inclui o TipoEvento
             as: 'tipo_evento',
@@ -271,13 +259,9 @@ class EventoController {
               }
             ]
           }
-          // --- FIM DA ATUALIZAÇÃO ---
         ],
-        order: [ // Ordem principal
+        order: [
           [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'],
-
-          // --- ORDEM ATUALIZADA ---
-          // Ordena os campos dentro dos formulários, que estão dentro do tipo de evento
           [
             { model: TipoEvento, as: 'tipo_evento' },
             { model: Formulario, as: 'formularios' },
@@ -285,7 +269,6 @@ class EventoController {
             'id',
             'ASC'
           ]
-          // ------------------------
         ]
       });
 

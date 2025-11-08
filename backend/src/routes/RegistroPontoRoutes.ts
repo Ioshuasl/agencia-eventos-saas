@@ -1,34 +1,42 @@
-// src/routes/RegistroPontoRoutes.ts
+// Arquivo: src/routes/RegistroPontoRoutes.ts (CORRIGIDO)
 
 import { Router } from 'express';
 import RegistroPontoController from '../controller/RegistroPontoController';
-import { authenticateToken } from '../middlewares/authMiddleware';
+// Importamos a interface de request com o usuário
+import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validationMiddleware';
 import { 
   registrarPontoSchema, 
   findRegistrosSchema 
-} from '../schemas/RegistroPontoSchema'; // Este schema também será atualizado
+} from '../schemas/RegistroPontoSchema';
 
 const registroPontoRoutes = Router();
 
 /**
- * Endpoint para a promotora BATER O PONTO (Entrada ou Saída) para uma diária.
- * [REFATORADO]
+ * Endpoint para a promotora BATER O PONTO (Entrada, Saída, Intervalos).
+ * Esta é a rota principal do workflow diário.
  */
 registroPontoRoutes.post(
-  '/registro-ponto/diaria/:dia_trabalho_id', // <-- Rota alterada
+  // 1. A rota correta não tem o ':dia_trabalho_id'
+  '/registro-ponto/registrar',
   authenticateToken,
   validate(registrarPontoSchema),
-  async (req, res) => {
-    // @ts-ignore
-    const promotora_id_logada = req.user.id; 
-    const { dia_trabalho_id } = req.params as any;
-    const { tipo_registro, localizacao } = req.body; // <-- Payload do body
+  // 2. Usamos 'RequestWithUser' para ter a tipagem correta
+  async (req: RequestWithUser, res) => {
+    
+    // 3. Adicionamos a verificação de segurança de tipo
+    if (!req.user || req.user.tipo !== 'promotora') {
+      return res.status(403).json({ message: 'Acesso negado. Esta rota é exclusiva para promotoras.' });
+    }
 
+    // 4. Pegamos o ID do usuário logado (promotora)
+    const promotora_id_logada = req.user.id; 
+
+    // 5. Chamamos o controller com os DOIS argumentos corretos:
+    //    - req.body (que é o objeto 'data' contendo { evento_id, tipo_registro, localizacao })
+    //    - promotora_id_logada
     const resultado = await RegistroPontoController.registrarPonto(
-      dia_trabalho_id,
-      tipo_registro,
-      localizacao,
+      req.body,
       promotora_id_logada
     );
     
@@ -39,15 +47,18 @@ registroPontoRoutes.post(
 
 /**
  * Endpoint para a promotora LISTAR seu histórico de pontos
- * (Rota mantida)
+ * em um evento específico.
  */
 registroPontoRoutes.get(
   '/registro-ponto/evento/:evento_id',
-  // ... (rota inalterada)
   authenticateToken,
   validate(findRegistrosSchema),
-  async (req, res) => {
-    // @ts-ignore
+  async (req: RequestWithUser, res) => {
+    
+    if (!req.user || req.user.tipo !== 'promotora') {
+      return res.status(403).json({ message: 'Acesso negado.' });
+    }
+    
     const promotora_id_logada = req.user.id;
     const { evento_id } = req.params as any;
 

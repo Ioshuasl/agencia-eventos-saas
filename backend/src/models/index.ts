@@ -1,5 +1,3 @@
-// index.ts (REFATORADO)
-
 import Usuario from './UsuarioModels';
 import Permissao from './PermissaoModels';
 import UsuarioPermissao from './UsuarioPermissaoModels';
@@ -25,8 +23,6 @@ import EventoFoto from './EventoFotoModels';
 import ProdutoFornecedor from './ProdutoFornecedorModels';
 import CategoriaFornecedor from './CategoriaFornecedorModels';
 import TipoEvento from './TipoEventoModels';
-
-// ---- DEFINIÇÃO DAS ASSOCIAÇÕES ----
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -176,9 +172,6 @@ ItemEvento.belongsTo(Evento, {
   foreignKey: 'evento_id',
   as: 'evento'
 });
-
-
-// ---- SEÇÃO ATUALIZADA: Evento <-> Promotora <-> Diária <-> Ajustes ----
 
 // Relação N-N: Evento <-> Promotora (usando EventoPromotora)
 Evento.belongsToMany(Promotora, {

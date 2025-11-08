@@ -8,6 +8,9 @@ export interface DiaTrabalhoPromotoraInterface {
   horario_saida: Date | null;
   horas_trabalhadas: number | null;
   cache_dia: number;
+  teve_intervalo: boolean | null;
+  horario_inicio_intervalo: Date | null;
+  horario_fim_intervalo: Date | null;
 }
 export interface DiaTrabalhoPromotoraCreationInterface 
   extends Optional<DiaTrabalhoPromotoraInterface, 

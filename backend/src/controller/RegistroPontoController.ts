@@ -25,89 +25,128 @@ class RegistroPontoController {
    * 3. Calcula as horas trabalhadas na Saída.
    */
   async registrarPonto(
-    dia_trabalho_id: number,     // <-- Alterado
-    tipo_registro: TipoRegistroEnum, // <-- Alterado
-    localizacao: string,           // <-- Alterado
-    promotora_id_logada: number  // <-- ID vindo do token JWT
+    data: RegistroPontoPayload, 
+    promotora_id_logada: number
   ) {
     const t = await sequelize.transaction();
     try {
+      const { evento_id, tipo_registro, localizacao } = data;
       const agora = new Date();
-      
-      // Formata a data de HOJE (ex: '2025-10-24')
       const dataHoje = new Date().toISOString().split('T')[0];
 
-      // 1. Encontrar a Diária de Trabalho pelo ID e verificar a posse
-      const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id, {
-        include: [{
-          model: EventoPromotora,
-          as: 'alocacao',
-          required: true,
-          attributes: ['promotora_id', 'evento_id'] // Pega o evento_id para o log
-        }]
-      });
+      // 1. Encontrar a Diária de Trabalho (lógica mantida)
+      const diaTrabalho = await this.findDiaTrabalhoDeHoje(
+        promotora_id_logada, 
+        evento_id, 
+        dataHoje
+      );
 
-      if (!diaTrabalho) {
-        throw new Error('Diária de trabalho não encontrada.');
-      }
+      // --- LÓGICA DE VALIDAÇÃO E ATUALIZAÇÃO (REFATORADA) ---
 
-      // @ts-ignore
-      if (diaTrabalho.alocacao.promotora_id !== promotora_id_logada) {
-        throw new Error('Acesso negado. Esta diária não pertence a você.');
-      }
-      
-      // 2. Validação de Negócio: Só pode bater ponto no dia de hoje
-      const dataDiaria = new Date(diaTrabalho.data_trabalho).toISOString().split('T')[0];
-      if (dataDiaria !== dataHoje) {
-        throw new Error('Você só pode bater o ponto para a diária de hoje.');
-      }
-
-      // 3. Validações de fluxo (Entrada/Saída)
-      if (tipo_registro === TipoRegistroEnum.Entrada && diaTrabalho.horario_entrada) {
-        throw new Error('Você já registrou a entrada hoje.');
-      }
-      if (tipo_registro === TipoRegistroEnum.Saida && diaTrabalho.horario_saida) {
-        throw new Error('Você já registrou a saída hoje.');
-      }
-
-      // 4. Cria o log de auditoria (RegistroPonto)
+      // 2. Cria o log de auditoria (RegistroPonto)
+      // (Movido para cima, pois sempre criamos o log)
       const novoRegistro = await RegistroPonto.create({
         promotora_id: promotora_id_logada,
-        // @ts-ignore
-        evento_id: diaTrabalho.alocacao.evento_id, // Pega o ID do evento
+        evento_id: evento_id,
         hora_registro: agora,
         tipo_registro: tipo_registro,
         localizacao: localizacao
       }, { transaction: t });
 
-      // 5. Atualiza a Diária de Trabalho oficial
-      if (tipo_registro === TipoRegistroEnum.Entrada) {
-        await diaTrabalho.update({ horario_entrada: agora }, { transaction: t });
-      } 
-      else if (tipo_registro === TipoRegistroEnum.Saida) {
-        if (!diaTrabalho.horario_entrada) {
-          throw new Error('Erro: Você precisa registrar a entrada antes de registrar a saída.');
-        }
+      // 3. Atualiza a Diária de Trabalho com base no tipo
+      switch (tipo_registro) {
+        
+        case TipoRegistroEnum.Entrada:
+          if (diaTrabalho.horario_entrada) {
+            throw new Error('Você já registrou a entrada hoje.');
+          }
+          await diaTrabalho.update({ horario_entrada: agora }, { transaction: t });
+          break;
 
-        const entradaTime = new Date(diaTrabalho.horario_entrada).getTime();
-        const saidaTime = agora.getTime();
-        const diffMs = saidaTime - entradaTime;
-        const horas_trabalhadas = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+        // --- NOVO CASO: INÍCIO DO INTERVALO ---
+        case TipoRegistroEnum.InicioIntervalo:
+          if (!diaTrabalho.horario_entrada) {
+            throw new Error('Você precisa registrar a Entrada antes de sair para o intervalo.');
+          }
+          if (diaTrabalho.horario_inicio_intervalo) {
+            throw new Error('Você já registrou uma saída para intervalo.');
+          }
+          if (diaTrabalho.horario_saida) {
+            throw new Error('Você não pode sair para intervalo após registrar a Saída.');
+          }
+          // Atualiza o horário e o "checkbox"
+          await diaTrabalho.update({ 
+            horario_inicio_intervalo: agora,
+            teve_intervalo: true // Seta o "checkbox" automaticamente
+          }, { transaction: t });
+          break;
 
-        await diaTrabalho.update({ 
-          horario_saida: agora, 
-          horas_trabalhadas: horas_trabalhadas
-        }, { transaction: t });
+        // --- NOVO CASO: FIM DO INTERVALO ---
+        case TipoRegistroEnum.FimIntervalo:
+          if (!diaTrabalho.horario_inicio_intervalo) {
+            throw new Error('Você precisa registrar o Início do Intervalo antes de voltar.');
+          }
+          if (diaTrabalho.horario_fim_intervalo) {
+            throw new Error('Você já registrou uma volta do intervalo.');
+          }
+          await diaTrabalho.update({ horario_fim_intervalo: agora }, { transaction: t });
+          break;
+
+        case TipoRegistroEnum.Saida:
+          if (!diaTrabalho.horario_entrada) {
+            throw new Error('Erro: Você precisa registrar a entrada antes de registrar a saída.');
+          }
+          if (diaTrabalho.horario_saida) {
+            throw new Error('Você já registrou a saída hoje.');
+          }
+
+          // --- LÓGICA DE CÁLCULO DE HORAS (REFATORADA) ---
+          
+          // 1. Valida se o intervalo foi fechado (se foi aberto)
+          if (diaTrabalho.horario_inicio_intervalo && !diaTrabalho.horario_fim_intervalo) {
+            throw new Error('Você registrou o início do intervalo, mas não o fim. Por favor, registre o fim do intervalo antes da Saída.');
+          }
+
+          const entradaTime = new Date(diaTrabalho.horario_entrada).getTime();
+          const saidaTime = agora.getTime();
+
+          // 2. Calcula o tempo total de trabalho (bruto)
+          const diffTotalMs = saidaTime - entradaTime;
+          
+          // 3. Calcula o tempo de intervalo
+          let diffIntervaloMs = 0;
+          if (diaTrabalho.horario_inicio_intervalo && diaTrabalho.horario_fim_intervalo) {
+            const inicioIntervaloTime = new Date(diaTrabalho.horario_inicio_intervalo).getTime();
+            const fimIntervaloTime = new Date(diaTrabalho.horario_fim_intervalo).getTime();
+            diffIntervaloMs = fimIntervaloTime - inicioIntervaloTime;
+          }
+
+          // 4. Calcula o tempo líquido (Total - Intervalo)
+          const diffLiquidaMs = diffTotalMs - diffIntervaloMs;
+          
+          // 5. Converte para horas
+          const horas_trabalhadas = parseFloat((diffLiquidaMs / (1000 * 60 * 60)).toFixed(2));
+
+          await diaTrabalho.update({ 
+            horario_saida: agora, 
+            horas_trabalhadas: horas_trabalhadas
+          }, { transaction: t });
+          
+          break;
+        
+        default:
+          throw new Error('Tipo de registro desconhecido.');
       }
-
+      
+      // 4. Commita a transação
       await t.commit();
       
-      await diaTrabalho.reload();
+      await diaTrabalho.reload(); // Recarrega para retornar os dados atualizados
       
       return { 
         mensagem: `Registro de ${tipo_registro} realizado com sucesso.`,
         registro_log: novoRegistro,
-        status_diaria: diaTrabalho // Retorna a diária atualizada
+        status_diaria: diaTrabalho
       };
 
     } catch (error: any) {

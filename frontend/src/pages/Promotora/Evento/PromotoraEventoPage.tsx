@@ -32,7 +32,11 @@ interface DiaTrabalho {
   data_trabalho: string;
   horario_entrada: string | null;
   horario_saida: string | null;
+  horario_inicio_intervalo: string | null; 
+  horario_fim_intervalo: string | null;
 }
+// ------------------------------------
+
 interface FormularioComCampos extends FormularioInterface {
   campos: CampoFormularioInterface[];
 }
@@ -45,7 +49,7 @@ interface PromotoraAlocacao {
   id: number;
   promotora_id: number;
   promotora: PromotoraInterface;
-  diarias: DiaTrabalho[];
+  diarias: DiaTrabalho[]; // <-- Agora usa a interface 'DiaTrabalho' atualizada
 }
 interface EventoCompleto extends Omit<EventoInterface, 'cliente' | 'detalhesPromotoras' | 'tipo_evento'> {
   cliente?: ClienteInterface;
@@ -67,8 +71,17 @@ const formatDate = (dateString: string) => {
 /**
  * Componente de Badge para o status da diária.
  */
-const DiariaStatusBadge = ({ entrada, saida }: { entrada: string | null, saida: string | null }) => {
-  // 3. Diária Concluída
+
+interface DiariaStatusBadgeProps {
+  entrada: string | null;
+  saida: string | null;
+  inicioIntervalo: string | null;
+  fimIntervalo: string | null;
+}
+
+const DiariaStatusBadge = ({ entrada, saida, inicioIntervalo, fimIntervalo }: DiariaStatusBadgeProps) => {
+  
+  // 4. Diária Concluída (Prioridade 1)
   if (entrada && saida) {
     return (
       <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">
@@ -76,7 +89,18 @@ const DiariaStatusBadge = ({ entrada, saida }: { entrada: string | null, saida: 
       </Badge>
     );
   }
-  // 2. Ponto Iniciado
+  
+  // 3. Em Intervalo (Prioridade 2)
+  // (Esta checagem deve vir ANTES de 'Ponto Iniciado')
+  if (entrada && !saida && inicioIntervalo && !fimIntervalo) {
+    return (
+      <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">
+        Em Intervalo
+      </Badge>
+    );
+  }
+
+  // 2. Ponto Iniciado (Prioridade 3)
   if (entrada && !saida) {
     return (
       <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200">
@@ -84,7 +108,8 @@ const DiariaStatusBadge = ({ entrada, saida }: { entrada: string | null, saida: 
       </Badge>
     );
   }
-  // 1. Ponto Pendente
+
+  // 1. Ponto Pendente (Padrão)
   return (
     <Badge variant="outline" className="bg-gray-100 text-gray-800 border-gray-200">
       Ponto Pendente
@@ -138,8 +163,6 @@ const PromotoraEventoPage = () => {
   
   const diarias = promotoraAlocacao?.diarias || [];
   const formularios = evento?.tipo_evento?.formularios || [];
-  
-  // (Removido 'diariaDeHoje')
 
   // 4. --- RENDERIZAÇÃO ---
   if (isLoading) {
@@ -205,13 +228,12 @@ const PromotoraEventoPage = () => {
                     <h3 className="text-lg font-semibold">
                       {formatDate(diaria.data_trabalho)}
                     </h3>
-                    {/* ================== ALTERAÇÃO AQUI ================== */}
-                    {/* Substitui o <p> tag pelo Badge */}
                     <DiariaStatusBadge 
                       entrada={diaria.horario_entrada} 
                       saida={diaria.horario_saida} 
+                      inicioIntervalo={diaria.horario_inicio_intervalo}
+                      fimIntervalo={diaria.horario_fim_intervalo}
                     />
-                    {/* ==================================================== */}
                   </div>
                   
                   <div className="flex items-center gap-2 text-blue-600">

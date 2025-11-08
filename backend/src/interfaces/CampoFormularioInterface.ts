@@ -1,5 +1,6 @@
 import { Optional } from 'sequelize';
 import { TipoCampoEnum } from '../enum/TipoCampoEnum';
+import { MomentoPreenchimentoEnum } from '../enum/MomentoPreenchimentoEnum';
 
 /**
  * Interface para os atributos de um Campo de Formulário.
@@ -10,6 +11,7 @@ export interface CampoFormularioInterface {
   tipo_campo: TipoCampoEnum;
   label: string;
   obrigatorio: boolean;
+  momento_preenchimento: MomentoPreenchimentoEnum
 }
 
 /**

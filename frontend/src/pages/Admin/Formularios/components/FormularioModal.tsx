@@ -1,4 +1,4 @@
-// FormularioModal.tsx (Corrigido)
+// FormularioModal.tsx (Refatorado)
 
 import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, useWatch, type SubmitHandler, type Resolver, type Control, Controller } from 'react-hook-form';
@@ -7,23 +7,26 @@ import { toast } from 'react-toastify';
 import { PlusCircleIcon, TrashIcon, CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 
 // Schemas e Tipos
-import { 
-  formularioSchema, 
-  type FormularioFormData, 
+import {
+  formularioSchema,
+  type FormularioFormData,
 } from '@/schemas/FormularioSchema';
-import { type FormularioInterface } from '@/types/Evento/EventoInterface'; 
-import { 
-  createFormulario, 
-  updateFormulario, 
+import { type FormularioInterface } from '@/types/Evento/EventoInterface';
+import {
+  createFormulario,
+  updateFormulario,
   getFormularioById,
   type FormularioCreateApiPayload,
   type FormularioUpdateApiPayload
 } from '@/api/Formulario/formularioService';
-import { getTiposEvento } from '@/api/Evento/tipoEventoService';
-import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
+import { getTiposEvento } from '@/api/Evento/tipoEventoService'; 
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; 
+// --- (1) IMPORTAÇÃO ADICIONADA ---
+import { TipoCampoEnum } from '@/enum/TipoCampoEnum'; 
 
 // Componentes de UI
-import { cn } from "@/lib/utils"; 
+// ... (imports de UI mantidos)
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -49,23 +52,44 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum';
 
+// --- (3) NOVAS CONSTANTES BASEADAS NO ENUM ---
+// Helper para mapear valores do Enum para labels amigáveis
+const tipoCampoLabels: Record<TipoCampoEnum, string> = {
+  [TipoCampoEnum.Texto]: "Texto",
+  [TipoCampoEnum.Numero]: "Número",
+  [TipoCampoEnum.Data]: "Data",
+  [TipoCampoEnum.Booleano]: "Sim/Não",
+  [TipoCampoEnum.Selecao]: "Seleção (Opções)",
+  [TipoCampoEnum.Arquivo]: "Envio de Arquivo",
+  [TipoCampoEnum.Email]: "Email",
+};
 
-// ... (Componente TIPOS_DE_CAMPO mantido)
-const TIPOS_DE_CAMPO = [
-  { value: "texto", label: "Texto" },
-  { value: "numero", label: "Número" },
-  { value: "data", label: "Data" },
-  { value: "booleano", label: "Sim/Não" },
-  { value: "selecao", label: "Seleção (Opções)" }, 
-  { value: "arquivo", label: "Envio de Arquivo" },
-  { value: "email", label: "Email" },
-];
+// Gera a lista para o Select dinamicamente a partir do Enum
+const TIPOS_DE_CAMPO = Object.values(TipoCampoEnum).map(value => ({
+  value: value,
+  label: tipoCampoLabels[value] || value, // Usa o label ou o próprio valor como fallback
+}));
+
+// --- (3) NOVAS CONSTANTES BASEADAS NO ENUM ---
+// Helper para mapear valores do Enum para labels amigáveis
+const momentoPreenchimentoLabels: Record<MomentoPreenchimentoEnum, string> = {
+  [MomentoPreenchimentoEnum.AMBOS]: "Entrada e Saída",
+  [MomentoPreenchimentoEnum.ENTRADA]: "Apenas Entrada",
+  [MomentoPreenchimentoEnum.SAIDA]: "Apenas Saída",
+};
+
+// Gera a lista para o Select dinamicamente a partir do Enum
+const MOMENTOS_PREENCHIMENTO = Object.values(MomentoPreenchimentoEnum).map(value => ({
+  value: value,
+  label: momentoPreenchimentoLabels[value] || value,
+}));
 
 // ... (Componente OpcoesCampo mantido)
-const OpcoesCampo = ({ control, index, focusStyle }: { 
-  control: Control<FormularioFormData>, 
-  index: number, 
+const OpcoesCampo = ({ control, index, focusStyle }: {
+  control: Control<FormularioFormData>,
+  index: number,
   focusStyle: string
 }) => {
   const tipo = useWatch({
@@ -73,7 +97,8 @@ const OpcoesCampo = ({ control, index, focusStyle }: {
     name: `campos.${index}.tipo_campo`
   });
 
-  const showOpcoes = tipo === 'selecao';
+  // Compara com o Enum
+  const showOpcoes = tipo === TipoCampoEnum.Selecao;
   if (!showOpcoes) return null;
 
   return (
@@ -100,13 +125,14 @@ interface FormularioModalProps {
   formularioToEdit: FormularioInterface | null;
 }
 
-const FormularioModal = ({ 
-  isOpen, 
-  onClose, 
-  onSuccess, 
-  formularioToEdit 
+const FormularioModal = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  formularioToEdit
 }: FormularioModalProps) => {
-  
+
+  // ... (definições de estado mantidas)
   const isEditing = !!formularioToEdit;
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
@@ -145,11 +171,11 @@ const FormularioModal = ({
     }
   }, [isOpen]);
 
-  // ... (useEffect de reset/load mantido)
+  // ... (useEffect de reset/load mantido, 'as any' ainda é útil aqui)
   useEffect(() => {
     if (isOpen) {
       if (isEditing && formularioToEdit) {
-        // MODO EDIÇÃO: Busca os dados completos do formulário
+        // MODO EDIÇÃO
         const fetchFormularioData = async () => {
           setIsLoadingData(true);
           try {
@@ -159,9 +185,10 @@ const FormularioModal = ({
               campos: dadosCompletos.campos.map(c => ({
                 id: c.id,
                 label: c.label,
-                tipo_campo: c.tipo_campo as any,
+                tipo_campo: c.tipo_campo as any, // Mantém 'as any' pois o tipo da API (string) pode não bater com o tipo do Enum
                 obrigatorio: c.obrigatorio,
                 opcoes_str: c.opcoes ? c.opcoes.join('\n') : null,
+                momento_preenchimento: (c.momento_preenchimento || 'ambos') as any, 
               })),
             });
           } catch (error) {
@@ -174,7 +201,7 @@ const FormularioModal = ({
         };
         fetchFormularioData();
       } else {
-        // MODO CRIAÇÃO: Apenas reseta para os valores padrão
+        // MODO CRIAÇÃO
         reset({
           titulo: '',
           descricao: '',
@@ -191,8 +218,8 @@ const FormularioModal = ({
   const onSubmit: SubmitHandler<FormularioFormData> = async (data) => {
     try {
       if (!data.tipo_evento_id) {
-         toast.error("É necessário selecionar um Tipo de Evento.");
-         return;
+        toast.error("É necessário selecionar um Tipo de Evento.");
+        return;
       }
 
       if (isEditing && formularioToEdit) {
@@ -201,12 +228,13 @@ const FormularioModal = ({
           titulo: data.titulo,
           descricao: data.descricao,
           campos: data.campos.map((c, index) => ({
-            id: c.id, 
+            id: c.id,
             label: c.label,
             tipo_campo: c.tipo_campo,
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
-            ordem: index, 
+            ordem: index,
+            momento_preenchimento: c.momento_preenchimento, 
           }))
         };
         await updateFormulario(formularioToEdit.id, payload);
@@ -223,7 +251,8 @@ const FormularioModal = ({
             tipo_campo: c.tipo_campo,
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
-            ordem: index, 
+            ordem: index,
+            momento_preenchimento: c.momento_preenchimento, 
           }))
         };
         await createFormulario(payload);
@@ -239,6 +268,7 @@ const FormularioModal = ({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white">
+        {/* ... (Header do Dialog mantido) ... */}
         <DialogHeader>
           <DialogTitle className="text-[#2d2d2d]">
             {isEditing ? "Editar Formulário" : "Novo Formulário"}
@@ -249,12 +279,13 @@ const FormularioModal = ({
         </DialogHeader>
 
         {isLoadingData ? (
+          // ... (Loading mantido)
           <div className="flex justify-center items-center h-64">
             <p>Carregando dados do formulário...</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            
+
             {/* ... (Grid de Título e Tipo de Evento mantido) ... */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input
@@ -331,19 +362,19 @@ const FormularioModal = ({
               <div className="space-y-4">
                 {camposFields.map((field, index) => (
                   <div key={field.id} className="grid grid-cols-12 gap-4 p-4 border border-gray-300 rounded-md relative items-end bg-gray-50/70">
-                    
-                    {/* ... (Input 'label' mantido) ... */}
-                    <div className="col-span-12 md:col-span-6">
+
+                    {/* Input 'label' (col-span-12 md:col-span-4) */}
+                    <div className="col-span-12 md:col-span-4">
                       <Input
                         id={`campos.${index}.label`}
                         label="Título do Campo *"
                         {...register(`campos.${index}.label`)}
                         error={errors.campos?.[index]?.label?.message}
-                        className={cn(focusStyle)} 
+                        className={cn(focusStyle)}
                       />
                     </div>
 
-                    {/* ... (Controller 'tipo_campo' mantido) ... */}
+                    {/* Controller 'tipo_campo' (col-span-12 md:col-span-3) */}
                     <div className="col-span-12 md:col-span-3">
                       <label htmlFor={`campos.${index}.tipo_campo`} className="block text-sm font-medium text-gray-700">Tipo *</label>
                       <Controller
@@ -355,6 +386,7 @@ const FormularioModal = ({
                               <SelectValue placeholder="Selecione..." />
                             </SelectTrigger>
                             <SelectContent>
+                              {/* Esta lista agora é populada pelo Enum */}
                               {TIPOS_DE_CAMPO.map(tipo => (
                                 <SelectItem key={tipo.value} value={tipo.value}>{tipo.label}</SelectItem>
                               ))}
@@ -365,9 +397,36 @@ const FormularioModal = ({
                       {errors.campos?.[index]?.tipo_campo && <p className="mt-1 text-sm text-red-600">{errors.campos?.[index]?.tipo_campo?.message}</p>}
                     </div>
 
-                    {/* --- (INÍCIO DA CORREÇÃO) --- */}
-                    {/* O 'register' foi substituído por um 'Controller' */}
-                    <div className="col-span-8 md:col-span-2">
+                    {/* Controller 'momento_preenchimento' (col-span-12 md:col-span-3) */}
+                    <div className="col-span-12 md:col-span-3">
+                      <label htmlFor={`campos.${index}.momento_preenchimento`} className="block text-sm font-medium text-gray-700">Momento *</label>
+                      <Controller
+                        name={`campos.${index}.momento_preenchimento`}
+                        control={control}
+                        render={({ field }) => (
+                          <Select
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                            value={field.value}
+                          >
+                            <SelectTrigger className={cn("w-full mt-1 bg-white", focusStyle)}>
+                              <SelectValue placeholder="Selecione..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {/* Esta lista agora é populada pelo Enum */}
+                              {MOMENTOS_PREENCHIMENTO.map(momento => (
+                                <SelectItem key={momento.value} value={momento.value}>
+                                  {momento.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </div>
+
+                    {/* Checkbox 'obrigatorio' (col-span-8 md:col-span-1) */}
+                    <div className="col-span-8 md:col-span-1">
                       <Controller
                         name={`campos.${index}.obrigatorio`}
                         control={control}
@@ -375,19 +434,18 @@ const FormularioModal = ({
                           <div className="flex items-center space-x-2 pb-2">
                             <Checkbox
                               id={`campos.${index}.obrigatorio`}
-                              checked={field.value} // <-- Define o estado
-                              onCheckedChange={field.onChange} // <-- Define o callback de mudança
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
                               className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
                             />
-                            <label htmlFor={`campos.${index}.obrigatorio`} className="text-sm font-medium">Obrigatório</label>
+                            <label htmlFor={`campos.${index}.obrigatorio`} className="text-sm font-medium">Obrig.</label>
                           </div>
                         )}
                       />
                     </div>
-                    {/* --- (FIM DA CORREÇÃO) --- */}
 
 
-                    {/* ... (Botão 'remover' mantido) ... */}
+                    {/* Botão 'remover' (col-span-4 md:col-span-1) */}
                     <div className="col-span-4 md:col-span-1 flex justify-end">
                       <Button
                         type="button"
@@ -399,35 +457,44 @@ const FormularioModal = ({
                         <TrashIcon size={16} />
                       </Button>
                     </div>
-                    
-                    {/* ... (Componente 'OpcoesCampo' mantido) ... */}
+
+                    {/* Componente 'OpcoesCampo' (col-span-12) */}
                     <OpcoesCampo control={control} index={index} focusStyle={focusStyle} />
 
                   </div>
                 ))}
 
-                {/* ... (Botão 'Adicionar Campo' mantido) ... */}
+                {/* Botão 'Adicionar Campo' */}
                 <Button
                   type="button"
                   variant="outline"
                   className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
-                  onClick={() => appendCampo({ label: '', tipo_campo: 'texto' as any, obrigatorio: false, opcoes_str: null })}
+                  // --- (4) ATUALIZAÇÃO DO VALOR PADRÃO ---
+                  onClick={() => appendCampo({ 
+                    label: '', 
+                    tipo_campo: TipoCampoEnum.Texto, // <-- Usa o Enum
+                    obrigatorio: false, 
+                    opcoes_str: null, 
+                    momento_preenchimento: 'ambos' as any
+                  })}
                 >
                   <PlusCircleIcon className="w-4 h-4 mr-2" />
                   Adicionar Campo
                 </Button>
               </div>
-              {/* ... (Exibição de erro do array 'campos' mantida) ... */}
+              {errors.campos?.message && (
+                <p className="mt-2 text-sm text-red-600">{errors.campos.message}</p>
+              )}
             </div>
             
-            {/* ... (DialogFooter e botões de Salvar/Cancelar mantidos) ... */}
             <DialogFooter>
+              {/* ... (Botões de footer mantidos) ... */}
               <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
               </Button>
               <Button 
                 type="submit" 
-                disabled={isSubmitting || isLoadingData} // Desabilita se estiver carregando ou salvando
+                disabled={isSubmitting || isLoadingData} 
                 className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
               >
                 {isSubmitting ? "Salvando..." : (isEditing ? "Salvar Alterações" : "Criar Formulário")}

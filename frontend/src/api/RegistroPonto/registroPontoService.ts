@@ -1,14 +1,12 @@
-// src/api/RegistroPonto/registroPontoService.ts
-
 import api from "../api";
 import type { RegistroPontoInterface } from "@/types/Ponto/RegistroPontoInterface";
-// (Presumindo que DiaTrabalhoPromotoraInterface exista)
 import type { DiaTrabalhoPromotoraInterface } from "@/types/Evento/EventoPromotoraInterface";
 import type { TipoRegistroEnum } from "@/enum/TipoRegistroEnum";
 
 // Interface para o payload [REFATORADO]
 export interface RegistrarPontoPayload {
-  tipo_registro: TipoRegistroEnum; // 'entrada' | 'saida'
+  evento_id: number; // <-- CORRIGIDO: O backend espera o evento_id
+  tipo_registro: TipoRegistroEnum;
   localizacao: string; // Coordenadas GPS
 }
 
@@ -20,19 +18,17 @@ export interface RegistroPontoResponse {
 }
 
 /**
- * Cria um novo registro de ponto (entrada ou saída) para UMA DIÁRIA.
- * Rota: POST /api/registro-ponto/diaria/:dia_trabalho_id
+ * Cria um novo registro de ponto (entrada, saída ou intervalo).
+ * Rota: POST /api/registro-ponto/registrar
  * [REFATORADO]
  */
 export const registrarPonto = async (
-  dia_trabalho_id: number, // <-- ID da diária
-  data: RegistrarPontoPayload  // <-- Payload do body
+  data: RegistrarPontoPayload // <-- CORRIGIDO: Recebe o payload completo
 ): Promise<RegistroPontoResponse> => {
-  // Endpoint corrigido
-  const response = await api.post(`/registro-ponto/diaria/${dia_trabalho_id}`, data);
+  const response = await api.post(`/registro-ponto/registrar`, data);
+  console.log('resposta do endpoint de registrar ponto',response.data.message)
   return response.data;
 };
-
 
 /**
  * Busca o histórico de pontos da promotora logada em um evento específico.

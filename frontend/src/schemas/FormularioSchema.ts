@@ -11,6 +11,12 @@ const tiposDeCampoValidos = z.enum([
   'email',
 ]);
 
+const momentosValidos = z.enum([
+  'entrada',
+  'saida',
+  'ambos',
+]);
+
 /**
  * Schema para um único campo (refatorado)
  */
@@ -20,6 +26,7 @@ export const campoFormularioSchema = z.object({
   tipo_campo: tiposDeCampoValidos,
   obrigatorio: z.boolean().default(false),
   opcoes_str: z.string().nullable().optional(), 
+  momento_preenchimento: momentosValidos.default('ambos'),
 });
 
 /**

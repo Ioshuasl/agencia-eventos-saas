@@ -12,6 +12,8 @@ type CampoFormularioPayload = {
   obrigatorio: boolean;
   opcoes: string[] | null;
   ordem?: number;
+  momento_preenchimento?: string;
+  
 };
 
 export type FormularioCreateApiPayload = {

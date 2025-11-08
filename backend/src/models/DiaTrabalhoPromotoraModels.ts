@@ -13,7 +13,11 @@ class DiaTrabalhoPromotora extends Model<DiaTrabalhoPromotoraInterface, DiaTraba
   public horario_entrada!: Date | null;
   public horario_saida!: Date | null;
   public horas_trabalhadas!: number | null;
-  public cache_dia!: number; 
+  public cache_dia!: number;
+
+  public teve_intervalo!: boolean | null;
+  public horario_inicio_intervalo!: Date | null;
+  public horario_fim_intervalo!: Date | null;
 }
 
 DiaTrabalhoPromotora.init(
@@ -51,6 +55,19 @@ DiaTrabalhoPromotora.init(
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
     },
+    teve_intervalo: {
+      type: DataTypes.BOOLEAN,
+      allowNull: true, // Começa nulo
+      defaultValue: false // O padrão é não ter tido intervalo
+    },
+    horario_inicio_intervalo: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    horario_fim_intervalo: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    }
   },
   {
     sequelize,

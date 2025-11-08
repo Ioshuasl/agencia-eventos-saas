@@ -8,8 +8,8 @@ import {
   TipoEvento, // <-- Certifique-se que está importado
   RespostaFormulario,
   DiaTrabalhoPromotora,
-  EventoPromotora, 
-  Promotora 
+  EventoPromotora,
+  Promotora
 } from '../models';
 import { FormularioCreationInterface } from '../interfaces/FormularioInterface';
 import { CampoFormularioCreationInterface } from '../interfaces/CampoFormularioInterface';
@@ -125,7 +125,7 @@ class FormularioController {
       if (!formulario) {
         return null;
       }
-      
+
       // ... (Lógica de agrupamento mantida) ...
       const agrupamento: {
         [promotoraId: number]: {
@@ -176,7 +176,6 @@ class FormularioController {
         }
       }
       (formularioData as any).respostas_agrupadas_por_promotora = Object.values(agrupamento);
-      // ... (Fim da lógica de agrupamento) ...
 
       return formularioData;
 
@@ -185,7 +184,6 @@ class FormularioController {
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
-  // --- (FIM DA REFATORAÇÃO) ---
 
   /**
    * Atualiza um formulário e sincroniza (cria, atualiza, deleta) seus campos.
@@ -231,7 +229,7 @@ class FormularioController {
         include: [{ model: CampoFormulario, as: 'campos' }],
         transaction: t
       });
-      
+
       if (!formulario) {
         throw new Error('Formulário não encontrado.');
       }
@@ -242,7 +240,7 @@ class FormularioController {
       if (campoIds.length > 0) {
         await RespostaFormulario.destroy({
           where: { campo_id: campoIds },
-          transaction: t 
+          transaction: t
         });
       }
 
@@ -268,8 +266,8 @@ class FormularioController {
    * (Mantido - Sem alterações)
    */
   private async sincronizarCampos(
-    formulario_id: number, 
-    camposAtuais: CampoFormulario[], 
+    formulario_id: number,
+    camposAtuais: CampoFormulario[],
     camposNovos: CampoPayload[] = [],
     t: Transaction
   ) {
@@ -281,23 +279,23 @@ class FormularioController {
     const camposParaDeletar = camposAtuais.filter(c => !camposNovosIds.includes(c.id));
     if (camposParaDeletar.length > 0) {
       const idsParaDeletar = camposParaDeletar.map(c => c.id);
-      await RespostaFormulario.destroy({ 
-        where: { campo_id: idsParaDeletar }, 
-        transaction: t 
+      await RespostaFormulario.destroy({
+        where: { campo_id: idsParaDeletar },
+        transaction: t
       });
-      await CampoFormulario.destroy({ 
-        where: { id: idsParaDeletar }, 
-        transaction: t 
+      await CampoFormulario.destroy({
+        where: { id: idsParaDeletar },
+        transaction: t
       });
     }
 
     // 2. CRIAR
     const camposParaCriar = camposNovos.filter(c => !c.id);
     if (camposParaCriar.length > 0) {
-      const camposParaCriarPayload = camposParaCriar.map(c => ({ 
-        ...c, 
-        id: undefined, 
-        formulario_id 
+      const camposParaCriarPayload = camposParaCriar.map(c => ({
+        ...c,
+        id: undefined,
+        formulario_id
       }));
       await CampoFormulario.bulkCreate(camposParaCriarPayload, { transaction: t });
     }
@@ -309,7 +307,8 @@ class FormularioController {
       await campoExistente.update({
         label: campo.label,
         tipo_campo: campo.tipo_campo,
-        obrigatorio: campo.obrigatorio
+        obrigatorio: campo.obrigatorio,
+        momento_preenchimento: campo.momento_preenchimento // <-- ADICIONAR
       }, { transaction: t });
     }
   }

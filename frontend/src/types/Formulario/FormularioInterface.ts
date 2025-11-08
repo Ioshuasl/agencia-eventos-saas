@@ -31,6 +31,7 @@ export interface CampoFormularioInterface {
   tipo_campo: string;
   obrigatorio: boolean;
   opcoes?: string[] | null;
+  momento_preenchimento?: string;
 }
 
 // --- (INÍCIO DA CORREÇÃO) ---
