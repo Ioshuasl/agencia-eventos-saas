@@ -50,6 +50,12 @@ Avaliacao.init(
     timestamps: true, // Habilitamos para gerenciar o data_avaliacao
     createdAt: 'data_avaliacao', // Mapeamos createdAt para data_avaliacao
     updatedAt: false, // Não há coluna updatedAt
+    indexes: [
+      {
+        name: 'idx_avaliacao_entidade_tipo_id',
+        fields: ['entidade_tipo', 'entidade_id'],
+      },
+    ],
   }
 );
 

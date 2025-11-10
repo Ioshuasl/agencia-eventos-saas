@@ -10,7 +10,6 @@ const avaliacaoRoutes = Router();
 avaliacaoRoutes.post(
   '/avaliacoes',
   authenticateToken,
-  can('avaliacao:criar'), // Supondo que exista uma permissão para criar avaliações
   validate(createAvaliacaoSchema),
   async (req, res) => {
     const resultado = await AvaliacaoController.createAvaliacao(req.body);

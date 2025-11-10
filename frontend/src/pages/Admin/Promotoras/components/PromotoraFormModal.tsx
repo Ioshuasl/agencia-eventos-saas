@@ -1,8 +1,13 @@
+// src/pages/Admin/Promotoras/components/PromotoraFormModal.tsx (Completo e Atualizado)
+
 import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
 import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search } from 'lucide-react'; 
+import { format } from 'date-fns';
+import { Rating } from 'react-simple-star-rating';
+import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; // Ajuste o caminho
 
 // Tipos
 import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface';
@@ -18,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox'; 
 import { Label } from '@/components/ui/label';
-import { Input } from '../../../../components/ui/Input'; // ✅ Caminho corrigido
+import { Input } from '../../../../components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   Dialog, 
@@ -27,14 +32,14 @@ import {
   DialogTitle, 
   DialogDescription, 
   DialogFooter 
-} from "@/components/ui/dialog"; // ✅ Import do Shadcn Dialog
+} from "@/components/ui/dialog"; 
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"; // ✅ Import do Shadcn Select
+} from "@/components/ui/select"; 
 import {
   Command,
   CommandEmpty,
@@ -61,7 +66,8 @@ interface ApiExperienciaAssociada {
 // Tipo para os dados completos da promotora (API retorna isso)
 type FullPromotoraData = PromotoraInterface & {
   endereco: any; 
-  experiencias: ApiExperienciaAssociada[]; 
+  experiencias: ApiExperienciaAssociada[];
+  avaliacoes?: AvaliacaoInterface[]; // <-- Inclui avaliações
 }
 
 
@@ -80,8 +86,8 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const [openCombobox, setOpenCombobox] = useState<number | null>(null);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
+  const [avaliacoes, setAvaliacoes] = useState<AvaliacaoInterface[]>([]); // Estado local para avaliações
 
-  // ✅ Constante de Estilo de Foco
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm<PromotoraFormData>({
@@ -120,6 +126,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     if (!isOpen) {
       setTimeout(() => reset(), 300); 
       setOpenCombobox(null); 
+      setAvaliacoes([]); // Limpa as avaliações ao fechar
       return;
     }
 
@@ -129,7 +136,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         setIsFetchingDetails(true);
         setApiError(null);
         try {
-          const fullData = await getPromotoraById(promotoraToEdit.id) as FullPromotoraData; 
+          const fullData = await getPromotoraById(promotoraToEdit.id) as FullPromotoraData;
+
+          setAvaliacoes(fullData.avaliacoes || []); // Salva as avaliações no estado local
 
           const experiencesForForm = fullData.experiencias.map((exp: ApiExperienciaAssociada) => ({
             experiencia_id: exp.id,
@@ -155,6 +164,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
     } else {
       // --- MODO CRIAÇÃO ---
+      setAvaliacoes([]); // Garante que está limpo no modo de criação
       reset({
         nome: '',
         cpf: '',
@@ -234,6 +244,13 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       setIsConsultingCep(false);
     }
   };
+
+  // Lógica para calcular a média
+  let mediaNotas: number | null = null;
+  if (isEditing && avaliacoes.length > 0) {
+    const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
+    mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
+  }
   
   return (
     <>
@@ -261,7 +278,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
               {/* Seção de Dados Pessoais */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados Pessoais</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados Pessoais</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
                   <Input id="cpf" label="CPF *" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
@@ -272,7 +289,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
               {/* Seção de Acesso */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Acesso</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Acesso</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
                   <Input id="senha" label={isEditing ? 'Nova Senha (deixe em branco para não alterar)' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
@@ -281,7 +298,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
               
               {/* Seção de Pagamento (PIX) */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados de Pagamento (PIX)</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados de Pagamento (PIX)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="tipo_chave_pix" className="block text-sm font-medium text-gray-700">Tipo de Chave *</label>
@@ -309,7 +326,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
               {/* Seção de Transporte (com Checkbox Shadcn) */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Transporte</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Transporte</h3>
                 <div className="flex space-x-6">
                   <Controller
                     control={control}
@@ -352,7 +369,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
               
               {/* Seção de Endereço */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Endereço</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="relative">
                     <Input
@@ -392,7 +409,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
               {/* Seção de Experiências */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Experiências</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Experiências</h3>
                 <div className="space-y-4">
                   {fields.map((fieldItem, index) => (
                     <div key={fieldItem.id} className="flex items-end space-x-4">
@@ -490,6 +507,68 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   </div>
                 </div>
               </section>
+
+              {/* Nova Seção de Avaliações (Apenas em Edição) */}
+              {isEditing && (
+                <section>
+                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Avaliações Recebidas</h3>
+                  {avaliacoes.length > 0 && mediaNotas ? (
+                    <>
+                      {/* Card da Média */}
+                      <div className="p-4 bg-gray-100 rounded-lg mb-4 flex items-center justify-between">
+                        <div>
+                          <span className="text-sm text-gray-600 block">Média Geral</span>
+                          <span className="text-2xl font-bold text-[#2d2d2d]">{mediaNotas.toString().replace('.', ',')}</span>
+                        </div>
+                        <div className="text-right">
+                          <Rating 
+                            initialValue={mediaNotas} 
+                            readonly 
+                            size={20} 
+                            fillColor="#e30613" 
+                            emptyColor="#d1d5db"
+                            allowFraction
+                            SVGclassName="inline-block"
+                          />
+                          <span className="text-sm text-gray-500 block ml-1">
+                            ({avaliacoes.length} {avaliacoes.length === 1 ? 'avaliação' : 'avaliações'})
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Lista de Avaliações */}
+                      <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
+                        {avaliacoes.map((avaliacao) => (
+                          <div key={avaliacao.id} className="p-3 border border-gray-200 rounded-md bg-white">
+                            <div className="flex justify-between items-center mb-1">
+                              <Rating
+                                initialValue={avaliacao.nota}
+                                readonly
+                                size={18}
+                                fillColor="#e30613"
+                                emptyColor="#d1d5db"
+                                SVGclassName="inline-block"
+                              />
+                              <span className="text-xs text-gray-500">
+                                {format(new Date(avaliacao.data_avaliacao), 'dd/MM/yyyy')}
+                              </span>
+                            </div>
+                            {avaliacao.comentario ? (
+                              <p className="text-sm text-gray-700 italic">"{avaliacao.comentario}"</p>
+                            ) : (
+                              <p className="text-sm text-gray-400 italic">Nenhum comentário.</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic text-center">
+                      Esta promotora ainda não possui avaliações.
+                    </p>
+                  )}
+                </section>
+              )}
               
               {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
             </div>

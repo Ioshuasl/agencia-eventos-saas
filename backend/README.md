@@ -36,21 +36,18 @@ module.exports = {
 };
 ```
 
-comando para gerar arquivo de seed
-
-npx sequelize-cli seed:generate --name "nome do arquivo de seed"
-
-comando para executar a seed
-
-1. Desfaz todos os seeds
-npx sequelize-cli db:seed:undo:all
-
-2. Roda todos os seeds novamente, incluindo as novas permissões
-npx sequelize-cli db:seed:all
 
 comando para gerar arquivo de migração
 
 npx sequelize-cli migration:generate --name "nome do arquivo"
+
+comando para rodar todos os arquivos de migração
+
+npx sequelize-cli db:migrate
+
+comando para gerar arquivo de seed
+
+npx sequelize-cli seed:generate --name "nome do arquivo de seed"
 
 comando para executar a seed
 

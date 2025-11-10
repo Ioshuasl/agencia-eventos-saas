@@ -8,11 +8,13 @@ export type ClienteListItem = Pick<ClienteInterface, 'id' | 'nome_fantasia'>;
 
 export const getClientes = async (): Promise<ClienteInterface[]> => {
   const response = await api.get('/clientes');
+  console.log(response.data)
   return response.data;
 };
 
 export const getClienteById = async (id: number): Promise<ClienteInterface> => {
   const response = await api.get(`/clientes/${id}`);
+  console.log(response.data)
   return response.data;
 };
 

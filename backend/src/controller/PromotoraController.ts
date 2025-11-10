@@ -70,7 +70,8 @@ class PromotoraController {
       const promotoras = await Promotora.findAll({
         include: [
           { model: Endereco, as: 'endereco' },
-          { model: Experiencia, as: 'experiencias', through: { attributes: ['tempo_em_meses'] } }
+          { model: Experiencia, as: 'experiencias', through: { attributes: ['tempo_em_meses'] } },
+          { model: Avaliacao, as: 'avaliacoes' },
         ],
         order: [['nome', 'ASC']],
       });

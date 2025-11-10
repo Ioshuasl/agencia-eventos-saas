@@ -77,7 +77,8 @@ class FornecedorController {
       const fornecedores = await Fornecedor.findAll({
         include: [
           { model: Endereco, as: 'endereco' },
-          { model: CategoriaFornecedor, as: 'categoria' } // <-- ADICIONADO
+          { model: CategoriaFornecedor, as: 'categoria' },
+          { model: Avaliacao, as: 'avaliacoes' },
         ],
         order: [['nome', 'ASC']],
       });

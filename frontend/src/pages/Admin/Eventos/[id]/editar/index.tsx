@@ -1,31 +1,48 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+// pages/Admin/Eventos/EditarEventoPage/index.tsx (REFATORADO)
+
+import { useState, useEffect, useCallback } from 'react'; // (sem alterações)
+import { useNavigate, useParams } from 'react-router-dom'; // (sem alterações)
+// --- (INÍCIO DA REFATORAÇÃO) ---
+// toast foi removido do exemplo anterior, mas se você usa sonner, mantenha-o
+// import { toast } from 'sonner'; 
+// --- (FIM DA REFATORAÇÃO) ---
+import { toast } from 'react-toastify'; // Mantendo o seu import original
 
 // Tipos atualizados do service
 import {
     getEventoById,
     updateEvento,
     type EventoApiPayload,
-    // Importa os tipos de resposta e paginação
     type GetEventoByIdResponse,
-} from '@/api/Evento/eventoService'; // Ajuste o caminho
-// Importa EventoInterface para o tipo de retorno de handleUpdate (se necessário)
-import { type EventoInterface } from '@/types/Evento/EventoInterface'; // Ajuste o caminho
+} from '@/api/Evento/eventoService'; 
+import { type EventoInterface } from '@/types/Evento/EventoInterface'; 
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 
-import EventoForm from '../../components/EventoForm'; // Ajuste o caminho
+import EventoForm from '../../components/EventoForm'; 
 
 // Imports de UI
-import { LoadingButton } from '@/components/ui/LoadingButton'; // Ajuste o caminho
-import { Button } from '@/components/ui/Button'; // Ajuste o caminho
+import { LoadingButton } from '@/components/ui/LoadingButton'; 
+import { Button } from '@/components/ui/Button'; 
 import { ChevronLeftIcon } from 'lucide-react';
-// Importe seu componente Spinner
-// import Spinner from '@/components/ui/Spinner';
+
+// --- (INÍCIO DA REFATORAÇÃO) ---
+// 1. Imports Adicionais para o Modal de Avaliação
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AvaliacaoForm } from '@/pages/Admin/Avaliacao/components/AvaliacaoForm';
+import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum'; // Ajuste o caminho
+// --- (FIM DA REFATORAÇÃO) ---
+
 
 // Define um tamanho de página padrão para as fotos
-const FOTOS_PAGE_SIZE = 12; // Ajuste conforme necessário
+const FOTOS_PAGE_SIZE = 12; 
 
+// (Função getStatusStyles - sem alterações)
 const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   let className = 'inline-block px-3 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider';
   let text = status || 'Indefinido';
@@ -33,7 +50,7 @@ const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   switch (status) {
     case EventoStatusEnum.Orcamento:
       className += ' bg-yellow-100 text-yellow-800';
-      text = 'Orçamento'; // Texto capitalizado
+      text = 'Orçamento'; 
       break;
     case EventoStatusEnum.Aprovado:
       className += ' bg-green-100 text-green-800';
@@ -57,82 +74,95 @@ const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   return { className, text };
 };
 
+
+// --- (INÍCIO DA REFATORAÇÃO) ---
+// 2. Tipo para a Fila de Avaliação
+type AvaliacaoQueueItem = {
+  id: number;
+  tipo: AvaliacaoEntidadeEnum;
+  nome: string;
+};
+// --- (FIM DA REFATORAÇÃO) ---
+
+
 const EditarEventoPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const eventoId = Number(id);
 
-  // Estado armazena a resposta completa da API { evento, fotoPagination }
   const [initialData, setInitialData] = useState<GetEventoByIdResponse | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(true); // Loading inicial
-  const [isRefreshing, setIsRefreshing] = useState(false); // Loading para refresh/paginação
-  const [isSaving, setIsSaving] = useState(false); // Loading para salvar
+  const [isLoading, setIsLoading] = useState(true); 
+  const [isRefreshing, setIsRefreshing] = useState(false); 
+  const [isSaving, setIsSaving] = useState(false); 
   const [error, setError] = useState<string | null>(null);
   const [isStatusChanging, setIsStatusChanging] = useState(false);
 
-  // Função para buscar dados, agora aceita 'page'
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  // 3. Estado para gerenciar a fila e o modal de avaliação
+  const [avaliacaoQueue, setAvaliacaoQueue] = useState<AvaliacaoQueueItem[]>([]);
+  const [currentAvaliacaoIndex, setCurrentAvaliacaoIndex] = useState(0);
+
+  const isAvaliacaoModalOpen = avaliacaoQueue.length > 0;
+  const currentAvaliacaoItem = avaliacaoQueue[currentAvaliacaoIndex];
+  // --- (FIM DA REFATORAÇÃO) ---
+
+
+  // (Função fetchData - sem alterações)
   const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
       toast.error('ID do evento inválido.');
-      navigate(-1); // Ajuste a rota de volta se necessário
+      navigate(-1); 
       return;
     }
 
-    // Define loading apropriado (inicial vs. refresh)
     if (!initialData) {
         setIsLoading(true);
     } else {
-        setIsRefreshing(true); // Indica refresh para paginação ou pós-save
+        setIsRefreshing(true); 
     }
     setError(null);
 
     try {
-      const data = await getEventoById(eventoId, page, FOTOS_PAGE_SIZE); //
-      setInitialData(data); // Armazena { evento, fotoPagination }
+      const data = await getEventoById(eventoId, page, FOTOS_PAGE_SIZE); 
+      setInitialData(data); 
     } catch (err: any) {
       setError('Erro ao carregar dados do evento.');
       toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
       if(!initialData) {
-          navigate(-1); // Ajuste a rota de volta
+          navigate(-1); 
       }
     } finally {
       setIsLoading(false);
-      setIsRefreshing(false); // Desativa ambos os loadings
+      setIsRefreshing(false); 
     }
-  }, [eventoId, navigate, initialData]); // initialData na dependência ajuda na lógica de loading
+  }, [eventoId, navigate, initialData]); 
 
-  // Busca inicial na montagem do componente
+  // (useEffect de busca inicial - sem alterações)
   useEffect(() => {
-    fetchData(1); // Busca a primeira página ao carregar
-  }, [eventoId]); // Dependência apenas no eventoId para busca inicial
+    fetchData(1); 
+  }, [eventoId]); 
 
-  // Função para salvar as alterações
+  // (Função handleUpdate - sem alterações)
   const handleUpdate = async (formData: EventoApiPayload): Promise<EventoInterface> => {
     setIsSaving(true);
     try {
-      const eventoAtualizado = await updateEvento(eventoId, formData); //
+      const eventoAtualizado = await updateEvento(eventoId, formData); 
       toast.success('Evento atualizado com sucesso!');
-
-      // Após salvar, recarrega os dados (página 1 das fotos)
       await fetchData(1);
-
-      // Retorna apenas o evento atualizado (se o Form precisar)
-      // O tipo de retorno de updateEvento é EventoInterface
       return eventoAtualizado;
     } catch (error: any) {
       setIsSaving(false);
       console.error("Erro ao salvar evento:", error.response?.data || error.message);
-      // O erro já deve ser tratado/exibido pelo EventoForm
-      throw error; // Propaga para o EventoForm saber que falhou
+      throw error; 
     } finally {
-       setIsSaving(false); // Garante que desativa o loading
+       setIsSaving(false); 
     }
   };
 
+  // (Função handleChangeStatus - sem alterações, ela será chamada *depois* da fila)
   const handleChangeStatus = async (newStatus: EventoStatusEnum) => {
     setIsStatusChanging(true);
     try {
-      // Chama a mesma função 'updateEvento', mas enviando apenas o status
       await updateEvento(eventoId, { status: newStatus });
 
       let successMessage = 'Status atualizado!';
@@ -143,7 +173,6 @@ const EditarEventoPage = () => {
       }
       toast.success(successMessage);
 
-      // Recarrega todos os dados do evento (incluindo o novo status)
       await fetchData(1);
 
     } catch (error: any) {
@@ -154,23 +183,95 @@ const EditarEventoPage = () => {
     }
   };
 
-  // Navega para a página anterior ou lista
+
+  // --- (INÍCIO DA REFATORAÇÃO) ---
+  // 4. Funções para controlar a Fila de Avaliação
+  
+  /**
+   * Avança para o próximo item da fila ou finaliza o evento se a fila terminar.
+   */
+  const handleProximaAvaliacao = () => {
+    if (currentAvaliacaoIndex < avaliacaoQueue.length - 1) {
+      // Ainda há itens na fila, avança o índice
+      setCurrentAvaliacaoIndex(prev => prev + 1);
+    } else {
+      // Fim da fila!
+      setAvaliacaoQueue([]); // Limpa a fila (fecha o modal)
+      setCurrentAvaliacaoIndex(0);
+      
+      // AGORA sim, executa a ação original de finalizar o evento
+      toast.success('Todas as avaliações concluídas. Finalizando evento...');
+      handleChangeStatus(EventoStatusEnum.Finalizado);
+    }
+  };
+
+  /**
+   * Chamado pelo botão "Finalizar Evento".
+   * Constrói a fila de avaliação antes de mudar o status.
+   */
+  const handleIniciarFinalizacao = () => {
+    if (!initialData?.evento) return;
+
+    const { evento } = initialData;
+    const queue: AvaliacaoQueueItem[] = [];
+
+    // 1. Adicionar Cliente (baseado no JSON de exemplo)
+    if (evento.cliente) {
+      queue.push({ 
+        id: evento.cliente.id, 
+        tipo: AvaliacaoEntidadeEnum.Cliente, 
+        nome: evento.cliente.nome_fantasia 
+      });
+    }
+
+    // 2. Adicionar Fornecedores (baseado no JSON de exemplo)
+    evento.detalhesFornecedores?.forEach(detalhe => {
+      if (detalhe.fornecedor) {
+        queue.push({
+          id: detalhe.fornecedor.id,
+          tipo: AvaliacaoEntidadeEnum.Fornecedor,
+          nome: detalhe.fornecedor.nome
+        });
+      }
+    });
+
+    // 3. Adicionar Promotoras (baseado no JSON de exemplo)
+    evento.detalhesPromotoras?.forEach(detalhe => {
+      if (detalhe.promotora) {
+        queue.push({
+          id: detalhe.promotora.id,
+          tipo: AvaliacaoEntidadeEnum.Promotora,
+          nome: detalhe.promotora.nome
+        });
+      }
+    });
+
+    if (queue.length > 0) {
+      // Se há itens para avaliar, inicia a fila
+      setAvaliacaoQueue(queue);
+      setCurrentAvaliacaoIndex(0);
+    } else {
+      // Ninguém para avaliar, apenas finaliza o evento
+      handleChangeStatus(EventoStatusEnum.Finalizado);
+    }
+  };
+  // --- (FIM DA REFATORAÇÃO) ---
+
+
+  // (Função handleGoBack - sem alterações)
   const handleGoBack = () => {
     navigate(-1);
   };
 
-
-  // Mostra loading apenas na busca inicial (antes de ter qualquer 'evento')
+  // (Lógica de Loading/Erro - sem alterações)
   if (isLoading && !initialData?.evento) {
     return (
       <div className="container mx-auto p-4 flex justify-center items-center h-64">
-        {/* Substitua pelo seu Spinner */}
         <p>Carregando dados do evento...</p>
       </div>
     );
   }
 
-  // Mostra erro se a busca inicial falhou ou não encontrou o evento
   if (error || !initialData?.evento) {
     return (
        <div className="container mx-auto p-4">
@@ -186,25 +287,22 @@ const EditarEventoPage = () => {
   const currentStatus = initialData.evento.status;
   const { className: statusClassName, text: statusText } = getStatusStyles(currentStatus);
 
-  // Renderização principal com o formulário
+  // Renderização principal
   return (
     <div className="container mx-auto bg-gray-50 min-h-screen">
       <title>Editar Evento</title>
       <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
         
-        {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-        {/* Aumentei o gap e agrupei Título + Badge em uma div */}
+        {/* (Header - sem alterações, o original já estava bom) */}
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={handleGoBack} aria-label="Voltar">
             <ChevronLeftIcon className="w-6 h-6 text-gray-600" />
           </Button>
           
-          {/* Div para agrupar Título e Badge */}
           <div className="flex flex-col gap-1"> 
             <h1 className="text-2xl font-semibold text-gray-800 leading-tight">
               Editar Evento #{initialData.evento.id} {initialData.evento.codigo ? `(${initialData.evento.codigo})` : ''}
             </h1>
-            {/* O SPAN (badge) de status adicionado aqui */}
             <div>
               <span className={statusClassName}>
                 {statusText}
@@ -214,10 +312,9 @@ const EditarEventoPage = () => {
 
           {isRefreshing && <span className="text-sm text-gray-500 ml-2">(Atualizando fotos...)</span>}
         </div>
-        {/* --- (FIM DA REFATORAÇÃO) --- */}
         
         <div className="flex items-center gap-2">
-          {/* ... (Botões de Ação: Aprovar, Finalizar, Salvar - sem alterações) ... */}
+          {/* Botão Aprovar (sem alterações) */}
           {currentStatus === EventoStatusEnum.Orcamento && (
             <LoadingButton
               type="button"
@@ -230,18 +327,23 @@ const EditarEventoPage = () => {
             </LoadingButton>
           )}
 
+          {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+          {/* 5. O botão "Finalizar Evento" agora chama handleIniciarFinalizacao */}
           {currentStatus === EventoStatusEnum.Aprovado && (
             <LoadingButton
               type="button"
-              onClick={() => handleChangeStatus(EventoStatusEnum.Finalizado)}
+              onClick={handleIniciarFinalizacao} // <-- MUDANÇA AQUI
               isLoading={isStatusChanging}
-              disabled={isSaving || isRefreshing}
+              disabled={isSaving || isRefreshing || isAvaliacaoModalOpen} // <-- Desabilita se o modal estiver aberto
               className="bg-blue-600 text-white hover:bg-blue-700"
             >
               Finalizar Evento
             </LoadingButton>
           )}
+          {/* --- (FIM DA REFATORAÇÃO) --- */}
 
+
+          {/* Botão Salvar (sem alterações) */}
           <LoadingButton
             type="submit"
             form="evento-form"
@@ -255,14 +357,50 @@ const EditarEventoPage = () => {
       </header>
 
       <main>
-        {/* Passa a resposta completa da API e a função fetchData como onRefresh */}
+        {/* (Renderização do EventoForm - sem alterações) */}
         <EventoForm
           isEditing={true}
-          initialData={initialData} // Passa { evento, fotoPagination }
+          initialData={initialData} 
           onSave={handleUpdate}
-          onRefresh={fetchData} // Passa a função que aceita 'page'
+          onRefresh={fetchData} 
         />
       </main>
+
+      {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+      {/* 6. Adiciona o Modal de Avaliação no final do JSX */}
+      <Dialog open={isAvaliacaoModalOpen}>
+        <DialogContent 
+          className="sm:max-w-md bg-white"
+          onInteractOutside={(e) => {
+            e.preventDefault(); // Impede fechar o modal clicando fora
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="text-xl">
+              Avaliar: <span className="text-[#e30613]">{currentAvaliacaoItem?.nome}</span>
+            </DialogTitle>
+            <DialogDescription>
+              Para finalizar o evento, por favor, avalie as entidades envolvidas.
+              ({currentAvaliacaoIndex + 1} de {avaliacaoQueue.length})
+            </DialogDescription>
+          </DialogHeader>
+
+          {currentAvaliacaoItem && (
+            <div className="py-4">
+              <AvaliacaoForm
+                // A 'key' é essencial para forçar o reset do formulário
+                // toda vez que o item atual da fila mudar.
+                key={`${currentAvaliacaoItem.tipo}-${currentAvaliacaoItem.id}`}
+                entidadeId={currentAvaliacaoItem.id}
+                entidadeTipo={currentAvaliacaoItem.tipo}
+                onAvaliacaoSucesso={handleProximaAvaliacao}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+      {/* --- (FIM DA REFATORAÇÃO) --- */}
+
     </div>
   );
 };

@@ -51,7 +51,11 @@ class ClienteController {
   async findAllClientes() {
     try {
       const clientes = await Cliente.findAll({
-        include: [{ model: Endereco, as: 'endereco' }],
+        include: [
+          { model: Endereco, as: 'endereco' },
+          { model: Avaliacao, as: 'avaliacoes' },
+        ],
+        
         order: [['nome_fantasia', 'ASC']],
       });
       return clientes;
