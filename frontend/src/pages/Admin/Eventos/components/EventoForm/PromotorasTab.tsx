@@ -8,7 +8,6 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
-  useFieldArray 
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -38,7 +37,6 @@ import {
 // Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/badge';
 import {
   Popover,
@@ -61,6 +59,7 @@ import {
 } from "@/components/ui/accordion";
 
 import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
+import PromotoraDiariasForm from '@/pages/Admin/Promotoras/components/PromotoraDiariasForm';
 
 // --- Funções Helper (Mantidas) ---
 const formatCurrency = (value: string | number | null | undefined) => {
@@ -102,87 +101,6 @@ const formatHours = (hours: string | null | undefined): string | null => {
   if (!hours) return null;
   return `${hours.replace('.', ',')}h`;
 };
-
-/**
- * Componente Helper para o Array Aninhado de Diárias
- * Este componente pode chamar 'useFieldArray' com segurança em seu nível superior.
- */
-interface PromotoraDiariasFormProps {
-  parentIndex: number; // O 'index' da promotora
-  control: Control<EventoFormData>;
-  register: UseFormRegister<EventoFormData>;
-  errors: FieldErrors<EventoFormData>;
-  focusStyle: string;
-}
-
-const PromotoraDiariasForm = ({ 
-  parentIndex, 
-  control, 
-  register, 
-  errors, 
-  focusStyle 
-}: PromotoraDiariasFormProps) => {
-  
-  // ✅ CORREÇÃO: Hook 'useFieldArray' chamado no nível superior do *novo* componente
-  const { fields: diariaFields, append: appendDiaria, remove: removeDiaria } = useFieldArray({
-    control,
-    name: `promotoras.${parentIndex}.diarias`
-  });
-
-  return (
-    <div className="md:col-span-3 bg-slate-50 border-b border-[#2d2d2d]">
-      <label className="block text-sm font-medium text-gray-700 mb-2">Diárias (Form)</label>
-      <div className="space-y-3 pb-3">
-        {diariaFields.map((diariaField, diariaIndex) => (
-          <div key={diariaField.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-2 border border-gray-300 bg-white rounded shadow-sm">
-            <Input
-              id={`promotoras.${parentIndex}.diarias.${diariaIndex}.data_trabalho`}
-              label="Data"
-              type="date"
-              {...register(`promotoras.${parentIndex}.diarias.${diariaIndex}.data_trabalho`)}
-              error={errors.promotoras?.[parentIndex]?.diarias?.[diariaIndex]?.data_trabalho?.message}
-              className={cn("flex-1", focusStyle)} 
-            />
-            <Input
-              id={`promotoras.${parentIndex}.diarias.${diariaIndex}.cache_dia`}
-              label="Cachê"
-              type="number"
-              step="0.01"
-              {...register(`promotoras.${parentIndex}.diarias.${diariaIndex}.cache_dia`, { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-              error={errors.promotoras?.[parentIndex]?.diarias?.[diariaIndex]?.cache_dia?.message}
-              className={cn("flex-1", focusStyle)} 
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 self-end sm:self-center", focusStyle)} 
-              onClick={() => removeDiaria(diariaIndex)}
-              aria-label="Remover Diária"
-            >
-              <TrashIcon size={16} />
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => appendDiaria({ data_trabalho: '', cache_dia: null })}
-          className={cn("border-dashed border-gray-400 text-gray-600 hover:text-[#e30613] hover:border-[#e30613]", focusStyle)} 
-        >
-          <PlusCircleIcon className="w-4 h-4 mr-2" />
-          Adicionar Diária
-        </Button>
-      </div>
-      {/* Exibe erros do array de diárias */ }
-      {errors.promotoras?.[parentIndex]?.diarias?.message && (
-        <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[parentIndex]?.diarias?.message}</p>
-      )}
-    </div>
-  );
-}
-// --- (FIM DA REFATORAÇÃO) ---
 
 
 // --- INTERFACE DE PROPS (Mantida) ---
@@ -419,76 +337,99 @@ const PromotorasTab = ({
                         <h5 className="text-base font-semibold text-[#2d2d2d] mb-3">Diárias Registradas</h5>
                         {detalhePromotora.diarias.length > 0 ? (
                           <ul className="space-y-3 max-h-80 overflow-y-auto pr-2 bg-slate-50">
-                            {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => (
-                              <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border border-gray-300 shadow-sm divide-y divide-gray-100">
-                                
-                                <div className="flex justify-between items-center font-semibold pb-2">
-                                  <span className="text-[#2d2d2d]-700">
-                                    Data: {renderFormatted(formatDate(diaria.data_trabalho))}
-                                  </span>
-                                </div>
+                            {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => {
+                              
+                              // --- ALTERAÇÃO: CÁLCULO DO TOTAL DA DIÁRIA ---
+                              const cacheBase = Number(diaria.cache_dia) || 0;
+                              const totalAjustes = diaria.ajustes.reduce((acc, ajuste) => {
+                                const valor = Number(ajuste.valor) || 0;
+                                if (ajuste.tipo === 'desconto') {
+                                  return acc - valor;
+                                }
+                                return acc + valor; // Soma 'gasto_extra' e outros
+                              }, 0);
+                              const cacheTotal = cacheBase + totalAjustes;
+                              // --- FIM DA ALTERAÇÃO ---
 
-                                <div className="grid grid-cols-3 gap-2 text-center py-2">
-                                  <div>
-                                    <span className="text-xs text-gray-500 block">Entrada</span>
-                                    <span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_entrada))}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-xs text-gray-500 block">Saída</span>
-                                    <span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_saida))}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-xs text-gray-500 block">Horas</span>
-                                    <span className="font-medium text-gray-800">{renderFormatted(formatHours(diaria.horas_trabalhadas))}</span>
-                                  </div>
-                                </div>
-                                
-                                <div className="pt-2 text-xs space-y-1">
-                                  <div className="flex justify-between">
-                                    <span className="text-gray-600">Cachê Base:</span>
-                                    <span className="font-medium">{formatCurrency(diaria.cache_dia)}</span>
-                                  </div>
-
-                                  {diaria.ajustes.map((ajuste: AjusteDiariaInterface) => (
-                                    <div 
-                                      key={ajuste.id} 
-                                      className={cn(
-                                        "flex justify-between",
-                                        ajuste.tipo === 'gasto_extra' && "text-blue-600",
-                                        ajuste.tipo === 'desconto' && "text-red-600"
-                                      )}
-                                    >
-                                      <span title={ajuste.descricao}>{ajuste.descricao}</span>
-                                      <span className="font-medium">
-                                        {ajuste.tipo === 'desconto' ? '-' : ''}{formatCurrency(ajuste.valor)}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-
-                                <div className="pt-3 text-right">
-                                  {diaria.respostas_formulario.length > 0 ? (
-                                    <Button
-                                      type="button"
-                                      variant="link"
-                                      className={cn("p-0 h-auto text-xs text-[#e30613] hover:text-[#e30613]/90", focusStyle)}
-                                      onClick={() => setRespostasModal({ 
-                                        isOpen: true, 
-                                        data: diaria.respostas_formulario 
-                                      })}
-                                    >
-                                      <FileTextIcon className="w-3 h-3 mr-1" />
-                                      Ver {diaria.respostas_formulario.length} Respostas
-                                    </Button>
-                                  ) : (
-                                    <span className="text-xs text-gray-400 italic">
-                                      Nenhuma resposta de formulário
+                              return (
+                                <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border border-gray-300 shadow-sm divide-y divide-gray-100">
+                                  
+                                  <div className="flex justify-between items-center font-semibold pb-2">
+                                    <span className="text-[#2d2d2d]-700">
+                                      Data: {renderFormatted(formatDate(diaria.data_trabalho))}
                                     </span>
-                                  )}
-                                </div>
+                                  </div>
 
-                              </li>
-                            ))}
+                                  <div className="grid grid-cols-3 gap-2 text-center py-2">
+                                    <div>
+                                      <span className="text-xs text-gray-500 block">Entrada</span>
+                                      <span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_entrada))}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-gray-500 block">Saída</span>
+                                      <span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_saida))}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-gray-500 block">Horas</span>
+                                      <span className="font-medium text-gray-800">{renderFormatted(formatHours(diaria.horas_trabalhadas))}</span>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="pt-2 text-xs space-y-1">
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Cachê Base:</span>
+                                      <span className="font-medium">{formatCurrency(diaria.cache_dia)}</span>
+                                    </div>
+
+                                    {diaria.ajustes.map((ajuste: AjusteDiariaInterface) => (
+                                      <div 
+                                        key={ajuste.id} 
+                                        className={cn(
+                                          "flex justify-between",
+                                          ajuste.tipo === 'gasto_extra' && "text-blue-600",
+                                          ajuste.tipo === 'desconto' && "text-red-600"
+                                        )}
+                                      >
+                                        <span title={ajuste.descricao}>{ajuste.descricao}</span>
+                                        <span className="font-medium">
+                                          {ajuste.tipo === 'desconto' ? '-' : ''}{formatCurrency(ajuste.valor)}
+                                        </span>
+                                      </div>
+                                    ))}
+
+                                    {/* --- ALTERAÇÃO: LINHA DO TOTAL DA DIÁRIA --- */}
+                                    <div className="flex justify-between pt-2 border-t border-gray-200 mt-2">
+                                      <span className="font-bold text-gray-800">Total Dia:</span>
+                                      <span className="font-bold text-gray-900">{formatCurrency(cacheTotal)}</span>
+                                    </div>
+                                    {/* --- FIM DA ALTERAÇÃO --- */}
+
+                                  </div>
+
+                                  <div className="pt-3 text-right">
+                                    {diaria.respostas_formulario.length > 0 ? (
+                                      <Button
+                                        type="button"
+                                        variant="link"
+                                        className={cn("p-0 h-auto text-xs text-[#e30613] hover:text-[#e30613]/90", focusStyle)}
+                                        onClick={() => setRespostasModal({ 
+                                          isOpen: true, 
+                                          data: diaria.respostas_formulario 
+                                        })}
+                                      >
+                                        <FileTextIcon className="w-3 h-3 mr-1" />
+                                        Ver {diaria.respostas_formulario.length} Respostas
+                                      </Button>
+                                    ) : (
+                                      <span className="text-xs text-gray-400 italic">
+                                        Nenhuma resposta de formulário
+                                      </span>
+                                    )}
+                                  </div>
+
+                                </li>
+                              );
+                            })}
                           </ul>
                         ) : (
                           <p className="text-sm text-gray-500 italic text-center">
