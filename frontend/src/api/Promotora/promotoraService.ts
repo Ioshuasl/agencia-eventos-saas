@@ -4,7 +4,6 @@ import type { EnderecoInterface } from '../../types/Endereco/EnderecoInterface';
 import type { AuthResponse } from '@/types/Auth/AuthInterface';
 import type { LoginFormData } from '@/types/Auth/AuthInterface';
 import type { PromotoraFormData } from '../../schemas/PromotoraSchema';
-// Presumindo a existência da interface de Evento
 import type { EventoInterface } from '@/types/Evento/EventoInterface';
 
 // Tipo para os dados de criação, incluindo endereço e experiências
@@ -13,6 +12,9 @@ type ExperienciaPayload = {
   experiencia_id: number;
   tempo_em_meses?: number | null;
 }
+
+/** Tipo simplificado para listas (dropdowns). */
+export type PromotoraListItem = Pick<PromotoraInterface, 'id' | 'nome'>;
 
 export type PromotoraCreationData = Omit<PromotoraInterface, 'id' | 'endereco' | 'experiencias'> & {
   senha?: string; // Obrigatória na criação
@@ -122,5 +124,14 @@ export const autoCadastroPromotora = async (data: PromotoraFormData): Promise<Pr
  */
 export const getMeusEventos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/promotora/meus-eventos');
+  return response.data;
+};
+
+/**
+ * Busca a lista simplificada de promotoras (ID e Nome).
+ * Rota: GET /api/promotoras/list
+ */
+export const getPromotorasList = async (): Promise<PromotoraListItem[]> => {
+  const response = await api.get('/promotoras/list');
   return response.data;
 };

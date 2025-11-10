@@ -1,4 +1,4 @@
-// Arquivo: src/schemas/RespostaFormularioSchema.ts
+// Arquivo: src/schemas/RespostaFormularioSchema.ts (CORRIGIDO)
 
 import { z } from 'zod';
 
@@ -6,8 +6,17 @@ import { z } from 'zod';
 const respostaSchema = z.object({
   campo_id: z.number().positive({ message: 'O ID do campo é obrigatório.' }),
   
-  // Permite strings vazias (ex: campo opcional), mas não nulas/undefined
-  resposta: z.string({ message: 'A resposta deve ser um texto.' }), 
+  // --- INÍCIO DA CORREÇÃO ---
+  // A 'resposta' pode vir do frontend como string, número, booleano ou nulo.
+  resposta: z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null()
+  ])
+  // Transformamos todos os valores em string para salvar no banco (que é TEXT)
+  .transform(val => (val === null ? "" : String(val))),
+  // --- FIM DA CORREÇÃO ---
 });
 
 // Schema para o body da requisição de criação em massa
@@ -30,6 +39,6 @@ export const findRespostasSchema = z.object({
   params: z.object({
     dia_trabalho_id: z.string().regex(/^\d+$/, { 
       message: "O ID da diária de trabalho deve ser um número." 
-    }).transform(Number) // Transforma o parâmetro da URL (string) em número
+    }).transform(Number)
   })
 });

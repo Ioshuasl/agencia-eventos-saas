@@ -2,6 +2,9 @@ import api from '../api';
 import { type FornecedorInterface } from '../../types/Fornecedor/FornecedorInterface';
 import type { FornecedorFormData } from '@/schemas/FornecedorSchema';
 
+/** Tipo simplificado para listas (dropdowns). */
+export type FornecedorListItem = Pick<FornecedorInterface, 'id' | 'nome'>;
+
 export const getFornecedores = async (): Promise<FornecedorInterface[]> => {
   const response = await api.get('/fornecedores');
   return response.data;
@@ -24,5 +27,14 @@ export const updateFornecedor = async (id: number, data: Partial<FornecedorFormD
 
 export const deleteFornecedor = async (id: number): Promise<{ message: string }> => {
   const response = await api.delete(`/fornecedores/${id}`);
+  return response.data;
+};
+
+/**
+ * Busca a lista simplificada de fornecedores (ID e Nome).
+ * Rota: GET /api/fornecedores/list
+ */
+export const getFornecedoresList = async (): Promise<FornecedorListItem[]> => {
+  const response = await api.get('/fornecedores/list');
   return response.data;
 };

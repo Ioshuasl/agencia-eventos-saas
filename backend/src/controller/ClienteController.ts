@@ -62,6 +62,23 @@ class ClienteController {
   }
 
   /**
+   * Busca apenas o ID e o Nome Fantasia de todos os clientes (para listas/selects).
+   * @returns Um array de clientes com { id, nome_fantasia }.
+   */
+  async findAllClientesList() {
+    try {
+      const clientes = await Cliente.findAll({
+        attributes: ['id', 'nome_fantasia'], //
+        order: [['nome_fantasia', 'ASC']],
+      });
+      return clientes;
+    } catch (error: any) {
+      console.error("Erro ao buscar lista de clientes:", error);
+      return { error: true, message: error.message || "Erro desconhecido ao buscar lista de clientes." };
+    }
+  }
+
+  /**
    * Busca um cliente específico pelo ID, incluindo endereço e avaliações.
    * @param id O ID do cliente.
    * @returns O objeto do cliente ou null se não for encontrado.

@@ -185,6 +185,42 @@ class EventoController {
   }
 
   /**
+   * Busca eventos com dados mínimos para listas/selects.
+   * Retorna ID, código, e nomes do cliente e tipo, 
+   * além das listas de promotoras e fornecedores associados.
+   */
+  async findAllEventosList() {
+    try {
+      const eventos = await Evento.findAll({
+        // 1. Seleciona campos leves do Evento
+        attributes: ['id', 'codigo', 'data_inicio'], //
+        
+        include: [
+          // 2. Traz o nome fantasia do Cliente (Relação 1-para-1, não duplica)
+          { 
+            model: Cliente, 
+            as: 'cliente', 
+            attributes: ['id', 'nome_fantasia'] //
+          },
+          // 3. Traz o nome do Tipo de Evento (Relação 1-para-1, não duplica)
+          { 
+            model: TipoEvento, 
+            as: 'tipo_evento', 
+            attributes: ['id', 'nome'] //
+          }
+        ],
+        order: [['data_inicio', 'DESC']]
+      });
+      
+      return eventos;
+
+    } catch (error: any) {
+      console.error("Erro ao buscar lista de eventos:", error);
+      return { error: true, message: error.message || "Erro desconhecido." };
+    }
+  }
+
+  /**
    * Busca um evento por ID com todos os detalhes aninhados.
    * (Consulta de formulários foi refatorada)
    */

@@ -82,6 +82,23 @@ class PromotoraController {
   }
 
   /**
+   * Busca apenas o ID e o Nome de todas as promotoras (para listas/selects).
+   * @returns Um array de promotoras com { id, nome }.
+   */
+  async findAllPromotorasList() {
+    try {
+      const promotoras = await Promotora.findAll({
+        attributes: ['id', 'nome'], //
+        order: [['nome', 'ASC']],
+      });
+      return promotoras;
+    } catch (error: any) {
+      console.error("Erro ao buscar lista de promotoras:", error);
+      return { error: true, message: error.message || "Erro desconhecido ao buscar lista de promotoras." };
+    }
+  }
+
+  /**
    * Busca uma promotora por ID.
    */
   async findPromotoraById(id: number) {

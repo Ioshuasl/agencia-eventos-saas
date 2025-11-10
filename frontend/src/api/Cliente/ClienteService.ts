@@ -3,6 +3,9 @@ import { type ClienteInterface } from '../../types/Cliente/ClienteInterface';
 
 type ClienteCreationData = Omit<ClienteInterface, 'id' | 'endereco' | 'avaliacoes'>;
 
+/** Tipo simplificado para listas (dropdowns). */
+export type ClienteListItem = Pick<ClienteInterface, 'id' | 'nome_fantasia'>;
+
 export const getClientes = async (): Promise<ClienteInterface[]> => {
   const response = await api.get('/clientes');
   return response.data;
@@ -25,5 +28,14 @@ export const updateCliente = async (id: number, data: Partial<ClienteCreationDat
 
 export const deleteCliente = async (id: number): Promise<{ message: string }> => {
   const response = await api.delete(`/clientes/${id}`);
+  return response.data;
+};
+
+/**
+ * Busca a lista simplificada de clientes (ID e Nome Fantasia).
+ * Rota: GET /api/clientes/list
+ */
+export const getClientesList = async (): Promise<ClienteListItem[]> => {
+  const response = await api.get('/clientes/list');
   return response.data;
 };

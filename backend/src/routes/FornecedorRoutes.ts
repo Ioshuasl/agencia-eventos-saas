@@ -30,6 +30,17 @@ fornecedorRoutes.get(
   }
 );
 
+// Rota para listar fornecedores (apenas ID e nome)
+fornecedorRoutes.get(
+  '/fornecedores/list',
+  authenticateToken,
+  async (req, res) => {
+    const resultado = await FornecedorController.findAllFornecedoresList();
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
 fornecedorRoutes.get(
   '/fornecedores/:id',
   authenticateToken,

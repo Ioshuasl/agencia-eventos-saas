@@ -1,7 +1,12 @@
+// Imports existentes
 import { LancamentoFinanceiro, Cliente, Promotora, Fornecedor } from '../models';
 import { LancamentoFinanceiroCreationInterface } from '../interfaces/LancamentoFinanceiroInterface';
 import { CategoriaEntidadeEnum } from '../enum/CategoriaEntidadeEnum';
 import { Op, Transaction } from 'sequelize';
+
+// --- NOVOS IMPORTS ADICIONADOS ---
+import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
+import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 
 class LancamentoFinanceiroController {
 
@@ -15,15 +20,15 @@ class LancamentoFinanceiroController {
       // 1. Valida a existência da entidade polimórfica, se aplicável
       if (entidade_id) {
         let entidadeExiste = null;
-        if (categoria_entidade === CategoriaEntidadeEnum.Cliente) {
+        if (categoria_entidade === CategoriaEntidadeEnum.Cliente) { //
           entidadeExiste = await Cliente.findByPk(entidade_id);
-        } else if (categoria_entidade === CategoriaEntidadeEnum.Promotora) {
+        } else if (categoria_entidade === CategoriaEntidadeEnum.Promotora) { //
           entidadeExiste = await Promotora.findByPk(entidade_id);
-        } else if (categoria_entidade === CategoriaEntidadeEnum.Fornecedor) {
+        } else if (categoria_entidade === CategoriaEntidadeEnum.Fornecedor) { //
           entidadeExiste = await Fornecedor.findByPk(entidade_id);
         }
         
-        if (!entidadeExiste && categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos) {
+        if (!entidadeExiste && categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos) { //
           throw new Error(`A entidade do tipo '${categoria_entidade}' com ID ${entidade_id} não foi encontrada.`);
         }
       }
@@ -40,10 +45,12 @@ class LancamentoFinanceiroController {
 
   /**
    * Busca todos os lançamentos, com possibilidade de filtros.
+   * --- ATUALIZADO ---
+   * Agora também retorna as somas totais de valores pendentes a receber e a pagar.
    */
   async findAllLancamentos(filtros: any = {}) {
     try {
-      // Exemplo de como filtros poderiam ser aplicados (pode ser expandido)
+      // 1. Constrói a cláusula 'where' principal a partir dos filtros da requisição
       const where: any = {};
       if (filtros.status) where.status = filtros.status;
       if (filtros.tipo) where.tipo = filtros.tipo;
@@ -52,12 +59,48 @@ class LancamentoFinanceiroController {
           [Op.between]: [filtros.data_vencimento_inicio, filtros.data_vencimento_fim]
         };
       }
+      // (Você pode adicionar outros filtros aqui, ex: categoria_entidade)
 
-      const lancamentos = await LancamentoFinanceiro.findAll({
-        where,
-        order: [['data_vencimento', 'DESC']],
-      });
-      return lancamentos;
+      // 2. Define as 'where' clauses específicas para as somas
+      // Elas REUTILIZAM os filtros principais (como data) e adicionam as condições fixas.
+      const whereReceberPendente = {
+        ...where,
+        tipo: LancamentoTipoEnum.Receber, //
+        status: LancamentoStatusEnum.Pendente //
+      };
+
+      const wherePagarPendente = {
+        ...where,
+        tipo: LancamentoTipoEnum.Pagar, //
+        status: LancamentoStatusEnum.Pendente //
+      };
+
+      // 3. Executa todas as consultas em paralelo para máxima eficiência
+      const [
+        lancamentos,
+        total_receber_pendente,
+        total_pagar_pendente
+      ] = await Promise.all([
+        // Consulta 1: A lista de lançamentos
+        LancamentoFinanceiro.findAll({
+          where,
+          order: [['data_vencimento', 'DESC']],
+        }),
+        // Consulta 2: Soma de 'receber' pendente
+        LancamentoFinanceiro.sum('valor', { where: whereReceberPendente }),
+        // Consulta 3: Soma de 'pagar' pendente
+        LancamentoFinanceiro.sum('valor', { where: wherePagarPendente })
+      ]);
+
+      // 4. Retorna um objeto estruturado com os resultados
+      return {
+        lancamentos,
+        somas: {
+          // O '.sum()' retorna null se não houver resultados, então usamos '|| 0'
+          total_receber_pendente: total_receber_pendente || 0,
+          total_pagar_pendente: total_pagar_pendente || 0
+        }
+      };
     } catch (error: any) {
       console.error("Erro ao buscar lançamentos:", error);
       return { error: true, message: error.message || "Erro desconhecido." };

@@ -59,6 +59,21 @@ export type EventoApiPayload = Omit<EventoInterface,
   
 };
 
+type EventoListCliente = { id: number; nome_fantasia: string; };
+type EventoListTipo = { id: number; nome: string; };
+type EventoListPromotora = { promotora: { id: number; nome: string; } };
+type EventoListFornecedor = { fornecedor: { id: number; nome: string; } };
+
+export type EventoListItem = {
+  id: number;
+  codigo: string | null;
+  data_inicio: string;
+  cliente: EventoListCliente;
+  tipo_evento: EventoListTipo;
+  detalhesPromotoras: EventoListPromotora[];
+  detalhesFornecedores: EventoListFornecedor[];
+};
+
 export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
   const response = await api.get('/eventos', { params: { status } });
   console.log(response.data)
@@ -68,6 +83,15 @@ export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInter
 export const getOrcamentos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/orcamentos');
   console.log(response.data)
+  return response.data;
+};
+
+/**
+ * Busca a lista otimizada de eventos com nomes aninhados (Cliente, Promotoras, Fornecedores).
+ * Rota: GET /api/eventos/list
+ */
+export const getEventosList = async (): Promise<EventoListItem[]> => {
+  const response = await api.get('/eventos/list');
   return response.data;
 };
 

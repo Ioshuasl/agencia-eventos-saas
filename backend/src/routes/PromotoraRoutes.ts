@@ -40,6 +40,17 @@ promotoraRoutes.get(
   }
 );
 
+// Rota para listar promotoras (apenas ID e nome)
+promotoraRoutes.get(
+  '/promotoras/list',
+  authenticateToken,
+  async (req, res) => {
+    const resultado = await PromotoraController.findAllPromotorasList();
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
 promotoraRoutes.get(
   '/promotoras/:id',
   authenticateToken,

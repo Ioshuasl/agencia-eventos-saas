@@ -89,6 +89,23 @@ class FornecedorController {
   }
 
   /**
+   * Busca apenas o ID e o Nome de todos os fornecedores (para listas/selects).
+   * @returns Um array de fornecedores com { id, nome }.
+   */
+  async findAllFornecedoresList() {
+    try {
+      const fornecedores = await Fornecedor.findAll({
+        attributes: ['id', 'nome'], //
+        order: [['nome', 'ASC']],
+      });
+      return fornecedores;
+    } catch (error: any) {
+      console.error("Erro ao buscar lista de fornecedores:", error);
+      return { error: true, message: error.message || "Erro desconhecido ao buscar lista de fornecedores." };
+    }
+  }
+
+  /**
    * Busca um fornecedor por ID, incluindo tudo (endereço, categoria, avaliações, produtos).
    */
   async findFornecedorById(id: number) {

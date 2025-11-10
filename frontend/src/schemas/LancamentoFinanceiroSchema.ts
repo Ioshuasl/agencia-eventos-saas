@@ -1,41 +1,45 @@
 import { z } from 'zod';
 
+// --- CORREÇÃO 1: Caminhos de importação relativos ---
+import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '@/enum/CategoriaEntidadeEnum';
+import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
+
 /**
  * Schema para validar a criação de um novo lançamento financeiro.
- * Espelha as regras do 'createLancamentoSchema' do backend.
  */
 export const createLancamentoSchema = z.object({
+  
   descricao: z.string({
     message: 'A descrição é obrigatória.',
   }).min(3, 'A descrição deve ter no mínimo 3 caracteres.'),
   
-  valor: z.coerce.number({
+  valor: z.number({
     message: 'O valor é obrigatório.',
   }).positive('O valor deve ser positivo.'),
   
-  tipo: z.enum(['receita', 'despesa'], {
-    message: 'O tipo (receita ou despesa) é obrigatório.',
-  }),
-  
-  data_vencimento: z.coerce.date({
-    message: 'A data de vencimento é obrigatória.',
+  tipo: z.nativeEnum(LancamentoTipoEnum, {
+    message: 'O tipo é obrigatório.',
   }),
 
-  data_pagamento: z.coerce.date({message: 'Forneça uma data'
-  }).optional().nullable(),
+  // Alinhado com a Interface (string | null)
+  data_vencimento: z.string().nullable(),
   
+  data_liquidacao: z.string().nullable().optional(),
+  
+  status: z.nativeEnum(LancamentoStatusEnum).optional(), 
+  
+  categoria_entidade: z.nativeEnum(CategoriaEntidadeEnum, {
+    message: 'A categoria da entidade é obrigatória.',
+  }),
+  
+  entidade_id: z.number().int().positive().nullable(),
+
   evento_id: z.number().int().positive().optional().nullable(),
-  fornecedor_id: z.number().int().positive().optional().nullable(),
-  promotora_id: z.number().int().positive().optional().nullable(),
-});
 
-/**
- * Schema para validar a atualização de um lançamento financeiro.
- * Todos os campos se tornam opcionais.
- */
+})
+
 export const updateLancamentoSchema = createLancamentoSchema.partial();
 
-
-// Inferindo os tipos TypeScript a partir dos schemas para uso nos formulários
 export type CreateLancamentoFormData = z.infer<typeof createLancamentoSchema>;
 export type UpdateLancamentoFormData = z.infer<typeof updateLancamentoSchema>;

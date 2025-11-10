@@ -38,6 +38,20 @@ clienteRoutes.get(
   }
 );
 
+// Rota para listar clientes (apenas ID e nome)
+clienteRoutes.get(
+  '/clientes/list',
+  authenticateToken,
+  async (req, res) => {
+    const resultado = await ClienteController.findAllClientesList();
+
+    if (resultado && 'error' in resultado) {
+      return res.status(500).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
 // Rota para buscar um cliente por ID
 clienteRoutes.get(
   '/clientes/:id',

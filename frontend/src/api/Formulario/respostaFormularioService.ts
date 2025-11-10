@@ -28,7 +28,8 @@ export const submitRespostasFormulario = async (
 ): Promise<RespostaFormularioInterface[]> => {
   
   // Endpoint corrigido (removido o /bulk)
-  const response = await api.post('/respostas-formulario', data); 
+  const response = await api.post('/respostas-formulario', data);
+  console.log(response.data)
   return response.data;
 };
 

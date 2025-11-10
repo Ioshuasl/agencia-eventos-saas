@@ -14,6 +14,13 @@ export interface LancamentoFiltros {
   evento_id?: number;
   
 }
+export interface LancamentosResponse {
+  lancamentos: LancamentoFinanceiroInterface[];
+  somas: {
+    total_receber_pendente: number;
+    total_pagar_pendente: number;
+  };
+}
 
 /**
  * Busca a lista de todos os lançamentos financeiros, com filtros opcionais.
@@ -21,9 +28,7 @@ export interface LancamentoFiltros {
  * @param filtros Um objeto opcional com os filtros a serem aplicados.
  * @returns Uma Promise que resolve com um array de lançamentos.
  */
-export const getLancamentos = async (filtros?: LancamentoFiltros): Promise<LancamentoFinanceiroInterface[]> => {
-  // O Axios transforma o objeto 'params' em query parameters na URL.
-  // Ex: /api/lancamentos?tipo=receber&data_vencimento_inicio=2023-01-01
+export const getLancamentos = async (filtros?: LancamentoFiltros): Promise<LancamentosResponse> => {
   const response = await api.get('/lancamentos', { params: filtros });
   return response.data;
 };

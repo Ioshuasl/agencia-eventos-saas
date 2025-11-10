@@ -5,20 +5,17 @@ import {
   getAjustesByDia, 
   deleteAjuste 
 } from '@/api/AjusteDiaria/AjusteDiariaService';
-// --- (1) IMPORTAÇÃO ATUALIZADA ---
-// Importa o serviço 'registrarPonto' e os novos tipos
 import { 
   registrarPonto, 
   type RegistroPontoResponse,
-  type RegistrarPontoPayload // Este é o nosso novo tipo de payload
+  type RegistrarPontoPayload
 } from '@/api/RegistroPonto/registroPontoService';
-// ---------------------------------
 import { Button } from '@/components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   ArrowLeft, DollarSign, Trash2,
   Clock, CheckCircle2, AlertCircle, Lock, UploadCloud,
-  PauseCircle, PlayCircle // <-- (2) ÍCONES ADICIONADOS
+  PauseCircle, PlayCircle 
 } from 'lucide-react';
 import UploadFotosModal from '@/pages/Admin/Eventos/components/Fotos/UploadFotosModal';
 
@@ -31,18 +28,18 @@ import type { DiaTrabalhoPromotoraInterface } from '@/types/Evento/EventoPromoto
 import type { RespostaFormularioInterface } from '@/types/Formulario/RespostaFormularioInterface';
 import FormularioObrigatorioModal from './components/FormularioObrigatorioModal';
 import AjusteDiariaForm from './components/AjusteDiariaForm';
+// --- (1) IMPORTAR O ENUM DE MOMENTO ---
+import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum'; 
 
 
-// --- (3) INTERFACE LOCAL ATUALIZADA ---
-// Assume que 'DiaTrabalhoPromotoraInterface' foi atualizada em 'types'
-// para incluir os novos campos do backend
+// --- Interfaces Locais (Atualizadas) ---
 type DiaTrabalho = DiaTrabalhoPromotoraInterface & {
   teve_intervalo?: boolean;
   horario_inicio_intervalo?: string | null;
   horario_fim_intervalo?: string | null;
+  respostas_formulario?: RespostaFormularioInterface[]; // Garante que existe
 };
-// -------------------------------------
-
+// (Interface FormularioComCampos atualizada para garantir que 'campos' existe)
 interface FormularioComCampos extends FormularioInterface {
   campos: CampoFormularioInterface[];
 }
@@ -53,7 +50,7 @@ interface EventoInfo {
 }
 type FormTriggerContext = 'entrada' | 'saida' | null;
 
-// --- Helper para checar data ---
+// --- Helper para checar data (Mantido) ---
 const getTodayISO = () => {
   const today = new Date();
   today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
@@ -65,31 +62,33 @@ const PromotoraDiariaDetalhePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // 1. --- OBTÉM DADOS (Mantido) ---
   const { diaria: diariaInicial, formularios, eventoInfo } = (location.state || {}) as {
     diaria: DiaTrabalho;
-    formularios: FormularioComCampos[];
+    formularios: FormularioComCampos[]; // Usa a interface atualizada
     eventoInfo: EventoInfo;
   };
   
-  // 2. --- ESTADOS DA PÁGINA (lógica mantida) ---
+  // 2. --- ESTADOS DA PÁGINA (Mantido) ---
   const [diaria, setDiaria] = useState<DiaTrabalho | null>(diariaInicial);
   const [ajustes, setAjustes] = useState<AjusteDiariaInterface[]>([]);
   const [isLoadingAjustes, setIsLoadingAjustes] = useState(true);
   const [isRegisteringPonto, setIsRegisteringPonto] = useState(false); 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [formTrigger, setFormTrigger] = useState<FormTriggerContext>(null);
   
-  // 3. --- EFEITOS (lógica mantida) ---
-  
+  // 3. --- EFEITOS (Mantidos) ---
   useEffect(() => {
+    // Adiciona uma checagem para 'diaria'
     if (!diaria || !formularios || !eventoInfo) {
       toast.error("Erro ao carregar dados da diária. Por favor, volte ao evento e tente novamente.");
+      // Tenta navegar de volta para o evento, se tivermos o ID
       navigate(eventoInfo?.id ? `/promotora/eventos/${eventoInfo.id}` : '/promotora/dashboard');
     }
   }, [diaria, formularios, eventoInfo, navigate]);
 
+  // Busca os ajustes (gastos) existentes
   const fetchAjustes = async () => {
     if (!diariaId) return;
     try {
@@ -110,21 +109,16 @@ const PromotoraDiariaDetalhePage = () => {
   }, [diariaId]);
 
 
-  // 4. --- HANDLERS (Funções de Ação) ---
+  // 4. --- HANDLERS (Mantidos) ---
   
   /**
    * TAREFA 1: Bater Ponto (Entrada, Saída, Intervalo)
-   * [REFATORADO]
    */
   const handleRegistrarPonto = async (tipo: TipoRegistroEnum) => {
-    // --- (4) LÓGICA DE REGISTRO CORRIGIDA ---
-    // Agora precisamos do ID do Evento, que está em 'eventoInfo'
     if (!eventoInfo || !eventoInfo.id) {
       toast.error("Erro: ID do Evento não encontrado.");
       return;
     }
-    // ------------------------------------
-
     const getLocation = (): Promise<string> => {
       return new Promise((resolve) => {
         if (!navigator.geolocation) resolve("Geolocalização não suportada");
@@ -138,27 +132,18 @@ const PromotoraDiariaDetalhePage = () => {
     try {
       const localizacao = await getLocation();
       
-      // --- (5) MONTAGEM DO PAYLOAD CORRIGIDO ---
-      // Constrói o payload que o backend espera [cite: RegistroPontoController.ts]
       const payload: RegistrarPontoPayload = {
-        evento_id: eventoInfo.id, // <-- CORRIGIDO
+        evento_id: eventoInfo.id, 
         tipo_registro: tipo,
         localizacao: localizacao
       };
-      // ------------------------------------
-
-      // --- (6) CHAMADA AO SERVIÇO CORRIGIDO ---
-      // Chama o serviço com o payload, não mais com o diariaId na URL [cite: registroPontoService.ts]
+      
       const response: RegistroPontoResponse = await registrarPonto(payload);
-      // ------------------------------------
 
       toast.success(response.mensagem || `Registro de ${tipo} realizado!`);
       
-      // Atualiza a diária local com a resposta do backend
       setDiaria(response.status_diaria as DiaTrabalho);
 
-      // --- DISPARA O FLUXO SEQUENCIAL ---
-      // Não dispara o modal de formulário para registros de intervalo
       if (tipo === TipoRegistroEnum.Entrada || tipo === TipoRegistroEnum.Saida) {
         setFormTrigger(tipo); 
         setIsFormModalOpen(true); 
@@ -166,7 +151,6 @@ const PromotoraDiariaDetalhePage = () => {
 
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Erro ao registrar ponto.");
-      console.log('resposta do endpoint de registrar ponto',err.response?.data?.message)
     } finally {
       setIsRegisteringPonto(false);
     }
@@ -176,7 +160,7 @@ const PromotoraDiariaDetalhePage = () => {
    * TAREFA 2 e 4: Sucesso do Formulário Obrigatório
    */
   const handleFormSubmitSuccess = (novasRespostas: RespostaFormularioInterface[]) => {
-    // ... (lógica mantida) ...
+    // Atualiza o estado da diária local com as novas respostas
     setDiaria(prevDiaria => {
       if (!prevDiaria) return null;
       const respostasAtuais = prevDiaria.respostas_formulario || [];
@@ -192,7 +176,6 @@ const PromotoraDiariaDetalhePage = () => {
       toast.success("Diária concluída! Redirecionando...");
       navigate('/promotora/dashboard'); 
     }
-
     setFormTrigger(null);
   };
   
@@ -200,12 +183,11 @@ const PromotoraDiariaDetalhePage = () => {
    * TAREFA 3: Deletar Ajuste
    */
   const handleAjusteDelete = async (ajusteId: number) => {
-    // ... (lógica mantida) ...
     if (!confirm("Tem certeza que deseja excluir este lançamento?")) return;
     try {
       await deleteAjuste(ajusteId); 
       toast.success("Lançamento excluído.");
-      fetchAjustes();
+      fetchAjustes(); // Recarrega a lista
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Erro ao excluir lançamento.");
     }
@@ -215,7 +197,6 @@ const PromotoraDiariaDetalhePage = () => {
    * TAREFA 4: Upload de Fotos (Sucesso)
    */
   const handleUploadSuccess = () => {
-    // ... (lógica mantida) ...
     setIsUploadModalOpen(false);
     toast.success("Fotos enviadas com sucesso!");
   };
@@ -226,40 +207,62 @@ const PromotoraDiariaDetalhePage = () => {
     return <div className="p-8 text-center">Carregando...</div>; 
   }
   
-  // --- (7) DERIVAÇÃO DE ESTADO (REFATORADO) ---
+  // --- (2) DERIVAÇÃO DE ESTADO (REFATORADO) ---
   const isHoje = diaria.data_trabalho.startsWith(getTodayISO());
   
   const pontoEntradaRegistrado = !!diaria.horario_entrada;
   const pontoSaidaRegistrado = !!diaria.horario_saida;
+
+  const teveIntervalo = !!diaria.teve_intervalo;
   const pontoInicioIntervaloRegistrado = !!diaria.horario_inicio_intervalo;
   const pontoFimIntervaloRegistrado = !!diaria.horario_fim_intervalo;
-  
-  const totalCamposObrigatorios = formularios.reduce((acc, form) => {
-    return acc + form.campos.length;
-  }, 0);
 
+  // --- (3) LÓGICA DE CÁLCULO DE FORMULÁRIO (CORRIGIDA) ---
+  
+  // 1. Calcula quantos campos são esperados em cada etapa
+  let totalCamposObrigatoriosEntrada = 0;
+  let totalCamposObrigatoriosSaida = 0;
+
+  (formularios || []).forEach(form => {
+    (form.campos || []).forEach(campo => {
+      // (Opcional: adicionar "&& campo.obrigatorio" se quiser contar apenas obrigatórios)
+      if (campo.obrigatorio) {
+        if (campo.momento_preenchimento === MomentoPreenchimentoEnum.ENTRADA) {
+          totalCamposObrigatoriosEntrada++;
+        } else if (campo.momento_preenchimento === MomentoPreenchimentoEnum.SAIDA) {
+          totalCamposObrigatoriosSaida++;
+        } else if (campo.momento_preenchimento === MomentoPreenchimentoEnum.AMBOS) {
+          totalCamposObrigatoriosEntrada++;
+          totalCamposObrigatoriosSaida++;
+        }
+      }
+    });
+  });
+
+  // 2. Conta quantas respostas já foram enviadas
   const totalRespostasEnviadas = diaria.respostas_formulario?.length || 0;
   
-  const formEntradaCompleto = totalRespostasEnviadas >= totalCamposObrigatorios;
-  const formSaidaCompleto = totalRespostasEnviadas >= (totalCamposObrigatorios * 2);
+  // 3. Define o status de preenchimento
+  // (Form de Entrada está completo se o N total de respostas >= N de entrada)
+  const formEntradaCompleto = totalRespostasEnviadas >= totalCamposObrigatoriosEntrada;
   
-  // --- LÓGICA DE ESTADO MESTRE (REFATORADO) ---
+  // (Form de Saída está completo se o N total de respostas >= N de entrada + N de saída)
+  const formSaidaCompleto = totalRespostasEnviadas >= (totalCamposObrigatoriosEntrada + totalCamposObrigatoriosSaida);
+  
+  // 4. Define o estado mestre de bloqueio
   const diaConcluido = pontoSaidaRegistrado && formSaidaCompleto;
-  
-  // Pode trabalhar = Bateu entrada E preencheu form de entrada
+  // 'podeTrabalhar' agora é calculado corretamente
   const podeTrabalhar = pontoEntradaRegistrado && formEntradaCompleto; 
-  
-  // Pode bater saída = (podeTrabalhar) E (não iniciou intervalo OU terminou o intervalo)
-  // O backend [cite: RegistroPontoController.ts] já valida isso, mas a UI também deve
   const podeBaterSaida = podeTrabalhar && (!pontoInicioIntervaloRegistrado || pontoFimIntervaloRegistrado);
-  // -------------------------------------------
+  // --- FIM DA CORREÇÃO ---
+
   
   return (
     <>
       <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
         <title>{`Diária: ${diaria.data_trabalho}`}</title>
         
-        {/* --- CABEÇALHO DA PÁGINA (mantido) --- */}
+        {/* --- CABEÇALHO DA PÁGINA (Mantido) --- */}
         <div className="mb-6 flex items-center gap-4">
           <Button variant="default" size="icon" asChild>
             <Link to={`/promotora/eventos/${eventoInfo.id}`}>
@@ -276,7 +279,7 @@ const PromotoraDiariaDetalhePage = () => {
           </div>
         </div>
 
-        {/* --- (8) SEÇÃO BATER PONTO (REFATORADO) --- */}
+        {/* --- SEÇÃO BATER PONTO (Mantido) --- */}
         {!diaConcluido ? (
           isHoje ? (
             <div className="bg-white p-4 rounded-lg shadow-lg border border-gray-200 mb-6">
@@ -298,15 +301,13 @@ const PromotoraDiariaDetalhePage = () => {
                 {/* Estado 2: Durante o trabalho (pode pausar ou sair) */}
                 {pontoEntradaRegistrado && !pontoSaidaRegistrado && (
                   <>
-                    {/* --- BOTÕES DE INTERVALO (ADICIONADOS) --- */}
-                    
-                    {/* 2a: Iniciar Intervalo */}
+                    {/* Botões de Intervalo */}
                     {!pontoInicioIntervaloRegistrado && (
                       <LoadingButton
                         onClick={() => handleRegistrarPonto(TipoRegistroEnum.InicioIntervalo)}
                         isLoading={isRegisteringPonto}
                         className="w-full bg-yellow-500 hover:bg-yellow-600 text-white"
-                        // Só pode pausar se o form de entrada estiver OK
+                        // O botão agora usa 'podeTrabalhar' (que agora está correto)
                         disabled={!podeTrabalhar || isRegisteringPonto} 
                       >
                         <PauseCircle className="w-4 h-4 mr-2" />
@@ -314,7 +315,6 @@ const PromotoraDiariaDetalhePage = () => {
                       </LoadingButton>
                     )}
                     
-                    {/* 2b: Terminar Intervalo */}
                     {pontoInicioIntervaloRegistrado && !pontoFimIntervaloRegistrado && (
                       <LoadingButton
                         onClick={() => handleRegistrarPonto(TipoRegistroEnum.FimIntervalo)}
@@ -327,24 +327,34 @@ const PromotoraDiariaDetalhePage = () => {
                       </LoadingButton>
                     )}
 
-                    {/* --- BOTÃO DE SAÍDA (LÓGICA ATUALIZADA) --- */}
-                    
-                    {/* 2c: Registrar Saída */}
+                    {/* Checkbox visual (Mantido) */}
+                    <div className="flex items-center justify-center p-2">
+                      <input
+                        type="checkbox"
+                        id="teve_intervalo"
+                        checked={teveIntervalo}
+                        disabled 
+                        className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <label htmlFor="teve_intervalo" className="ml-2 block text-sm text-gray-900">
+                        Intervalo registrado
+                      </label>
+                    </div>
+
+                    {/* Botão de Saída (Mantido) */}
                     <LoadingButton
                       onClick={() => handleRegistrarPonto(TipoRegistroEnum.Saida)}
                       isLoading={isRegisteringPonto}
                       className="w-full bg-red-600 hover:bg-red-700 text-white"
-                      // Botão de Saída SÓ é liberado se:
-                      // 1. Form de entrada está completo
-                      // 2. Não há intervalo pendente
                       disabled={!podeBaterSaida || isRegisteringPonto}
                     >
                       <Clock className="w-4 h-4 mr-2" />
                       Registrar Saída
                     </LoadingButton>
 
-                    {/* --- Feedbacks Visuais --- */}
-                    {!podeTrabalhar && (
+                    {/* Feedbacks Visuais (Corrigidos) */}
+                    {/* Este feedback agora desaparecerá assim que o form for enviado */}
+                    {pontoEntradaRegistrado && !formEntradaCompleto && (
                       <p className="text-sm text-yellow-700 mt-2 text-center">
                         Preencha o formulário de entrada obrigatório para continuar.
                       </p>
@@ -364,7 +374,7 @@ const PromotoraDiariaDetalhePage = () => {
               </div> 
             </div>
           ) : (
-            <div className="bg-white p-4 rounded-lg shadow-lg border border-yellow-300 mb-6">
+             <div className="bg-white p-4 rounded-lg shadow-lg border border-yellow-300 mb-6">
               <div className="flex items-center text-yellow-700">
                   <AlertCircle className="w-5 h-5 mr-2" />
                   <p className="font-semibold">Não é possível bater o ponto (diária não é de hoje).</p>
@@ -379,8 +389,11 @@ const PromotoraDiariaDetalhePage = () => {
              </div>
            </div>
         )}
+        
+        {/* --- SEÇÃO UPLOAD DE FOTOS E AJUSTES --- */}
+        {/* Estas seções agora serão desbloqueadas corretamente 
+            porque 'podeTrabalhar' será 'true' após o form de entrada. */}
 
-        {/* --- SEÇÃO TAREFA 4: UPLOAD DE FOTOS (COM REGRA DE NEGÓCIO) --- */}
         <div className="relative mb-6">
           {/* Camada de Bloqueio */}
           {(!podeTrabalhar || diaConcluido) && (
@@ -403,7 +416,7 @@ const PromotoraDiariaDetalhePage = () => {
           </div>
         </div>
         
-        {/* --- SEÇÃO TAREFA 3: AJUSTES/GASTOS (COM REGRA DE NEGÓCIO) --- */}
+        {/* --- SEÇÃO TAREFA 3: AJUSTES/GASTOS (Mantido) --- */}
         <div className="relative">
           {/* Camada de Bloqueio */}
           {(!podeTrabalhar || diaConcluido) && (
@@ -463,7 +476,7 @@ const PromotoraDiariaDetalhePage = () => {
         </div>
       </div>
 
-      {/* --- MODAIS (Lógica mantida) --- */}
+      {/* --- MODAIS (Mantidos) --- */}
       {formularios && (
         <FormularioObrigatorioModal
           isOpen={isFormModalOpen}

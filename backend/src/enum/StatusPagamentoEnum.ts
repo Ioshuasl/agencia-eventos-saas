@@ -1,4 +1,5 @@
 export enum StatusPagamentoEnum {
   Pendente = 'pendente',
-  Pago = 'pago'
+  Pago = 'pago',
+  Cancelado = 'cancelado'
 }

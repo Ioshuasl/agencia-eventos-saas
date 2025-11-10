@@ -41,6 +41,17 @@ eventoRoutes.get(
   }
 );
 
+// Rota para listar eventos (leve, para selects)
+eventoRoutes.get(
+  '/eventos/list',
+  authenticateToken,
+  async (req, res) => {
+    const resultado = await EventoController.findAllEventosList();
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
 eventoRoutes.get(
   '/eventos/:id',
   authenticateToken,
