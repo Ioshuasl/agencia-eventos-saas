@@ -194,24 +194,24 @@ class EventoController {
       const eventos = await Evento.findAll({
         // 1. Seleciona campos leves do Evento
         attributes: ['id', 'codigo', 'data_inicio'], //
-        
+
         include: [
           // 2. Traz o nome fantasia do Cliente (Relação 1-para-1, não duplica)
-          { 
-            model: Cliente, 
-            as: 'cliente', 
+          {
+            model: Cliente,
+            as: 'cliente',
             attributes: ['id', 'nome_fantasia'] //
           },
           // 3. Traz o nome do Tipo de Evento (Relação 1-para-1, não duplica)
-          { 
-            model: TipoEvento, 
-            as: 'tipo_evento', 
+          {
+            model: TipoEvento,
+            as: 'tipo_evento',
             attributes: ['id', 'nome'] //
           }
         ],
         order: [['data_inicio', 'DESC']]
       });
-      
+
       return eventos;
 
     } catch (error: any) {
@@ -412,7 +412,10 @@ class EventoController {
       const novaAlocacao = await EventoPromotora.create({ evento_id, promotora_id: p.promotora_id }, { transaction: t });
       if (p.diarias && p.diarias.length > 0) {
         const diariasParaCriar = p.diarias.map(dia => ({
-          data_trabalho: dia.data_trabalho,
+          // --- CORREÇÃO APLICADA ---
+          // Usamos a string "YYYY-MM-DD" para evitar conversão de timezone
+          data_trabalho: normalizeDateKey(dia.data_trabalho) as unknown as Date,
+          // --------------------------
           cache_dia: dia.cache_dia,
           horario_entrada: dia.horario_entrada || null,
           horario_saida: dia.horario_saida || null,
