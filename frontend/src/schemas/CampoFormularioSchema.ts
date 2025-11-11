@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { TipoCampoEnum } from '@/enum/TipoCampoEnum';
-import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum';
 
 /**
  * Schema base com as regras comuns para criação e atualização de um campo de formulário.

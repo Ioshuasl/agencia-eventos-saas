@@ -2,16 +2,28 @@
 
 import { z } from 'zod';
 import { TipoCampoEnum } from '../enum/TipoCampoEnum';
+import { MomentoEnum } from '../enum/MomentoEnum';
 
 /**
  * Schema para um campo individual (baseado no FormularioController.ts)
  * Agora inclui 'id' opcional para suportar a sincronização no update.
  */
+/**
+ * Schema para um campo individual (baseado no FormularioController.ts)
+ */
 const campoFormularioSchema = z.object({
-  id: z.number().optional(), // Para sincronização no update
-  tipo_campo: z.nativeEnum(TipoCampoEnum, { message: 'Tipo de campo inválido.' }), // (usando nativeEnum)
-  label: z.string().min(1, { message: 'O label do campo é obrigatório.' }), //
-  obrigatorio: z.boolean().optional().default(false), //
+  id: z.number().optional(),
+  tipo_campo: z.nativeEnum(TipoCampoEnum, { message: 'Tipo de campo inválido.' }),
+  label: z.string().min(1, { message: 'O label do campo é obrigatório.' }),
+  obrigatorio: z.boolean().optional().default(false),
+  
+  // --- INÍCIO DA ALTERAÇÃO ---
+  momento_preenchimento: z
+    .array(z.nativeEnum(MomentoEnum, { message: "Valor inválido para momento de preenchimento." }))
+    .min(1, { message: "Pelo menos um momento de preenchimento deve ser selecionado." }) // Garante que o array não seja vazio
+    .optional()
+    .default([MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA]), // Valor padrão
+  // --- FIM DA ALTERAÇÃO ---
 });
 
 /**

@@ -3,7 +3,7 @@ import sequelize from '../config/database';
 import { CampoFormularioInterface, CampoFormularioCreationInterface } from '../interfaces/CampoFormularioInterface';
 import { TipoCampoEnum } from '../enum/TipoCampoEnum';
 import Formulario from './FormularioModels';
-import { MomentoPreenchimentoEnum } from '../enum/MomentoPreenchimentoEnum';
+import { MomentoEnum } from '../enum/MomentoEnum';
 
 class CampoFormulario extends Model<CampoFormularioInterface, CampoFormularioCreationInterface> implements CampoFormularioInterface {
   public id!: number;
@@ -11,7 +11,7 @@ class CampoFormulario extends Model<CampoFormularioInterface, CampoFormularioCre
   public tipo_campo!: TipoCampoEnum;
   public label!: string;
   public obrigatorio!: boolean;
-  public momento_preenchimento!: MomentoPreenchimentoEnum;
+  public momento_preenchimento!: MomentoEnum[];
 }
 
 CampoFormulario.init(
@@ -43,9 +43,9 @@ CampoFormulario.init(
       defaultValue: false,
     },
     momento_preenchimento: {
-      type: DataTypes.ENUM(...Object.values(MomentoPreenchimentoEnum)),
+      type: DataTypes.JSONB, // Use JSONB (PostgreSQL) ou DataTypes.JSON (outros bancos)
       allowNull: false,
-      defaultValue: MomentoPreenchimentoEnum.AMBOS,
+      defaultValue: [MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA],
     },
   },
   {

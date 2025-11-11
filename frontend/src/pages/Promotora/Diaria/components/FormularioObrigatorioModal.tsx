@@ -1,3 +1,5 @@
+// FormularioObrigatorioModal.tsx
+
 import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { toast } from 'react-toastify';
@@ -6,6 +8,7 @@ import {
   type RespostaFormularioPayload 
 } from '@/api/Formulario/respostaFormularioService';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { Button } from '@/components/ui/Button'; // <-- (1) IMPORTAR O BOTÃO NORMAL
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
@@ -17,7 +20,6 @@ import {
   DialogDescription,
   DialogFooter
 } from "@/components/ui/dialog";
-// --- (1) NOVOS IMPORTS DE UI ---
 import { Checkbox } from '@/components/ui/checkbox'; 
 import {
   Select,
@@ -26,20 +28,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-// ------------------------------
 import type { CampoFormularioInterface } from '@/types/Formulario/CampoFormularioInterface';
 import type { FormularioInterface } from '@/types/Formulario/FormularioInterface';
 import { TipoCampoEnum } from '@/enum/TipoCampoEnum';
-// --- (2) IMPORT DO NOVO ENUM ---
-import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum';
+import { MomentoEnum } from '@/enum/MomentoEnum'; 
 import type { RespostaFormularioInterface } from '@/types/Formulario/RespostaFormularioInterface';
+import { cn } from '@/lib/utils'; // (Opcional, para layout do footer)
 
 interface FormularioComCampos extends FormularioInterface {
-  // A 'CampoFormularioInterface' já foi atualizada
-  // para incluir 'momento_preenchimento'
   campos: CampoFormularioInterface[];
 }
-type FormTriggerContext = 'entrada' | 'saida' | null;
+type FormTriggerContext = 'entrada' | 'saida' | 'meio' | null; 
 
 interface FormularioObrigatorioModalProps {
   isOpen: boolean;
@@ -47,50 +46,40 @@ interface FormularioObrigatorioModalProps {
   diariaId: number;
   formularios: FormularioComCampos[];
   onFormSubmitSuccess: (novasRespostas: RespostaFormularioInterface[]) => void;
+  onClose: () => void; // <-- (2) RECEBER A NOVA PROP
 }
 
 const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
-  isOpen, trigger, diariaId, formularios, onFormSubmitSuccess
+  isOpen, trigger, diariaId, formularios, onFormSubmitSuccess, onClose // <-- (3) EXTRAIR A PROP
 }) => {
   const { control, handleSubmit, formState: { isSubmitting }, reset } = useForm();
-  
-  // --- (3) ESTADO PARA CAMPOS FILTRADOS ---
-  // Guarda o número total de campos que devem ser exibidos
   const [totalCamposVisiveis, setTotalCamposVisiveis] = useState(0);
-  // ----------------------------------------
 
-  // --- (4) EFEITO PARA FILTRAR E PULAR O MODAL ---
+  // ... (useEffect mantido como estava)
   useEffect(() => {
-    // Roda apenas quando o modal for aberto
     if (isOpen && trigger) {
-      // Calcula o número total de campos visíveis
       const total = formularios.reduce((acc, form) => {
         const camposDoForm = form.campos.filter(c => 
-          c.momento_preenchimento === trigger || 
-          c.momento_preenchimento === MomentoPreenchimentoEnum.AMBOS
+          (c.momento_preenchimento || []).includes(trigger as MomentoEnum)
         ).length;
         return acc + camposDoForm;
       }, 0);
 
       setTotalCamposVisiveis(total);
 
-      // Se não houver campos para este momento,
-      // fecha o modal e continua o fluxo.
       if (total === 0) {
         toast.info("Nenhum formulário adicional necessário para este ponto.");
-        onFormSubmitSuccess([]); // Envia sucesso com array vazio
+        onFormSubmitSuccess([]); 
       }
     }
   }, [isOpen, trigger, formularios, onFormSubmitSuccess]);
-  // -----------------------------------------------
-
+  // ... (onFormularioSubmit mantido como estava)
   const onFormularioSubmit = async (data: any) => {
-    // Filtra apenas os campos que foram realmente renderizados
+    // ... (lógica de submit)
     const respostasPayload = Object.keys(data)
-      .filter(key => data[key] !== undefined) // Garante que o campo estava no form
+      .filter(key => data[key] !== undefined) 
       .map(key => ({
         campo_id: parseInt(key.replace('campo_', '')),
-        // Converte booleano para string 'sim'/'nao' se necessário, ou mantém o valor
         resposta: typeof data[key] === 'boolean' ? (data[key] ? 'sim' : 'nao') : data[key]
       }));
 
@@ -109,17 +98,29 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
     }
   };
 
-  const title = trigger === 'entrada' ? 'Formulário de Entrada' : 'Formulário de Saída';
+
+  const title = trigger === 'entrada' ? 'Formulário de Entrada' : (trigger === 'saida' ? 'Formulário de Saída' : 'Formulário Intermediário');
   const description = `Preenchimento obrigatório para registrar o ponto de ${trigger}.`;
 
-  // --- (5) NÃO RENDERIZA O MODAL SE NÃO HÁ CAMPOS ---
+  // --- (4) LÓGICA DE CANCELAMENTO ---
+  // Define se o modal pode ser fechado (clicando fora ou no 'X')
+  const isCancelable = trigger === 'meio';
+
+  const handleModalChange = (open: boolean) => {
+    // Só permite fechar (ir de 'open' para 'false') se for cancelável
+    if (!open && isCancelable) {
+      onClose();
+    }
+  };
+  // ----------------------------------
+
   if (totalCamposVisiveis === 0) {
     return null;
   }
-  // ------------------------------------------------
 
   return (
-    <Dialog open={isOpen}>
+    // --- (5) ADICIONAR O 'onOpenChange' ---
+    <Dialog open={isOpen} onOpenChange={handleModalChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -129,18 +130,12 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
         {formularios.length > 0 ? (
           <form onSubmit={handleSubmit(onFormularioSubmit)} className="space-y-6 py-4">
             
-            {/* --- (6) LÓGICA DE RENDERIZAÇÃO ATUALIZADA --- */}
+            {/* ... (Lógica de renderização dos campos mantida) ... */}
             {formularios.map(form => {
-              
-              // Filtra os campos deste formulário específico
               const camposVisiveis = form.campos.filter(campo => {
-                return (
-                  campo.momento_preenchimento === trigger ||
-                  campo.momento_preenchimento === MomentoPreenchimentoEnum.AMBOS
-                );
+                return (campo.momento_preenchimento || []).includes(trigger! as MomentoEnum);
               });
 
-              // Se este formulário não tem campos para este momento, pula ele
               if (camposVisiveis.length === 0) return null;
 
               return (
@@ -154,9 +149,8 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                       control={control}
                       defaultValue={campo.tipo_campo === TipoCampoEnum.Booleano ? false : ""}
                       render={({ field }) => {
-                        // Switch completo para renderizar todos os 7 tipos
+                        // ... (Switch/Case para todos os tipos de campo mantido) ...
                         switch (campo.tipo_campo) {
-                          
                           case TipoCampoEnum.Texto:
                             return (
                               <div className="space-y-2">
@@ -168,7 +162,6 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                                 />
                               </div>
                             );
-
                           case TipoCampoEnum.Numero:
                             return (
                               <Input
@@ -180,7 +173,6 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                                 value={field.value ?? ''}
                               />
                             );
-                          
                           case TipoCampoEnum.Email:
                             return (
                               <Input
@@ -190,7 +182,6 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                                 {...field}
                               />
                             );
-
                           case TipoCampoEnum.Data:
                             return (
                               <Input
@@ -200,7 +191,6 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                                 {...field}
                               />
                             );
-
                           case TipoCampoEnum.Booleano:
                             return (
                               <div className="flex items-center space-x-2 pt-2">
@@ -215,7 +205,7 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                                 </Label>
                               </div>
                             );
-
+  
                           case TipoCampoEnum.Selecao:
                             return (
                               <div className="space-y-2">
@@ -243,7 +233,6 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                                 <Input
                                   id={field.name}
                                   type="file"
-                                  // Salva apenas o NOME do arquivo, conforme definido anteriormente
                                   onChange={(e) => field.onChange(e.target.files ? e.target.files[0].name : "")}
                                   onBlur={field.onBlur}
                                   name={field.name}
@@ -270,13 +259,25 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
                 </div>
               );
             })}
-            {/* ----------------------------------- */}
             
-            <DialogFooter>
+            {/* --- (6) FOOTER ATUALIZADO --- */}
+            <DialogFooter className={cn(isCancelable && "sm:justify-between")}>
+              {/* Só mostra o botão 'Cancelar' se for cancelável */}
+              {isCancelable && (
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={onClose}
+                  disabled={isSubmitting}
+                >
+                  Cancelar
+                </Button>
+              )}
               <LoadingButton
                 type="submit"
                 isLoading={isSubmitting}
-                className="w-full"
+                // Ocupa 100% da largura se for o único botão
+                className={cn(!isCancelable && "w-full")}
               >
                 Salvar e Continuar
               </LoadingButton>

@@ -1,6 +1,9 @@
+// PromotoraDiariaDetalhePage.tsx
+
 import { useState, useEffect } from 'react';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+// ... (outros imports mantidos)
 import { 
   getAjustesByDia, 
   deleteAjuste 
@@ -15,7 +18,7 @@ import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   ArrowLeft, DollarSign, Trash2,
   Clock, CheckCircle2, AlertCircle, Lock, UploadCloud,
-  PauseCircle, PlayCircle 
+  PauseCircle, PlayCircle, ClipboardList
 } from 'lucide-react';
 import UploadFotosModal from '@/pages/Admin/Eventos/components/Fotos/UploadFotosModal';
 
@@ -28,8 +31,8 @@ import type { DiaTrabalhoPromotoraInterface } from '@/types/Evento/EventoPromoto
 import type { RespostaFormularioInterface } from '@/types/Formulario/RespostaFormularioInterface';
 import FormularioObrigatorioModal from './components/FormularioObrigatorioModal';
 import AjusteDiariaForm from './components/AjusteDiariaForm';
-// --- (1) IMPORTAR O ENUM DE MOMENTO ---
-import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum'; 
+// --- (1) IMPORTAR O ENUM CORRETO ---
+import { MomentoEnum } from '@/enum/MomentoEnum'; // <-- ALTERADO
 
 
 // --- Interfaces Locais (Atualizadas) ---
@@ -37,20 +40,20 @@ type DiaTrabalho = DiaTrabalhoPromotoraInterface & {
   teve_intervalo?: boolean;
   horario_inicio_intervalo?: string | null;
   horario_fim_intervalo?: string | null;
-  respostas_formulario?: RespostaFormularioInterface[]; // Garante que existe
+  respostas_formulario?: RespostaFormularioInterface[]; 
 };
-// (Interface FormularioComCampos atualizada para garantir que 'campos' existe)
 interface FormularioComCampos extends FormularioInterface {
-  campos: CampoFormularioInterface[];
+  campos: CampoFormularioInterface[]; // Interface já atualizada
 }
 interface EventoInfo {
   id: number;
   cliente_nome: string;
   evento_nome: string; 
 }
-type FormTriggerContext = 'entrada' | 'saida' | null;
+// --- (2) ATUALIZADO O TIPO DE TRIGGER ---
+type FormTriggerContext = 'entrada' | 'saida' | 'meio' | null; // <-- ALTERADO
 
-// --- Helper para checar data (Mantido) ---
+// ... (Função getTodayISO mantida) ...
 const getTodayISO = () => {
   const today = new Date();
   today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
@@ -58,18 +61,17 @@ const getTodayISO = () => {
 };
 
 const PromotoraDiariaDetalhePage = () => {
+  // ... (States e Hooks mantidos) ...
   const { diariaId } = useParams<{ diariaId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
 
-  // 1. --- OBTÉM DADOS (Mantido) ---
   const { diaria: diariaInicial, formularios, eventoInfo } = (location.state || {}) as {
     diaria: DiaTrabalho;
-    formularios: FormularioComCampos[]; // Usa a interface atualizada
+    formularios: FormularioComCampos[]; 
     eventoInfo: EventoInfo;
   };
   
-  // 2. --- ESTADOS DA PÁGINA (Mantido) ---
   const [diaria, setDiaria] = useState<DiaTrabalho | null>(diariaInicial);
   const [ajustes, setAjustes] = useState<AjusteDiariaInterface[]>([]);
   const [isLoadingAjustes, setIsLoadingAjustes] = useState(true);
@@ -78,17 +80,16 @@ const PromotoraDiariaDetalhePage = () => {
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [formTrigger, setFormTrigger] = useState<FormTriggerContext>(null);
   
-  // 3. --- EFEITOS (Mantidos) ---
+  // ... (Efeitos e Handlers mantidos) ...
+  // (useEffect de verificação de 'diaria' mantido)
   useEffect(() => {
-    // Adiciona uma checagem para 'diaria'
     if (!diaria || !formularios || !eventoInfo) {
       toast.error("Erro ao carregar dados da diária. Por favor, volte ao evento e tente novamente.");
-      // Tenta navegar de volta para o evento, se tivermos o ID
       navigate(eventoInfo?.id ? `/promotora/eventos/${eventoInfo.id}` : '/promotora/dashboard');
     }
   }, [diaria, formularios, eventoInfo, navigate]);
 
-  // Busca os ajustes (gastos) existentes
+  // (fetchAjustes mantido)
   const fetchAjustes = async () => {
     if (!diariaId) return;
     try {
@@ -109,12 +110,9 @@ const PromotoraDiariaDetalhePage = () => {
   }, [diariaId]);
 
 
-  // 4. --- HANDLERS (Mantidos) ---
-  
-  /**
-   * TAREFA 1: Bater Ponto (Entrada, Saída, Intervalo)
-   */
+  // (handleRegistrarPonto mantido - já estava correto)
   const handleRegistrarPonto = async (tipo: TipoRegistroEnum) => {
+    // ... (lógica interna mantida)
     if (!eventoInfo || !eventoInfo.id) {
       toast.error("Erro: ID do Evento não encontrado.");
       return;
@@ -139,13 +137,13 @@ const PromotoraDiariaDetalhePage = () => {
       };
       
       const response: RegistroPontoResponse = await registrarPonto(payload);
-
       toast.success(response.mensagem || `Registro de ${tipo} realizado!`);
-      
       setDiaria(response.status_diaria as DiaTrabalho);
 
+      // (Lógica de trigger mantida)
+      // (Adicionado 'meio' apenas por completude, embora não haja botão para ele)
       if (tipo === TipoRegistroEnum.Entrada || tipo === TipoRegistroEnum.Saida) {
-        setFormTrigger(tipo); 
+        setFormTrigger(tipo as 'entrada' | 'saida'); // <-- Cast seguro
         setIsFormModalOpen(true); 
       }
 
@@ -156,17 +154,18 @@ const PromotoraDiariaDetalhePage = () => {
     }
   };
   
-  /**
-   * TAREFA 2 e 4: Sucesso do Formulário Obrigatório
-   */
+  // (handleFormSubmitSuccess mantido)
   const handleFormSubmitSuccess = (novasRespostas: RespostaFormularioInterface[]) => {
-    // Atualiza o estado da diária local com as novas respostas
     setDiaria(prevDiaria => {
       if (!prevDiaria) return null;
       const respostasAtuais = prevDiaria.respostas_formulario || [];
+      // (Lógica de merge para evitar duplicatas, caso o usuário responda de novo)
+      const respostasAtuaisIds = new Set(respostasAtuais.map(r => r.campo_id));
+      const respostasFiltradas = novasRespostas.filter(nr => !respostasAtuaisIds.has(nr.campo_id));
+
       return {
         ...prevDiaria,
-        respostas_formulario: [...respostasAtuais, ...novasRespostas]
+        respostas_formulario: [...respostasAtuais, ...respostasFiltradas]
       };
     });
     
@@ -179,90 +178,101 @@ const PromotoraDiariaDetalhePage = () => {
     setFormTrigger(null);
   };
   
-  /**
-   * TAREFA 3: Deletar Ajuste
-   */
+  // (handleAjusteDelete mantido)
   const handleAjusteDelete = async (ajusteId: number) => {
+    // ...
     if (!confirm("Tem certeza que deseja excluir este lançamento?")) return;
     try {
       await deleteAjuste(ajusteId); 
       toast.success("Lançamento excluído.");
-      fetchAjustes(); // Recarrega a lista
+      fetchAjustes(); 
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Erro ao excluir lançamento.");
     }
   };
 
-  /**
-   * TAREFA 4: Upload de Fotos (Sucesso)
-   */
+  // (handleUploadSuccess mantido)
   const handleUploadSuccess = () => {
     setIsUploadModalOpen(false);
     toast.success("Fotos enviadas com sucesso!");
   };
   
-  // 5. --- RENDERIZAÇÃO ---
   
   if (!diaria) {
     return <div className="p-8 text-center">Carregando...</div>; 
   }
   
-  // --- (2) DERIVAÇÃO DE ESTADO (REFATORADO) ---
+  // (Derivação de estado geral mantida)
   const isHoje = diaria.data_trabalho.startsWith(getTodayISO());
-  
   const pontoEntradaRegistrado = !!diaria.horario_entrada;
   const pontoSaidaRegistrado = !!diaria.horario_saida;
-
   const teveIntervalo = !!diaria.teve_intervalo;
   const pontoInicioIntervaloRegistrado = !!diaria.horario_inicio_intervalo;
   const pontoFimIntervaloRegistrado = !!diaria.horario_fim_intervalo;
 
-  // --- (3) LÓGICA DE CÁLCULO DE FORMULÁRIO (CORRIGIDA) ---
   
-  // 1. Calcula quantos campos são esperados em cada etapa
-  let totalCamposObrigatoriosEntrada = 0;
-  let totalCamposObrigatoriosSaida = 0;
+  // --- (3) LÓGICA DE CÁLCULO DE FORMULÁRIO (TOTALMENTE REFATORADA) ---
+  
+  // 1. Pega os IDs de todos os campos já respondidos pela promotora.
+  const respostasEnviadasIds = new Set(
+    diaria.respostas_formulario?.map(r => r.campo_id) || []
+  );
+
+  // 2. Encontra todos os IDs de campos OBRIGATÓRIOS para cada momento.
+  const camposObrigatoriosEntrada = new Set<number>();
+  const camposObrigatoriosSaida = new Set<number>();
+  // (Adicionado 'meio' para robustez futura, mesmo sem trigger atual)
+  const camposObrigatoriosMeio = new Set<number>();
 
   (formularios || []).forEach(form => {
     (form.campos || []).forEach(campo => {
-      // (Opcional: adicionar "&& campo.obrigatorio" se quiser contar apenas obrigatórios)
       if (campo.obrigatorio) {
-        if (campo.momento_preenchimento === MomentoPreenchimentoEnum.ENTRADA) {
-          totalCamposObrigatoriosEntrada++;
-        } else if (campo.momento_preenchimento === MomentoPreenchimentoEnum.SAIDA) {
-          totalCamposObrigatoriosSaida++;
-        } else if (campo.momento_preenchimento === MomentoPreenchimentoEnum.AMBOS) {
-          totalCamposObrigatoriosEntrada++;
-          totalCamposObrigatoriosSaida++;
+        // Acessa o array 'momento_preenchimento'
+        const momentos = campo.momento_preenchimento || [];
+
+        if (momentos.includes(MomentoEnum.ENTRADA)) {
+          camposObrigatoriosEntrada.add(campo.id);
+        }
+        if (momentos.includes(MomentoEnum.MEIO)) {
+          camposObrigatoriosMeio.add(campo.id);
+        }
+        if (momentos.includes(MomentoEnum.SAIDA)) {
+          camposObrigatoriosSaida.add(campo.id);
         }
       }
     });
   });
 
-  // 2. Conta quantas respostas já foram enviadas
-  const totalRespostasEnviadas = diaria.respostas_formulario?.length || 0;
+  // 3. Verifica se todos os campos de um momento estão no Set de respostas.
+  const checkCompleto = (camposSet: Set<number>): boolean => {
+    if (camposSet.size === 0) return true; // Se não há campos, está "completo".
+    return [...camposSet].every(id => respostasEnviadasIds.has(id));
+  };
+
+  const formEntradaCompleto = checkCompleto(camposObrigatoriosEntrada);
   
-  // 3. Define o status de preenchimento
-  // (Form de Entrada está completo se o N total de respostas >= N de entrada)
-  const formEntradaCompleto = totalRespostasEnviadas >= totalCamposObrigatoriosEntrada;
+  // O formulário de "Saída" só está completo se AMBOS (entrada E saida)
+  // os campos obrigatórios estiverem respondidos.
+  const todosCamposObrigatorios = new Set([
+    ...camposObrigatoriosEntrada,
+    ...camposObrigatoriosMeio, // Inclui 'meio' para garantir
+    ...camposObrigatoriosSaida
+  ]);
+  const formSaidaCompleto = checkCompleto(todosCamposObrigatorios);
   
-  // (Form de Saída está completo se o N total de respostas >= N de entrada + N de saída)
-  const formSaidaCompleto = totalRespostasEnviadas >= (totalCamposObrigatoriosEntrada + totalCamposObrigatoriosSaida);
-  
-  // 4. Define o estado mestre de bloqueio
+  // 4. Define o estado mestre de bloqueio (agora 100% correto)
   const diaConcluido = pontoSaidaRegistrado && formSaidaCompleto;
-  // 'podeTrabalhar' agora é calculado corretamente
   const podeTrabalhar = pontoEntradaRegistrado && formEntradaCompleto; 
   const podeBaterSaida = podeTrabalhar && (!pontoInicioIntervaloRegistrado || pontoFimIntervaloRegistrado);
-  // --- FIM DA CORREÇÃO ---
+  
+  // --- FIM DA REFATORAÇÃO DA LÓGICA ---
 
   
   return (
     <>
       <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
-        <title>{`Diária: ${diaria.data_trabalho}`}</title>
-        
-        {/* --- CABEÇALHO DA PÁGINA (Mantido) --- */}
+        {/* ... (Todo o restante do JSX é mantido) ... */}
+        {/* (Cabeçalho da Página mantido) */}
         <div className="mb-6 flex items-center gap-4">
           <Button variant="default" size="icon" asChild>
             <Link to={`/promotora/eventos/${eventoInfo.id}`}>
@@ -280,6 +290,9 @@ const PromotoraDiariaDetalhePage = () => {
         </div>
 
         {/* --- SEÇÃO BATER PONTO (Mantido) --- */}
+        {/* (Nenhuma mudança necessária aqui, 
+             pois as variáveis 'podeTrabalhar', 'diaConcluido', etc.
+             agora são calculadas corretamente) */}
         {!diaConcluido ? (
           isHoje ? (
             <div className="bg-white p-4 rounded-lg shadow-lg border border-gray-200 mb-6">
@@ -307,7 +320,6 @@ const PromotoraDiariaDetalhePage = () => {
                         onClick={() => handleRegistrarPonto(TipoRegistroEnum.InicioIntervalo)}
                         isLoading={isRegisteringPonto}
                         className="w-full bg-yellow-500 hover:bg-yellow-600 text-white"
-                        // O botão agora usa 'podeTrabalhar' (que agora está correto)
                         disabled={!podeTrabalhar || isRegisteringPonto} 
                       >
                         <PauseCircle className="w-4 h-4 mr-2" />
@@ -352,13 +364,13 @@ const PromotoraDiariaDetalhePage = () => {
                       Registrar Saída
                     </LoadingButton>
 
-                    {/* Feedbacks Visuais (Corrigidos) */}
-                    {/* Este feedback agora desaparecerá assim que o form for enviado */}
+                    {/* Feedbacks Visuais (Agora corretos) */}
                     {pontoEntradaRegistrado && !formEntradaCompleto && (
                       <p className="text-sm text-yellow-700 mt-2 text-center">
                         Preencha o formulário de entrada obrigatório para continuar.
                       </p>
                     )}
+                    {/* ... (outros feedbacks mantidos) ... */}
                     {pontoInicioIntervaloRegistrado && !pontoFimIntervaloRegistrado && (
                       <p className="text-sm text-blue-700 mt-2 text-center">
                         Intervalo em andamento. Registre o fim do intervalo para continuar.
@@ -374,6 +386,7 @@ const PromotoraDiariaDetalhePage = () => {
               </div> 
             </div>
           ) : (
+            // ... (JSX 'Diária não é de hoje' mantido)
              <div className="bg-white p-4 rounded-lg shadow-lg border border-yellow-300 mb-6">
               <div className="flex items-center text-yellow-700">
                   <AlertCircle className="w-5 h-5 mr-2" />
@@ -382,6 +395,7 @@ const PromotoraDiariaDetalhePage = () => {
             </div>
           )
         ) : (
+           // ... (JSX 'Diária concluída' mantido)
            <div className="bg-white p-4 rounded-lg shadow-lg border border-green-300 mb-6">
              <div className="flex items-center justify-center text-green-700">
                 <CheckCircle2 className="w-5 h-5 mr-2" />
@@ -389,11 +403,8 @@ const PromotoraDiariaDetalhePage = () => {
              </div>
            </div>
         )}
-        
-        {/* --- SEÇÃO UPLOAD DE FOTOS E AJUSTES --- */}
-        {/* Estas seções agora serão desbloqueadas corretamente 
-            porque 'podeTrabalhar' será 'true' após o form de entrada. */}
 
+        {/* ... (Seção de Upload de Fotos mantida) ... */}
         <div className="relative mb-6">
           {/* Camada de Bloqueio */}
           {(!podeTrabalhar || diaConcluido) && (
@@ -415,8 +426,38 @@ const PromotoraDiariaDetalhePage = () => {
             </Button>
           </div>
         </div>
+
+        {/* --- NOVO: SEÇÃO FORMULÁRIO INTERMEDIÁRIO --- */}
+        <div className="relative mb-6">
+          {/* Camada de Bloqueio */}
+          {(!podeTrabalhar || diaConcluido) && (
+            <div className="absolute inset-0 bg-white/70 backdrop-blur-sm z-10 flex flex-col items-center justify-center rounded-lg border border-gray-200">
+              <Lock className="w-8 h-8 text-gray-500 mb-2" />
+              <p className="font-semibold text-gray-700 text-center">
+                {diaConcluido ? 'Diária concluída.' : 'Disponível após a entrada.'}
+              </p>
+            </div>
+          )}
+          
+          <div className={`bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200 ${!podeTrabalhar || diaConcluido ? 'opacity-50' : ''}`}>
+            <h2 className="text-xl font-semibold mb-4 flex items-center">
+              <ClipboardList className="w-5 h-5 mr-2 text-blue-600" />
+              Formulário Intermediário
+            </h2>
+            <Button 
+              onClick={() => {
+                setFormTrigger('meio');
+                setIsFormModalOpen(true);
+              }} 
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
+              disabled={!podeTrabalhar || diaConcluido}
+            >
+              Preencher Formulário do Meio
+            </Button>
+          </div>
+        </div>
         
-        {/* --- SEÇÃO TAREFA 3: AJUSTES/GASTOS (Mantido) --- */}
+        {/* ... (Seção de Ajustes/Gastos mantida) ... */}
         <div className="relative">
           {/* Camada de Bloqueio */}
           {(!podeTrabalhar || diaConcluido) && (
@@ -477,6 +518,7 @@ const PromotoraDiariaDetalhePage = () => {
       </div>
 
       {/* --- MODAIS (Mantidos) --- */}
+      {/* (Nenhuma mudança necessária aqui) */}
       {formularios && (
         <FormularioObrigatorioModal
           isOpen={isFormModalOpen}
@@ -484,6 +526,10 @@ const PromotoraDiariaDetalhePage = () => {
           diariaId={Number(diariaId)}
           formularios={formularios}
           onFormSubmitSuccess={handleFormSubmitSuccess}
+          onClose={() => {
+            setIsFormModalOpen(false);
+            setFormTrigger(null); // Limpa o "gatilho"
+          }}
         />
       )}
 

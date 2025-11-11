@@ -1,5 +1,8 @@
 // types/Formulario/FormularioInterface.ts
 
+import type { MomentoEnum } from "@/enum/MomentoEnum";
+import type { TipoCampoEnum } from "@/enum/TipoCampoEnum";
+
 // --- INTERFACES PARA RESPOSTAS AGRUPADAS ---
 // (Mantidas, pois estão corretas)
 interface RespostaAgrupada {
@@ -28,10 +31,10 @@ export interface CampoFormularioInterface {
   id: number;
   formulario_id: number;
   label: string;
-  tipo_campo: string;
+  tipo_campo: TipoCampoEnum;
   obrigatorio: boolean;
   opcoes?: string[] | null;
-  momento_preenchimento?: string;
+  momento_preenchimento?: MomentoEnum[];
 }
 
 // --- (INÍCIO DA CORREÇÃO) ---

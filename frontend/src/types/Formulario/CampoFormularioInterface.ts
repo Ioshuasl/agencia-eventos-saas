@@ -1,4 +1,4 @@
-import type { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum';
+import type { MomentoEnum } from '@/enum/MomentoEnum';
 import { TipoCampoEnum } from '../../enum/TipoCampoEnum';
 
 export interface CampoFormularioInterface {
@@ -8,5 +8,5 @@ export interface CampoFormularioInterface {
   tipo_campo: TipoCampoEnum;
   obrigatorio: boolean;
   opcoes?: string[] | null;
-  momento_preenchimento?: MomentoPreenchimentoEnum;
+  momento_preenchimento?: MomentoEnum[];
 }

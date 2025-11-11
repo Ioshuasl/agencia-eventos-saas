@@ -412,10 +412,7 @@ class EventoController {
       const novaAlocacao = await EventoPromotora.create({ evento_id, promotora_id: p.promotora_id }, { transaction: t });
       if (p.diarias && p.diarias.length > 0) {
         const diariasParaCriar = p.diarias.map(dia => ({
-          // --- CORREÇÃO APLICADA ---
-          // Usamos a string "YYYY-MM-DD" para evitar conversão de timezone
           data_trabalho: normalizeDateKey(dia.data_trabalho) as unknown as Date,
-          // --------------------------
           cache_dia: dia.cache_dia,
           horario_entrada: dia.horario_entrada || null,
           horario_saida: dia.horario_saida || null,

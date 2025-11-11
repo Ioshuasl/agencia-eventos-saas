@@ -1,3 +1,4 @@
+import { MomentoEnum } from '@/enum/MomentoEnum';
 import { z } from 'zod';
 
 // (Lista de tipos mantida, está correta)
@@ -11,22 +12,19 @@ const tiposDeCampoValidos = z.enum([
   'email',
 ]);
 
-const momentosValidos = z.enum([
-  'entrada',
-  'saida',
-  'ambos',
-]);
-
-/**
- * Schema para um único campo (refatorado)
- */
 export const campoFormularioSchema = z.object({
   id: z.number().optional(), 
   label: z.string().min(1, { message: 'O título do campo é obrigatório.' }),
   tipo_campo: tiposDeCampoValidos,
   obrigatorio: z.boolean().default(false),
   opcoes_str: z.string().nullable().optional(), 
-  momento_preenchimento: momentosValidos.default('ambos'),
+  
+  // --- INÍCIO DA ALTERAÇÃO ---
+  momento_preenchimento: z
+    .array(z.nativeEnum(MomentoEnum), { message: "Momento inválido." })
+    .min(1, { message: 'Pelo menos um momento deve ser selecionado.' })
+    .default([MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA]),
+  // --- FIM DA ALTERAÇÃO ---
 });
 
 /**

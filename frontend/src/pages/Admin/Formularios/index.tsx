@@ -79,7 +79,7 @@ const FormularioPage = () => {
 
   return (
     <div className="container mx-auto p-4 md:p-6 space-y-6">
-      
+      <title>Formulários</title>
       {/* Cabeçalho da Página */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>

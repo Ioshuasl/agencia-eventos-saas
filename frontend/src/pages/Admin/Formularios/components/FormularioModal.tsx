@@ -10,7 +10,7 @@ import { PlusCircleIcon, TrashIcon, CheckIcon, ChevronsUpDownIcon } from 'lucide
 import {
   formularioSchema,
   type FormularioFormData,
-} from '@/schemas/FormularioSchema';
+} from '@/schemas/FormularioSchema'; // (Já deve estar atualizado da etapa anterior)
 import { type FormularioInterface } from '@/types/Evento/EventoInterface';
 import {
   createFormulario,
@@ -18,11 +18,13 @@ import {
   getFormularioById,
   type FormularioCreateApiPayload,
   type FormularioUpdateApiPayload
-} from '@/api/Formulario/formularioService';
+} from '@/api/Formulario/formularioService'; // (Já deve estar atualizado)
 import { getTiposEvento } from '@/api/Evento/tipoEventoService'; 
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; 
-// --- (1) IMPORTAÇÃO ADICIONADA ---
 import { TipoCampoEnum } from '@/enum/TipoCampoEnum'; 
+
+// --- (1) IMPORTAÇÃO ATUALIZADA ---
+import { MomentoEnum } from '@/enum/MomentoEnum'; // Importa o novo Enum
 
 // Componentes de UI
 // ... (imports de UI mantidos)
@@ -52,10 +54,8 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { MomentoPreenchimentoEnum } from '@/enum/MomentoPreenchimentoEnum';
 
-// --- (3) NOVAS CONSTANTES BASEADAS NO ENUM ---
-// Helper para mapear valores do Enum para labels amigáveis
+// --- (2) CONSTANTES DE TIPO DE CAMPO (Mantidas) ---
 const tipoCampoLabels: Record<TipoCampoEnum, string> = {
   [TipoCampoEnum.Texto]: "Texto",
   [TipoCampoEnum.Numero]: "Número",
@@ -65,26 +65,25 @@ const tipoCampoLabels: Record<TipoCampoEnum, string> = {
   [TipoCampoEnum.Arquivo]: "Envio de Arquivo",
   [TipoCampoEnum.Email]: "Email",
 };
-
-// Gera a lista para o Select dinamicamente a partir do Enum
 const TIPOS_DE_CAMPO = Object.values(TipoCampoEnum).map(value => ({
   value: value,
-  label: tipoCampoLabels[value] || value, // Usa o label ou o próprio valor como fallback
+  label: tipoCampoLabels[value] || value,
 }));
 
-// --- (3) NOVAS CONSTANTES BASEADAS NO ENUM ---
+// --- (3) CONSTANTES DE MOMENTO ATUALIZADAS ---
 // Helper para mapear valores do Enum para labels amigáveis
-const momentoPreenchimentoLabels: Record<MomentoPreenchimentoEnum, string> = {
-  [MomentoPreenchimentoEnum.AMBOS]: "Entrada e Saída",
-  [MomentoPreenchimentoEnum.ENTRADA]: "Apenas Entrada",
-  [MomentoPreenchimentoEnum.SAIDA]: "Apenas Saída",
+const momentoLabels: Record<MomentoEnum, string> = {
+  [MomentoEnum.ENTRADA]: "Entrada",
+  [MomentoEnum.MEIO]: "Meio",
+  [MomentoEnum.SAIDA]: "Saída",
 };
 
 // Gera a lista para o Select dinamicamente a partir do Enum
-const MOMENTOS_PREENCHIMENTO = Object.values(MomentoPreenchimentoEnum).map(value => ({
+const MOMENTOS_PREENCHIMENTO = Object.values(MomentoEnum).map(value => ({
   value: value,
-  label: momentoPreenchimentoLabels[value] || value,
+  label: momentoLabels[value] || value,
 }));
+
 
 // ... (Componente OpcoesCampo mantido)
 const OpcoesCampo = ({ control, index, focusStyle }: {
@@ -97,7 +96,6 @@ const OpcoesCampo = ({ control, index, focusStyle }: {
     name: `campos.${index}.tipo_campo`
   });
 
-  // Compara com o Enum
   const showOpcoes = tipo === TipoCampoEnum.Selecao;
   if (!showOpcoes) return null;
 
@@ -148,12 +146,7 @@ const FormularioModal = ({
     formState: { errors, isSubmitting },
   } = useForm<FormularioFormData>({
     resolver: zodResolver(formularioSchema) as Resolver<FormularioFormData>,
-    defaultValues: {
-      titulo: '',
-      descricao: '',
-      tipo_evento_id: 0,
-      campos: [],
-    }
+    // Os defaultValues vêm do schema do Zod
   });
 
   const { fields: camposFields, append: appendCampo, remove: removeCampo } = useFieldArray({
@@ -171,7 +164,7 @@ const FormularioModal = ({
     }
   }, [isOpen]);
 
-  // ... (useEffect de reset/load mantido, 'as any' ainda é útil aqui)
+  // --- (4) useEffect DE RESET/LOAD ATUALIZADO ---
   useEffect(() => {
     if (isOpen) {
       if (isEditing && formularioToEdit) {
@@ -180,17 +173,26 @@ const FormularioModal = ({
           setIsLoadingData(true);
           try {
             const dadosCompletos = await getFormularioById(formularioToEdit.id);
-            reset({
+            
+            // Vamos formatar os dados ANTES de passar para o reset
+            const dadosFormatados = {
               ...dadosCompletos,
               campos: dadosCompletos.campos.map(c => ({
                 id: c.id,
                 label: c.label,
-                tipo_campo: c.tipo_campo as any, // Mantém 'as any' pois o tipo da API (string) pode não bater com o tipo do Enum
+                tipo_campo: c.tipo_campo as any, 
                 obrigatorio: c.obrigatorio,
                 opcoes_str: c.opcoes ? c.opcoes.join('\n') : null,
-                momento_preenchimento: (c.momento_preenchimento || 'ambos') as any, 
+                
+                // --- ESTA É A CORREÇÃO ---
+                // Usamos a função helper para converter o dado
+                momento_preenchimento: converterMomentoParaArray(c.momento_preenchimento), 
+                // --- FIM DA CORREÇÃO ---
               })),
-            });
+            };
+
+            reset(dadosFormatados); // Passa os dados já formatados
+
           } catch (error) {
             console.error("Erro ao buscar dados do formulário:", error);
             toast.error("Falha ao carregar dados para edição.");
@@ -214,7 +216,10 @@ const FormularioModal = ({
   }, [isOpen, isEditing, formularioToEdit, reset, onClose]);
 
 
-  // ... (função onSubmit mantida)
+  // --- (5) onSubmit (JÁ ESTAVA CORRETO) ---
+  // Nenhuma mudança necessária aqui. O 'data' do react-hook-form já terá
+  // o 'momento_preenchimento' como array, e o 'formularioService'
+  // já espera esse array.
   const onSubmit: SubmitHandler<FormularioFormData> = async (data) => {
     try {
       if (!data.tipo_evento_id) {
@@ -234,7 +239,7 @@ const FormularioModal = ({
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
             ordem: index,
-            momento_preenchimento: c.momento_preenchimento, 
+            momento_preenchimento: c.momento_preenchimento, // Já é um array
           }))
         };
         await updateFormulario(formularioToEdit.id, payload);
@@ -252,7 +257,7 @@ const FormularioModal = ({
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
             ordem: index,
-            momento_preenchimento: c.momento_preenchimento, 
+            momento_preenchimento: c.momento_preenchimento, // Já é um array
           }))
         };
         await createFormulario(payload);
@@ -264,6 +269,47 @@ const FormularioModal = ({
       toast.error(errorMessage);
     }
   };
+
+  // --- (6) HELPER PARA O COMBOBOX MULTI-SELECT ---
+  const getMomentoDisplayValue = (selectedValues: MomentoEnum[]): string => {
+    if (!selectedValues || selectedValues.length === 0) {
+      return "Nenhum selecionado";
+    }
+    if (selectedValues.length === MOMENTOS_PREENCHIMENTO.length) {
+      return "Todos os momentos";
+    }
+    return selectedValues
+      .map(val => momentoLabels[val] || val) // Mapeia para os labels
+      .join(', ');
+  };
+
+  const converterMomentoParaArray = (momento: any): MomentoEnum[] => {
+    // 1. Se já for um array (novo formato), apenas retorna
+    if (Array.isArray(momento)) {
+      return momento as MomentoEnum[];
+    }
+
+    // 2. Se for uma string (formato antigo), converte
+    if (typeof momento === 'string') {
+      const str = momento.toLowerCase();
+      
+      if (str === 'entrada') {
+        return [MomentoEnum.ENTRADA];
+      }
+      if (str === 'saida') {
+        return [MomentoEnum.SAIDA];
+      }
+      if (str === 'ambos') {
+        // A "mágica" acontece aqui:
+        return [MomentoEnum.ENTRADA, MomentoEnum.SAIDA];
+      }
+    }
+
+    // 3. Fallback: se for nulo, undefined, ou string desconhecida,
+    // retorna o novo padrão (todos os 3 momentos)
+    return [MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA];
+  };
+
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -386,7 +432,6 @@ const FormularioModal = ({
                               <SelectValue placeholder="Selecione..." />
                             </SelectTrigger>
                             <SelectContent>
-                              {/* Esta lista agora é populada pelo Enum */}
                               {TIPOS_DE_CAMPO.map(tipo => (
                                 <SelectItem key={tipo.value} value={tipo.value}>{tipo.label}</SelectItem>
                               ))}
@@ -397,33 +442,64 @@ const FormularioModal = ({
                       {errors.campos?.[index]?.tipo_campo && <p className="mt-1 text-sm text-red-600">{errors.campos?.[index]?.tipo_campo?.message}</p>}
                     </div>
 
-                    {/* Controller 'momento_preenchimento' (col-span-12 md:col-span-3) */}
+                    {/* --- (7) CONTROLLER DO MOMENTO (COMBOBOX MULTI-SELECT) --- */}
                     <div className="col-span-12 md:col-span-3">
-                      <label htmlFor={`campos.${index}.momento_preenchimento`} className="block text-sm font-medium text-gray-700">Momento *</label>
+                      <label className="block text-sm font-medium text-gray-700">Momentos *</label>
                       <Controller
                         name={`campos.${index}.momento_preenchimento`}
                         control={control}
                         render={({ field }) => (
-                          <Select
-                            onValueChange={field.onChange}
-                            defaultValue={field.value}
-                            value={field.value}
-                          >
-                            <SelectTrigger className={cn("w-full mt-1 bg-white", focusStyle)}>
-                              <SelectValue placeholder="Selecione..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {/* Esta lista agora é populada pelo Enum */}
-                              {MOMENTOS_PREENCHIMENTO.map(momento => (
-                                <SelectItem key={momento.value} value={momento.value}>
-                                  {momento.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("w-full mt-1 justify-between font-normal bg-white border-gray-300", focusStyle)}
+                              >
+                                <span className="truncate">
+                                  {getMomentoDisplayValue(field.value)}
+                                </span>
+                                <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                              <Command>
+                                <CommandInput placeholder="Buscar momento..." />
+                                <CommandList>
+                                  <CommandEmpty>Nenhum momento encontrado.</CommandEmpty>
+                                  <CommandGroup>
+                                    {MOMENTOS_PREENCHIMENTO.map(momento => {
+                                      const isSelected = field.value.includes(momento.value);
+                                      return (
+                                        <CommandItem
+                                          key={momento.value}
+                                          value={momento.label}
+                                          onSelect={() => {
+                                            if (isSelected) {
+                                              // Remove
+                                              field.onChange(field.value.filter(v => v !== momento.value));
+                                            } else {
+                                              // Adiciona
+                                              field.onChange([...field.value, momento.value]);
+                                            }
+                                          }}
+                                          className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
+                                        >
+                                          <CheckIcon className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                          {momento.label}
+                                        </CommandItem>
+                                      );
+                                    })}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
                         )}
                       />
                     </div>
+                    {/* --- FIM DO CONTROLLER --- */}
+
 
                     {/* Checkbox 'obrigatorio' (col-span-8 md:col-span-1) */}
                     <div className="col-span-8 md:col-span-1">
@@ -464,18 +540,18 @@ const FormularioModal = ({
                   </div>
                 ))}
 
-                {/* Botão 'Adicionar Campo' */}
+                {/* --- (8) BOTÃO 'ADICIONAR CAMPO' ATUALIZADO --- */}
                 <Button
                   type="button"
                   variant="outline"
                   className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
-                  // --- (4) ATUALIZAÇÃO DO VALOR PADRÃO ---
                   onClick={() => appendCampo({ 
                     label: '', 
-                    tipo_campo: TipoCampoEnum.Texto, // <-- Usa o Enum
+                    tipo_campo: TipoCampoEnum.Texto, 
                     obrigatorio: false, 
                     opcoes_str: null, 
-                    momento_preenchimento: 'ambos' as any
+                    // Novo valor padrão (array com tudo)
+                    momento_preenchimento: [MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA]
                   })}
                 >
                   <PlusCircleIcon className="w-4 h-4 mr-2" />

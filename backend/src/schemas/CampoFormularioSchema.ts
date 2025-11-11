@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { TipoCampoEnum } from '../enum/TipoCampoEnum';
-import { MomentoPreenchimentoEnum } from '../enum/MomentoPreenchimentoEnum';
+import { MomentoEnum } from '../enum/MomentoEnum';
 
 const campoFormularioBodySchema = z.object({
   tipo_campo: z.enum(TipoCampoEnum),
   label: z.string().min(1, { message: 'O label do campo é obrigatório.' }),
   obrigatorio: z.boolean().optional(),
-  momento_preenchimento: z.enum(MomentoPreenchimentoEnum),
+  momento_preenchimento: z.enum(MomentoEnum),
 });
 
 export const createCampoFormularioSchema = z.object({

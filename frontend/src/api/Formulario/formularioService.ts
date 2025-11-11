@@ -1,5 +1,6 @@
 // services/formularioService.ts
 
+import type { MomentoEnum } from '@/enum/MomentoEnum';
 import api from '../api';
 import { type FormularioInterface } from '@/types/Formulario/FormularioInterface';
 
@@ -12,7 +13,7 @@ type CampoFormularioPayload = {
   obrigatorio: boolean;
   opcoes: string[] | null;
   ordem?: number;
-  momento_preenchimento?: string;
+  momento_preenchimento?: MomentoEnum[];
   
 };
 
