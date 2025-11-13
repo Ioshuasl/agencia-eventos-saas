@@ -1,5 +1,3 @@
-// EventoForm.tsx (Refatorado)
-
 import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -47,6 +45,7 @@ import OrcamentoTab from './EventoForm/OrcamentoTab'; // Ajuste o caminho
 import FornecedoresTab from './EventoForm/FornecedoresTab'; // Ajuste o caminho
 import PromotorasTab from './EventoForm/PromotorasTab'; // Ajuste o caminho
 import FotosTab from './EventoForm/FotosTab'; // Ajuste o caminho
+import TipoEventoQuickModal from '../../TipoEvento/components/TipoEventoQuickModal';
 
 // Interface de Props Atualizada
 interface EventoFormProps {
@@ -113,6 +112,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const [clienteModal, setClienteModal] = useState<ModalState<ClienteInterface>>({ isOpen: false, data: null });
   const [fornecedorModal, setFornecedorModal] = useState<ModalState<FornecedorInterface>>({ isOpen: false, data: null });
   const [promotoraModal, setPromotoraModal] = useState<ModalState<PromotoraInterface>>({ isOpen: false, data: null });
+  const [isTipoEventoModalOpen, setIsTipoEventoModalOpen] = useState(false);
 
   // Hook principal do formulário
   const {
@@ -160,14 +160,19 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
   const isOrcamentoLocked = currentStatus === EventoStatusEnum.Aprovado;
 
+  const fetchClientes = () => getClientes().then(setClientes);
+  const fetchUsuarios = () => getUsuarios().then(setUsuarios);
+  const fetchPromotoras = () => getPromotoras().then(setAllPromotoras);
+  const fetchFornecedores = () => getFornecedores().then(setAllFornecedores);
+  const fetchTiposEvento = () => getTiposEvento().then(setTiposEvento); // <-- Função reutilizável
+
   // Carregamento inicial de dados
   useEffect(() => {
-    getClientes().then(setClientes); //
-    getUsuarios().then(setUsuarios); //
-    getPromotoras().then(setAllPromotoras); //
-    getFornecedores().then(setAllFornecedores); //
-    // ADICIONADO: Carrega os tipos de evento
-    getTiposEvento().then(setTiposEvento);
+    fetchClientes();
+    fetchUsuarios();
+    fetchPromotoras();
+    fetchFornecedores();
+    fetchTiposEvento(); // <-- Chama a função
   }, []);
 
   // Hidratação do formulário a partir de initialData
@@ -221,6 +226,10 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const handleClienteSuccess = () => { getClientes().then(setClientes); setClienteModal({ isOpen: false, data: null }); };
   const handleFornecedorSuccess = () => { getFornecedores().then(setAllFornecedores); setFornecedorModal({ isOpen: false, data: null }); };
   const handlePromotoraSuccess = () => { getPromotoras().then(setAllPromotoras); setPromotoraModal({ isOpen: false, data: null }); };
+  const handleTipoEventoSuccess = () => { // <-- ADICIONAR HANDLER
+    fetchTiposEvento(); // Recarrega a lista
+    setIsTipoEventoModalOpen(false); // Fecha o modal
+  };
 
   // Função de Submit do Formulário
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
@@ -336,10 +345,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             control={control} register={register} errors={errors} watch={watch} setValue={setValue}
             itemFields={itemFields} appendItem={appendItem} removeItem={removeItem}
             clientes={clientes} usuarios={usuarios} 
-            tiposEvento={tiposEvento} // <-- ADICIONADO
+            tiposEvento={tiposEvento} 
             clienteComboboxOpen={clienteComboboxOpen} setClienteComboboxOpen={setClienteComboboxOpen}
             usuarioComboboxOpen={usuarioComboboxOpen} setUsuarioComboboxOpen={setUsuarioComboboxOpen}
-            tipoEventoComboboxOpen={tipoEventoComboboxOpen} setTipoEventoComboboxOpen={setTipoEventoComboboxOpen} // <-- ADICIONADO
+            tipoEventoComboboxOpen={tipoEventoComboboxOpen} setTipoEventoComboboxOpen={setTipoEventoComboboxOpen} 
+            setIsTipoEventoModalOpen={setIsTipoEventoModalOpen}
             showValoresSection={showValoresSection} apiError={apiError} watchedClienteId={watchedClienteId} setClienteModal={setClienteModal}
             isDisabled={isOrcamentoLocked}
             isEditing={isEditing}
@@ -382,7 +392,13 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
       {clienteModal.isOpen && ( <ClienteFormModal isOpen={clienteModal.isOpen} onClose={() => setClienteModal({isOpen: false, data: null})} onSuccess={handleClienteSuccess} clienteToEdit={clienteModal.data} /> )}
       {fornecedorModal.isOpen && ( <FornecedorFormModal isOpen={fornecedorModal.isOpen} onClose={() => setFornecedorModal({isOpen: false, data: null})} onSuccess={handleFornecedorSuccess} fornecedorToEdit={fornecedorModal.data} /> )}
       {promotoraModal.isOpen && ( <PromotoraFormModal isOpen={promotoraModal.isOpen} onClose={() => setPromotoraModal({isOpen: false, data: null})} onSuccess={handlePromotoraSuccess} promotoraToEdit={promotoraModal.data} /> )}
-
+      {isTipoEventoModalOpen && (
+        <TipoEventoQuickModal
+          isOpen={isTipoEventoModalOpen}
+          onClose={() => setIsTipoEventoModalOpen(false)}
+          onSuccess={handleTipoEventoSuccess}
+        />
+      )}
     </form>
   );
 };

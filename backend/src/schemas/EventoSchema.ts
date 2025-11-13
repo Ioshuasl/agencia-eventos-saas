@@ -44,23 +44,26 @@ const promotoraSchema = z.object({
     .min(1, { message: 'Pelo menos uma diária é necessária por promotora.' }),
 });
 
-// --- INÍCIO DA REATORAÇÃO ---
 
-// Schemas 'campoFormularioSchema' e 'formularioSchema' REMOVIDOS
-// Não validamos mais a criação de formulários junto com o evento.
+const itemEntregaFornecedorSchema = z.object({
+  id: z.number().optional(),
+  nome_produto: z.string().min(1, { message: 'O nome do produto é obrigatório.' }),
+  data_hora_entrega: z.coerce.date({ message: 'A data e hora de entrega é obrigatória ou inválida.' }),
+  entregue: z.boolean().optional().default(false),
+});
 
-// Schema para a associação de fornecedores (Mantido)
+
 const fornecedorEventoSchema = z.object({
-  // ... (conteúdo igual)
   fornecedor_id: z.number({ message: 'O ID do fornecedor deve ser um número.' })
     .positive({ message: 'O ID do fornecedor é obrigatório.' }),
   valor: z.number({ message: 'O valor do fornecedor deve ser um número.' })
     .nonnegative({ message: 'O valor não pode ser negativo.' }),
   data_previsao_pagamento: z.coerce.date().nullable().optional(),
+
+  // --- ADICIONE ESTE CAMPO ---
+  itens_entrega: z.array(itemEntregaFornecedorSchema).optional(),
+  // -------------------------
 });
-
-// --- FIM DA REATORAÇÃO ---
-
 
 // Schema principal para o CORPO (body) da criação de um Evento
 const createEventoBodySchema = z.object({

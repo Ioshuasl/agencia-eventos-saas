@@ -23,6 +23,7 @@ import EventoFoto from './EventoFotoModels';
 import ProdutoFornecedor from './ProdutoFornecedorModels';
 import CategoriaFornecedor from './CategoriaFornecedorModels';
 import TipoEvento from './TipoEventoModels';
+import ItemEntregaFornecedor from './ItemEntregaFornecedorModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -238,6 +239,11 @@ EventoFornecedor.belongsTo(Evento, { foreignKey: 'evento_id', as: 'evento' });
 Fornecedor.hasMany(EventoFornecedor, { foreignKey: 'fornecedor_id', as: 'servicosPrestados' });
 EventoFornecedor.belongsTo(Fornecedor, { foreignKey: 'fornecedor_id', as: 'fornecedor' });
 
+EventoFornecedor.hasMany(ItemEntregaFornecedor, {
+  as: 'itens_entrega',
+  foreignKey: 'evento_fornecedor_id',
+});
+
 // Relação Evento -> Fotos -> Promotora (Upload)
 Evento.hasMany(EventoFoto, {
   foreignKey: 'evento_id',
@@ -376,5 +382,6 @@ export {
   EventoFoto,
   ProdutoFornecedor,
   CategoriaFornecedor,
-  TipoEvento
+  TipoEvento,
+  ItemEntregaFornecedor
 };

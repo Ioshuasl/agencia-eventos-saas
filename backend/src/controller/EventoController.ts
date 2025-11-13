@@ -17,7 +17,8 @@ import {
   CampoFormulario,
   AjusteDiaria,
   LancamentoFinanceiro,
-  TipoEvento
+  TipoEvento,
+  ItemEntregaFornecedor
 } from '../models';
 import { EventoCreationInterface } from '../interfaces/EventoInterface';
 import { ItemEventoCreationInterface } from '../interfaces/ItemEventoInterface';
@@ -38,16 +39,25 @@ type DadosDiaria = {
   horario_saida?: Date | null;
   horas_trabalhadas?: number | null;
 };
+
+type DadosItemEntrega = {
+  id?: number;
+  nome_produto: string;
+  data_hora_entrega: Date;
+  entregue?: boolean;
+};
+
 type AssociacaoPromotora = {
   promotora_id: number;
   diarias: DadosDiaria[];
 };
+
 type AssociacaoFornecedor = {
   fornecedor_id: number;
   valor: number;
   data_previsao_pagamento?: Date | null;
+  itens_entrega?: DadosItemEntrega[];
 };
-
 // --- Tipo de Criação ATUALIZADO ---
 type EventoCompletoCreation = EventoCreationInterface & {
   itens?: Omit<ItemEventoCreationInterface, 'evento_id'>[];
@@ -129,9 +139,27 @@ class EventoController {
 
       // 6. Cria Associações de Fornecedores (Mantido)
       if (fornecedores && fornecedores.length > 0) {
-        // ... (lógica mantida)
-        const fornecedoresParaCriar = fornecedores.map(f => ({ ...f, evento_id: novoEvento.id }));
-        await EventoFornecedor.bulkCreate(fornecedoresParaCriar, { transaction: t });
+        // --- SUBSTITUA A LÓGICA ANTERIOR POR ISTO ---
+        for (const f of fornecedores) {
+          // 1. Cria a associação principal
+          const novaAssociacao = await EventoFornecedor.create({
+            evento_id: novoEvento.id,
+            fornecedor_id: f.fornecedor_id,
+            valor: f.valor,
+            data_previsao_pagamento: f.data_previsao_pagamento || null,
+          }, { transaction: t });
+
+          // 2. Cria os itens de entrega para esta associação
+          if (f.itens_entrega && f.itens_entrega.length > 0) {
+            const itensParaCriar = f.itens_entrega.map(item => ({
+              nome_produto: item.nome_produto,
+              data_hora_entrega: item.data_hora_entrega,
+              entregue: item.entregue || false,
+              evento_fornecedor_id: novaAssociacao.id // Link para o pai
+            }));
+            await ItemEntregaFornecedor.bulkCreate(itensParaCriar, { transaction: t });
+          }
+        }
       }
 
       // 7. Cria Formulários e Campos (REMOVIDO)
@@ -279,7 +307,15 @@ class EventoController {
           {
             model: EventoFornecedor,
             as: 'detalhesFornecedores',
-            include: [{ model: Fornecedor, as: 'fornecedor' }]
+            include: [
+              { model: Fornecedor, as: 'fornecedor' },
+              {
+                model: ItemEntregaFornecedor,
+                as: 'itens_entrega',
+                order: [['data_hora_entrega', 'ASC']],
+                separate: true // Boa prática para listas 1-N aninhadas
+              }
+            ]
           },
           {
             model: TipoEvento, // 1. Inclui o TipoEvento
@@ -485,20 +521,37 @@ class EventoController {
   ) {
     // ... (Toda a lógica deste método permanece a mesma)
     try {
+      // 1. Destrói associações antigas (e os itens filhos via onDelete: 'CASCADE')
       await EventoFornecedor.destroy({
         where: { evento_id: evento_id },
         transaction: t
       });
+
+      // 2. Recria as associações e seus novos itens
       if (novosFornecedores && novosFornecedores.length > 0) {
-        const fornecedoresParaCriar = novosFornecedores.map(f => ({
-          fornecedor_id: f.fornecedor_id,
-          valor: f.valor,
-          data_previsao_pagamento: f.data_previsao_pagamento || null,
-          evento_id: evento_id
-        }));
-        await EventoFornecedor.bulkCreate(fornecedoresParaCriar, {
-          transaction: t
-        });
+        // --- SUBSTITUA A LÓGICA ANTERIOR POR ISTO ---
+        for (const f of novosFornecedores) {
+          // 2a. Cria a associação
+          const novaAssociacao = await EventoFornecedor.create({
+            evento_id: evento_id,
+            fornecedor_id: f.fornecedor_id,
+            valor: f.valor,
+            data_previsao_pagamento: f.data_previsao_pagamento || null,
+          }, { transaction: t });
+
+          // 2b. Cria os itens
+          if (f.itens_entrega && f.itens_entrega.length > 0) {
+            const itensParaCriar = f.itens_entrega.map(item => ({
+              id: undefined, // Garante que é novo, caso tenha vindo um ID do front
+              nome_produto: item.nome_produto,
+              data_hora_entrega: item.data_hora_entrega,
+              entregue: item.entregue || false,
+              evento_fornecedor_id: novaAssociacao.id
+            }));
+            await ItemEntregaFornecedor.bulkCreate(itensParaCriar, { transaction: t });
+          }
+        }
+        // --- FIM DA SUBSTITUIÇÃO ---
       }
     } catch (error: any) {
       console.error(`Erro ao sincronizar fornecedores para o evento ${evento_id}:`, error);

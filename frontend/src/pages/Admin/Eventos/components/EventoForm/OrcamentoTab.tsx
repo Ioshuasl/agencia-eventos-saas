@@ -27,7 +27,7 @@ import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 import { type ModalState } from '../EventoForm';
 // --- (INÍCIO DA REFATORAÇÃO) ---
-import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; // <-- ADICIONADO
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
 // --- (FIM DA REFATORAÇÃO) ---
 
 // Componentes de UI
@@ -63,7 +63,7 @@ interface OrcamentoTabProps {
   usuarios: UsuarioInterface[];
   
   // --- (INÍCIO DA REFATORAÇÃO) ---
-  tiposEvento: TipoEventoInterface[]; // <-- ADICIONADO
+  tiposEvento: TipoEventoInterface[];
   // --- (FIM DA REFATORAÇÃO) ---
 
   clienteComboboxOpen: boolean;
@@ -72,8 +72,8 @@ interface OrcamentoTabProps {
   setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   
   // --- (INÍCIO DA REFATORAÇÃO) ---
-  tipoEventoComboboxOpen: boolean; // <-- ADICIONADO
-  setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>; // <-- ADICIONADO
+  tipoEventoComboboxOpen: boolean;
+  setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   // --- (FIM DA REFATORAÇÃO) ---
 
   showValoresSection: boolean;
@@ -82,6 +82,7 @@ interface OrcamentoTabProps {
   setClienteModal: React.Dispatch<React.SetStateAction<ModalState<ClienteInterface>>>;
   isDisabled: boolean;
   isEditing: boolean;
+  setIsTipoEventoModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const OrcamentoTab = ({
@@ -95,22 +96,19 @@ const OrcamentoTab = ({
   removeItem,
   clientes,
   usuarios,
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  tiposEvento, // <-- ADICIONADO
-  // --- (FIM DA REFATORAÇÃO) ---
+  tiposEvento,
   clienteComboboxOpen,
   setClienteComboboxOpen,
   usuarioComboboxOpen,
   setUsuarioComboboxOpen,
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  tipoEventoComboboxOpen, // <-- ADICIONADO
-  setTipoEventoComboboxOpen, // <-- ADICIONADO
-  // --- (FIM DA REFATORAÇÃO) ---
+  tipoEventoComboboxOpen,
+  setTipoEventoComboboxOpen,
   apiError,
   watchedClienteId,
   setClienteModal,
   isDisabled,
-  isEditing
+  isEditing,
+  setIsTipoEventoModalOpen
 }: OrcamentoTabProps) => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
   const [isPrinting, setIsPrinting] = useState(false);
@@ -118,8 +116,8 @@ const OrcamentoTab = ({
   const watchedDataInicio = watch('data_inicio');
   const watchedUsuarioId = watch('usuario_id');
   // --- (INÍCIO DA REFATORAÇÃO) ---
-  const watchedTipoEventoId = watch('tipo_evento_id'); // <-- ADICIONADO
-  const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId); // <-- ADICIONADO
+  const watchedTipoEventoId = watch('tipo_evento_id');
+  const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId);
   // --- (FIM DA REFATORAÇÃO) ---
   const formData = watch();
 
@@ -292,50 +290,68 @@ const OrcamentoTab = ({
           {/* Combobox Tipo de Evento */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
-            <Controller
-              control={control}
-              name="tipo_evento_id"
-              render={({ field }) => (
-                <Popover open={tipoEventoComboboxOpen} onOpenChange={setTipoEventoComboboxOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
-                      disabled={isDisabled}
-                    >
-                      {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione um tipo..."}
-                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                    <Command>
-                      <CommandInput placeholder="Buscar tipo..." />
-                      <CommandList>
-                        <CommandEmpty>Nenhum tipo encontrado.</CommandEmpty>
-                        <CommandGroup>
-                          {tiposEvento.map(tipo => (
-                            <CommandItem
-                              key={tipo.id}
-                              value={tipo.nome}
-                              onSelect={() => {
-                                field.onChange(tipo.id);
-                                setTipoEventoComboboxOpen(false);
-                              }}
-                              className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                            >
-                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                              {tipo.nome}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              )}
-            />
-            {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
+            
+            <div className="flex items-start gap-2"> {/* Wrapper Flex */}
+              
+              <div className="flex-1"> {/* Div para Combobox + Erro */}
+                <Controller
+                  control={control}
+                  name="tipo_evento_id"
+                  render={({ field }) => (
+                    <Popover open={tipoEventoComboboxOpen} onOpenChange={setTipoEventoComboboxOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          role="combobox"
+                          className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
+                          disabled={isDisabled}
+                        >
+                          {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione um tipo..."}
+                          <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                        <Command>
+                          <CommandInput placeholder="Buscar tipo..." />
+                          <CommandList>
+                            <CommandEmpty>Nenhum tipo encontrado.</CommandEmpty>
+                            <CommandGroup>
+                              {tiposEvento.map(tipo => (
+                                <CommandItem
+                                  key={tipo.id}
+                                  value={tipo.nome}
+                                  onSelect={() => {
+                                    field.onChange(tipo.id);
+                                    setTipoEventoComboboxOpen(false);
+                                  }}
+                                  className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
+                                >
+                                  <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                  {tipo.nome}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                />
+                {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
+              </div>
+
+              {/* Botão para abrir o Quick Modal */}
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setIsTipoEventoModalOpen(true)} // <-- Ação
+                disabled={isDisabled}
+                className={cn("border-gray-300 mt-px", focusStyle)} // mt-px para alinhar com o input
+              >
+                <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
+              </Button>
+            </div>
           </div>
           {/* --- (FIM DA REFATORAÇÃO) --- */}
 
@@ -526,7 +542,7 @@ const OrcamentoTab = ({
           data={formData}
           cliente={clientes.find(c => c.id === watchedClienteId)}
           usuario={usuarios.find(u => u.id === watchedUsuarioId)}
-          tipoEvento={tipoEventoObj} // <-- ADICIONADO
+          tipoEvento={tipoEventoObj}
           onClose={() => setIsPrinting(false)}
         />
       )}
