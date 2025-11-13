@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // 1. Cria uma instância do Axios (como no seu original)
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://projeto-oppus-api.lwcbm0.easypanel.host/api',
+  baseURL:'https://projeto-oppus-api.lwcbm0.easypanel.host/api',
   headers: {
     'Content-Type': 'application/json',
   },
