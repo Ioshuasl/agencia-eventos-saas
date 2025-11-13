@@ -19,9 +19,18 @@ import {
   DollarSignIcon,
   CarIcon,
   FileTextIcon,
-  ChevronDownIcon
+  ChevronDownIcon,
+  CalculatorIcon
 } from 'lucide-react';
 import { format } from 'date-fns';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 // Tipos
 import { type EventoFormData } from '@/schemas/EventoSchema';
@@ -102,6 +111,46 @@ const formatHours = (hours: string | null | undefined): string | null => {
   return `${hours.replace('.', ',')}h`;
 };
 
+const calcularFechamento = (detalhe?: EventoPromotoraDetalheInterface): CalculoModalState | null => {
+  if (!detalhe || !detalhe.diarias || detalhe.diarias.length === 0) {
+    return null;
+  }
+
+  let totalCache = 0;
+  let totalGastos = 0;
+  let totalDescontos = 0;
+
+  detalhe.diarias.forEach(diaria => {
+    totalCache += Number(diaria.cache_dia) || 0;
+    
+    diaria.ajustes.forEach(ajuste => {
+      const valor = Number(ajuste.valor) || 0;
+      if (ajuste.tipo === 'gasto_extra') {
+        totalGastos += valor;
+      } else if (ajuste.tipo === 'desconto') {
+        totalDescontos += valor;
+      }
+    });
+  });
+
+  const totalFinal = totalCache + totalGastos - totalDescontos;
+
+  return {
+    nome: detalhe.promotora.nome,
+    totalCache,
+    totalGastos,
+    totalDescontos,
+    totalFinal
+  };
+};
+
+interface CalculoModalState {
+  nome: string;
+  totalCache: number;
+  totalGastos: number;
+  totalDescontos: number;
+  totalFinal: number;
+}
 
 // --- INTERFACE DE PROPS (Mantida) ---
 interface PromotorasTabProps {
@@ -134,6 +183,8 @@ const PromotorasTab = ({
   detalhesPromotoras
 }: PromotorasTabProps) => {
 
+  const [calculoModal, setCalculoModal] = useState<CalculoModalState | null>(null);
+
   // ✅ Hook 'useState' chamado no nível superior (Correto)
   const [respostasModal, setRespostasModal] = useState<{ 
     isOpen: boolean; 
@@ -145,6 +196,43 @@ const PromotorasTab = ({
   // ✅ Helper de renderização para JSX (mais seguro)
   const renderFormatted = (value: string | null) => {
     return value ? value : <span className="text-gray-400 italic">N/A</span>;
+  };
+
+  const handleCalcularFechamento = (detalhe?: EventoPromotoraDetalheInterface) => {
+    if (!detalhe || !detalhe.diarias || detalhe.diarias.length === 0) {
+      alert("Não há diárias registradas para esta promotora.");
+      return;
+    }
+
+    let totalCache = 0;
+    let totalGastos = 0;
+    let totalDescontos = 0;
+
+    // Itera por cada diária da promotora
+    detalhe.diarias.forEach(diaria => {
+      totalCache += Number(diaria.cache_dia) || 0;
+      
+      // Calcula o total de ajustes
+      diaria.ajustes.forEach(ajuste => {
+        const valor = Number(ajuste.valor) || 0;
+        if (ajuste.tipo === 'gasto_extra') {
+          totalGastos += valor;
+        } else if (ajuste.tipo === 'desconto') {
+          totalDescontos += valor;
+        }
+      });
+    });
+
+    const totalFinal = totalCache + totalGastos - totalDescontos;
+
+    // Define o estado para abrir o modal com os dados calculados
+    setCalculoModal({
+      nome: detalhe.promotora.nome,
+      totalCache,
+      totalGastos,
+      totalDescontos,
+      totalFinal
+    });
   };
 
   return (
@@ -159,9 +247,7 @@ const PromotorasTab = ({
               d => d.promotora_id === watchedPromotoraId
             );
 
-            // --- (INÍCIO DA REFATORAÇÃO) ---
-            // ❌ Chamada 'useFieldArray' REMOVIDA daqui
-            // --- (FIM DA REFATORAÇÃO) ---
+            const calculo = calcularFechamento(detalhePromotora);
 
             return (
               <AccordionItem value={`item-${index}`} key={field.id}>
@@ -180,7 +266,8 @@ const PromotorasTab = ({
                         <ChevronDownIcon className="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-300 group-data-[state=open]:rotate-180" />
                       </div>
                       
-                      {detalhePromotora && (
+                      {/* Badge e Telefone */}
+                      {detalhePromotora && !calculo && ( // Mostra se tiver detalhe mas não tiver cálculo (ex: 0 diárias)
                         <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
                           <Badge 
                             variant="outline" 
@@ -193,11 +280,40 @@ const PromotorasTab = ({
                           </span>
                         </div>
                       )}
+
+                      {/* Valor do Fechamento (Clicável) */}
+                      {calculo && (
+                        <div
+                          className="text-sm font-medium text-gray-800 mt-2 cursor-pointer group/valor"
+                          // Abre o modal de cálculo ao clicar
+                          onClick={(e) => {
+                            e.stopPropagation(); // Impede o acordeão de abrir/fechar
+                            setCalculoModal(calculo);
+                          }}
+                        >
+                          Fechamento: 
+                          <span className="font-bold text-[#e30613] ml-1 group-hover/valor:underline">
+                            {formatCurrency(calculo.totalFinal)}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </AccordionTrigger>
                   
                   {/* Botões de Ação (Editar/Remover Promotora) */}
                   <div className="flex items-center space-x-2 pl-4" onClick={(e) => e.stopPropagation()}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className={cn("text-blue-600 hover:text-blue-800 hover:bg-blue-50", focusStyle)}
+                      aria-label="Calcular Fechamento"
+                      disabled={!detalhePromotora || detalhePromotora.diarias.length === 0}
+                      // --- ATUALIZADO: Chama a nova função ---
+                      onClick={() => handleCalcularFechamento(detalhePromotora)}
+                    >
+                      <CalculatorIcon size={16} />
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"
@@ -477,6 +593,56 @@ const PromotorasTab = ({
           onClose={() => setRespostasModal({ isOpen: false, data: [] })}
           respostas={respostasModal.data}
         />
+      )}
+
+      {/* --- Modal de Cálculo (Idêntico ao anterior) --- */}
+      {calculoModal && (
+        <Dialog open={!!calculoModal} onOpenChange={() => setCalculoModal(null)}>
+          <DialogContent className="sm:max-w-md bg-white">
+            <DialogHeader>
+              <DialogTitle className="text-xl">
+                Cálculo de Fechamento
+              </DialogTitle>
+              <DialogDescription>
+                Promotora: <span className="font-semibold text-[#e30613]">{calculoModal.nome}</span>
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="py-4 space-y-3">
+              <p className="text-sm text-gray-600">
+                O valor do fechamento é calculado com base na soma de todas as diárias, mais gastos extras e menos descontos:
+              </p>
+              
+              <div className="space-y-2 text-sm p-4 bg-gray-50 rounded-lg border">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-700">(+) Total Cachês (Diárias)</span>
+                  <span className="font-medium text-gray-900">{formatCurrency(calculoModal.totalCache)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-blue-600">(+) Total Gastos Extras</span>
+                  <span className="font-medium text-blue-600">{formatCurrency(calculoModal.totalGastos)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-red-600">(-) Total Descontos</span>
+                  <span className="font-medium text-red-600">-{formatCurrency(calculoModal.totalDescontos)}</span>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center text-lg p-3 bg-gray-100 rounded-lg mt-3">
+                <span className="font-bold text-gray-800">Valor do Fechamento:</span>
+                <span className="font-bold text-xl text-[#e30613]">
+                  {formatCurrency(calculoModal.totalFinal)}
+                </span>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCalculoModal(null)}>
+                Fechar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
 
     </section>

@@ -10,19 +10,19 @@ import { toast } from 'react-toastify'; // Mantendo o seu import original
 
 // Tipos atualizados do service
 import {
-    getEventoById,
-    updateEvento,
-    type EventoApiPayload,
-    type GetEventoByIdResponse,
-} from '@/api/Evento/eventoService'; 
-import { type EventoInterface } from '@/types/Evento/EventoInterface'; 
+  getEventoById,
+  updateEvento,
+  type EventoApiPayload,
+  type GetEventoByIdResponse,
+} from '@/api/Evento/eventoService';
+import { type EventoInterface } from '@/types/Evento/EventoInterface';
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 
-import EventoForm from '../../components/EventoForm'; 
+import EventoForm from '../../components/EventoForm';
 
 // Imports de UI
-import { LoadingButton } from '@/components/ui/LoadingButton'; 
-import { Button } from '@/components/ui/Button'; 
+import { LoadingButton } from '@/components/ui/LoadingButton';
+import { Button } from '@/components/ui/Button';
 import { ChevronLeftIcon } from 'lucide-react';
 
 // --- (INÍCIO DA REFATORAÇÃO) ---
@@ -36,11 +36,12 @@ import {
 } from "@/components/ui/dialog";
 import { AvaliacaoForm } from '@/pages/Admin/Avaliacao/components/AvaliacaoForm';
 import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum'; // Ajuste o caminho
+import { RelatorioEventoModal } from '../../components/RelatorioEventoModal';
 // --- (FIM DA REFATORAÇÃO) ---
 
 
 // Define um tamanho de página padrão para as fotos
-const FOTOS_PAGE_SIZE = 12; 
+const FOTOS_PAGE_SIZE = 12;
 
 // (Função getStatusStyles - sem alterações)
 const getStatusStyles = (status: EventoStatusEnum | undefined) => {
@@ -50,7 +51,7 @@ const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   switch (status) {
     case EventoStatusEnum.Orcamento:
       className += ' bg-yellow-100 text-yellow-800';
-      text = 'Orçamento'; 
+      text = 'Orçamento';
       break;
     case EventoStatusEnum.Aprovado:
       className += ' bg-green-100 text-green-800';
@@ -91,9 +92,9 @@ const EditarEventoPage = () => {
   const eventoId = Number(id);
 
   const [initialData, setInitialData] = useState<GetEventoByIdResponse | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(true); 
-  const [isRefreshing, setIsRefreshing] = useState(false); 
-  const [isSaving, setIsSaving] = useState(false); 
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isStatusChanging, setIsStatusChanging] = useState(false);
 
@@ -106,56 +107,58 @@ const EditarEventoPage = () => {
   const currentAvaliacaoItem = avaliacaoQueue[currentAvaliacaoIndex];
   // --- (FIM DA REFATORAÇÃO) ---
 
+  const [isRelatorioModalOpen, setIsRelatorioModalOpen] = useState(false);
+
 
   // (Função fetchData - sem alterações)
   const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
       toast.error('ID do evento inválido.');
-      navigate(-1); 
+      navigate(-1);
       return;
     }
 
     if (!initialData) {
-        setIsLoading(true);
+      setIsLoading(true);
     } else {
-        setIsRefreshing(true); 
+      setIsRefreshing(true);
     }
     setError(null);
 
     try {
-      const data = await getEventoById(eventoId, page, FOTOS_PAGE_SIZE); 
-      setInitialData(data); 
+      const data = await getEventoById(eventoId, page, FOTOS_PAGE_SIZE);
+      setInitialData(data);
     } catch (err: any) {
       setError('Erro ao carregar dados do evento.');
       toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
-      if(!initialData) {
-          navigate(-1); 
+      if (!initialData) {
+        navigate(-1);
       }
     } finally {
       setIsLoading(false);
-      setIsRefreshing(false); 
+      setIsRefreshing(false);
     }
-  }, [eventoId, navigate, initialData]); 
+  }, [eventoId, navigate, initialData]);
 
   // (useEffect de busca inicial - sem alterações)
   useEffect(() => {
-    fetchData(1); 
-  }, [eventoId]); 
+    fetchData(1);
+  }, [eventoId]);
 
   // (Função handleUpdate - sem alterações)
   const handleUpdate = async (formData: EventoApiPayload): Promise<EventoInterface> => {
     setIsSaving(true);
     try {
-      const eventoAtualizado = await updateEvento(eventoId, formData); 
+      const eventoAtualizado = await updateEvento(eventoId, formData);
       toast.success('Evento atualizado com sucesso!');
       await fetchData(1);
       return eventoAtualizado;
     } catch (error: any) {
       setIsSaving(false);
       console.error("Erro ao salvar evento:", error.response?.data || error.message);
-      throw error; 
+      throw error;
     } finally {
-       setIsSaving(false); 
+      setIsSaving(false);
     }
   };
 
@@ -186,7 +189,7 @@ const EditarEventoPage = () => {
 
   // --- (INÍCIO DA REFATORAÇÃO) ---
   // 4. Funções para controlar a Fila de Avaliação
-  
+
   /**
    * Avança para o próximo item da fila ou finaliza o evento se a fila terminar.
    */
@@ -198,7 +201,7 @@ const EditarEventoPage = () => {
       // Fim da fila!
       setAvaliacaoQueue([]); // Limpa a fila (fecha o modal)
       setCurrentAvaliacaoIndex(0);
-      
+
       // AGORA sim, executa a ação original de finalizar o evento
       toast.success('Todas as avaliações concluídas. Finalizando evento...');
       handleChangeStatus(EventoStatusEnum.Finalizado);
@@ -217,10 +220,10 @@ const EditarEventoPage = () => {
 
     // 1. Adicionar Cliente (baseado no JSON de exemplo)
     if (evento.cliente) {
-      queue.push({ 
-        id: evento.cliente.id, 
-        tipo: AvaliacaoEntidadeEnum.Cliente, 
-        nome: evento.cliente.nome_fantasia 
+      queue.push({
+        id: evento.cliente.id,
+        tipo: AvaliacaoEntidadeEnum.Cliente,
+        nome: evento.cliente.nome_fantasia
       });
     }
 
@@ -274,13 +277,13 @@ const EditarEventoPage = () => {
 
   if (error || !initialData?.evento) {
     return (
-       <div className="container mx-auto p-4">
-         <p className="text-red-600 text-center">{error || 'Não foi possível carregar o evento.'}</p>
-          <Button variant="outline" onClick={handleGoBack} className="mt-4 mx-auto block">
-            <ChevronLeftIcon className="w-4 h-4 mr-2" />
-            Voltar
-          </Button>
-       </div>
+      <div className="container mx-auto p-4">
+        <p className="text-red-600 text-center">{error || 'Não foi possível carregar o evento.'}</p>
+        <Button variant="outline" onClick={handleGoBack} className="mt-4 mx-auto block">
+          <ChevronLeftIcon className="w-4 h-4 mr-2" />
+          Voltar
+        </Button>
+      </div>
     );
   }
 
@@ -292,14 +295,14 @@ const EditarEventoPage = () => {
     <div className="container mx-auto bg-gray-50 min-h-screen">
       <title>Editar Evento</title>
       <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
-        
+
         {/* (Header - sem alterações, o original já estava bom) */}
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={handleGoBack} aria-label="Voltar">
             <ChevronLeftIcon className="w-6 h-6 text-gray-600" />
           </Button>
-          
-          <div className="flex flex-col gap-1"> 
+
+          <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold text-gray-800 leading-tight">
               Editar Evento #{initialData.evento.id} {initialData.evento.codigo ? `(${initialData.evento.codigo})` : ''}
             </h1>
@@ -312,7 +315,7 @@ const EditarEventoPage = () => {
 
           {isRefreshing && <span className="text-sm text-gray-500 ml-2">(Atualizando fotos...)</span>}
         </div>
-        
+
         <div className="flex items-center gap-2">
           {/* Botão Aprovar (sem alterações) */}
           {currentStatus === EventoStatusEnum.Orcamento && (
@@ -326,6 +329,14 @@ const EditarEventoPage = () => {
               Aprovar Evento
             </LoadingButton>
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsRelatorioModalOpen(true)}
+          >
+            Ver Relatório
+          </Button>
 
           {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
           {/* 5. O botão "Finalizar Evento" agora chama handleIniciarFinalizacao */}
@@ -348,7 +359,7 @@ const EditarEventoPage = () => {
             type="submit"
             form="evento-form"
             isLoading={isSaving}
-            disabled={isRefreshing || isStatusChanging} 
+            disabled={isRefreshing || isStatusChanging}
             className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
           >
             {isSaving ? 'Salvando...' : 'Salvar Alterações'}
@@ -360,16 +371,16 @@ const EditarEventoPage = () => {
         {/* (Renderização do EventoForm - sem alterações) */}
         <EventoForm
           isEditing={true}
-          initialData={initialData} 
+          initialData={initialData}
           onSave={handleUpdate}
-          onRefresh={fetchData} 
+          onRefresh={fetchData}
         />
       </main>
 
       {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
       {/* 6. Adiciona o Modal de Avaliação no final do JSX */}
       <Dialog open={isAvaliacaoModalOpen}>
-        <DialogContent 
+        <DialogContent
           className="sm:max-w-md bg-white"
           onInteractOutside={(e) => {
             e.preventDefault(); // Impede fechar o modal clicando fora
@@ -400,6 +411,12 @@ const EditarEventoPage = () => {
         </DialogContent>
       </Dialog>
       {/* --- (FIM DA REFATORAÇÃO) --- */}
+
+      <RelatorioEventoModal
+        evento={initialData.evento}
+        open={isRelatorioModalOpen}
+        onOpenChange={setIsRelatorioModalOpen}
+      />
 
     </div>
   );
