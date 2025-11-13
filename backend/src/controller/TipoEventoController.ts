@@ -1,5 +1,6 @@
-import { TipoEvento } from '../models'; // Certifique-se de exportar TipoEvento de models/index.ts
+import { Formulario, TipoEvento } from '../models'; // Certifique-se de exportar TipoEvento de models/index.ts
 import { TipoEventoCreationInterface } from '../interfaces/TipoEventoInterface';
+import sequelize from '../config/database';
 
 class TipoEventoController {
 
@@ -88,6 +89,47 @@ class TipoEventoController {
       throw new Error('Tipo de Evento não encontrado.');
     } catch (error: any) {
       console.error(`Erro ao desativar Tipo de Evento com ID ${id}:`, error);
+      return { error: true, message: error.message || "Erro desconhecido." };
+    }
+  }
+
+  /**
+   * Deleta (permanentemente) um Tipo de Evento.
+   * (SÓ DEVE FUNCIONAR se não houver formulários vinculados)
+   */
+  async permanentDelete(id: number) {
+    // Usar uma transação é mais seguro
+    const t = await sequelize.transaction(); 
+    try {
+      // 1. Verificar se este tipo está sendo usado por algum formulário
+      const formularioExistente = await Formulario.findOne({
+        where: { tipo_evento_id: id },
+        transaction: t
+      });
+
+      // 2. Se estiver em uso, lança um erro (que será pego pelo catch)
+      if (formularioExistente) {
+        throw new Error('Não é possível excluir. Este tipo de evento está vinculado a um ou mais formulários.');
+      }
+
+      // 3. Se não estiver em uso, buscar o tipo de evento
+      const tipoEvento = await TipoEvento.findByPk(id, { transaction: t });
+      if (!tipoEvento) {
+        throw new Error('Tipo de Evento não encontrado.');
+      }
+      
+      // 4. Deletar permanentemente
+      await tipoEvento.destroy({ transaction: t });
+
+      // 5. Se tudo deu certo, comitar a transação
+      await t.commit();
+      return { message: "Tipo de Evento excluído permanentemente." };
+
+    } catch (error: any) {
+      // 6. Se algo deu errado, reverter
+      await t.rollback();
+      console.error(`Erro ao deletar permanentemente Tipo de Evento com ID ${id}:`, error);
+      // Retornar a mensagem de erro específica (seja o "vinculado" ou "não encontrado")
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }

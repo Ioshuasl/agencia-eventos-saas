@@ -5,13 +5,11 @@ import { Optional } from 'sequelize';
  */
 export interface FormularioInterface {
   id: number;
-  tipo_evento_id: number; // <-- ALTERADO
-  titulo: string;
-  descricao: string | null;
+  tipo_evento_id: number;
 }
 
 /**
  * Interface para a criação de um Formulário.
  */
 export interface FormularioCreationInterface 
-  extends Optional<FormularioInterface, 'id' | 'descricao'> {}
+  extends Optional<FormularioInterface, 'id'> {}

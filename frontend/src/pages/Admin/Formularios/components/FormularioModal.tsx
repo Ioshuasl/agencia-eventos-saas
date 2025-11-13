@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, useWatch, type SubmitHandler, type Resolver, type Control, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { PlusCircleIcon, TrashIcon, CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
+import { PlusCircleIcon, TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircle } from 'lucide-react';
 
 // Schemas e Tipos
 import {
@@ -19,9 +19,9 @@ import {
   type FormularioCreateApiPayload,
   type FormularioUpdateApiPayload
 } from '@/api/Formulario/formularioService'; // (Já deve estar atualizado)
-import { getTiposEvento } from '@/api/Evento/tipoEventoService'; 
-import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; 
-import { TipoCampoEnum } from '@/enum/TipoCampoEnum'; 
+import { getTiposEvento } from '@/api/Evento/tipoEventoService';
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
+import { TipoCampoEnum } from '@/enum/TipoCampoEnum';
 
 // --- (1) IMPORTAÇÃO ATUALIZADA ---
 import { MomentoEnum } from '@/enum/MomentoEnum'; // Importa o novo Enum
@@ -54,6 +54,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import TipoEventoQuickModal from '../../TipoEvento/components/TipoEventoQuickModal';
 
 // --- (2) CONSTANTES DE TIPO DE CAMPO (Mantidas) ---
 const tipoCampoLabels: Record<TipoCampoEnum, string> = {
@@ -130,7 +131,8 @@ const FormularioModal = ({
   formularioToEdit
 }: FormularioModalProps) => {
 
-  // ... (definições de estado mantidas)
+  const [isTipoEventoModalOpen, setIsTipoEventoModalOpen] = useState(false);
+
   const isEditing = !!formularioToEdit;
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
@@ -154,6 +156,24 @@ const FormularioModal = ({
     name: "campos",
   });
 
+  const fetchTiposDeEvento = async () => {
+    try {
+      const data = await getTiposEvento(false); // false = buscar apenas ativos
+      setTiposEvento(data);
+    } catch (err) {
+      console.error("Erro ao buscar tipos de evento:", err);
+      toast.error("Falha ao carregar tipos de evento.");
+    }
+  };
+
+  // useEffect (Carregamento inicial)
+  useEffect(() => {
+    if (isOpen) {
+      // Busca os tipos de evento quando o modal principal abre
+      fetchTiposDeEvento();
+    }
+  }, [isOpen]);
+
   // ... (useEffect de busca de Tipos de Evento mantido)
   useEffect(() => {
     if (isOpen) {
@@ -173,8 +193,6 @@ const FormularioModal = ({
           setIsLoadingData(true);
           try {
             const dadosCompletos = await getFormularioById(formularioToEdit.id);
-            
-            // Vamos formatar os dados ANTES de passar para o reset
             const dadosFormatados = {
               ...dadosCompletos,
               campos: dadosCompletos.campos.map(c => ({
@@ -183,16 +201,10 @@ const FormularioModal = ({
                 tipo_campo: c.tipo_campo as any, 
                 obrigatorio: c.obrigatorio,
                 opcoes_str: c.opcoes ? c.opcoes.join('\n') : null,
-                
-                // --- ESTA É A CORREÇÃO ---
-                // Usamos a função helper para converter o dado
                 momento_preenchimento: converterMomentoParaArray(c.momento_preenchimento), 
-                // --- FIM DA CORREÇÃO ---
               })),
             };
-
-            reset(dadosFormatados); // Passa os dados já formatados
-
+            reset(dadosFormatados);
           } catch (error) {
             console.error("Erro ao buscar dados do formulário:", error);
             toast.error("Falha ao carregar dados para edição.");
@@ -205,8 +217,6 @@ const FormularioModal = ({
       } else {
         // MODO CRIAÇÃO
         reset({
-          titulo: '',
-          descricao: '',
           tipo_evento_id: 0,
           campos: [],
         });
@@ -230,8 +240,6 @@ const FormularioModal = ({
       if (isEditing && formularioToEdit) {
         // Payload de atualização
         const payload: FormularioUpdateApiPayload = {
-          titulo: data.titulo,
-          descricao: data.descricao,
           campos: data.campos.map((c, index) => ({
             id: c.id,
             label: c.label,
@@ -248,8 +256,6 @@ const FormularioModal = ({
       } else {
         // Payload de criação
         const payload: FormularioCreateApiPayload = {
-          titulo: data.titulo,
-          descricao: data.descricao,
           tipo_evento_id: data.tipo_evento_id,
           campos: data.campos.map((c, index) => ({
             label: c.label,
@@ -292,7 +298,7 @@ const FormularioModal = ({
     // 2. Se for uma string (formato antigo), converte
     if (typeof momento === 'string') {
       const str = momento.toLowerCase();
-      
+
       if (str === 'entrada') {
         return [MomentoEnum.ENTRADA];
       }
@@ -332,74 +338,72 @@ const FormularioModal = ({
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
 
-            {/* ... (Grid de Título e Tipo de Evento mantido) ... */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                id="titulo"
-                label="Título do Formulário *"
-                {...register('titulo')}
-                error={errors.titulo?.message}
-                className={`${cn(focusStyle)} w-full`}
-              />
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
-                <Controller
-                  control={control}
-                  name="tipo_evento_id"
-                  render={({ field }) => (
-                    <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
-                          disabled={isEditing}
-                        >
-                          {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione..."}
-                          <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                        <Command>
-                          <CommandInput placeholder="Buscar tipo..." />
-                          <CommandList>
-                            <CommandEmpty>Nenhum tipo encontrado.</CommandEmpty>
-                            <CommandGroup>
-                              {tiposEvento.map(tipo => (
-                                <CommandItem
-                                  key={tipo.id}
-                                  value={tipo.nome}
-                                  onSelect={() => {
-                                    field.onChange(tipo.id);
-                                    setComboboxOpen(false);
-                                  }}
-                                  className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                                >
-                                  <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                                  {tipo.nome}
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                />
-                {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
-              </div>
-            </div>
-
-            {/* ... (Textarea de Descrição mantido) ... */}
             <div>
-              <label htmlFor="descricao" className="block text-sm font-medium text-gray-700 mb-1">
-                Descrição
-              </label>
-              <Textarea
-                id="descricao"
-                {...register('descricao')}
-                className={cn("border-gray-300", focusStyle)}
-              />
+              <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
+              
+              <div className="flex items-start gap-2">
+                
+                {/* Div wrapper para o combobox + erro */}
+                <div className="flex-1">
+                  <Controller
+                    control={control}
+                    name="tipo_evento_id"
+                    render={({ field }) => (
+                      <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
+                            disabled={isEditing} // Não pode mudar tipo de evento na edição
+                          >
+                            {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione..."}
+                            <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                          <Command>
+                            <CommandInput placeholder="Buscar tipo..." />
+                            <CommandList>
+                              <CommandEmpty>Nenhum tipo encontrado.</CommandEmpty>
+                              <CommandGroup>
+                                {tiposEvento.map(tipo => (
+                                  <CommandItem
+                                    key={tipo.id}
+                                    value={tipo.nome}
+                                    onSelect={() => {
+                                      field.onChange(tipo.id);
+                                      setComboboxOpen(false);
+                                    }}
+                                    className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
+                                  >
+                                    <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                    {tipo.nome}
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                  />
+                  {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
+                </div>
+
+                {/* --- BOTÃO PARA ABRIR O QUICK MODAL --- */}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setIsTipoEventoModalOpen(true)}
+                  disabled={isEditing} // Desabilitado se estiver editando
+                  className={cn("border-gray-300", focusStyle)}
+                >
+                  <PlusCircle className="h-4 w-4 text-[#e30613]" />
+                </Button>
+
+              </div>
             </div>
 
             {/* Gerenciador de Campos */}
@@ -545,11 +549,11 @@ const FormularioModal = ({
                   type="button"
                   variant="outline"
                   className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
-                  onClick={() => appendCampo({ 
-                    label: '', 
-                    tipo_campo: TipoCampoEnum.Texto, 
-                    obrigatorio: false, 
-                    opcoes_str: null, 
+                  onClick={() => appendCampo({
+                    label: '',
+                    tipo_campo: TipoCampoEnum.Texto,
+                    obrigatorio: false,
+                    opcoes_str: null,
                     // Novo valor padrão (array com tudo)
                     momento_preenchimento: [MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA]
                   })}
@@ -562,21 +566,32 @@ const FormularioModal = ({
                 <p className="mt-2 text-sm text-red-600">{errors.campos.message}</p>
               )}
             </div>
-            
+
             <DialogFooter>
               {/* ... (Botões de footer mantidos) ... */}
               <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
               </Button>
-              <Button 
-                type="submit" 
-                disabled={isSubmitting || isLoadingData} 
+              <Button
+                type="submit"
+                disabled={isSubmitting || isLoadingData}
                 className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
               >
                 {isSubmitting ? "Salvando..." : (isEditing ? "Salvar Alterações" : "Criar Formulário")}
               </Button>
             </DialogFooter>
           </form>
+        )}
+
+        {isTipoEventoModalOpen && (
+          <TipoEventoQuickModal
+            isOpen={isTipoEventoModalOpen}
+            onClose={() => setIsTipoEventoModalOpen(false)}
+            onSuccess={() => {
+              setIsTipoEventoModalOpen(false);
+              fetchTiposDeEvento(); // Recarrega a lista!
+            }}
+          />
         )}
       </DialogContent>
     </Dialog>

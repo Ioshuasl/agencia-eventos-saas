@@ -1,5 +1,3 @@
-// models/FormularioModels.ts
-
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../config/database';
 import { FormularioInterface, FormularioCreationInterface } from '../interfaces/FormularioInterface';
@@ -8,8 +6,6 @@ import TipoEvento from './TipoEventoModels';
 class Formulario extends Model<FormularioInterface, FormularioCreationInterface> implements FormularioInterface {
   public id!: number;
   public tipo_evento_id!: number;
-  public titulo!: string;
-  public descricao!: string | null;
 }
 
 Formulario.init(
@@ -27,15 +23,7 @@ Formulario.init(
         key: 'id',
       },
       defaultValue: 1
-    },
-    titulo: {
-      type: new DataTypes.STRING(150),
-      allowNull: false,
-    },
-    descricao: {
-      type: DataTypes.TEXT,
-      allowNull: true,
-    },
+    }
   },
   {
     sequelize,

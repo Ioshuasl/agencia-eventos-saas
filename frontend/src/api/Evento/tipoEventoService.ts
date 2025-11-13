@@ -76,3 +76,12 @@ export const deleteTipoEvento = async (id: number): Promise<{ message: string }>
   const response = await api.delete(`/tipos-evento/${id}`);
   return response.data;
 };
+
+/**
+ * Deleta (permanentemente) um Tipo de Evento.
+ * Rota: DELETE /api/tipos-evento/:id/permanent
+ */
+export const permanentDeleteTipoEvento = async (id: number): Promise<{ message: string }> => {
+  const response = await api.delete(`/tipos-evento/${id}/permanent`);
+  return response.data;
+};

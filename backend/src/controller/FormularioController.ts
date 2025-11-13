@@ -1,5 +1,3 @@
-// controllers/FormularioController.ts
-
 import sequelize from '../config/database';
 import { Transaction } from 'sequelize';
 import {
@@ -67,12 +65,10 @@ class FormularioController {
     try {
       const formularios = await Formulario.findAll({
         include: [
-          // Inclui o nome do Tipo de Evento
           { model: TipoEvento, as: 'tipo_evento', attributes: ['id', 'nome'] },
-          // Inclui os campos (para podermos contar quantos campos o form tem)
           { model: CampoFormulario, as: 'campos', attributes: ['id'] }
         ],
-        order: [['titulo', 'ASC']],
+        order: [['id', 'ASC']],
       });
       return formularios;
     } catch (error: any) {

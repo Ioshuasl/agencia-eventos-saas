@@ -140,7 +140,7 @@ const FormularioObrigatorioModal: React.FC<FormularioObrigatorioModalProps> = ({
 
               return (
                 <div key={form.id} className="space-y-4 border-b pb-4 last:border-b-0">
-                  <h3 className="text-lg font-semibold text-gray-800">{form.titulo}</h3>
+                  <h3 className="text-lg font-semibold text-gray-800">Formulário de {form.tipo_evento?.nome}</h3>
                   
                   {camposVisiveis.map(campo => (
                     <Controller

@@ -18,15 +18,11 @@ type CampoFormularioPayload = {
 };
 
 export type FormularioCreateApiPayload = {
-  titulo: string;
-  descricao: string | null;
   tipo_evento_id: number;
   campos: Omit<CampoFormularioPayload, 'id'>[];
 };
 
 export type FormularioUpdateApiPayload = {
-  titulo?: string;
-  descricao?: string | null;
   campos?: CampoFormularioPayload[];
 };
 

@@ -1,5 +1,3 @@
-// src/pages/Promotora/Evento/PromotoraEventoPage.tsx
-
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/Auth/useAuth';

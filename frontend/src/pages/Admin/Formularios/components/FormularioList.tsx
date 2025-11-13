@@ -33,11 +33,9 @@ const FormularioList = ({ formularios, onEdit, onDelete, isLoading }: Formulario
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="min-w-full table-auto divide-y divide-gray-200">
-          {/* ... (thead mantido) ... */}
           <thead className="bg-gray-100">
             <tr>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">ID</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Título</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Tipo de Evento</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Nº de Campos</th>
               <th className="relative px-6 py-3 text-right">
@@ -48,7 +46,7 @@ const FormularioList = ({ formularios, onEdit, onDelete, isLoading }: Formulario
           <tbody className="bg-white divide-y divide-gray-200">
             {isLoading ? (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-sm text-gray-500">
+                <td colSpan={4} className="px-6 py-12 text-center text-sm text-gray-500">
                   Carregando formulários...
                 </td>
               </tr>
@@ -64,9 +62,6 @@ const FormularioList = ({ formularios, onEdit, onDelete, isLoading }: Formulario
                     >
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {formulario.id}
-                      </td>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                        {formulario.titulo}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-500">
                         <Badge variant="default">
@@ -138,7 +133,7 @@ const FormularioList = ({ formularios, onEdit, onDelete, isLoading }: Formulario
               ))
             ) : (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-sm text-gray-500">
+                <td colSpan={4} className="px-6 py-12 text-center text-sm text-gray-500">
                   Nenhum formulário (template) encontrado.
                 </td>
               </tr>

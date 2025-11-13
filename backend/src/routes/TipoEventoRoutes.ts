@@ -19,7 +19,6 @@ const tipoEventoRoutes = Router();
 tipoEventoRoutes.post(
   '/tipos-evento',
   authenticateToken,
-  can('admin:geral'), // Ajuste a permissão conforme sua regra de negócio
   validate(createTipoEventoSchema),
   async (req: Request, res: Response) => {
     const resultado = await TipoEventoController.create(req.body);
@@ -42,7 +41,6 @@ tipoEventoRoutes.post(
 tipoEventoRoutes.get(
   '/tipos-evento',
   authenticateToken,
-  can('evento:listar'), // Permissão para listar/visualizar
   validate(findAllTipoEventoSchema),
   async (req: Request, res: Response) => {
     // O middleware 'validate' já processou e padronizou o req.query
@@ -61,7 +59,6 @@ tipoEventoRoutes.get(
 tipoEventoRoutes.get(
   '/tipos-evento/:id',
   authenticateToken,
-  can('evento:visualizar'),
   validate(idParamSchema),
   async (req: Request, res: Response) => {
     const id = parseInt(req.params.id, 10);
@@ -81,7 +78,6 @@ tipoEventoRoutes.get(
 tipoEventoRoutes.put(
   '/tipos-evento/:id',
   authenticateToken,
-  can('admin:geral'), // Ajuste a permissão
   validate(updateTipoEventoSchema),
   async (req: Request, res: Response) => {
     const id = parseInt(req.params.id, 10);
@@ -107,7 +103,6 @@ tipoEventoRoutes.put(
 tipoEventoRoutes.delete(
   '/tipos-evento/:id',
   authenticateToken,
-  can('admin:geral'), // Ajuste a permissão
   validate(idParamSchema),
   async (req: Request, res: Response) => {
     const id = parseInt(req.params.id, 10);
@@ -115,6 +110,35 @@ tipoEventoRoutes.delete(
     const resultado = await TipoEventoController.softDelete(id); 
     
     if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+/**
+ * DELETE /api/tipos-evento/:id/permanent
+ * Deleta (permanentemente) um Tipo de Evento.
+ */
+tipoEventoRoutes.delete(
+  '/tipos-evento/:id/permanent', // <-- Nova rota
+  authenticateToken,
+  validate(idParamSchema),
+  async (req: Request, res: Response) => {
+    const id = parseInt(req.params.id, 10);
+    
+    // Chamando o novo método do controller
+    const resultado = await TipoEventoController.permanentDelete(id); 
+    
+    // Tratamento de erro específico para conflito (FK)
+    if (resultado && 'error' in resultado && resultado.message.includes('vinculado')) {
+      return res.status(409).json(resultado); // 409 Conflict
+    }
+    if (resultado && 'error' in resultado && resultado.message.includes('não encontrado')) {
+      return res.status(404).json(resultado);
+    }
+    if (resultado && 'error' in resultado) {
+      return res.status(400).json(resultado);
+    }
+    
     return res.status(200).json(resultado);
   }
 );
