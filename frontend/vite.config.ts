@@ -38,7 +38,7 @@ export default defineConfig({
         secure: false,
       },
       '/api': { 
-        target: 'http://localhost:3000',
+        target: 'https://projeto-oppus-api.lwcbm0.easypanel.host',
         changeOrigin: true,
       },
     }

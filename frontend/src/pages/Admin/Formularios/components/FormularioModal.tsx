@@ -11,7 +11,6 @@ import {
   formularioSchema,
   type FormularioFormData,
 } from '@/schemas/FormularioSchema'; // (Já deve estar atualizado da etapa anterior)
-import { type FormularioInterface } from '@/types/Evento/EventoInterface';
 import {
   createFormulario,
   updateFormulario,
@@ -20,7 +19,7 @@ import {
   type FormularioUpdateApiPayload
 } from '@/api/Formulario/formularioService'; // (Já deve estar atualizado)
 import { getTiposEvento } from '@/api/Evento/tipoEventoService';
-import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
+import { type FormularioInterface, type TipoEventoInterface } from '@/types/Formulario/FormularioInterface';
 import { TipoCampoEnum } from '@/enum/TipoCampoEnum';
 
 // --- (1) IMPORTAÇÃO ATUALIZADA ---

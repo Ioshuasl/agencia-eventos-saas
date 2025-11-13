@@ -6,6 +6,7 @@ import { type LancamentoFinanceiroInterface } from '../../../types/Financeiro/La
 import { 
   getLancamentos, 
   deleteLancamento,
+  updateLancamento,
   type LancamentosResponse, 
   type LancamentoFiltros 
 } from '../../../api/Financeiro/lancamentoFinanceiroService'; 
@@ -149,6 +150,18 @@ const LancamentosFinanceirosPage = () => {
   const handleCloseModal = () => { setIsModalOpen(false); setEditingLancamento(null); };
   const confirmDelete = (id: number) => { setLancamentoToDeleteId(id); setIsConfirmModalOpen(true); };
   const handleCancelDelete = () => { setIsConfirmModalOpen(false); setLancamentoToDeleteId(null); };
+
+  const handleUpdateStatus = async (id: number, status: LancamentoStatusEnum) => {
+  try {
+    await updateLancamento(id, { status: status });
+
+    toast.success('Status atualizado com sucesso!');
+    fetchLancamentos(); // Re-busca os dados para atualizar a lista e os totais
+  } catch (err) {
+    toast.error('Erro ao atualizar o status do lançamento.');
+    console.error("Erro ao atualizar status:", err);
+  }
+};
   
   const handleDelete = async () => {
     if (!lancamentoToDeleteId) return;
@@ -286,6 +299,7 @@ const LancamentosFinanceirosPage = () => {
             lancamentos={lancamentos}
             onEdit={handleOpenEditModal}
             onDelete={confirmDelete}
+            onUpdateStatus={handleUpdateStatus}
           />
         )}
       </main>
