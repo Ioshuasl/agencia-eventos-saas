@@ -315,7 +315,7 @@ class EventoController {
                 order: [['data_hora_entrega', 'ASC']],
                 separate: true // Boa prática para listas 1-N aninhadas
               }
-            ]
+            ],
           },
           {
             model: TipoEvento, // 1. Inclui o TipoEvento
@@ -334,6 +334,7 @@ class EventoController {
         ],
         order: [
           [{ model: ItemEvento, as: 'itens' }, 'id', 'ASC'],
+          [{ model: EventoFornecedor, as: 'detalhesFornecedores' }, 'id', 'ASC'],
           [
             { model: TipoEvento, as: 'tipo_evento' },
             { model: Formulario, as: 'formularios' },

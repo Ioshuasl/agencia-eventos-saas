@@ -211,8 +211,15 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         fornecedores: eventoData.detalhesFornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: parseApiNumberToNull(f.valor),
-          data_previsao_pagamento: dateToYyyyMmDd(safeStringToDate(f.data_previsao_pagamento)) || null
-        })) || [], //
+          data_previsao_pagamento: dateToYyyyMmDd(safeStringToDate(f.data_previsao_pagamento)) || null,
+          itens_entrega: f.itens_entrega?.map(item => ({
+            id: item.id,
+            nome_produto: item.nome_produto,
+            data_hora_entrega: dateToDateTimeLocalString(item.data_hora_entrega) || '', 
+            entregue: item.entregue,
+          })) || []
+
+        })) || [],
       };
       // O 'reset' vai mapear 'tipo_evento_id' do formData para o schema
       reset(formData as any); //
@@ -282,7 +289,14 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         fornecedores: data.fornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: f.valor ?? null,
-          data_previsao_pagamento: toUtcIsoString(f.data_previsao_pagamento)
+          data_previsao_pagamento: toUtcIsoString(f.data_previsao_pagamento),
+          itens_entrega: f.itens_entrega?.map(item => ({
+            id: item.id,
+            nome_produto: item.nome_produto,
+            data_hora_entrega: toUtcIsoString(item.data_hora_entrega)!, 
+            entregue: item.entregue,
+          })).filter(item => item.data_hora_entrega !== null)
+
         })),
       };
 

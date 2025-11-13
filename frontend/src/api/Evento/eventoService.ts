@@ -32,16 +32,22 @@ type EventoPromotoraPayload = {
   promotora_id: number;
   diarias: EventoDiariaPayload[]; 
 };
+type ItemEntregaPayload = {
+  id?: number;
+  nome_produto: string;
+  data_hora_entrega: string; // Será uma string ISO UTC
+  entregue?: boolean;
+};
+
 type EventoFornecedorPayload = {
   fornecedor_id: number;
   valor: number | null; 
   data_previsao_pagamento: string | null; 
+  itens_entrega?: ItemEntregaPayload[];
 };
 
 
-// -------------------------------------------------------------------
 // (PAYLOAD DE API ATUALIZADO)
-// -------------------------------------------------------------------
 export type EventoApiPayload = Omit<EventoInterface, 
   'id' | 'cliente' | 'usuario' | 'itens' | 
   'detalhesPromotoras' | 'detalhesFornecedores' | 

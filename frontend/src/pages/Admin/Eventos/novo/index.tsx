@@ -68,6 +68,14 @@ const NovoEventoPage = () => {
             Novo Orçamento
           </h1>
         </div>
+        <div className='flex gap-4'>
+        <Button 
+            variant="default" // Fica mais sutil
+            onClick={handleGoBack} 
+            className='bg-[#e30613] text-white hover:bg-[#e30613]/90'
+          >
+            Cancelar
+          </Button>
         <LoadingButton
           type="submit"
           form="evento-form" // ID do <form> dentro de EventoForm.tsx
@@ -76,6 +84,8 @@ const NovoEventoPage = () => {
         >
           {isSaving ? 'Salvando...' : 'Salvar e Continuar'}
         </LoadingButton>
+        
+        </div>
       </header>
 
       <main>

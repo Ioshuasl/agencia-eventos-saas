@@ -8,7 +8,13 @@ const numberToNull = z.preprocess(
   z.number().nullable()
 );
 
-// (Schemas aninhados mantidos - itemEventoSchema, fornecedorSchema, diariaSchema, promotoraSchema)
+const itemEntregaFornecedorSchema = z.object({
+  id: z.number().optional(), 
+  nome_produto: z.string().min(1, { message: 'O nome do produto é obrigatório.' }),
+  data_hora_entrega: z.string().min(1, { message: 'Data/Hora de entrega obrigatória.' }),
+  entregue: z.boolean().optional().default(false),
+});
+
 const itemEventoSchema = z.object({
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
@@ -22,6 +28,7 @@ const fornecedorSchema = z.object({
   fornecedor_id: z.number().positive({ message: "Selecione um fornecedor." }),
   valor: numberToNull.optional(), 
   data_previsao_pagamento: stringToNull.optional(),
+  itens_entrega: z.array(itemEntregaFornecedorSchema).optional(),
 });
 
 const diariaSchema = z.object({
