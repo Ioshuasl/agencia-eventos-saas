@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import PromotoraController from '../controller/PromotoraController';
+import PromotoraController from '../controller/Promotora/PromotoraController';
 import { authenticateToken, authorizePromotora, RequestWithUser } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';

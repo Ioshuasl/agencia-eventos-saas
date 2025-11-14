@@ -1,10 +1,6 @@
-// src/routes/RespostaFormularioRoutes.ts
-
 import { Router } from 'express';
-import RespostaFormularioController from '../controller/RespostaFormularioController';
-// ================== ADICIONADO ==================
+import RespostaFormularioController from '../controller/Formulario/RespostaFormularioController';
 import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
-// ================================================
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
 import { createBulkRespostasSchema, findRespostasSchema } from '../schemas/RespostaFormularioSchema';
@@ -19,7 +15,6 @@ respostaFormularioRoutes.post(
   '/respostas-formulario',
   authenticateToken,
   validate(createBulkRespostasSchema),
-  // ================== ALTERAÇÃO AQUI ==================
   async (req: RequestWithUser, res) => {
     // @ts-ignore (Sabemos que o user existe após o authenticateToken)
     const promotora_id_logada = req.user!.id; 
@@ -28,7 +23,6 @@ respostaFormularioRoutes.post(
       req.body,
       promotora_id_logada // Passa o ID seguro para o controlador
     );
-  // ====================================================
     if (resultado && 'error' in resultado) return res.status(400).json(resultado);
     return res.status(201).json(resultado);
   }
@@ -43,7 +37,6 @@ respostaFormularioRoutes.get(
   can('formulario:visualizar_respostas'),
   validate(findRespostasSchema),
   async (req, res) => {
-    // ... (Esta rota permanece inalterada, é para o Admin)
     const id = (req.params as any).dia_trabalho_id as number;
     const resultado = await RespostaFormularioController.findRespostasByDiaTrabalho(id);
     if (resultado && 'error' in resultado) return res.status(500).json(resultado);

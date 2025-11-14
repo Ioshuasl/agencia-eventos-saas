@@ -1,10 +1,8 @@
-// routes/FormularioRoutes.ts
-
 import { Router } from 'express';
-import FormularioController from '../controller/FormularioController'; //
-import { authenticateToken } from '../middlewares/authMiddleware'; //
-import { can } from '../middlewares/authorization'; //
-import { validate } from '../middlewares/validationMiddleware'; //
+import FormularioController from '../controller/Formulario/FormularioController';
+import { authenticateToken } from '../middlewares/authMiddleware';
+import { can } from '../middlewares/authorization';
+import { validate } from '../middlewares/validationMiddleware';
 
 // ATUALIZADO: Importa os schemas refatorados
 import {
@@ -22,9 +20,9 @@ formularioRoutes.post(
   can('formulario:criar'),
   validate(createFormularioSchema), // (usa o novo schema)
   async (req, res) => {
-    const resultado = await FormularioController.createFormulario(req.body); //
-    if (resultado && 'error' in resultado) return res.status(400).json(resultado); //
-    return res.status(201).json(resultado); //
+    const resultado = await FormularioController.createFormulario(req.body);
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(201).json(resultado);
   }
 );
 

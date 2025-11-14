@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { upload } from '../config/s3'; 
-import EventoFotoController from '../controller/EventoFotoController';
+import EventoFotoController from '../controller/Evento/EventoFotoController';
 import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validationMiddleware';
 // Importa todos os schemas necessários

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import ExperienciaController from '../controller/ExperienciaController';
+import ExperienciaController from '../controller/Promotora/ExperienciaController';
 
 const experienciaRoutes = Router();
 

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import LancamentoFinanceiroController from '../controller/LancamentoFinanceiroController';
+import LancamentoFinanceiroController from '../controller/Financeiro/LancamentoFinanceiroController';
 import { authenticateToken } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';

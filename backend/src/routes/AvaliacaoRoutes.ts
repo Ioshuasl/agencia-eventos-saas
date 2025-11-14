@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import AvaliacaoController from '../controller/AvaliacaoController';
+import AvaliacaoController from '../controller/Avaliacao/AvaliacaoController';
 import { authenticateToken } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';

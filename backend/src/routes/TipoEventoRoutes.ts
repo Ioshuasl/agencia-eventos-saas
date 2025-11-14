@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import TipoEventoController from '../controller/TipoEventoController'; // Assumindo que o controller existe
+import TipoEventoController from '../controller/Evento/TipoEventoController'; // Assumindo que o controller existe
 import { authenticateToken } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';

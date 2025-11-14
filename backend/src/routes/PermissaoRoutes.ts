@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import PermissaoController from '../controller/PermissaoController';
+import PermissaoController from '../controller/Usuario/PermissaoController';
 // Futuramente, você importará seus middlewares de autenticação e autorização
 // import { authenticateToken } from '../middlewares/authMiddleware';
 // import { can } from '../middlewares/authorization';

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import ClienteController from '../controller/ClienteController';
+import ClienteController from '../controller/Cliente/ClienteController';
 import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';

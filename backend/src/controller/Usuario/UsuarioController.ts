@@ -1,0 +1,222 @@
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { Usuario, Permissao, UsuarioPermissao } from '../../models'; 
+import sequelize from '../../config/database';
+import { type UsuarioInterfaceCreationAttributes } from '../../interfaces/Usuario/UsuarioInterface';
+
+const JWT_SECRET = String(process.env.JWT_SECRET);
+console.log(JWT_SECRET)
+
+class UsuarioController {
+
+  /**
+   * Cria um novo usuário com senha criptografada.
+   * @param data Dados para a criação do usuário.
+   * @returns O objeto do usuário criado (sem a senha).
+   */
+  async createUser(data: UsuarioInterfaceCreationAttributes & { permissoes?: number[] }) {
+    const t = await sequelize.transaction(); // Inicia a transação
+    try {
+      const { permissoes, ...dadosUsuario } = data;
+
+      // 1. Criptografa a senha
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(dadosUsuario.senha!, salt);
+
+      // 2. Cria o usuário dentro da transação
+      const novoUsuario = await Usuario.create({
+        ...dadosUsuario,
+        senha: hashedPassword,
+      }, { transaction: t });
+
+      // 3. Se um array de permissões foi fornecido, associa-as ao usuário
+      if (permissoes && permissoes.length > 0) {
+        const associacoes = permissoes.map(permissaoId => ({
+          usuario_id: novoUsuario.id,
+          permissao_id: permissaoId,
+        }));
+        await UsuarioPermissao.bulkCreate(associacoes, { transaction: t });
+      }
+
+      // 4. Se tudo deu certo, commita a transação
+      await t.commit();
+
+      // 5. Retorna o usuário sem o campo da senha por segurança
+      const { senha, ...usuarioSemSenha } = novoUsuario.get({ plain: true });
+      return usuarioSemSenha;
+
+    } catch (error: any) {
+      // 6. Se algo deu errado, desfaz tudo (rollback)
+      await t.rollback();
+      console.error("Erro ao criar usuário:", error);
+      return { error: true, message: error.message };
+    }
+  }
+
+  /**
+   * Autentica um usuário e retorna um token JWT.
+   * @param email O email do usuário.
+   * @param senha A senha em texto puro do usuário.
+   * @returns Um objeto com o token e dados do usuário.
+   */
+  async login(email: string, senhaNaoCriptografada: string) {
+    try {
+      // 1. Encontra o usuário pelo email
+      const usuario = await Usuario.findOne({ where: { email } });
+      if (!usuario) {
+        return { error: true, message: 'Credenciais inválidas.' }; // Usuário não encontrado
+      }
+
+      // 2. Compara a senha enviada com a senha criptografada no banco
+      const senhaValida = await bcrypt.compare(senhaNaoCriptografada, usuario.senha);
+      if (!senhaValida) {
+        return { error: true, message: 'Credenciais inválidas.' }; // Senha incorreta
+      }
+
+      // 3. Gera o Token JWT
+      // ================== ALTERAÇÃO AQUI ==================
+      // Adiciona o 'tipo' para padronizar o payload
+      const payload = { 
+        id: usuario.id, 
+        email: usuario.email, 
+        tipo: 'usuario' as const 
+      };
+      // ====================================================
+      const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
+
+      // 4. Retorna o token e os dados do usuário (sem a senha)
+      const { senha, ...usuarioSemSenha } = usuario.get({ plain: true });
+      return { usuario: usuarioSemSenha, token };
+
+    } catch (error: any) {
+      console.error("Erro no login:", error);
+      return { error: true, message: error.message };
+    }
+  }
+  
+  /**
+   * Busca todos os usuários.
+   * @returns Um array com todos os usuários (sem as senhas).
+   */
+  async findAllUsers() {
+    try {
+      const usuarios = await Usuario.findAll({
+        attributes: { exclude: ['senha'] },
+        include: [{
+          model: Permissao,
+          as: 'permissoes',
+          through: { attributes: [] } // Não inclui os dados da tabela de junção
+        }]
+      });
+      return usuarios;
+    } catch (error: any) {
+      console.error("Erro ao buscar usuários:", error);
+      return { error: true, message: error.message };
+    }
+  }
+
+  /**
+   * Busca um usuário pelo ID.
+   * @param id O ID do usuário.
+   * @returns O objeto do usuário (sem a senha) e suas permissões.
+   */
+  async findUserById(id: number) {
+    try {
+      const usuario = await Usuario.findByPk(id, {
+        attributes: { exclude: ['senha'] },
+        include: [{
+          model: Permissao,
+          as: 'permissoes',
+          through: { attributes: [] } // Não inclui os dados da tabela de junção
+        }]
+      });
+      return usuario;
+    } catch (error: any) {
+      console.error(`Erro ao buscar usuário ${id}:`, error);
+      return { error: true, message: error.message };
+    }
+  }
+
+  /**
+   * Atualiza um usuário.
+   * @param id O ID do usuário a ser atualizado.
+   * @param data Os dados para atualizar.
+   * @returns O usuário atualizado (sem a senha).
+   */
+  async updateUser(id: number, data: Partial<UsuarioInterfaceCreationAttributes>) {
+    try {
+      // Se uma nova senha for fornecida, criptografe-a antes de atualizar
+      if (data.senha) {
+        const salt = await bcrypt.genSalt(10);
+        data.senha = await bcrypt.hash(data.senha, salt);
+      }
+
+      const [updated] = await Usuario.update(data, { where: { id } });
+      if (updated) {
+        return this.findUserById(id);
+      }
+      return { error: true, message: 'Usuário não encontrado.' };
+    } catch (error: any) {
+      console.error(`Erro ao atualizar usuário ${id}:`, error);
+      return { error: true, message: error.message };
+    }
+  }
+
+  /**
+   * Deleta um usuário.
+   * @param id O ID do usuário a ser deletado.
+   * @returns Uma mensagem de sucesso.
+   */
+  async deleteUser(id: number) {
+    try {
+      const deleted = await Usuario.destroy({ where: { id } });
+      if (deleted) {
+        return { message: "Usuário deletado com sucesso." };
+      }
+      return { error: true, message: 'Usuário não encontrado.' };
+    } catch (error: any) {
+      console.error(`Erro ao deletar usuário ${id}:`, error);
+      return { error: true, message: error.message };
+    }
+  }
+
+  /**
+   * Adiciona uma permissão a um usuário.
+   * @param usuario_id O ID do usuário.
+   * @param permissao_id O ID da permissão.
+   */
+  async addUserPermission(usuario_id: number, permissao_id: number) {
+    try {
+      // Opcional: verificar se usuário e permissão existem antes de criar a associação
+      await UsuarioPermissao.create({ usuario_id, permissao_id });
+      return { message: 'Permissão adicionada com sucesso.' };
+    } catch (error: any) {
+      // Trata erro de violação de chave primária (permissão já existe)
+      if (error.name === 'SequelizeUniqueConstraintError') {
+        return { error: true, message: 'Usuário já possui esta permissão.' };
+      }
+      console.error(`Erro ao adicionar permissão:`, error);
+      return { error: true, message: 'Erro ao adicionar permissão.' };
+    }
+  }
+
+  /**
+   * Remove uma permissão de um usuário.
+   * @param usuario_id O ID do usuário.
+   * @param permissao_id O ID da permissão.
+   */
+  async removeUserPermission(usuario_id: number, permissao_id: number) {
+    try {
+      const deleted = await UsuarioPermissao.destroy({ where: { usuario_id, permissao_id } });
+      if (deleted) {
+        return { message: 'Permissão removida com sucesso.' };
+      }
+      return { error: true, message: 'Permissão não encontrada para este usuário.' };
+    } catch (error: any) {
+      console.error(`Erro ao remover permissão:`, error);
+      return { error: true, message: 'Erro ao remover permissão.' };
+    }
+  }
+}
+
+export default new UsuarioController();

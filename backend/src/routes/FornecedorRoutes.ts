@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import FornecedorController from '../controller/FornecedorController';
+import FornecedorController from '../controller/Fornecedor/FornecedorController';
 import { authenticateToken } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';

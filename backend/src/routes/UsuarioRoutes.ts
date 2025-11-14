@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import UsuarioController from '../controller/UsuarioController';
+import UsuarioController from '../controller/Usuario/UsuarioController';
 import { createUserSchema, loginSchema, updateUserSchema } from '../schemas/UsuarioSchema';
 import { validate } from '../middlewares/validationMiddleware';
 

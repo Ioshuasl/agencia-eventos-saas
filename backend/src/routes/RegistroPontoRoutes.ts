@@ -1,7 +1,7 @@
 // Arquivo: src/routes/RegistroPontoRoutes.ts (CORRIGIDO)
 
 import { Router } from 'express';
-import RegistroPontoController from '../controller/RegistroPontoController';
+import RegistroPontoController from '../controller/Evento/RegistroPontoController';
 // Importamos a interface de request com o usuário
 import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validationMiddleware';

@@ -1,7 +1,7 @@
 // Arquivo: src/routes/AjusteDiariaRoutes.ts
 
 import { Router } from 'express';
-import AjusteDiariaController from '../controller/AjusteDiariaController';
+import AjusteDiariaController from '../controller/Evento/AjusteDiariaController';
 import { authenticateToken } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
