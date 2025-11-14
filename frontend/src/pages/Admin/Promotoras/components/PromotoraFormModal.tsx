@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search } from 'lucide-react'; 
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
 import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; // Ajuste o caminho
@@ -16,30 +16,30 @@ import { createPromotora, updatePromotora, getPromotoraById } from '../../../../
 import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
 import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
-import { consultaCepApi } from '@/api/Consulta/ConsultaCepService';
+import { buscarCEP } from '@/functions/buscarCep';
 
 // Componentes de UI Refatorados
-import { cn } from "@/lib/utils"; 
+import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/checkbox'; 
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '../../../../components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogDescription, 
-  DialogFooter 
-} from "@/components/ui/dialog"; 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"; 
+} from "@/components/ui/select";
 import {
   Command,
   CommandEmpty,
@@ -58,14 +58,14 @@ import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQ
 interface ApiExperienciaAssociada {
   id: number;
   descricao: string;
-  PromotoraExperiencia: { 
-    tempo_em_ses: number; 
+  PromotoraExperiencia: {
+    tempo_em_ses: number;
   }
 }
 
 // Tipo para os dados completos da promotora (API retorna isso)
 type FullPromotoraData = PromotoraInterface & {
-  endereco: any; 
+  endereco: any;
   experiencias: ApiExperienciaAssociada[];
   avaliacoes?: AvaliacaoInterface[]; // <-- Inclui avaliações
 }
@@ -91,7 +91,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm<PromotoraFormData>({
-    resolver: zodResolver(promotoraSchema), 
+    resolver: zodResolver(promotoraSchema),
     defaultValues: {
       possui_carro: false,
       possui_moto: false,
@@ -110,7 +110,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     if (isOpen) {
       const fetchExperiencias = async () => {
         try {
-          const data = await getExperiencias(); 
+          const data = await getExperiencias();
           setAvailableExperiencias(data);
         } catch (err) {
           toast.error('Erro ao carregar lista de experiências.');
@@ -124,8 +124,8 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   // Gerencia o preenchimento (edição) ou limpeza (criação) do formulário
   useEffect(() => {
     if (!isOpen) {
-      setTimeout(() => reset(), 300); 
-      setOpenCombobox(null); 
+      setTimeout(() => reset(), 300);
+      setOpenCombobox(null);
       setAvaliacoes([]); // Limpa as avaliações ao fechar
       return;
     }
@@ -142,20 +142,20 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
           const experiencesForForm = fullData.experiencias.map((exp: ApiExperienciaAssociada) => ({
             experiencia_id: exp.id,
-            tempo_em_meses: exp.PromotoraExperiencia.tempo_em_ses || null 
+            tempo_em_meses: exp.PromotoraExperiencia.tempo_em_ses || null
           }));
 
           reset({
             ...fullData,
-            experiencias: experiencesForForm, 
+            experiencias: experiencesForForm,
             senha: '', // Senha sempre vazia na edição
           });
 
         } catch (err) {
           setApiError("Erro ao carregar os dados da promotora para edição.");
           toast.error("Erro ao carregar os dados da promotora.");
-          console.error(err); 
-          onClose(); 
+          console.error(err);
+          onClose();
         } finally {
           setIsFetchingDetails(false);
         }
@@ -187,9 +187,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
    */
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
-    append({ 
-      experiencia_id: novaExperiencia.id, 
-      tempo_em_meses: null 
+    append({
+      experiencia_id: novaExperiencia.id,
+      tempo_em_meses: null
     });
     setIsQuickAddModalOpen(false);
   };
@@ -201,15 +201,14 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         if (data.senha === '') {
           delete data.senha;
         }
-        await updatePromotora(promotoraToEdit!.id, data); 
+        await updatePromotora(promotoraToEdit!.id, data);
         toast.success('Promotora atualizada com sucesso!');
       } else {
-        await createPromotora(data); 
+        await createPromotora(data);
         toast.success('Promotora criada com sucesso!');
       }
-      onSuccess(); 
-    } catch (error: any)
-    {
+      onSuccess();
+    } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar a promotora.';
       setApiError(errorMessage);
       toast.error(errorMessage);
@@ -217,7 +216,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   };
 
   const handleConsultaCep = async () => {
-    const cep = watch('endereco.cep'); 
+    const cep = watch('endereco.cep');
     if (!cep) {
       toast.error("Por favor, digite um CEP.");
       return;
@@ -227,16 +226,18 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     setApiError(null);
 
     try {
-      const data = await consultaCepApi(cep);
-      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
-      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
-      setValue('endereco.cidade', data.localidade, { shouldValidate: true });
-      setValue('endereco.estado', data.uf, { shouldValidate: true });
-      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
+
+      const data = await buscarCEP(cep); 
+
+      setValue('endereco.logradouro', data.street, { shouldValidate: true });      
+      setValue('endereco.bairro', data.neighborhood, { shouldValidate: true }); 
+      setValue('endereco.cidade', data.city, { shouldValidate: true });         
+      setValue('endereco.estado', data.state, { shouldValidate: true });        
 
       toast.success("Endereço preenchido!");
-      
+
     } catch (error: any) {
+      // A mensagem de erro agora vem da função buscarCEP
       const msg = error.message || "CEP não encontrado ou inválido.";
       setApiError(msg);
       toast.error(msg);
@@ -251,12 +252,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
     mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
   }
-  
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0 bg-white">
-          
+
           {isFetchingDetails && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
               <p className="text-lg font-semibold text-gray-700">Carregando dados...</p>
@@ -273,7 +274,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
           </DialogHeader>
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-            
+
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
 
               {/* Seção de Dados Pessoais */}
@@ -295,7 +296,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   <Input id="senha" label={isEditing ? 'Nova Senha (deixe em branco para não alterar)' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
                 </div>
               </section>
-              
+
               {/* Seção de Pagamento (PIX) */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados de Pagamento (PIX)</h3>
@@ -366,7 +367,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   />
                 </div>
               </section>
-              
+
               {/* Seção de Endereço */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
@@ -392,7 +393,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                         focusStyle
                       )}
                     >
-                      <Search size={16}/>
+                      <Search size={16} />
                     </LoadingButton>
                   </div>
 
@@ -459,7 +460,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>
                         )}
                       </div>
-                      
+
                       <div className="flex-1">
                         <Input
                           id={`experiencias.${index}.tempo_em_meses`}
@@ -470,12 +471,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           className={cn(focusStyle)}
                         />
                       </div>
-                      
-                      <Button 
-                        type="button" 
-                        variant="ghost" 
+
+                      <Button
+                        type="button"
+                        variant="ghost"
                         size="icon"
-                        onClick={() => remove(index)} 
+                        onClick={() => remove(index)}
                         className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 mb-1", focusStyle)}
                         aria-label="Remover Experiência"
                       >
@@ -483,10 +484,10 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                       </Button>
                     </div>
                   ))}
-                  
+
                   <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
-                    <Button 
-                      type="button" 
+                    <Button
+                      type="button"
                       variant="outline"
                       onClick={() => append({ experiencia_id: NaN, tempo_em_meses: null })}
                       className={cn("border-[#e30613] text-[#e30613] hover:text-[#e3Vogal13] hover:bg-[#e30613]/10", focusStyle)}
@@ -494,9 +495,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                       <PlusCircleIcon className="w-4 h-4 mr-2" />
                       Adicionar Experiência
                     </Button>
-                    
-                    <Button 
-                      type="button" 
+
+                    <Button
+                      type="button"
                       variant="link"
                       onClick={() => setIsQuickAddModalOpen(true)}
                       className={cn("p-0 h-auto text-[#e30613] hover:text-[#e30613]/90 justify-start sm:justify-center", focusStyle)}
@@ -521,11 +522,11 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           <span className="text-2xl font-bold text-[#2d2d2d]">{mediaNotas.toString().replace('.', ',')}</span>
                         </div>
                         <div className="text-right">
-                          <Rating 
-                            initialValue={mediaNotas} 
-                            readonly 
-                            size={20} 
-                            fillColor="#e30613" 
+                          <Rating
+                            initialValue={mediaNotas}
+                            readonly
+                            size={20}
+                            fillColor="#e30613"
                             emptyColor="#d1d5db"
                             allowFraction
                             SVGclassName="inline-block"
@@ -569,7 +570,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   )}
                 </section>
               )}
-              
+
               {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
             </div>
 
@@ -577,8 +578,8 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
               <Button type="button" variant="outline" onClick={onClose} disabled={isFetchingDetails || isSubmitting} className={cn(focusStyle)}>
                 Cancelar
               </Button>
-              <LoadingButton 
-                type="submit" 
+              <LoadingButton
+                type="submit"
                 isLoading={isSubmitting || isFetchingDetails}
                 className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
               >

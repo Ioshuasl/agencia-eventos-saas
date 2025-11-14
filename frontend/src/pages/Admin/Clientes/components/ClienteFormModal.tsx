@@ -18,7 +18,7 @@ import { createCliente, updateCliente } from '../../../../api/Cliente/ClienteSer
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-import { consultaCnpjApi } from '@/api/Consulta/ConsultaCnpjService';
+import { buscarCNPJ } from '@/functions/BuscarCnpj';
 import { Search } from 'lucide-react';
 import { cn } from "@/lib/utils"; 
 import { 
@@ -85,21 +85,28 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
       toast.error("Por favor, digite um CNPJ.");
       return;
     }
+    
     setIsConsultingCnpj(true);
     setApiError(null);
+
     try {
-      const data = await consultaCnpjApi(cnpj); 
-      setValue('razao_social', data.nome, { shouldValidate: true });
-      setValue('nome_fantasia', data.fantasia || data.nome, { shouldValidate: true });
-      setValue('telefone_empresa', data.telefone, { shouldValidate: true });
-      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
-      setValue('endereco.numero', data.numero, { shouldValidate: true });
-      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
-      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
-      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''), { shouldValidate: true });
-      setValue('endereco.cidade', data.municipio, { shouldValidate: true });
-      setValue('endereco.estado', data.uf, { shouldValidate: true });
-      toast.success("Dados do cliente preenchidos!");
+      const data = await buscarCNPJ(cnpj); 
+      
+      setValue('razao_social', data.razao_social);
+      setValue('nome_fantasia', data.nome_fantasia || data.razao_social);
+      setValue('telefone_empresa', data.ddd_telefone_1);
+      const logradouroCompleto = data.descricao_tipo_de_logradouro 
+        ? `${data.descricao_tipo_de_logradouro} ${data.logradouro}`
+        : data.logradouro;
+      setValue('endereco.logradouro', logradouroCompleto);
+      setValue('endereco.numero', data.numero === 'S/N' ? '' : data.numero);
+      setValue('endereco.complemento', data.complemento);
+      setValue('endereco.bairro', data.bairro);     
+      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''));
+      setValue('endereco.cidade', data.municipio);
+      setValue('endereco.estado', data.uf);
+      
+      toast.success("Dados do cliente preenchidos via BrasilAPI!");
     } catch (error: any) {
       const msg = error.message || "CNPJ não encontrado ou inválido.";
       setApiError(msg);
@@ -192,7 +199,7 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                 <div className="md:col-span-2">
                   <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                 </div>
-                <Input id="endereco.numero" label="Número *" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
+                <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
                 <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
                 <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
                 <Input id="endereco.cep" label="CEP *" {...register('endereco.cep')} error={errors.endereco?.cep?.message} className={cn(focusStyle)} />

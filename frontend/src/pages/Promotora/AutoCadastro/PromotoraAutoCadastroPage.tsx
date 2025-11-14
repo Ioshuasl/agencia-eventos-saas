@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, ChevronLeftIcon } from 'lucide-react'; 
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, ChevronLeftIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 // Tipos
@@ -12,12 +12,12 @@ import { autoCadastroPromotora } from '@/api/Promotora/promotoraService';
 import { TipoChavePixEnum } from '@/enum/TipoChavePixEnum';
 import { getExperiencias } from '@/api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
-import { consultaCepApi } from '@/api/Consulta/ConsultaCepService';
+import { buscarCEP } from '@/functions/buscarCep';
 
 // Componentes de UI
-import { cn } from "@/lib/utils"; 
+import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/checkbox'; 
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
@@ -45,7 +45,7 @@ import { useAuth } from '@/hooks/Auth/useAuth';
 import { loginService } from '@/api/Auth/AuthService';
 
 const PromotoraAutoCadastroPage = () => {
-  const navigate = useNavigate(); 
+  const navigate = useNavigate();
   const { login } = useAuth(); // Hook para fazer o login automático
 
   const [apiError, setApiError] = useState<string | null>(null);
@@ -57,14 +57,14 @@ const PromotoraAutoCadastroPage = () => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, control, watch, setValue } = useForm<PromotoraFormData>({
-    resolver: zodResolver(promotoraSchema), 
+    resolver: zodResolver(promotoraSchema),
     defaultValues: {
       nome: '',
       cpf: '',
       instagram: '',
       telefone: '',
       username: '',
-      senha: '', 
+      senha: '',
       possui_carro: false,
       possui_moto: false,
       chave_pix: '',
@@ -83,7 +83,7 @@ const PromotoraAutoCadastroPage = () => {
   useEffect(() => {
     const fetchExperiencias = async () => {
       try {
-        const data = await getExperiencias(); 
+        const data = await getExperiencias();
         setAvailableExperiencias(data);
       } catch (err) {
         toast.error('Erro ao carregar lista de experiências.');
@@ -96,9 +96,9 @@ const PromotoraAutoCadastroPage = () => {
   // Handler do QuickAdd (modal de cadastro rápido de experiência)
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
-    append({ 
-      experiencia_id: novaExperiencia.id, 
-      tempo_em_meses: null 
+    append({
+      experiencia_id: novaExperiencia.id,
+      tempo_em_meses: null
     });
     setIsQuickAddModalOpen(false);
   };
@@ -108,15 +108,15 @@ const PromotoraAutoCadastroPage = () => {
     setApiError(null);
     try {
       // Passo 1: Cadastrar a promotora
-      await autoCadastroPromotora(data); 
-      
+      await autoCadastroPromotora(data);
+
       toast.success('Cadastro realizado com sucesso! Fazendo login automático...');
 
       // O schema de Zod já garante que a senha existe
       if (!data.senha) {
-         toast.error("Cadastro realizado, mas não foi possível fazer login. Tente manualmente.");
-         navigate('/promotora/login');
-         return;
+        toast.error("Cadastro realizado, mas não foi possível fazer login. Tente manualmente.");
+        navigate('/promotora/login');
+        return;
       }
 
       // Passo 2: Preparar as credenciais para o login
@@ -135,7 +135,7 @@ const PromotoraAutoCadastroPage = () => {
       // O AppRoutes irá automaticamente redirecionar para o dashboard da promotora
       // assim que o estado 'isAuthenticated' for atualizado pelo 'login()'.
       // Adicionamos um navigate() para garantir.
-      navigate('/promotora/dashboard'); 
+      navigate('/promotora/dashboard');
 
     } catch (error: any) {
       // O erro pode ter vindo do cadastro OU do login
@@ -146,23 +146,28 @@ const PromotoraAutoCadastroPage = () => {
   };
 
   // Handler da consulta de CEP
+  // Handler da consulta de CEP (Atualizado para buscarCEP)
   const handleConsultaCep = async () => {
-    const cep = watch('endereco.cep'); 
+    const cep = watch('endereco.cep');
     if (!cep) {
       toast.error("Por favor, digite um CEP.");
       return;
     }
     setIsConsultingCep(true);
     setApiError(null);
+
     try {
-      const data = await consultaCepApi(cep);
-      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
-      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
-      setValue('endereco.cidade', data.localidade, { shouldValidate: true });
-      setValue('endereco.estado', data.uf, { shouldValidate: true });
-      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
+
+      const data = await buscarCEP(cep);
+
+      setValue('endereco.logradouro', data.street, { shouldValidate: true });     
+      setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
+      setValue('endereco.cidade', data.city, { shouldValidate: true });        
+      setValue('endereco.estado', data.state, { shouldValidate: true });       
+
       toast.success("Endereço preenchido!");
     } catch (error: any) {
+      // A mensagem de erro agora vem da função buscarCEP
       const msg = error.message || "CEP não encontrado ou inválido.";
       setApiError(msg);
       toast.error(msg);
@@ -170,7 +175,7 @@ const PromotoraAutoCadastroPage = () => {
       setIsConsultingCep(false);
     }
   };
-  
+
   return (
     <>
       <main className="min-h-screen bg-gray-100 p-4 sm:p-8">
@@ -178,13 +183,13 @@ const PromotoraAutoCadastroPage = () => {
 
         {/* Card principal que envolve o formulário */}
         <div className="max-w-5xl mx-auto bg-white rounded-lg shadow-xl overflow-hidden">
-          
+
           <div className="p-4 sm:p-6 pb-4">
             <div className="flex items-center gap-4 mb-4">
               {/* Botão de Voltar para o Login */}
-              <Button 
-                asChild 
-                variant="outline" 
+              <Button
+                asChild
+                variant="outline"
                 size="icon"
                 className="rounded-full"
                 aria-label="Voltar para o login"
@@ -205,7 +210,7 @@ const PromotoraAutoCadastroPage = () => {
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)}>
-            
+
             {/* Conteúdo do formulário com padding */}
             <div className="p-4 sm:p-6 space-y-6">
 
@@ -228,7 +233,7 @@ const PromotoraAutoCadastroPage = () => {
                   <Input id="senha" label={'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
                 </div>
               </section>
-              
+
               {/* Seção de Pagamento (PIX) */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados de Pagamento (PIX)</h3>
@@ -299,7 +304,7 @@ const PromotoraAutoCadastroPage = () => {
                   />
                 </div>
               </section>
-              
+
               {/* Seção de Endereço */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Endereço</h3>
@@ -326,7 +331,7 @@ const PromotoraAutoCadastroPage = () => {
                       )}
                       aria-label="Buscar CEP"
                     >
-                      <Search size={16}/>
+                      <Search size={16} />
                     </LoadingButton>
                   </div>
 
@@ -393,7 +398,7 @@ const PromotoraAutoCadastroPage = () => {
                           <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>
                         )}
                       </div>
-                      
+
                       <div className="flex-1">
                         <Input
                           id={`experiencias.${index}.tempo_em_meses`}
@@ -404,12 +409,12 @@ const PromotoraAutoCadastroPage = () => {
                           className={cn(focusStyle)}
                         />
                       </div>
-                      
-                      <Button 
-                        type="button" 
-                        variant="ghost" 
+
+                      <Button
+                        type="button"
+                        variant="ghost"
                         size="icon"
-                        onClick={() => remove(index)} 
+                        onClick={() => remove(index)}
                         className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 sm:mb-1 self-end", focusStyle)}
                         aria-label="Remover Experiência"
                       >
@@ -417,10 +422,10 @@ const PromotoraAutoCadastroPage = () => {
                       </Button>
                     </div>
                   ))}
-                  
+
                   <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
-                    <Button 
-                      type="button" 
+                    <Button
+                      type="button"
                       variant="outline"
                       onClick={() => append({ experiencia_id: NaN, tempo_em_meses: null })}
                       className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
@@ -428,9 +433,9 @@ const PromotoraAutoCadastroPage = () => {
                       <PlusCircleIcon className="w-4 h-4 mr-2" />
                       Adicionar Experiência
                     </Button>
-                    
-                    <Button 
-                      type="button" 
+
+                    <Button
+                      type="button"
                       variant="link"
                       onClick={() => setIsQuickAddModalOpen(true)}
                       className={cn("p-0 h-auto text-[#e30613] hover:text-[#e30613]/90 justify-start sm:justify-center", focusStyle)}
@@ -441,7 +446,7 @@ const PromotoraAutoCadastroPage = () => {
                   </div>
                 </div>
               </section>
-              
+
               {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
             </div>
 
@@ -450,8 +455,8 @@ const PromotoraAutoCadastroPage = () => {
               <Button type="button" variant="outline" onClick={() => navigate('/promotora/login')} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
               </Button>
-              <LoadingButton 
-                type="submit" 
+              <LoadingButton
+                type="submit"
                 isLoading={isSubmitting}
                 className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
               >

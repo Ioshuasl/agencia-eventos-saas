@@ -18,7 +18,7 @@ import { createFornecedor, updateFornecedor } from '../../../../api/Fornecedor/F
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-import { consultaCnpjApi } from '@/api/Consulta/ConsultaCnpjService';
+import { buscarCNPJ } from '@/functions/BuscarCnpj';
 import { Search } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import { 
@@ -85,20 +85,27 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
       toast.error("Por favor, digite um CNPJ.");
       return;
     }
+    
     setIsConsultingCnpj(true);
     setApiError(null);
+
     try {
-      const data = await consultaCnpjApi(cnpj);
-      setValue('nome', data.fantasia || data.nome, { shouldValidate: true });
-      setValue('telefone', data.telefone, { shouldValidate: true });
-      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
-      setValue('endereco.numero', data.numero, { shouldValidate: true });
-      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
-      setValue('endereco.bairro', data.bairro, { shouldValidate: true });
-      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''), { shouldValidate: true });
-      setValue('endereco.cidade', data.municipio, { shouldValidate: true });
-      setValue('endereco.estado', data.uf, { shouldValidate: true });
-      toast.success("Dados do fornecedor preenchidos!");
+      const data = await buscarCNPJ(cnpj); 
+      
+      setValue('nome', data.razao_social);
+      setValue('telefone', data.nome_fantasia || data.razao_social);
+      const logradouroCompleto = data.descricao_tipo_de_logradouro 
+        ? `${data.descricao_tipo_de_logradouro} ${data.logradouro}`
+        : data.logradouro;
+      setValue('endereco.logradouro', logradouroCompleto);
+      setValue('endereco.numero', data.numero === 'S/N' ? '' : data.numero);
+      setValue('endereco.complemento', data.complemento);
+      setValue('endereco.bairro', data.bairro);     
+      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''));
+      setValue('endereco.cidade', data.municipio);
+      setValue('endereco.estado', data.uf);
+      
+      toast.success("Dados do cliente preenchidos via BrasilAPI!");
     } catch (error: any) {
       const msg = error.message || "CNPJ não encontrado ou inválido.";
       setApiError(msg);
@@ -187,7 +194,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                 </div>
                 <Input
                   id="endereco.numero"
-                  label="Número *"
+                  label="Número"
                   {...register('endereco.numero')}
                   error={errors.endereco?.numero?.message}
                   className={cn(focusStyle)}
