@@ -2,8 +2,10 @@
 
 'use client';
 
-import { useEffect, useState, type ChangeEvent } from 'react'; // Importação do useEffect já existe
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { useEffect, useState, type ChangeEvent } from 'react';
+// --- MUDANÇA AQUI ---
+import { useForm, useFieldArray, Controller } from 'react-hook-form'; 
+// --------------------
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
 import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, ChevronLeftIcon, UploadCloudIcon } from 'lucide-react';
@@ -15,7 +17,7 @@ import {
   autoCadastroPromotora,
   uploadFotoPromotora
 } from '@/api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '@/enum/TipoChavePixEnum'; // <-- Enum já importado
+import { TipoChavePixEnum } from '@/enum/TipoChavePixEnum';
 import { getExperiencias } from '@/api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
 import { buscarCEP } from '@/functions/buscarCep';
@@ -26,8 +28,10 @@ import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/Input';
-import { LoadingButton } from '@/components/ui/LoadingButton';
+import { Input } from '@/components/ui/Input'; // <-- Mantém para campos normais
+// --- MUDANÇA AQUI ---
+import { MaskedInput } from '@/components/ui/MaskedInput'; // <-- Importa o novo componente
+// --------------------
 import {
   Select,
   SelectContent,
@@ -35,7 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-// ... (outros imports)
 import {
   Command,
   CommandEmpty,
@@ -51,11 +54,13 @@ import {
 import ExperienciaQuickAddModal from '@/pages/Admin/Experiencias/components/ExperienciaQuickAddModal';
 import { useAuth } from '@/hooks/Auth/useAuth';
 import { loginService } from '@/api/Auth/AuthService';
+import { LoadingButton } from '@/components/ui/LoadingButton';
 
 const PromotoraAutoCadastroPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
 
+  // ... (Todos os 'useState' mantidos) ...
   const [apiError, setApiError] = useState<string | null>(null);
   const [availableExperiencias, setAvailableExperiencias] = useState<ExperienciaInterface[]>([]);
   const [openCombobox, setOpenCombobox] = useState<number | null>(null);
@@ -68,7 +73,7 @@ const PromotoraAutoCadastroPage = () => {
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, control, watch, setValue } = useForm<PromotoraFormData>({
     resolver: zodResolver(promotoraSchema),
-    mode: 'onBlur', // Validação ao sair do campo
+    mode: 'onBlur',
     defaultValues: {
       nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
       username: '', senha: '', possui_carro: false, possui_moto: false,
@@ -85,27 +90,23 @@ const PromotoraAutoCadastroPage = () => {
     name: "experiencias"
   });
 
-  // --- NOVA LÓGICA DE AUTO-PREENCHIMENTO ---
-  // Observa os valores do 'tipo_chave_pix', 'cpf' e 'telefone'
+  // ... (Lógica de 'watch' para 'tipoChavePix' mantida) ...
   const tipoChavePix = watch('tipo_chave_pix');
   const cpfValue = watch('cpf');
   const telefoneValue = watch('telefone');
 
   useEffect(() => {
-    // Se o tipo for CPF, atualiza a chave PIX com o valor do CPF (só números)
     if (tipoChavePix === TipoChavePixEnum.CPF) {
       const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', cpfLimpo, { shouldValidate: true, shouldDirty: true });
     } 
-    // Se o tipo for Telefone, atualiza a chave PIX com o valor do Telefone (só números)
     else if (tipoChavePix === TipoChavePixEnum.Telefone) {
       const telefoneLimpo = (telefoneValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', telefoneLimpo, { shouldValidate: true, shouldDirty: true });
     }
-    // Se for Email ou Aleatória, não faz nada, permitindo que o usuário digite
-  }, [tipoChavePix, cpfValue, telefoneValue, setValue]); // Re-executa se qualquer um desses valores mudar
-  // ----------------------------------------
+  }, [tipoChavePix, cpfValue, telefoneValue, setValue]);
 
+  // ... (useEffect de 'fetchExperiencias' mantido) ...
   useEffect(() => {
     const fetchExperiencias = async () => {
       try {
@@ -118,12 +119,14 @@ const PromotoraAutoCadastroPage = () => {
     fetchExperiencias();
   }, []);
 
+  // ... (handleQuickAddSuccess mantido) ...
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
     append({ experiencia_id: novaExperiencia.id, tempo_em_meses: null });
     setIsQuickAddModalOpen(false);
   };
 
+  // ... (handleFotoChange mantido) ...
   const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -140,6 +143,7 @@ const PromotoraAutoCadastroPage = () => {
     }
   };
 
+  // ... (onSubmit mantido) ...
   const onSubmit = async (data: PromotoraFormData) => {
     setApiError(null);
     const fotoParaUpload = fotoFile; 
@@ -181,12 +185,15 @@ const PromotoraAutoCadastroPage = () => {
     }
   };
   
-  const handleConsultaCep = async () => {
-    const cep = watch('endereco.cep');
-    if (!cep) { 
-      toast.error("Por favor, digite um CEP."); 
+  // --- MUDANÇA AQUI ---
+  // Atualiza a função para aceitar o CEP como argumento
+  const handleConsultaCep = async (cepValue?: string) => {
+    const cep = cepValue || watch('endereco.cep');
+    if (!cep || cep.length < 8) { 
+      toast.error("Por favor, digite um CEP válido."); 
       return; 
     }
+
     setIsConsultingCep(true);
     setApiError(null);
     try {
@@ -194,7 +201,7 @@ const PromotoraAutoCadastroPage = () => {
       setValue('endereco.logradouro', data.street, { shouldValidate: true });     
       setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
       setValue('endereco.cidade', data.city, { shouldValidate: true });        
-      setValue('endereco.estado', data.state as any, { shouldValidate: true });      
+      setValue('endereco.estado', data.state as any, { shouldValidate: true }); // Faz o cast para a sigla       
       toast.success("Endereço preenchido!");
     } catch (error: any) {
       const msg = error.message || "CEP não encontrado ou inválido.";
@@ -204,6 +211,7 @@ const PromotoraAutoCadastroPage = () => {
       setIsConsultingCep(false);
     }
   };
+  // --------------------
 
   return (
     <>
@@ -212,6 +220,7 @@ const PromotoraAutoCadastroPage = () => {
 
         <div className="max-w-5xl mx-auto bg-white rounded-lg shadow-xl overflow-hidden">
 
+          {/* ... (Header mantido) ... */}
           <div className="p-4 sm:p-6 pb-4">
             <div className="flex items-center gap-4 mb-4">
               <Button asChild variant="outline" size="icon" className="rounded-full" aria-label="Voltar para o login">
@@ -234,10 +243,11 @@ const PromotoraAutoCadastroPage = () => {
 
             <div className="p-4 sm:p-6 space-y-6">
 
-              {/* Seção de Foto */}
+              {/* ... (Seção de Foto mantida) ... */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Foto de Perfil</h3>
                 <div className="flex items-center gap-6">
+                  {/* ... (Preview) ... */}
                   <div className="relative w-32 h-32 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
                     {fotoPreview ? (
                       <img src={fotoPreview} alt="Preview da Promotora" className="w-full h-full object-cover" />
@@ -245,6 +255,7 @@ const PromotoraAutoCadastroPage = () => {
                       <span className="text-xs text-gray-500">Sem foto</span>
                     )}
                   </div>
+                  {/* ... (Botão de Upload) ... */}
                   <div className="flex flex-col gap-2">
                     <Button asChild variant="outline" className={cn(focusStyle)}>
                       <label htmlFor="foto-upload" className="cursor-pointer">
@@ -269,9 +280,53 @@ const PromotoraAutoCadastroPage = () => {
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados Pessoais</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  
+                  {/* Campo NOME (normal) */}
                   <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
-                  <Input id="cpf" label="CPF *" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
-                  <Input id="telefone" label="Telefone *" {...register('telefone')} error={errors.telefone?.message} className={cn(focusStyle)} />
+                  
+                  {/* --- MUDANÇA AQUI: CPF --- */}
+                  <Controller
+                    name="cpf"
+                    control={control}
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                      <MaskedInput
+                        id="cpf"
+                        label="CPF *"
+                        mask="000.000.000-00"
+                        unmask={true} // Salva só os números
+                        value={value}
+                        onAccept={(val) => onChange(val)} // 'onAccept' é o "onChange" do imask
+                        onBlur={onBlur} // Dispara a validação do Zod
+                        ref={ref}
+                        error={errors.cpf?.message}
+                        className={cn(focusStyle)}
+                      />
+                    )}
+                  />
+                  {/* --------------------------- */}
+                  
+                  {/* --- MUDANÇA AQUI: TELEFONE --- */}
+                  <Controller
+                    name="telefone"
+                    control={control}
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                      <MaskedInput
+                        id="telefone"
+                        label="Telefone *"
+                        mask="(00) 00000-0000"
+                        unmask={true} // Salva só os números
+                        value={value}
+                        onAccept={(val) => onChange(val)}
+                        onBlur={onBlur}
+                        ref={ref}
+                        error={errors.telefone?.message}
+                        className={cn(focusStyle)}
+                      />
+                    )}
+                  />
+                  {/* ----------------------------- */}
+                  
+                  {/* Campo DATA DE NASCIMENTO (normal) */}
                   <Input 
                     id="data_nascimento" 
                     label="Data de Nascimento *" 
@@ -280,11 +335,12 @@ const PromotoraAutoCadastroPage = () => {
                     error={errors.data_nascimento?.message} 
                     className={cn(focusStyle)}
                   />
+                  {/* Campo INSTAGRAM (normal) */}
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
                 </div>
               </section>
 
-              {/* Seção de Acesso */}
+              {/* ... (Seção de Acesso mantida) ... */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Acesso</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -293,7 +349,7 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* Seção de Pagamento (PIX) */}
+              {/* ... (Seção de Pagamento PIX mantida) ... */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados de Pagamento (PIX)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -308,7 +364,6 @@ const PromotoraAutoCadastroPage = () => {
                             <SelectValue placeholder="Selecione..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {/* Assumindo que seu enum tem os valores corretos */}
                             <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
                             <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
                             <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
@@ -325,14 +380,16 @@ const PromotoraAutoCadastroPage = () => {
                     {...register('chave_pix')} 
                     error={errors.chave_pix?.message} 
                     className={cn(focusStyle)}
+                    disabled={tipoChavePix === TipoChavePixEnum.CPF || tipoChavePix === TipoChavePixEnum.Telefone} 
                   />
                 </div>
               </section>
 
-              {/* Seção de Transporte */}
+              {/* ... (Seção de Transporte mantida) ... */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Transporte</h3>
                 <div className="flex space-x-6">
+                  {/* ... (Checkbox Carro) ... */}
                   <Controller
                     control={control}
                     name="possui_carro"
@@ -351,6 +408,7 @@ const PromotoraAutoCadastroPage = () => {
                       </div>
                     )}
                   />
+                  {/* ... (Checkbox Moto) ... */}
                   <Controller
                     control={control}
                     name="possui_moto"
@@ -361,7 +419,7 @@ const PromotoraAutoCadastroPage = () => {
                           checked={field.value}
                           onCheckedChange={field.onChange}
                           onBlur={field.onBlur}
-                          className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e3gVogal13]", focusStyle)}
+                          className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
                         />
                         <Label htmlFor="possui_moto" className="text-sm font-medium leading-none text-gray-900">
                           Possui Moto
@@ -376,18 +434,38 @@ const PromotoraAutoCadastroPage = () => {
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Endereço</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  
+                  {/* --- MUDANÇA AQUI: CEP --- */}
                   <div className="relative">
-                    <Input
-                      id="endereco.cep"
-                      label="CEP *"
-                      {...register('endereco.cep')}
-                      error={errors.endereco?.cep?.message}
-                      disabled={isConsultingCep}
-                      className={cn("pr-12", focusStyle)}
+                    <Controller
+                      name="endereco.cep"
+                      control={control}
+                      render={({ field: { onChange, onBlur, value, ref } }) => (
+                        <MaskedInput
+                          id="endereco.cep"
+                          label="CEP *"
+                          mask="00000-000"
+                          unmask={true} // Salva só os números
+                          value={value}
+                          onAccept={(val) => {
+                            onChange(val); // Atualiza o form
+                            // Dispara a busca de CEP quando o campo está completo (8 dígitos)
+                            if (String(val).length === 8) {
+                              handleConsultaCep(String(val));
+                            }
+                          }}
+                          onBlur={onBlur} // Dispara a validação
+                          ref={ref}
+                          disabled={isConsultingCep}
+                          error={errors.endereco?.cep?.message}
+                          className={cn("pr-12", focusStyle)}
+                        />
+                      )}
                     />
+                    {/*
                     <LoadingButton
                       type="button"
-                      onClick={handleConsultaCep}
+                      onClick={() => handleConsultaCep(watch('endereco.cep'))} 
                       isLoading={isConsultingCep}
                       disabled={isConsultingCep || isSubmitting}
                       className={cn(
@@ -400,7 +478,9 @@ const PromotoraAutoCadastroPage = () => {
                     >
                       <Search size={16} />
                     </LoadingButton>
+                    */}
                   </div>
+
                   <div className="md:col-span-2">
                     <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                   </div>
@@ -409,7 +489,6 @@ const PromotoraAutoCadastroPage = () => {
                   <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
                   <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
                   
-                  {/* Campo de Estado (UF) como Select */}
                   <div>
                     <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
                     <Controller
@@ -434,13 +513,14 @@ const PromotoraAutoCadastroPage = () => {
                   </div>
                 </div>
               </section>
-
-              {/* Seção de Experiências */}
+              
+              {/* ... (Seção de Experiências mantida) ... */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Experiências</h3>
                 <div className="space-y-4">
                   {fields.map((fieldItem, index) => (
                     <div key={fieldItem.id} className="flex flex-col sm:flex-row sm:items-end sm:space-x-4 space-y-4 sm:space-y-0">
+                      {/* ... (Combobox de Experiência) ... */}
                       <div className="flex-1">
                         <label className="block text-sm font-medium text-gray-700 mb-1">Experiência *</label>
                         <Controller
@@ -486,6 +566,7 @@ const PromotoraAutoCadastroPage = () => {
                           <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>
                         )}
                       </div>
+                      {/* ... (Input de Tempo) ... */}
                       <div className="flex-1">
                         <Input
                           id={`experiencias.${index}.tempo_em_meses`}
@@ -496,6 +577,7 @@ const PromotoraAutoCadastroPage = () => {
                           className={cn(focusStyle)}
                         />
                       </div>
+                      {/* ... (Botão de Remover) ... */}
                       <Button
                         type="button"
                         variant="ghost"
@@ -534,6 +616,7 @@ const PromotoraAutoCadastroPage = () => {
               {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
             </div>
 
+            {/* ... (Footer com botões mantido) ... */}
             <div className="p-4 sm:p-6 border-t bg-gray-50 flex flex-col sm:flex-row sm:justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => navigate('/promotora/login')} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
@@ -550,6 +633,7 @@ const PromotoraAutoCadastroPage = () => {
         </div>
       </main>
 
+      {/* ... (Modal QuickAdd mantido) ... */}
       <ExperienciaQuickAddModal
         isOpen={isQuickAddModalOpen}
         onClose={() => setIsQuickAddModalOpen(false)}

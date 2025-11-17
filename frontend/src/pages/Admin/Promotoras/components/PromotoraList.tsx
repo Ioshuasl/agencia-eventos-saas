@@ -95,12 +95,10 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                     return (
                       <ContextMenu key={promotora.id}> 
                         <ContextMenuTrigger asChild>
-                          {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
                           <tr 
                             className="hover:bg-gray-50 transition-all duration-200 cursor-pointer" // <-- Cursor alterado
                             onClick={() => onEdit(promotora)} // <-- Ação de clique na linha
                           > 
-                          {/* --- (FIM DA REFATORAÇÃO) --- */}
                             
                             <td className="px-4 py-3">
                               <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">

@@ -53,10 +53,7 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Representante</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Telefone</th>
               
-              {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-              {/* 5. Nova coluna de Avaliação */}
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Avaliação Média</th>
-              {/* --- (FIM DA REFATORAÇÃO) --- */}
               
               <th className="relative px-6 py-3 text-right"> 
                 <span className="sr-only">Ações</span>
@@ -80,14 +77,13 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
                 return (
                   <ContextMenu key={cliente.id}> 
                     <ContextMenuTrigger asChild>
-                      <tr className="hover:bg-gray-50 transition-all duration-200 cursor-context-menu"> 
+                      <tr className="hover:bg-gray-50 transition-all duration-200 cursor-pointer"
+                          onClick={() => onEdit(cliente)}
+                      > 
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{cliente.nome_fantasia}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.cnpj}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.representante}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.telefone_empresa}</td> 
-                        
-                        {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                        {/* 7. Célula para exibir as estrelas */}
                         <td className="px-6 py-4 text-sm text-gray-500">
                           {mediaNotas ? (
                             <div className="flex items-center space-x-1" title={`Média: ${mediaNotas.toFixed(1)}`}>
@@ -108,7 +104,6 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
                             <span className="text-xs text-gray-400 italic">Ainda não foi avaliado</span>
                           )}
                         </td>
-                        {/* --- (FIM DA REFATORAÇÃO) --- */}
                         
                         {/* (Célula de Ação com DropdownMenu - Sem alterações) */}
                         <td className="px-6 py-4 text-sm text-right font-medium"> 

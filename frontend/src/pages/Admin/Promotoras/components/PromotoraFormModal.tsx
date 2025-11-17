@@ -58,6 +58,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQuickAddModal';
+import { MaskedInput } from '@/components/ui/MaskedInput';
 
 // Interfaces locais (corrigidas)
 interface ApiExperienciaAssociada {
@@ -270,9 +271,13 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     }
   };
 
-  const handleConsultaCep = async () => {
-    const cep = watch('endereco.cep');
-    if (!cep) { toast.error("Por favor, digite um CEP."); return; }
+  const handleConsultaCep = async (cepValue?: string) => {
+    const cep = cepValue || watch('endereco.cep');
+    if (!cep || cep.length < 8) { 
+      toast.error("Por favor, digite um CEP válido."); 
+      return; 
+    }
+
     setIsConsultingCep(true);
     setApiError(null);
     try {
@@ -358,8 +363,42 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados Pessoais</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
-                  <Input id="cpf" label="CPF *" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
-                  <Input id="telefone" label="Telefone *" {...register('telefone')} error={errors.telefone?.message} className={cn(focusStyle)} />
+                  <Controller
+                    name="cpf"
+                    control={control}
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                      <MaskedInput
+                        id="cpf"
+                        label="CPF *"
+                        mask="000.000.000-00"
+                        unmask={true} // Salva só os números
+                        value={value}
+                        onAccept={(val) => onChange(val)} // 'onAccept' é o "onChange" do imask
+                        onBlur={onBlur} // Dispara a validação do Zod
+                        ref={ref}
+                        error={errors.cpf?.message}
+                        className={cn(focusStyle)}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name="telefone"
+                    control={control}
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                      <MaskedInput
+                        id="telefone"
+                        label="Telefone *"
+                        mask="(00) 00000-0000"
+                        unmask={true} // Salva só os números
+                        value={value}
+                        onAccept={(val) => onChange(val)}
+                        onBlur={onBlur}
+                        ref={ref}
+                        error={errors.telefone?.message}
+                        className={cn(focusStyle)}
+                      />
+                    )}
+                  />
                   <Input 
                     id="data_nascimento" 
                     label="Data de Nascimento *" 
@@ -461,19 +500,37 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="relative">
-                    <Input
-                      id="endereco.cep"
-                      label="CEP *"
-                      {...register('endereco.cep')}
-                      error={errors.endereco?.cep?.message}
-                      disabled={isConsultingCep}
-                      className={cn("pr-12", focusStyle)}
+                    <Controller
+                      name="endereco.cep"
+                      control={control}
+                      render={({ field: { onChange, onBlur, value, ref } }) => (
+                        <MaskedInput
+                          id="endereco.cep"
+                          label="CEP *"
+                          mask="00000-000"
+                          unmask={true} // Salva só os números
+                          value={value}
+                          onAccept={(val) => {
+                            onChange(val); // Atualiza o form
+                            // Dispara a busca de CEP quando o campo está completo (8 dígitos)
+                            if (String(val).length === 8) {
+                              handleConsultaCep(String(val));
+                            }
+                          }}
+                          onBlur={onBlur} // Dispara a validação
+                          ref={ref}
+                          disabled={isConsultingCep}
+                          error={errors.endereco?.cep?.message}
+                          className={cn("pr-12", focusStyle)}
+                        />
+                      )}
                     />
+                    {/*
                     <LoadingButton
                       type="button"
-                      onClick={handleConsultaCep}
+                      onClick={() => handleConsultaCep(watch('endereco.cep'))} 
                       isLoading={isConsultingCep}
-                      disabled={isConsultingCep || isSubmitting}
+                      disabled={isConsultingCep || isProcessing}
                       className={cn(
                         "absolute right-[1px] bottom-[1px] h-[calc(100%-2px)] aspect-square p-0",
                         "flex items-center justify-center rounded-l-none rounded-r-md border-l border-gray-300",
@@ -483,6 +540,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                     >
                       <Search size={16} />
                     </LoadingButton>
+                    */}
                   </div>
                   <div className="md:col-span-2">
                     <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
