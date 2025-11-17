@@ -1,21 +1,18 @@
-// src/pages/Admin/Fornecedores/components/FornecedorFormModal.tsx (Refatorado)
+// src/pages/Admin/Fornecedores/components/FornecedorFormModal.tsx (Completo e Refatorado)
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// 1. Imports adicionais
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
-import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; // Ajuste o caminho se necessário
-// --- (FIM DA REFATORAÇÃO) ---
+import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
 
 import { type FornecedorInterface } from '../../../../types/Fornecedor/FornecedorInterface';
-import { fornecedorSchema, type FornecedorFormData } from '../../../../schemas/FornecedorSchema';
+import { fornecedorSchema, type FornecedorFormData } from '../../../../schemas/FornecedorSchema'; // <-- Atualizado
 import { createFornecedor, updateFornecedor } from '../../../../api/Fornecedor/FornecedorService';
 import { Input } from '../../../../components/ui/Input';
+import { MaskedInput } from '../../../../components/ui/MaskedInput'; // <-- Novo
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { buscarCNPJ } from '@/functions/BuscarCnpj';
@@ -29,38 +26,61 @@ import {
   DialogDescription, 
   DialogFooter 
 } from "@/components/ui/dialog";
+import { buscarCEP } from '@/functions/buscarCep'; // <-- Novo
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"; // <-- Novo
+import { ufsBrasil } from '../../../../constants/ufsBrasil'; // <-- Novo
 
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// 2. A 'FornecedorInterface' (do seu JSON) agora inclui 'avaliacoes'
 interface FornecedorFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  fornecedorToEdit: (FornecedorInterface & { avaliacoes?: AvaliacaoInterface[] }) | null; // Garante que o tipo inclua as avaliações
+  fornecedorToEdit: (FornecedorInterface & { avaliacoes?: AvaliacaoInterface[] }) | null;
 }
-// --- (FIM DA REFATORAÇÃO) ---
 
 const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: FornecedorFormModalProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
+  const [isConsultingCep, setIsConsultingCep] = useState(false); // <-- Novo
 
   const isEditing = !!fornecedorToEdit;
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue } = useForm<FornecedorFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue, control } = useForm<FornecedorFormData>({
     resolver: zodResolver(fornecedorSchema),
+    mode: 'onBlur', // <-- Adicionado
   });
 
   useEffect(() => {
     if (isEditing && fornecedorToEdit) {
-      reset(fornecedorToEdit);
+      reset({
+        ...fornecedorToEdit,
+        // Garante que o estado (UF) seja 'undefined' se for nulo
+        endereco: {
+          ...fornecedorToEdit.endereco,
+          estado: fornecedorToEdit.endereco?.estado,
+        }
+      });
     } else {
-      reset();
+      // Limpa os valores padrão no modo de criação
+      reset({
+        nome: '',
+        cnpj: '',
+        telefone: '',
+        endereco: {
+          logradouro: '', numero: '', complemento: '', bairro: '',
+          cep: '', cidade: '', estado: undefined,
+        }
+      });
     }
   }, [isOpen, isEditing, fornecedorToEdit, reset]);
 
-  // (onSubmit, handleConsultaCnpj - sem alterações)
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: FornecedorFormData) => { // <-- Tipo atualizado
     setApiError(null);
     try {
       if (isEditing) {
@@ -79,10 +99,10 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
     }
   };
 
-  const handleConsultaCnpj = async () => {
-    const cnpj = watch('cnpj');
-    if (!cnpj) {
-      toast.error("Por favor, digite um CNPJ.");
+  const handleConsultaCnpj = async (cnpjValue?: string) => {
+    const cnpj = cnpjValue || watch('cnpj');
+    if (!cnpj || cnpj.length < 14) {
+      toast.error("Por favor, digite um CNPJ válido.");
       return;
     }
     
@@ -92,20 +112,20 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
     try {
       const data = await buscarCNPJ(cnpj); 
       
-      setValue('nome', data.razao_social);
-      setValue('telefone', data.nome_fantasia || data.razao_social);
+      setValue('nome', data.razao_social, { shouldValidate: true });
+      setValue('telefone', data.ddd_telefone_1, { shouldValidate: true });
       const logradouroCompleto = data.descricao_tipo_de_logradouro 
         ? `${data.descricao_tipo_de_logradouro} ${data.logradouro}`
         : data.logradouro;
-      setValue('endereco.logradouro', logradouroCompleto);
-      setValue('endereco.numero', data.numero === 'S/N' ? '' : data.numero);
-      setValue('endereco.complemento', data.complemento);
-      setValue('endereco.bairro', data.bairro);     
-      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''));
-      setValue('endereco.cidade', data.municipio);
-      setValue('endereco.estado', data.uf);
+      setValue('endereco.logradouro', logradouroCompleto, { shouldValidate: true });
+      setValue('endereco.numero', data.numero === 'S/N' ? '' : data.numero, { shouldValidate: true });
+      setValue('endereco.complemento', data.complemento, { shouldValidate: true });
+      setValue('endereco.bairro', data.bairro, { shouldValidate: true });     
+      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''), { shouldValidate: true });
+      setValue('endereco.cidade', data.municipio, { shouldValidate: true });
+      setValue('endereco.estado', data.uf, { shouldValidate: true });
       
-      toast.success("Dados do cliente preenchidos via BrasilAPI!");
+      toast.success("Dados do fornecedor preenchidos via BrasilAPI!");
     } catch (error: any) {
       const msg = error.message || "CNPJ não encontrado ou inválido.";
       setApiError(msg);
@@ -115,19 +135,48 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
     }
   };
 
+  // --- NOVA FUNÇÃO ---
+  const handleConsultaCep = async (cepValue?: string) => {
+      const cep = cepValue || watch('endereco.cep');
+      if (!cep || cep.length < 8) { 
+        toast.error("Por favor, digite um CEP válido."); 
+        return; 
+      }
+  
+      setIsConsultingCep(true);
+      setApiError(null);
+      try {
+        const data = await buscarCEP(cep); 
+        // Não preenche o logradouro se a busca do CNPJ já o preencheu
+        if (!watch('endereco.logradouro')) {
+          setValue('endereco.logradouro', data.street, { shouldValidate: true });      
+        }
+        setValue('endereco.bairro', data.neighborhood, { shouldValidate: true }); 
+        setValue('endereco.cidade', data.city, { shouldValidate: true });         
+        setValue('endereco.estado', data.state as any, { shouldValidate: true }); 
+        toast.success("Endereço preenchido!");
+      } catch (error: any) {
+        const msg = error.message || "CEP não encontrado ou inválido.";
+        setApiError(msg);
+        toast.error(msg);
+      } finally {
+        setIsConsultingCep(false);
+      }
+    };
+  // -------------------
+
   if (!isOpen) {
     return null;
   }
 
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  // 3. Lógica para calcular a média de avaliações
+  // --- (Lógica de 'mediaNotas' mantida) ---
   const avaliacoes = fornecedorToEdit?.avaliacoes || [];
   let mediaNotas: number | null = null;
   if (isEditing && avaliacoes.length > 0) {
     const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
     mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
   }
-  // --- (FIM DA REFATORAÇÃO) ---
+  // ----------------------------------------
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -145,23 +194,40 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
           
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             
-            {/* (Seção de Dados do Fornecedor - sem alterações) */}
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados do Fornecedor</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Input id="nome" label="Nome *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
+                
+                {/* --- MUDANÇA AQUI: CNPJ --- */}
                 <div className="relative">
-                  <Input
-                    id="cnpj"
-                    label="CNPJ *"
-                    {...register('cnpj')}
-                    error={errors.cnpj?.message}
-                    disabled={isConsultingCnpj}
-                    className={cn("pr-12", focusStyle)} 
+                  <Controller
+                    name="cnpj"
+                    control={control}
+                    render={({ field: { onChange, onBlur, value, ref } }) => (
+                      <MaskedInput
+                        id="cnpj"
+                        label="CNPJ *"
+                        mask="00.000.000/0000-00"
+                        unmask={true} 
+                        value={value || ''}
+                        onAccept={(val) => {
+                          onChange(val);
+                          if (String(val).length === 14) {
+                            handleConsultaCnpj(String(val));
+                          }
+                        }}
+                        onBlur={onBlur}
+                        ref={ref}
+                        disabled={isConsultingCnpj}
+                        error={errors.cnpj?.message}
+                        className={cn("pr-12", focusStyle)} 
+                      />
+                    )}
                   />
                   <LoadingButton
                     type="button"
-                    onClick={handleConsultaCnpj}
+                    onClick={() => handleConsultaCnpj(watch('cnpj'))} // Botão manual
                     isLoading={isConsultingCnpj}
                     disabled={isConsultingCnpj || isSubmitting}
                     className={cn(
@@ -175,11 +241,31 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                     <Search size={16}/>
                   </LoadingButton>
                 </div>
-                <Input id="telefone" label="Telefone *" {...register('telefone')} error={errors.telefone?.message} className={cn(focusStyle)} />
+                {/* --------------------------- */}
+
+                {/* --- MUDANÇA AQUI: TELEFONE --- */}
+                <Controller
+                  name="telefone"
+                  control={control}
+                  render={({ field: { onChange, onBlur, value, ref } }) => (
+                    <MaskedInput
+                      id="telefone"
+                      label="Telefone *"
+                      mask="(00) 0000[0]-0000" // Máscara dinâmica
+                      unmask={true}
+                      value={value || ''}
+                      onAccept={(val) => onChange(val)}
+                      onBlur={onBlur}
+                      ref={ref}
+                      error={errors.telefone?.message}
+                      className={cn(focusStyle)}
+                    />
+                  )}
+                />
+                {/* ----------------------------- */}
               </div>
             </section>
 
-            {/* (Seção de Endereço - sem alterações) */}
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -213,13 +299,34 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                   error={errors.endereco?.bairro?.message}
                   className={cn(focusStyle)}
                 />
-                <Input
-                  id="endereco.cep"
-                  label="CEP *"
-                  {...register('endereco.cep')}
-                  error={errors.endereco?.cep?.message}
-                  className={cn(focusStyle)}
+                
+                {/* --- MUDANÇA AQUI: CEP --- */}
+                <Controller
+                  name="endereco.cep"
+                  control={control}
+                  render={({ field: { onChange, onBlur, value, ref } }) => (
+                    <MaskedInput
+                      id="endereco.cep"
+                      label="CEP *"
+                      mask="00000-000"
+                      unmask={true}
+                      value={value || ''}
+                      onAccept={(val) => {
+                        onChange(val);
+                        if (String(val).length === 8) {
+                          handleConsultaCep(String(val));
+                        }
+                      }}
+                      onBlur={onBlur}
+                      ref={ref}
+                      disabled={isConsultingCep}
+                      error={errors.endereco?.cep?.message}
+                      className={cn(focusStyle)}
+                    />
+                  )}
                 />
+                {/* ------------------------- */}
+                
                 <Input
                   id="endereco.cidade"
                   label="Cidade *"
@@ -227,19 +334,36 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                   error={errors.endereco?.cidade?.message}
                   className={cn(focusStyle)}
                 />
-                <Input
-                  id="endereco.estado"
-                  label="Estado (UF) *"
-                  {...register('endereco.estado')}
-                  error={errors.endereco?.estado?.message}
-                  maxLength={2}
-                  className={cn(focusStyle)}
-                />
+
+                {/* --- MUDANÇA AQUI: ESTADO (UF) --- */}
+                <div>
+                  <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
+                  <Controller
+                    name="endereco.estado"
+                    control={control}
+                    render={({ field }) => (
+                      <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                        <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ufsBrasil.map((uf) => (
+                            <SelectItem key={uf.sigla} value={uf.sigla}>
+                              {uf.sigla} - {uf.nome}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
+                </div>
+                {/* --------------------------------- */}
+
               </div>
             </section>
 
-            {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-            {/* 4. Nova Seção de Avaliações (Apenas em Edição) */}
+            {/* --- (Seção de Avaliações mantida) --- */}
             {isEditing && (
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Avaliações Recebidas</h3>
@@ -300,12 +424,11 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                 )}
               </section>
             )}
-            {/* --- (FIM DA REFATORAÇÃO) --- */}
 
             {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
           </div>
 
-          {/* (Rodapé do modal - sem alterações) */}
+          {/* (Rodapé do modal mantido) */}
           <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
               Cancelar

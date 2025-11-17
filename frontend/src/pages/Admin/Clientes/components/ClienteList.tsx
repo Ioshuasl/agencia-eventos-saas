@@ -1,14 +1,8 @@
-// src/pages/Admin/Clientes/components/ClienteList.tsx (Refatorado)
-
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// 1. Importa a interface base e a interface de avaliação
 import { type ClienteInterface as BaseClienteInterface } from "../../../../types/Cliente/ClienteInterface";
-import { type AvaliacaoInterface } from "../../../../types/Avaliacao/AvaliacaoInterface"; // Ajuste o caminho se necessário
-// 2. Importa o componente de estrelas
+import { type AvaliacaoInterface } from "../../../../types/Avaliacao/AvaliacaoInterface";
+// 2. Importa o componente de estrelas e o novo ícone
 import { Rating } from 'react-simple-star-rating';
-// --- (FIM DA REFATORAÇÃO) ---
-
-import { PencilIcon, TrashIcon, MoreVertical } from "lucide-react"; 
+import { PencilIcon, TrashIcon, MoreVertical, MapPin } from "lucide-react"; 
 
 // Imports do shadcn/ui
 import { Button } from '../../../../components/ui/Button';
@@ -31,6 +25,10 @@ import {
 // 3. Define o tipo de cliente que este componente espera
 type ClienteComAvaliacoes = BaseClienteInterface & {
   avaliacoes?: AvaliacaoInterface[];
+  endereco: { // Garante que o endereço está na interface
+    cidade: string;
+    estado: string;
+  }
 };
 
 // 4. Atualiza as props para usar o novo tipo
@@ -53,7 +51,10 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Representante</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Telefone</th>
               
+              {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Localização</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Avaliação Média</th>
+              {/* --- (FIM DA REFATORAÇÃO) --- */}
               
               <th className="relative px-6 py-3 text-right"> 
                 <span className="sr-only">Ações</span>
@@ -64,26 +65,40 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
             {clientes.length > 0 ? (
               clientes.map((cliente) => {
                 
-                // --- (INÍCIO DA REFATORAÇÃO) ---
-                // 6. Lógica para calcular a média
+                // ... (Lógica de média de notas mantida) ...
                 const avaliacoes = cliente.avaliacoes || [];
                 let mediaNotas: number | null = null;
                 if (avaliacoes.length > 0) {
                   const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
                   mediaNotas = totalNotas / avaliacoes.length;
                 }
-                // --- (FIM DA REFATORAÇÃO) ---
 
                 return (
                   <ContextMenu key={cliente.id}> 
                     <ContextMenuTrigger asChild>
-                      <tr className="hover:bg-gray-50 transition-all duration-200 cursor-pointer"
-                          onClick={() => onEdit(cliente)}
+                      <tr 
+                        className="hover:bg-gray-50 transition-all duration-200 cursor-pointer"
+                        onClick={() => onEdit(cliente)} // <-- Seu onClick na linha
                       > 
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{cliente.nome_fantasia}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.cnpj}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.representante}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.telefone_empresa}</td> 
+                        
+                        {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+                        {/* 7. Nova coluna de Localização */}
+                        <td className="px-6 py-4 text-sm text-gray-500">
+                          {cliente.endereco ? (
+                            <span className="flex items-center">
+                              <MapPin className="w-4 h-4 mr-1 text-gray-400 shrink-0" />
+                              {cliente.endereco.cidade} - {cliente.endereco.estado}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-gray-400 italic">N/A</span>
+                          )}
+                        </td>
+                        {/* --- (FIM DA REFATORAÇÃO) --- */}
+
                         <td className="px-6 py-4 text-sm text-gray-500">
                           {mediaNotas ? (
                             <div className="flex items-center space-x-1" title={`Média: ${mediaNotas.toFixed(1)}`}>
@@ -101,12 +116,17 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
                               </span>
                             </div>
                           ) : (
-                            <span className="text-xs text-gray-400 italic">Ainda não foi avaliado</span>
+                            <span className="text-xs text-gray-400 italic">Não avaliado</span>
                           )}
                         </td>
                         
-                        {/* (Célula de Ação com DropdownMenu - Sem alterações) */}
-                        <td className="px-6 py-4 text-sm text-right font-medium"> 
+                        {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
+                        {/* 8. Adiciona stopPropagation para corrigir bug de clique */}
+                        <td 
+                          className="px-6 py-4 text-sm text-right font-medium"
+                          onClick={(e) => e.stopPropagation()}
+                        > 
+                        {/* --- (FIM DA REFATORAÇÃO) --- */}
                            <DropdownMenu>
                              <DropdownMenuTrigger asChild>
                                <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-600 data-[state=open]:bg-gray-100">
@@ -165,8 +185,8 @@ const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
             ) : (
               <tr> 
                 {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                {/* 8. Atualiza o colSpan para 6 (incluindo a nova coluna) */}
-                <td colSpan={6} className="px-6 py-12 text-center text-sm text-gray-500"> 
+                {/* 9. Atualiza o colSpan para 7 */}
+                <td colSpan={7} className="px-6 py-12 text-center text-sm text-gray-500"> 
                 {/* --- (FIM DA REFATORAÇÃO) --- */}
                   Nenhum cliente encontrado.
                 </td>

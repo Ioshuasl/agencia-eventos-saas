@@ -17,6 +17,14 @@ import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { buscarCNPJ } from '@/functions/BuscarCnpj';
 import { Search } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ufsBrasil } from '../../../../constants/ufsBrasil';
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -332,7 +340,28 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                 {/* --------------------------- */}
 
                 <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-                <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} className={cn(focusStyle)} />
+                <div>
+                  <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
+                  <Controller
+                    name="endereco.estado"
+                    control={control}
+                    render={({ field }) => (
+                      <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                        <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ufsBrasil.map((uf) => (
+                            <SelectItem key={uf.sigla} value={uf.sigla}>
+                              {uf.sigla} - {uf.nome}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
+                </div>
               </div>
             </section>
 

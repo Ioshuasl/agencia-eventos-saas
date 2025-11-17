@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss"
 import animatePlugin from "tailwindcss-animate"
+import scrollbarhide from 'tailwind-scrollbar-hide'
 
 const config = {
     content: [
@@ -35,7 +36,8 @@ const config = {
         },
     },
     plugins: [
-        animatePlugin // ✅ Inclui o plugin que você instalou
+        animatePlugin,
+        scrollbarhide
     ],
 } satisfies Config
 

@@ -177,16 +177,44 @@ class EventoController {
   async findAllEventos(filtros: any = {}) {
     try {
       const where: any = {};
-      if (filtros.status) {
+
+      // 2. Filtro de Status
+      if (filtros.status && filtros.status !== 'all') {
         where.status = filtros.status;
       }
+
+      // 3. Filtro de Cliente
+      if (filtros.clienteId && filtros.clienteId !== 'all') {
+        where.cliente_id = filtros.clienteId;
+      }
+
+      // 4. Filtro de Tipo de Evento
+      if (filtros.tipoEventoId && filtros.tipoEventoId !== 'all') {
+        where.tipo_evento_id = filtros.tipoEventoId;
+      }
+
+      // 5. Filtro de Data
+      // (O frontend envia 'dataInicio' e 'dataFim')
+      if (filtros.dataInicio || filtros.dataFim) {
+        // Usamos 'data_inicio' do evento para o range
+        where.data_inicio = {}; 
+        if (filtros.dataInicio) {
+          // Maior ou igual (>=) à data de início do filtro
+          where.data_inicio[Op.gte] = new Date(filtros.dataInicio); 
+        }
+        if (filtros.dataFim) {
+          // Menor ou igual (<=) à data de fim do filtro
+          where.data_inicio[Op.lte] = new Date(filtros.dataFim);
+        }
+      }
+
       const eventos = await Evento.findAll({
-        where,
+        where, // <-- 'where' object agora contém todos os filtros
         include: [
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
         ],
-        order: [['data_inicio', 'DESC']] // Adicionado uma ordem padrão
+        order: [['data_inicio', 'DESC']]
       });
       return eventos;
     } catch (error: any) {

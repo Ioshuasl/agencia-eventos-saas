@@ -1,16 +1,19 @@
+// src/pages/Admin/Usuarios/index.tsx (Refatorado)
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react'; // <-- 1. Importa useMemo
 import { toast } from 'react-toastify';
-import { type UsuarioInterface } from '../../../types/Usuario/UsuarioInterface'; //
-import { getUsuarios, deleteUsuario } from '../../../api/Usuario/usuarioService'; //
+import { type UsuarioInterface } from '../../../types/Usuario/UsuarioInterface'; 
+import { getUsuarios, deleteUsuario } from '../../../api/Usuario/usuarioService'; 
 import UsuarioList from './components/UsuarioList';
 import UsuarioFormModal from './components/UsuarioFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '@/components/ui/Button';
+import UsuarioFilters from './components/UsuarioFilters'; // <-- 2. Importa os Filtros
 
 const UsuariosPage = () => {
-  const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
+  const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]); // Lista Mestre
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,12 +22,31 @@ const UsuariosPage = () => {
 
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [usuarioToDelete, setUsuarioToDelete] = useState<UsuarioInterface | null>(null);
+  
+  // --- 3. Adiciona estado para os filtros ---
+  const [filters, setFilters] = useState({
+    nome: '',
+    cpf: '',
+  });
+
+  // --- 4. Adiciona os handlers para os filtros ---
+  const handleFilterChange = (filterName: keyof typeof filters, value: string) => {
+    setFilters(prev => ({ ...prev, [filterName]: value }));
+  };
+
+  const resetFilters = () => {
+    setFilters({
+      nome: '',
+      cpf: '',
+    });
+  };
+  // ----------------------------------------
 
   const fetchUsuarios = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getUsuarios(); //
+      const data = await getUsuarios(); 
       setUsuarios(data);
     } catch (err) {
       const errorMessage = 'Erro ao carregar a lista de usuários.';
@@ -39,37 +61,47 @@ const UsuariosPage = () => {
     fetchUsuarios();
   }, []);
 
-  // Abrir modal de criação
+  // --- 5. Lógica de filtragem ---
+  const filteredUsuarios = useMemo(() => {
+    return usuarios.filter(u => {
+      // Remove não-dígitos do CPF para uma busca flexível
+      const filtroCpfLimpo = filters.cpf.replace(/\D/g, '');
+      const usuarioCpfLimpo = u.cpf ? u.cpf.replace(/\D/g, '') : '';
+
+      if (filters.nome && !u.nome.toLowerCase().includes(filters.nome.toLowerCase())) {
+        return false;
+      }
+      if (filtroCpfLimpo && !usuarioCpfLimpo.includes(filtroCpfLimpo)) {
+        return false;
+      }
+      return true; // Passou em todos os filtros
+    });
+  }, [usuarios, filters]); // Recalcula quando a lista mestre ou os filtros mudam
+  // ------------------------------
+  
+  // ... (funções de handle* (modal/delete) mantidas) ...
   const handleOpenCreateModal = () => {
     setEditingUsuario(null);
     setIsModalOpen(true);
   };
-
-  // Abrir modal de edição
-  const handleOpenEditModal = (usuario: UsuarioInterface) => { //
+  const handleOpenEditModal = (usuario: UsuarioInterface) => { 
     setEditingUsuario(usuario);
     setIsModalOpen(true);
   };
-
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingUsuario(null);
   };
-
-  // Abrir modal de confirmação
   const confirmDelete = (id: number) => {
     const usuario = usuarios.find((u) => u.id === id);
     if (!usuario) return;
     setUsuarioToDelete(usuario);
     setIsConfirmModalOpen(true);
   };
-
-  // Confirmação de exclusão
   const handleDeleteUsuario = async () => {
     if (!usuarioToDelete) return;
-
     try {
-      await deleteUsuario(usuarioToDelete.id); //
+      await deleteUsuario(usuarioToDelete.id); 
       setUsuarios((prev) =>
         prev.filter((usuario) => usuario.id !== usuarioToDelete.id)
       );
@@ -81,12 +113,10 @@ const UsuariosPage = () => {
       setUsuarioToDelete(null);
     }
   };
-
   const handleCancelDelete = () => {
     setIsConfirmModalOpen(false);
     setUsuarioToDelete(null);
   };
-
   const handleSuccess = () => {
     fetchUsuarios();
     handleCloseModal();
@@ -101,26 +131,38 @@ const UsuariosPage = () => {
       </header>
 
       <main>
+        {/* --- 6. Adiciona o componente de filtros --- */}
+        <UsuarioFilters 
+          filters={filters} 
+          onFilterChange={handleFilterChange} 
+          onResetFilters={resetFilters} 
+        />
+
         {isLoading && <p className="text-center text-gray-500">Carregando usuários...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
+        
         {!isLoading && !error && (
-          <UsuarioList
-            usuarios={usuarios}
-            onEdit={handleOpenEditModal}
-            onDelete={confirmDelete}
-          />
+          <>
+            {/* 7. Adiciona contagem e passa a lista filtrada */}
+            <p className="text-sm text-gray-600 mb-4">
+              Exibindo {filteredUsuarios.length} de {usuarios.length} usuários.
+            </p>
+            <UsuarioList
+              usuarios={filteredUsuarios}
+              onEdit={handleOpenEditModal}
+              onDelete={confirmDelete}
+            />
+          </>
         )}
       </main>
 
-      {/* Modal de criação/edição */}
+      {/* ... (Modais mantidos) ... */}
       <UsuarioFormModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onSuccess={handleSuccess}
         usuarioToEdit={editingUsuario}
       />
-
-      {/* Modal de confirmação de exclusão */}
       <ConfirmModal
         isOpen={isConfirmModalOpen}
         message="Tem certeza que deseja excluir este usuário? Esta ação não pode ser desfeita."

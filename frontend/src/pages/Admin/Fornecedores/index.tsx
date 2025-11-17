@@ -1,30 +1,71 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react'; // <-- Adicionado useMemo
 import { toast } from 'react-toastify';
 import { type FornecedorInterface } from '../../../types/Fornecedor/FornecedorInterface';
 import { getFornecedores, deleteFornecedor } from '../../../api/Fornecedor/FornecedorService';
+import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
+
+// Componentes
 import FornecedorList from './components/FornecedorList';
 import FornecedorFormModal from './components/FornecedorFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
+import FornecedorFilters from './components/FornecedorFilters';
+
+// Define a interface completa
+type FornecedorCompleto = FornecedorInterface & {
+  avaliacoes?: AvaliacaoInterface[];
+  endereco: {
+    cidade: string;
+    estado: string;
+  };
+};
 
 const FornecedoresPage = () => {
-  const [fornecedores, setFornecedores] = useState<FornecedorInterface[]>([]);
+  // --- Estados ---
+  const [fornecedores, setFornecedores] = useState<FornecedorCompleto[]>([]); // Lista mestre
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Modal de criação/edição
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingFornecedor, setEditingFornecedor] = useState<FornecedorInterface | null>(null);
+  const [editingFornecedor, setEditingFornecedor] = useState<FornecedorCompleto | null>(null);
 
+  // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  const [fornecedorToDelete, setFornecedorToDelete] = useState<FornecedorInterface | null>(null);
+  const [fornecedorToDelete, setFornecedorToDelete] = useState<FornecedorCompleto | null>(null);
 
+  // --- NOVO ESTADO DE FILTROS ---
+  const [filters, setFilters] = useState({
+    nome: '',
+    cnpj: '',
+    cidade: '',
+    estado: 'all',
+    avaliacao: 'all',
+  });
+
+  // --- NOVAS FUNÇÕES DE FILTRO ---
+  const handleFilterChange = (filterName: keyof typeof filters, value: string) => {
+    setFilters(prev => ({ ...prev, [filterName]: value }));
+  };
+
+  const resetFilters = () => {
+    setFilters({
+      nome: '',
+      cnpj: '',
+      cidade: '',
+      estado: 'all',
+      avaliacao: 'all',
+    });
+  };
+
+  // --- Funções ---
   const fetchFornecedores = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getFornecedores(); //
+      const data = await getFornecedores() as FornecedorCompleto[];
       setFornecedores(data);
     } catch (err) {
       const errorMessage = 'Erro ao carregar a lista de fornecedores.';
@@ -39,6 +80,46 @@ const FornecedoresPage = () => {
     fetchFornecedores();
   }, []);
 
+  // --- NOVA LÓGICA DE FILTRAGEM ---
+  const filteredFornecedores = useMemo(() => {
+    return fornecedores.filter(f => {
+      // Calcula a média de notas
+      const avaliacoes = f.avaliacoes || [];
+      let mediaNotas: number | null = null;
+      if (avaliacoes.length > 0) {
+        mediaNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0) / avaliacoes.length;
+      }
+
+      // Checa filtros
+      if (filters.nome && !f.nome.toLowerCase().includes(filters.nome.toLowerCase())) {
+        return false;
+      }
+      if (filters.cnpj && !f.cnpj.replace(/\D/g, '').includes(filters.cnpj.replace(/\D/g, ''))) {
+        return false;
+      }
+      if (filters.cidade && f.endereco && !f.endereco.cidade.toLowerCase().includes(filters.cidade.toLowerCase())) {
+        return false;
+      }
+      if (filters.estado !== 'all' && f.endereco && f.endereco.estado !== filters.estado) {
+        return false;
+      }
+      
+      // Lógica do filtro de avaliação
+      if (filters.avaliacao !== 'all') {
+        const filterNota = parseFloat(filters.avaliacao);
+        if (filterNota === 0) { // "Não avaliados"
+          if (mediaNotas !== null) return false;
+        } else if (filterNota === 5) { // "5 estrelas"
+           if (mediaNotas === null || mediaNotas < 5) return false;
+        } else { // "X estrelas ou mais"
+          if (mediaNotas === null || mediaNotas < filterNota) return false;
+        }
+      }
+      
+      return true; // Passou em todos os filtros
+    });
+  }, [fornecedores, filters]);
+
   // Abrir modal de criação
   const handleOpenCreateModal = () => {
     setEditingFornecedor(null);
@@ -46,7 +127,7 @@ const FornecedoresPage = () => {
   };
 
   // Abrir modal de edição
-  const handleOpenEditModal = (fornecedor: FornecedorInterface) => { //
+  const handleOpenEditModal = (fornecedor: FornecedorCompleto) => {
     setEditingFornecedor(fornecedor);
     setIsModalOpen(true);
   };
@@ -67,9 +148,8 @@ const FornecedoresPage = () => {
   // Confirmação de exclusão
   const handleDeleteFornecedor = async () => {
     if (!fornecedorToDelete) return;
-
     try {
-      await deleteFornecedor(fornecedorToDelete.id); //
+      await deleteFornecedor(fornecedorToDelete.id);
       setFornecedores((prev) =>
         prev.filter((fornecedor) => fornecedor.id !== fornecedorToDelete.id)
       );
@@ -101,14 +181,29 @@ const FornecedoresPage = () => {
       </header>
 
       <main>
+        {/* --- ADICIONA O COMPONENTE DE FILTROS --- */}
+        <FornecedorFilters 
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          onResetFilters={resetFilters}
+        />
+
         {isLoading && <p className="text-center text-gray-500">Carregando fornecedores...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
+        
         {!isLoading && !error && (
-          <FornecedorList
-            fornecedores={fornecedores}
-            onEdit={handleOpenEditModal}
-            onDelete={confirmDelete}
-          />
+          <>
+            {/* Adiciona contagem de resultados */}
+            <p className="text-sm text-gray-600 mb-4">
+              Exibindo {filteredFornecedores.length} de {fornecedores.length} fornecedores.
+            </p>
+            {/* Passa a lista filtrada */}
+            <FornecedorList
+              fornecedores={filteredFornecedores}
+              onEdit={handleOpenEditModal}
+              onDelete={confirmDelete}
+            />
+          </>
         )}
       </main>
 

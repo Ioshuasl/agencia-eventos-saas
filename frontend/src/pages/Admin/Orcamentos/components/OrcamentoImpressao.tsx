@@ -1,5 +1,5 @@
 // Localização: src/pages/Admin/Eventos/components/EventoForm/OrcamentoImpressao.tsx
-// (REFATORADO)
+//
 
 import { PrinterIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -35,7 +35,7 @@ const formatDate = (dateString: string | null | undefined) => {
   }
 };
 
-// --- Props do Componente (Refatorado) ---
+// --- Props do Componente ---
 interface OrcamentoImpressaoProps {
   data: EventoFormData; // (Agora tem 'tipo_evento_id')
   cliente: ClienteInterface | undefined;
@@ -56,7 +56,7 @@ const OrcamentoImpressao = ({
   onClose 
 }: OrcamentoImpressaoProps) => {
   
-  // --- Lógica de Impressão (Mantida) ---
+  // --- Lógica de Impressão ---
   const handlePrint = () => {
     const printableArea = document.getElementById('printable-budget');
     if (!printableArea) {
@@ -200,7 +200,7 @@ const OrcamentoImpressao = ({
               </div>
             </header>
 
-            {/* --- Informações do Cliente (Refatorado) --- */}
+            {/* --- Informações do Cliente --- */}
             <section className="mt-10">
               <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
                 INFORMAÇÕES DO CLIENTE
@@ -213,9 +213,7 @@ const OrcamentoImpressao = ({
                   <p>ENDEREÇO:</p>
                   <p>TELEFONE:</p>
                   <p>RESPONSÁVEL:</p>
-                  {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                  <p>TIPO DE EVENTO:</p> {/* <-- ADICIONADO */}
-                  {/* --- (FIM DA REFATORAÇÃO) --- */}
+                  <p>TIPO DE EVENTO:</p>
                 </div>
                 {/* Coluna da Direita (Dados) */}
                 <div className="flex flex-col gap-1 text-gray-700">
@@ -224,14 +222,12 @@ const OrcamentoImpressao = ({
                   <p>{`${cliente?.endereco?.logradouro || ''}, ${cliente?.endereco?.bairro || ''} ${cliente?.endereco?.cidade || ''}-${cliente?.endereco?.estado || ''}`}</p>
                   <p>{cliente?.telefone_empresa || 'N/A'}</p>
                   <p>{usuario?.nome || 'N/A'}</p>
-                  {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                  <p>{tipoEvento?.nome || 'N/A'}</p> {/* <-- ADICIONADO */}
-                  {/* --- (FIM DA REFATORAÇÃO) --- */}
+                  <p>{tipoEvento?.nome || 'N/A'}</p>
                 </div>
               </div>
             </section>
 
-            {/* --- Tabela de Itens (Mantida) --- */}
+            {/* --- Tabela de Itens --- */}
             <section className="mt-10">
               <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
                 SERVIÇOS INCLUÍDOS

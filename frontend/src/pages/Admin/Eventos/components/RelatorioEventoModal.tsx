@@ -25,6 +25,7 @@ import {
   Truck,
   TrendingUp,
   TrendingDown,
+  ArrowUp,
 } from 'lucide-react';
 
 // --- Funções Auxiliares (Sem alteração) ---
@@ -86,6 +87,7 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
     totalPagoFornecedores,
     totalPagoPromotoras,
     lucroEvento,
+    porcentagemLucro,
     dadosPromotoras
   } = useMemo(() => {
     const fornecedoresTotal = evento.detalhesFornecedores?.reduce((acc, detalhe) => {
@@ -107,30 +109,34 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
     const valorRecebido = parseFloat(evento.valor_recebido as any || '0');
     const lucro = valorRecebido - fornecedoresTotal - promotorasTotal;
 
+    const porcentagemLucro = valorRecebido > 0 ? (lucro / valorRecebido) * 100 : 0;
+
     return {
       totalPagoFornecedores: fornecedoresTotal,
       totalPagoPromotoras: promotorasTotal,
       lucroEvento: lucro,
+      porcentagemLucro,
       dadosPromotoras: promotorasCalculado,
     };
   }, [evento]);
 
+
   // --- Renderização do JSX (O NOVO LAYOUT) ---
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto p-6 bg-gray-50">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto p-6 bg-gray-50 [&::-webkit-scrollbar]:hidden scrollbar-hide">
         <DialogHeader className="mb-4">
           <DialogTitle className="text-2xl font-bold text-gray-800 flex items-center">
             <FileText className="w-6 h-6 mr-3 text-[#e30613]" />
             Relatório Financeiro
           </DialogTitle>
           <DialogDescription>
-            Resumo do evento: {evento.codigo || `#${evento.id}`}
+            Resumo do evento {evento.codigo || `${evento.id}`}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
-          
+
           {/* Card 1: Resumo Financeiro (O mais importante) */}
           <Card className="shadow-md border-l-4 border-[#e30613]">
             <CardHeader>
@@ -150,7 +156,7 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
                   {formatCurrency(evento.valor_recebido)}
                 </span>
               </div>
-              
+
               {/* Custos */}
               <div className="space-y-2 p-3 bg-red-50 rounded-lg">
                 <div className="flex items-center justify-between">
@@ -172,14 +178,27 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
                   </span>
                 </div>
               </div>
-              
+
               {/* Lucro */}
               <div className="flex items-center justify-between p-4 bg-gray-100 rounded-lg mt-4">
-                <span className="text-lg font-bold text-gray-800">Lucro do Evento</span>
-                <span className="text-2xl font-extrabold text-[#e30613]">
-                  {formatCurrency(lucroEvento)}
-                </span>
+                <div>
+                  <span className="text-lg font-bold text-gray-800">Lucro do Evento</span>
+                </div>
+
+                <div className="flex items-center gap-2 text-green-500">
+                  <ArrowUp size={26} strokeWidth={5} />
+
+                  <span className="text-2xl font-extrabold">
+                    {formatCurrency(lucroEvento)}
+                  </span>
+
+                  <span className="text-ml font-semibold opacity-80">
+                    ({porcentagemLucro.toFixed(1)}%)
+                  </span>
+                </div>
+
               </div>
+
             </CardContent>
           </Card>
 
@@ -208,6 +227,10 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
               <div>
                 <div className="text-gray-500 font-medium">Data Fim</div>
                 <div className="text-gray-800 font-semibold">{formatDate(evento.data_fim)}</div>
+              </div>
+              <div>
+                <div className="text-gray-500 font-medium">Usuário Responsável</div>
+                <div className="text-gray-800 font-semibold">{evento.usuario?.nome}</div>
               </div>
             </CardContent>
           </Card>

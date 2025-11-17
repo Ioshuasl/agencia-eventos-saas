@@ -6,11 +6,23 @@ import { toast } from 'react-toastify';
 
 import { type EventoInterface } from '../../../types/Evento/EventoInterface';
 import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
+import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
+
+// --- 1. Importações Adicionais ---
+import { getClientesList } from '../../../api/Cliente/ClienteService'; // Assumindo este caminho
+import { getTiposEvento } from '../../../api/Evento/tipoEventoService'; // Usando a função do seu service
+import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
+import { type TipoEventoInterface } from '../../../types/Evento/TipoEventoInterface';
+import EventoFilters, { type EventoFilterState } from './components/EventoFilters'; // Importa o novo filtro
+// --------------------------------
 
 import EventoList from './components/EventoList';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '@/components/ui/Button';
-import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
+
+// Define os tipos para as listas de filtro
+type ClienteListItem = Pick<ClienteInterface, 'id' | 'nome_fantasia'>;
+type TipoEventoListItem = Pick<TipoEventoInterface, 'id' | 'nome'>;
 
 const EventosPage = () => {
   const navigate = useNavigate();
@@ -20,18 +32,48 @@ const EventosPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<EventoStatusEnum | undefined>(EventoStatusEnum.Aprovado);
+  // --- 2. Listas para popular os filtros ---
+  const [clientesList, setClientesList] = useState<ClienteListItem[]>([]);
+  const [tiposEventoList, setTiposEventoList] = useState<TipoEventoListItem[]>([]);
+
+  // --- 3. Novo estado de filtros unificado ---
+  const [filters, setFilters] = useState<EventoFilterState>({
+    status: EventoStatusEnum.Aprovado, // Mantém o default
+    clienteId: 'all',
+    tipoEventoId: 'all',
+    dataInicio: '',
+    dataFim: '',
+  });
 
   // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [eventoToDelete, setEventoToDelete] = useState<EventoInterface | null>(null);
 
-  // --- Funções ---
-  const fetchEventos = async (status?: EventoStatusEnum) => {
+  // --- 4. Carrega dados para os filtros ---
+  useEffect(() => {
+    const loadFilterData = async () => {
+      try {
+        // Carrega clientes e tipos de evento em paralelo
+        const [clientesData, tiposData] = await Promise.all([
+          getClientesList(),
+          getTiposEvento() // Usando a função do seu tipoEventoService
+        ]);
+        setClientesList(clientesData);
+        setTiposEventoList(tiposData);
+      } catch (err) {
+        toast.error('Erro ao carregar dados dos filtros.');
+      }
+    };
+    loadFilterData();
+  }, []);
+
+  // --- 5. Atualiza a função de busca ---
+  const fetchEventos = async (currentFilters: EventoFilterState) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getEventos(status);
+      // Passa o objeto de filtros completo para o service
+      const data = await getEventos(currentFilters);
       setEventos(data);
     } catch (err) {
       const errorMessage = 'Erro ao carregar a lista de eventos.';
@@ -42,12 +84,18 @@ const EventosPage = () => {
     }
   };
 
+  // --- 6. Atualiza o useEffect para observar o objeto de filtros ---
   useEffect(() => {
-    fetchEventos(statusFilter);
-  }, [statusFilter]);
+    fetchEventos(filters);
+  }, [filters]);
 
   const handleNavigateToCreate = () => {
     navigate('/eventos/novo');
+  };
+
+  // --- 7. Nova função de 'Editar' para o clique na linha ---
+  const handleEdit = (id: number) => {
+    navigate(`/eventos/${id}/editar`);
   };
 
   const confirmDelete = (id: number) => {
@@ -79,6 +127,23 @@ const EventosPage = () => {
     setEventoToDelete(null);
   };
 
+  // --- 8. Novas funções de handler para os filtros ---
+  const handleFilterChange = (filterName: keyof EventoFilterState, value: string) => {
+    // Se o valor for "all", armazena 'undefined' para limpar o filtro no backend
+    const realValue = value === 'all' ? undefined : value;
+    setFilters(prev => ({ ...prev, [filterName]: realValue }));
+  };
+
+  const handleResetFilters = () => {
+    setFilters({
+      status: EventoStatusEnum.Aprovado, // Volta ao default
+      clienteId: 'all',
+      tipoEventoId: 'all',
+      dataInicio: '',
+      dataFim: '',
+    });
+  };
+
   return (
     <div className="container p-4 bg-white mx-auto min-h-full">
       <title>Eventos</title>
@@ -92,33 +157,28 @@ const EventosPage = () => {
         </Button>
       </header>
 
-      <div className="mb-6">
-        <label htmlFor="status-filter" className="block text-sm font-medium text-gray-700 mb-1">
-          Filtrar por Status:
-        </label>
-        <select 
-          id="status-filter"
-          onChange={(e) => setStatusFilter(e.target.value as EventoStatusEnum || undefined)}
-          className="block w-full max-w-xs rounded-md border-gray-300 shadow-sm
-                     focus:border-[#e30613] focus:ring focus:ring-[#e30613] focus:ring-opacity-50
-                     transition duration-150 ease-in-out"
-        >
-          <option value="">Todos</option>
-          <option value={EventoStatusEnum.Aprovado} selected>Aprovado</option>
-          <option value={EventoStatusEnum.Orcamento}>Orçamento</option>
-          <option value={EventoStatusEnum.Concluido}>Concluído</option>
-          <option value={EventoStatusEnum.Finalizado}>Finalizado</option>
-        </select>
-      </div>
+      {/* --- 9. Remove o <select> antigo e adiciona o componente de Filtros --- */}
+      <EventoFilters
+        filters={filters}
+        onFilterChange={handleFilterChange}
+        onResetFilters={handleResetFilters}
+        clientesList={clientesList}
+        tiposEventoList={tiposEventoList}
+      />
 
       <main>
         {isLoading && <p className="text-center text-gray-500">Carregando eventos...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
         {!isLoading && !error && (
-          <EventoList
-            eventos={eventos}
-            onDelete={confirmDelete}
-          />
+          <>
+            <p className="text-sm text-gray-600 mb-4">
+              Exibindo {eventos.length} eventos.
+            </p>
+            <EventoList
+              eventos={eventos}
+              onDelete={confirmDelete}
+            />
+          </>
         )}
       </main>
 

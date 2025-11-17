@@ -1,37 +1,36 @@
-// services/eventoService.ts
-
 import api from '../api';
-// Importa as interfaces (que acabamos de refatorar)
-import { 
-  type EventoInterface, 
-} from '../../types/Evento/EventoInterface'; 
+import { type EventoInterface } from '../../types/Evento/EventoInterface'; 
 import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
+import { type EventoFilterState } from '@/pages/Admin/Eventos/components/EventoFilters'; // Ajuste o caminho se necessário
 
-// ... (PaginationInfo e GetEventoByIdResponse mantidos) ...
+
 export type PaginationInfo = {
   totalItems: number;
   totalPages: number;
   currentPage: number;
   pageSize: number;
 };
+
 export type GetEventoByIdResponse = {
   evento: EventoInterface;
   fotoPagination: PaginationInfo; 
 };
 
-// ... (Tipos de payload de Item, Diaria, Promotora, Fornecedor mantidos) ...
 type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'> & {
     valor_unitario: number; 
 };
+
 type EventoDiariaPayload = {
   data_trabalho: string;
   cache_dia: number;
 };
+
 type EventoPromotoraPayload = {
   promotora_id: number;
   diarias: EventoDiariaPayload[]; 
 };
+
 type ItemEntregaPayload = {
   id?: number;
   nome_produto: string;
@@ -46,8 +45,6 @@ type EventoFornecedorPayload = {
   itens_entrega?: ItemEntregaPayload[];
 };
 
-
-// (PAYLOAD DE API ATUALIZADO)
 export type EventoApiPayload = Omit<EventoInterface, 
   'id' | 'cliente' | 'usuario' | 'itens' | 
   'detalhesPromotoras' | 'detalhesFornecedores' | 
@@ -80,15 +77,38 @@ export type EventoListItem = {
   detalhesFornecedores: EventoListFornecedor[];
 };
 
-export const getEventos = async (status?: EventoStatusEnum): Promise<EventoInterface[]> => {
-  const response = await api.get('/eventos', { params: { status } });
-  console.log(response.data)
+/**
+ * Busca a lista de eventos com base em filtros.
+ * @param filters Objeto contendo os filtros (status, clienteId, tipoEventoId, datas)
+ */
+export const getEventos = async (filters: EventoFilterState): Promise<EventoInterface[]> => {
+  // Constrói os parâmetros de consulta apenas com os filtros preenchidos
+  const params: Record<string, any> = {};
+
+  if (filters.status && filters.status !== 'all') {
+    params.status = filters.status;
+  }
+  if (filters.clienteId && filters.clienteId !== 'all') {
+    params.clienteId = filters.clienteId;
+  }
+  if (filters.tipoEventoId && filters.tipoEventoId !== 'all') {
+    params.tipoEventoId = filters.tipoEventoId;
+  }
+  if (filters.dataInicio) {
+    params.dataInicio = filters.dataInicio;
+  }
+  if (filters.dataFim) {
+    params.dataFim = filters.dataFim;
+  }
+
+  const response = await api.get('/eventos', { params });
+  console.log(response.data);
   return response.data;
 };
 
 export const getOrcamentos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/orcamentos');
-  console.log(response.data)
+  console.log(response.data);
   return response.data;
 };
 

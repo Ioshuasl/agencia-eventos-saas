@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom';
+// src/pages/Admin/Eventos/components/EventoList.tsx (Corrigido)
+
+import { Link, useNavigate } from 'react-router-dom'; // <-- 1. Importa useNavigate
 import { type EventoInterface } from "../../../../types/Evento/EventoInterface";
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';
@@ -61,7 +63,6 @@ const EventoStatusBadge = ({ status }: { status: EventoStatusEnum }) => {
       className = "bg-gray-100 text-gray-800 border-gray-200";
       text = "Orçamento";
       break;
-    // ... (outros cases)
     case 'cancelado':
       className = "bg-red-100 text-red-800 border-red-200";
       text = "Cancelado";
@@ -80,12 +81,22 @@ const EventoStatusBadge = ({ status }: { status: EventoStatusEnum }) => {
   );
 };
 
-const EventoList = ({ eventos, onDelete }: EventoListProps) => {
+
+const EventoList = ({ eventos, onDelete }: EventoListProps) => { 
+  const navigate = useNavigate(); // <-- 3. Hook para navegação
+
+  // --- 4. Função de navegação ---
+  const handleEdit = (id: number) => {
+    navigate(`/eventos/${id}/editar`);
+  };
+  // -----------------------------
+
   return (
     <div className="bg-white shadow-lg rounded-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="min-w-full table-auto divide-y divide-gray-200">
           <thead className="bg-gray-100">
+            {/* ... (Cabeçalho da tabela mantido) ... */}
             <tr>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">ID</th>
               <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Cliente</th>
@@ -103,7 +114,11 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
               eventos.map((evento) => (
                 <ContextMenu key={evento.id}>
                   <ContextMenuTrigger asChild>
-                    <tr className="hover:bg-gray-50 transition-all duration-200 cursor-context-menu">
+                    {/* --- 5. Adiciona onClick e cursor-pointer na linha --- */}
+                    <tr 
+                      className="hover:bg-gray-50 transition-all duration-200 cursor-pointer"
+                      onClick={() => handleEdit(evento.id)}
+                    >
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {evento.id}
                       </td>
@@ -123,8 +138,11 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {formatCurrency(Number(evento.valor))}
                       </td>
-                      <td className="px-6 py-4 text-sm text-right font-medium">
-                        {/* ... (Menu Dropdown e Context Menu mantidos) ... */}
+                      {/* --- 6. Adiciona stopPropagation na célula de ações --- */}
+                      <td 
+                        className="px-6 py-4 text-sm text-right font-medium"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-600 data-[state=open]:bg-gray-100">
@@ -133,19 +151,22 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-56 bg-white">
-                            <DropdownMenuItem asChild className="cursor-pointer group focus:bg-[#e30613]/10 focus:text-[#e30613]">
-                              <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full">
-                                <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-[#e30613] group-focus:text-[#e30613]" />
-                                <span className="text-gray-700 group-hover:text-[#e30613] group-focus:text-[#e30613]">Editar</span>
-                              </Link>
+                            {/* --- 7. Muda Link para onSelect --- */}
+                            <DropdownMenuItem 
+                              className="cursor-pointer group focus:bg-[#e30613]/10 focus:text-[#e30613]"
+                              onSelect={() => handleEdit(evento.id)}
+                            >
+                              <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-[#e30613] group-focus:text-[#e30613]" />
+                              <span className="text-gray-700 group-hover:text-[#e30613] group-focus:text-[#e30613]">Editar</span>
                             </DropdownMenuItem>
 
                             {evento.status === EventoStatusEnum.Orcamento && (
-                              <DropdownMenuItem asChild className="cursor-pointer group text-green-600 focus:text-green-700 focus:bg-green-50">
-                                <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full">
-                                  <CheckCircleIcon className="mr-2 h-4 w-4" />
-                                  <span>Aprovar Orçamento</span>
-                                </Link>
+                              <DropdownMenuItem 
+                                className="cursor-pointer group text-green-600 focus:text-green-700 focus:bg-green-50"
+                                onSelect={() => handleEdit(evento.id)} // Também leva para a edição
+                              >
+                                <CheckCircleIcon className="mr-2 h-4 w-4" />
+                                <span>Aprovar Orçamento</span>
                               </DropdownMenuItem>
                             )}
 
@@ -166,20 +187,23 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                       </td>
                     </tr>
                   </ContextMenuTrigger>
+                  {/* --- 8. Atualiza ContextMenu para usar onSelect --- */}
                   <ContextMenuContent className="w-56 bg-white border-gray-300">
-                    <ContextMenuItem asChild className="cursor-pointer group p-2 focus:bg-[#e30613]/10 focus:text-[#e30613]">
-                      <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full text-sm">
-                        <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-[#e30613] group-focus:text-[#e30613]" />
-                        <span className="text-gray-700 group-hover:text-[#e30613] group-focus:text-[#e30613]">Editar</span>
-                      </Link>
+                    <ContextMenuItem 
+                      className="cursor-pointer group p-2 focus:bg-[#e30613]/10 focus:text-[#e30613]"
+                      onSelect={() => handleEdit(evento.id)}
+                    >
+                      <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-[#e30613] group-focus:text-[#e30613]" />
+                      <span className="text-gray-700 group-hover:text-[#e30613] group-focus:text-[#e30613]">Editar</span>
                     </ContextMenuItem>
 
                     {evento.status === EventoStatusEnum.Orcamento && (
-                      <ContextMenuItem asChild className="cursor-pointer group p-2 text-green-600 focus:text-green-700 focus:bg-green-50">
-                        <Link to={`/eventos/${evento.id}/editar`} className="flex items-center w-full text-sm">
-                          <CheckCircleIcon className="mr-2 h-4 w-4" />
-                          <span>Aprovar Orçamento</span>
-                        </Link>
+                      <ContextMenuItem 
+                        className="cursor-pointer group p-2 text-green-600 focus:text-green-700 focus:bg-green-50"
+                        onSelect={() => handleEdit(evento.id)}
+                      >
+                        <CheckCircleIcon className="mr-2 h-4 w-4" />
+                        <span>Aprovar Orçamento</span>
                       </ContextMenuItem>
                     )}
 

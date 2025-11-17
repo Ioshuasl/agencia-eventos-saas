@@ -1,10 +1,11 @@
+// src/pages/Admin/Usuarios/components/UsuarioFormModal.tsx (Refatorado)
+
 import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
 
-// TODO: Ajuste os caminhos de importação
-import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface'; //
+import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface';
 import { usuarioSchema, type UsuarioFormData } from '../../../../schemas/UsuarioSchema';
 import {
   createUsuario,
@@ -16,6 +17,7 @@ import { getPermissoes } from '../../../../api/Permissao/PermissaoService';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { MaskedInput } from '@/components/ui/MaskedInput'; // <-- 1. Importa a máscara
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   Dialog, 
@@ -53,6 +55,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control } = useForm<UsuarioFormData>({
     resolver: zodResolver(usuarioSchema),
+    mode: 'onBlur', // <-- 2. Adiciona validação no 'blur'
     defaultValues: {
       nome: '',
       email: '',
@@ -64,12 +67,12 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
     }
   });
 
-  // 1. Busca a lista de TODAS as permissões disponíveis (para os checkboxes)
+  // ... (useEffect de 'fetchPermissoes' mantido) ...
   useEffect(() => {
     if (isOpen) {
       const fetchPermissoes = async () => {
         try {
-          const data = await getPermissoes(); //
+          const data = await getPermissoes();
           setAvailablePermissoes(data);
         } catch (err) {
           toast.error('Erro ao carregar lista de permissões.');
@@ -80,31 +83,25 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
     }
   }, [isOpen]);
 
-  // 2. Gerencia o preenchimento (edição) ou limpeza (criação) do formulário
+  // ... (useEffect de 'reset' mantido) ...
   useEffect(() => {
     if (!isOpen) {
       setTimeout(() => reset(), 300);
       return;
     }
-
     if (isEditing && usuarioToEdit) {
       // --- MODO EDIÇÃO ---
       const fetchUsuarioDetails = async () => {
         setIsFetchingDetails(true);
         setApiError(null);
         try {
-          const fullData = await getUsuarioById(usuarioToEdit.id); //
-
-          // Transforma o array de OBJETOS 'permissoes' em um array de IDs
-          // Esta lógica permanece a MESMA de antes
-          const permissoesIds = fullData.permissoes.map((p: PermissaoInterface) => p.id); //
-
+          const fullData = await getUsuarioById(usuarioToEdit.id); 
+          const permissoesIds = fullData.permissoes.map((p: PermissaoInterface) => p.id); 
           reset({
             ...fullData,
             permissoes: permissoesIds,
             senha: '',
           });
-
         } catch (err) {
           setApiError("Erro ao carregar os dados do usuário para edição.");
           toast.error("Erro ao carregar os dados do usuário.");
@@ -114,22 +111,16 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         }
       };
       fetchUsuarioDetails();
-
     } else {
       // --- MODO CRIAÇÃO ---
       reset({
-        nome: '',
-        email: '',
-        username: '',
-        cpf: '',
-        numero_telefone: '',
-        senha: '',
-        permissoes: [],
+        nome: '', email: '', username: '', cpf: '',
+        numero_telefone: '', senha: '', permissoes: [],
       });
     }
   }, [isOpen, isEditing, usuarioToEdit, reset, onClose]);
 
-  // 3. Lógica de onSubmit permanece A MESMA
+  // ... (onSubmit mantido) ...
   const onSubmit = async (data: UsuarioFormData) => {
     setApiError(null);
     try {
@@ -137,10 +128,10 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         if (data.senha === '') {
           delete data.senha;
         }
-        await updateUsuario(usuarioToEdit!.id, data); //
+        await updateUsuario(usuarioToEdit!.id, data);
         toast.success('Usuário atualizado com sucesso!');
       } else {
-        await createUsuario(data); //
+        await createUsuario(data);
         toast.success('Usuário criado com sucesso!');
       }
       onSuccess();
@@ -151,6 +142,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
     }
   };
 
+
   if (!isOpen) {
     return null;
   }
@@ -159,12 +151,14 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
         
+        {/* ... (Loading overlay mantido) ... */}
         {isFetchingDetails && (
           <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
             <p className="text-lg font-semibold text-gray-700">Carregando dados...</p>
           </div>
         )}
 
+        {/* ... (Header mantido) ... */}
         <DialogHeader className="p-6 pb-4">
           <DialogTitle className="text-2xl text-[#2d2d2d]">
             {isEditing ? 'Editar Usuário' : 'Novo Usuário'}
@@ -177,7 +171,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-y-hidden">
           
           <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-y-hidden">
-
+            {/* ... (Abas mantidas) ... */}
             <TabsList className="mx-6 flex-shrink-0 bg-gray-100 p-1 rounded-lg">
               <TabsTrigger 
                 value="dados" 
@@ -193,6 +187,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
               </TabsTrigger>
             </TabsList>
 
+
             {/* Conteúdo da Aba 1 (Dados) */}
             <TabsContent value="dados" className="flex-1 overflow-y-auto p-6">
               <div className="space-y-6">
@@ -200,8 +195,46 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
                     <Input id="email" label="Email *" type="email" {...register('email')} error={errors.email?.message} className={cn(focusStyle)} />
-                    <Input id="cpf" label="CPF" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
-                    <Input id="numero_telefone" label="Telefone (WhatsApp)" {...register('numero_telefone')} error={errors.numero_telefone?.message} className={cn(focusStyle)} />
+                    
+                    {/* --- 3. CAMPO CPF COM MÁSCARA --- */}
+                    <Controller
+                      name="cpf"
+                      control={control}
+                      render={({ field: { onChange, onBlur, value, ref } }) => (
+                        <MaskedInput
+                          id="cpf"
+                          label="CPF"
+                          mask="000.000.000-00"
+                          unmask={true} // Salva só os números
+                          value={value || ''}
+                          onAccept={(val) => onChange(val)}
+                          onBlur={onBlur}
+                          ref={ref}
+                          error={errors.cpf?.message}
+                          className={cn(focusStyle)}
+                        />
+                      )}
+                    />
+                    
+                    {/* --- 4. CAMPO TELEFONE COM MÁSCARA --- */}
+                    <Controller
+                      name="numero_telefone"
+                      control={control}
+                      render={({ field: { onChange, onBlur, value, ref } }) => (
+                        <MaskedInput
+                          id="numero_telefone"
+                          label="Telefone (WhatsApp)"
+                          mask="(00) 00000-0000"
+                          unmask={true} // Salva só os números
+                          value={value || ''}
+                          onAccept={(val) => onChange(val)}
+                          onBlur={onBlur}
+                          ref={ref}
+                          error={errors.numero_telefone?.message}
+                          className={cn(focusStyle)}
+                        />
+                      )}
+                    />
                   </div>
                 </section>
 
@@ -214,10 +247,9 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
               </div>
             </TabsContent>
 
-            {/* Conteúdo da Aba 2 (Permissões) */}
+            {/* ... (Aba de Permissões mantida) ... */}
             <TabsContent value="permissoes" className="flex-1 overflow-y-auto p-6">
               <section>
-
                 <Controller
                   control={control}
                   name="permissoes"
@@ -225,9 +257,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                     <div className="space-y-4">
                       {availablePermissoes.map((permissao) => {
                         const isSelected = field.value?.includes(permissao.id);
-
                         return (
-                          // ✅ Layout do Checkbox refatorado
                           <div
                             key={permissao.id}
                             className="flex items-center space-x-3 p-3 rounded-md border border-gray-200 hover:bg-gray-50"
@@ -243,7 +273,6 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                                   field.onChange(currentIds.filter((id) => id !== permissao.id));
                                 }
                               }}
-                              // ✅ Cor da marca no checkbox
                               className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
                             />
                             <Label
@@ -267,13 +296,13 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
             )}
           </Tabs>
 
-          {/* ✅ Rodapé do modal (sticky) */}
+          {/* ... (Footer mantido) ... */}
           <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50 flex-shrink-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isFetchingDetails || isSubmitting} className={cn(focusStyle)}>
               Cancelar
             </Button>
             <LoadingButton
-              type="submit" // ✅ type="submit" funciona pois está dentro do <form>
+              type="submit"
               isLoading={isSubmitting || isFetchingDetails}
               className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
             >
