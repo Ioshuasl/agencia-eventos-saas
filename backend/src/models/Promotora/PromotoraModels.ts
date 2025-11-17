@@ -17,6 +17,8 @@ class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> im
   public tipo_chave_pix!: TipoChavePixEnum;
   public chave_pix!: string;
   public endereco_id!: number;
+  public data_nascimento!: Date;
+  public foto_url!: string | null;
 }
 
 Promotora.init(
@@ -76,6 +78,14 @@ Promotora.init(
         model: Endereco,
         key: 'id',
       },
+    },
+    data_nascimento: {
+      type: DataTypes.DATEONLY, // Usamos DATEONLY pois não precisamos da hora
+      allowNull: false,
+    },
+    foto_url: {
+      type: new DataTypes.STRING(255),
+      allowNull: true, // A foto é opcional
     },
   },
   {

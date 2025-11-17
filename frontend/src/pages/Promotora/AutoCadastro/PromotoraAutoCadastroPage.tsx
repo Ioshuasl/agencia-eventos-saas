@@ -1,18 +1,25 @@
-import { useEffect, useState } from 'react';
+// src/pages/Admin/Promotoras/components/PromotoraAutoCadastroPage.tsx (Completo)
+
+'use client';
+
+import { useEffect, useState, type ChangeEvent } from 'react'; // Importação do useEffect já existe
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, ChevronLeftIcon } from 'lucide-react';
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, ChevronLeftIcon, UploadCloudIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 // Tipos
 import { promotoraSchema, type PromotoraFormData } from '@/schemas/PromotoraSchema';
-// Importa a nova função de auto-cadastro
-import { autoCadastroPromotora } from '@/api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '@/enum/TipoChavePixEnum';
+import { 
+  autoCadastroPromotora,
+  uploadFotoPromotora
+} from '@/api/Promotora/promotoraService';
+import { TipoChavePixEnum } from '@/enum/TipoChavePixEnum'; // <-- Enum já importado
 import { getExperiencias } from '@/api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
 import { buscarCEP } from '@/functions/buscarCep';
+import { ufsBrasil } from '@/constants/ufsBrasil'; 
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
@@ -28,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+// ... (outros imports)
 import {
   Command,
   CommandEmpty,
@@ -46,31 +54,29 @@ import { loginService } from '@/api/Auth/AuthService';
 
 const PromotoraAutoCadastroPage = () => {
   const navigate = useNavigate();
-  const { login } = useAuth(); // Hook para fazer o login automático
+  const { login } = useAuth();
 
   const [apiError, setApiError] = useState<string | null>(null);
   const [availableExperiencias, setAvailableExperiencias] = useState<ExperienciaInterface[]>([]);
   const [openCombobox, setOpenCombobox] = useState<number | null>(null);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
+  const [fotoFile, setFotoFile] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | null>(null);
 
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, control, watch, setValue } = useForm<PromotoraFormData>({
     resolver: zodResolver(promotoraSchema),
+    mode: 'onBlur', // Validação ao sair do campo
     defaultValues: {
-      nome: '',
-      cpf: '',
-      instagram: '',
-      telefone: '',
-      username: '',
-      senha: '',
-      possui_carro: false,
-      possui_moto: false,
-      chave_pix: '',
-      tipo_chave_pix: undefined,
-      experiencias: [],
-      endereco: { logradouro: '', numero: '', bairro: '', cep: '', cidade: '', estado: '', complemento: '' }
+      nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
+      username: '', senha: '', possui_carro: false, possui_moto: false,
+      chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
+      endereco: { 
+        logradouro: '', numero: '', bairro: '', cep: '', cidade: '', 
+        estado: undefined, complemento: '' 
+      }
     }
   });
 
@@ -79,95 +85,118 @@ const PromotoraAutoCadastroPage = () => {
     name: "experiencias"
   });
 
-  // Busca as experiências (para o combobox)
+  // --- NOVA LÓGICA DE AUTO-PREENCHIMENTO ---
+  // Observa os valores do 'tipo_chave_pix', 'cpf' e 'telefone'
+  const tipoChavePix = watch('tipo_chave_pix');
+  const cpfValue = watch('cpf');
+  const telefoneValue = watch('telefone');
+
+  useEffect(() => {
+    // Se o tipo for CPF, atualiza a chave PIX com o valor do CPF (só números)
+    if (tipoChavePix === TipoChavePixEnum.CPF) {
+      const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
+      setValue('chave_pix', cpfLimpo, { shouldValidate: true, shouldDirty: true });
+    } 
+    // Se o tipo for Telefone, atualiza a chave PIX com o valor do Telefone (só números)
+    else if (tipoChavePix === TipoChavePixEnum.Telefone) {
+      const telefoneLimpo = (telefoneValue || '').replace(/[^\d]/g, '');
+      setValue('chave_pix', telefoneLimpo, { shouldValidate: true, shouldDirty: true });
+    }
+    // Se for Email ou Aleatória, não faz nada, permitindo que o usuário digite
+  }, [tipoChavePix, cpfValue, telefoneValue, setValue]); // Re-executa se qualquer um desses valores mudar
+  // ----------------------------------------
+
   useEffect(() => {
     const fetchExperiencias = async () => {
       try {
         const data = await getExperiencias();
         setAvailableExperiencias(data);
-      } catch (err) {
-        toast.error('Erro ao carregar lista de experiências.');
-        console.error(err);
+      } catch (err) { 
+        toast.error('Erro ao carregar lista de experiências.'); 
       }
     };
     fetchExperiencias();
-  }, []); // Executa apenas uma vez ao carregar a página
+  }, []);
 
-  // Handler do QuickAdd (modal de cadastro rápido de experiência)
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
-    append({
-      experiencia_id: novaExperiencia.id,
-      tempo_em_meses: null
-    });
+    append({ experiencia_id: novaExperiencia.id, tempo_em_meses: null });
     setIsQuickAddModalOpen(false);
   };
 
-  // Submissão do formulário com auto-login
+  const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        toast.error("Formato de arquivo inválido. Use JPG, PNG ou WebP.");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Arquivo muito grande. O limite é de 5MB.");
+        return;
+      }
+      setFotoFile(file);
+      setFotoPreview(URL.createObjectURL(file));
+    }
+  };
+
   const onSubmit = async (data: PromotoraFormData) => {
     setApiError(null);
+    const fotoParaUpload = fotoFile; 
+
     try {
-      // Passo 1: Cadastrar a promotora
+      // Passo 1: Cadastrar
       await autoCadastroPromotora(data);
+      toast.success('Cadastro realizado com sucesso! Fazendo login...');
 
-      toast.success('Cadastro realizado com sucesso! Fazendo login automático...');
-
-      // O schema de Zod já garante que a senha existe
       if (!data.senha) {
         toast.error("Cadastro realizado, mas não foi possível fazer login. Tente manualmente.");
         navigate('/promotora/login');
         return;
       }
 
-      // Passo 2: Preparar as credenciais para o login
-      const loginCredentials = {
-        login: data.username, // O 'loginService' espera o campo 'login'
-        senha: data.senha      // A senha que acabou de ser cadastrada
-      };
-
-      // Passo 3: Chamar o serviço de login
+      // Passo 2: Login
+      const loginCredentials = { login: data.username, senha: data.senha };
       const responseData = await loginService(loginCredentials, 'promotora');
-
-      // Passo 4: Salvar a sessão no contexto (isso salva no localStorage)
       login(responseData, 'promotora');
+      
+      // Passo 3: Upload da Foto (se houver)
+      if (fotoParaUpload) {
+        toast.info('Enviando sua foto de perfil...');
+        try {
+          await uploadFotoPromotora(fotoParaUpload); 
+          toast.success('Foto de perfil enviada!');
+        } catch (fotoError: any) {
+          toast.warn('Seu cadastro foi concluído, mas houve um erro ao enviar a foto. Você pode tentar novamente no seu perfil.');
+        }
+      }
 
-      // Passo 5: Redirecionar para o dashboard
-      // O AppRoutes irá automaticamente redirecionar para o dashboard da promotora
-      // assim que o estado 'isAuthenticated' for atualizado pelo 'login()'.
-      // Adicionamos um navigate() para garantir.
+      // Passo 4: Redirecionar
       navigate('/promotora/dashboard');
 
     } catch (error: any) {
-      // O erro pode ter vindo do cadastro OU do login
       const errorMessage = error.response?.data?.message || 'Erro no processo de cadastro ou login.';
       setApiError(errorMessage);
       toast.error(errorMessage);
     }
   };
-
-  // Handler da consulta de CEP
-  // Handler da consulta de CEP (Atualizado para buscarCEP)
+  
   const handleConsultaCep = async () => {
     const cep = watch('endereco.cep');
-    if (!cep) {
-      toast.error("Por favor, digite um CEP.");
-      return;
+    if (!cep) { 
+      toast.error("Por favor, digite um CEP."); 
+      return; 
     }
     setIsConsultingCep(true);
     setApiError(null);
-
     try {
-
       const data = await buscarCEP(cep);
-
       setValue('endereco.logradouro', data.street, { shouldValidate: true });     
       setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
       setValue('endereco.cidade', data.city, { shouldValidate: true });        
-      setValue('endereco.estado', data.state, { shouldValidate: true });       
-
+      setValue('endereco.estado', data.state as any, { shouldValidate: true });      
       toast.success("Endereço preenchido!");
     } catch (error: any) {
-      // A mensagem de erro agora vem da função buscarCEP
       const msg = error.message || "CEP não encontrado ou inválido.";
       setApiError(msg);
       toast.error(msg);
@@ -181,19 +210,11 @@ const PromotoraAutoCadastroPage = () => {
       <main className="min-h-screen bg-gray-100 p-4 sm:p-8">
         <title>Cadastro de Promotora</title>
 
-        {/* Card principal que envolve o formulário */}
         <div className="max-w-5xl mx-auto bg-white rounded-lg shadow-xl overflow-hidden">
 
           <div className="p-4 sm:p-6 pb-4">
             <div className="flex items-center gap-4 mb-4">
-              {/* Botão de Voltar para o Login */}
-              <Button
-                asChild
-                variant="outline"
-                size="icon"
-                className="rounded-full"
-                aria-label="Voltar para o login"
-              >
+              <Button asChild variant="outline" size="icon" className="rounded-full" aria-label="Voltar para o login">
                 <Link to="/promotora/login">
                   <ChevronLeftIcon className="w-5 h-5" />
                 </Link>
@@ -211,16 +232,54 @@ const PromotoraAutoCadastroPage = () => {
 
           <form onSubmit={handleSubmit(onSubmit)}>
 
-            {/* Conteúdo do formulário com padding */}
             <div className="p-4 sm:p-6 space-y-6">
+
+              {/* Seção de Foto */}
+              <section>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Foto de Perfil</h3>
+                <div className="flex items-center gap-6">
+                  <div className="relative w-32 h-32 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
+                    {fotoPreview ? (
+                      <img src={fotoPreview} alt="Preview da Promotora" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-gray-500">Sem foto</span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Button asChild variant="outline" className={cn(focusStyle)}>
+                      <label htmlFor="foto-upload" className="cursor-pointer">
+                        <UploadCloudIcon className="w-4 h-4 mr-2" />
+                        {fotoFile ? "Trocar Arquivo" : "Enviar Foto"}
+                      </label>
+                    </Button>
+                    <input 
+                      id="foto-upload" 
+                      type="file" 
+                      className="hidden" 
+                      accept="image/png, image/jpeg, image/webp"
+                      onChange={handleFotoChange}
+                      disabled={isSubmitting}
+                    />
+                    <span className="text-xs text-gray-500">JPG, PNG ou WebP (Máx 5MB)</span>
+                  </div>
+                </div>
+              </section>
 
               {/* Seção de Dados Pessoais */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados Pessoais</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
                   <Input id="cpf" label="CPF *" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
                   <Input id="telefone" label="Telefone *" {...register('telefone')} error={errors.telefone?.message} className={cn(focusStyle)} />
+                  <Input 
+                    id="data_nascimento" 
+                    label="Data de Nascimento *" 
+                    type="date" 
+                    {...register('data_nascimento')} 
+                    error={errors.data_nascimento?.message} 
+                    className={cn(focusStyle)}
+                  />
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
                 </div>
               </section>
@@ -249,16 +308,24 @@ const PromotoraAutoCadastroPage = () => {
                             <SelectValue placeholder="Selecione..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {Object.values(TipoChavePixEnum).map((tipo) => (
-                              <SelectItem key={tipo} value={tipo}>{tipo}</SelectItem>
-                            ))}
+                            {/* Assumindo que seu enum tem os valores corretos */}
+                            <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
+                            <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
+                            <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
+                            <SelectItem value={TipoChavePixEnum.Aleatoria}>Chave Aleatória</SelectItem>
                           </SelectContent>
                         </Select>
                       )}
                     />
                     {errors.tipo_chave_pix && <p className="mt-1 text-sm text-red-600">{errors.tipo_chave_pix.message}</p>}
                   </div>
-                  <Input id="chave_pix" label="Chave PIX *" {...register('chave_pix')} error={errors.chave_pix?.message} className={cn(focusStyle)} />
+                  <Input 
+                    id="chave_pix" 
+                    label="Chave PIX *" 
+                    {...register('chave_pix')} 
+                    error={errors.chave_pix?.message} 
+                    className={cn(focusStyle)}
+                  />
                 </div>
               </section>
 
@@ -294,7 +361,7 @@ const PromotoraAutoCadastroPage = () => {
                           checked={field.value}
                           onCheckedChange={field.onChange}
                           onBlur={field.onBlur}
-                          className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
+                          className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e3gVogal13]", focusStyle)}
                         />
                         <Label htmlFor="possui_moto" className="text-sm font-medium leading-none text-gray-900">
                           Possui Moto
@@ -334,7 +401,6 @@ const PromotoraAutoCadastroPage = () => {
                       <Search size={16} />
                     </LoadingButton>
                   </div>
-
                   <div className="md:col-span-2">
                     <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                   </div>
@@ -342,7 +408,30 @@ const PromotoraAutoCadastroPage = () => {
                   <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
                   <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
                   <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} className={cn(focusStyle)} />
+                  
+                  {/* Campo de Estado (UF) como Select */}
+                  <div>
+                    <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
+                    <Controller
+                      name="endereco.estado"
+                      control={control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                          <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ufsBrasil.map((uf) => (
+                              <SelectItem key={uf.sigla} value={uf.sigla}>
+                                {uf.sigla} - {uf.nome}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
+                  </div>
                 </div>
               </section>
 
@@ -352,7 +441,6 @@ const PromotoraAutoCadastroPage = () => {
                 <div className="space-y-4">
                   {fields.map((fieldItem, index) => (
                     <div key={fieldItem.id} className="flex flex-col sm:flex-row sm:items-end sm:space-x-4 space-y-4 sm:space-y-0">
-                      {/* Combobox */}
                       <div className="flex-1">
                         <label className="block text-sm font-medium text-gray-700 mb-1">Experiência *</label>
                         <Controller
@@ -398,7 +486,6 @@ const PromotoraAutoCadastroPage = () => {
                           <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>
                         )}
                       </div>
-
                       <div className="flex-1">
                         <Input
                           id={`experiencias.${index}.tempo_em_meses`}
@@ -409,7 +496,6 @@ const PromotoraAutoCadastroPage = () => {
                           className={cn(focusStyle)}
                         />
                       </div>
-
                       <Button
                         type="button"
                         variant="ghost"
@@ -422,7 +508,6 @@ const PromotoraAutoCadastroPage = () => {
                       </Button>
                     </div>
                   ))}
-
                   <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
                     <Button
                       type="button"
@@ -433,7 +518,6 @@ const PromotoraAutoCadastroPage = () => {
                       <PlusCircleIcon className="w-4 h-4 mr-2" />
                       Adicionar Experiência
                     </Button>
-
                     <Button
                       type="button"
                       variant="link"
@@ -450,7 +534,6 @@ const PromotoraAutoCadastroPage = () => {
               {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
             </div>
 
-            {/* Footer do formulário */}
             <div className="p-4 sm:p-6 border-t bg-gray-50 flex flex-col sm:flex-row sm:justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => navigate('/promotora/login')} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
@@ -467,7 +550,6 @@ const PromotoraAutoCadastroPage = () => {
         </div>
       </main>
 
-      {/* Modal de "quick add" para novas experiências */}
       <ExperienciaQuickAddModal
         isOpen={isQuickAddModalOpen}
         onClose={() => setIsQuickAddModalOpen(false)}

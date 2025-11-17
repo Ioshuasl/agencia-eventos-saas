@@ -1,30 +1,65 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import { type PromotoraInterface } from '../../../types/Promotora/PromotoraInterface';
+import { type PromotoraInterface as BasePromotoraInterface } from '../../../types/Promotora/PromotoraInterface';
+import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
 import { getPromotoras, deletePromotora } from '../../../api/Promotora/promotoraService';
 import PromotoraList from './components/PromotoraList';
 import PromotoraFormModal from './components/PromotoraFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
+import PromotoraFilters from './components/PromotoraFilters';
+
+// (Interfaces mantidas)
+interface EnderecoInterface {
+  cidade: string;
+  estado: string;
+}
+type PromotoraCompleta = BasePromotoraInterface & {
+  avaliacoes?: AvaliacaoInterface[];
+  foto_url: string | null;
+  endereco: EnderecoInterface;
+};
 
 const PromotorasPage = () => {
-  const [promotoras, setPromotoras] = useState<PromotoraInterface[]>([]);
+  const [promotoras, setPromotoras] = useState<PromotoraCompleta[]>([]); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingPromotora, setEditingPromotora] = useState<PromotoraInterface | null>(null);
-
+  const [editingPromotora, setEditingPromotora] = useState<PromotoraCompleta | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  const [promotoraToDelete, setPromotoraToDelete] = useState<PromotoraInterface | null>(null);
+  const [promotoraToDelete, setPromotoraToDelete] = useState<PromotoraCompleta | null>(null);
+
+  // --- CORREÇÃO 1 AQUI ---
+  const [filters, setFilters] = useState({
+    nome: '',
+    cpf: '',
+    cidade: '',
+    estado: '',
+    avaliacao: 'all', // Alterado de '' para 'all'
+  });
+
+  const handleFilterChange = (filterName: keyof typeof filters, value: string) => {
+    setFilters(prev => ({ ...prev, [filterName]: value }));
+  };
+
+  // --- CORREÇÃO 2 AQUI ---
+  const resetFilters = () => {
+    setFilters({
+      nome: '',
+      cpf: '',
+      cidade: '',
+      estado: '',
+      avaliacao: 'all', // Alterado de '' para 'all'
+    });
+  };
 
   const fetchPromotoras = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getPromotoras(); //
+      const data = await getPromotoras() as PromotoraCompleta[];
       setPromotoras(data);
     } catch (err) {
       const errorMessage = 'Erro ao carregar a lista de promotoras.';
@@ -39,14 +74,56 @@ const PromotorasPage = () => {
     fetchPromotoras();
   }, []);
 
-  // Abrir modal de criação
+  // --- CORREÇÃO 3 AQUI ---
+  const filteredPromotoras = useMemo(() => {
+    return promotoras.filter(p => {
+      // (Lógica da média mantida)
+      const avaliacoes = p.avaliacoes || [];
+      let mediaNotas: number | null = null;
+      if (avaliacoes.length > 0) {
+        const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
+        mediaNotas = totalNotas / avaliacoes.length;
+      }
+
+      // (Filtros de texto mantidos)
+      if (filters.nome && !p.nome.toLowerCase().includes(filters.nome.toLowerCase())) {
+        return false;
+      }
+      if (filters.cpf && !p.cpf.replace(/\D/g, '').includes(filters.cpf.replace(/\D/g, ''))) {
+        return false;
+      }
+      if (filters.cidade && p.endereco && !p.endereco.cidade.toLowerCase().includes(filters.cidade.toLowerCase())) {
+        return false;
+      }
+      if (filters.estado && p.endereco && !p.endereco.estado.toUpperCase().includes(filters.estado.toUpperCase())) {
+        return false;
+      }
+      
+      // Lógica do filtro de avaliação (alterada)
+      if (filters.avaliacao !== 'all') { // <-- Verifica se NÃO é 'all'
+        const filterNota = parseFloat(filters.avaliacao);
+        
+        if (filterNota === 0) { // "Não avaliadas"
+          if (mediaNotas !== null) return false;
+        } else if (filterNota === 5) { // "5 estrelas"
+           if (mediaNotas === null || mediaNotas < 5) return false;
+        } else { // "X estrelas ou mais"
+          if (mediaNotas === null || mediaNotas < filterNota) return false;
+        }
+      }
+      
+      return true; // Passou em todos os filtros
+    });
+  }, [promotoras, filters]);
+  // -----------------------
+
+  // (Restante do componente mantido)
   const handleOpenCreateModal = () => {
     setEditingPromotora(null);
     setIsModalOpen(true);
   };
 
-  // Abrir modal de edição
-  const handleOpenEditModal = (promotora: PromotoraInterface) => { //
+  const handleOpenEditModal = (promotora: PromotoraCompleta) => { 
     setEditingPromotora(promotora);
     setIsModalOpen(true);
   };
@@ -56,7 +133,6 @@ const PromotorasPage = () => {
     setEditingPromotora(null);
   };
 
-  // Abrir modal de confirmação
   const confirmDelete = (id: number) => {
     const promotora = promotoras.find((c) => c.id === id);
     if (!promotora) return;
@@ -64,12 +140,10 @@ const PromotorasPage = () => {
     setIsConfirmModalOpen(true);
   };
 
-  // Confirmação de exclusão
   const handleDeletePromotora = async () => {
     if (!promotoraToDelete) return;
-
     try {
-      await deletePromotora(promotoraToDelete.id); //
+      await deletePromotora(promotoraToDelete.id);
       setPromotoras((prev) =>
         prev.filter((promotora) => promotora.id !== promotoraToDelete.id)
       );
@@ -101,18 +175,30 @@ const PromotorasPage = () => {
       </header>
 
       <main>
+        <PromotoraFilters 
+          filters={filters} 
+          onFilterChange={handleFilterChange} 
+          onResetFilters={resetFilters} 
+        />
+
         {isLoading && <p className="text-center text-gray-500">Carregando promotoras...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
+        
         {!isLoading && !error && (
-          <PromotoraList
-            promotoras={promotoras}
-            onEdit={handleOpenEditModal}
-            onDelete={confirmDelete}
-          />
+          <>
+            <p className="text-sm text-gray-600 mb-4">
+              Exibindo {filteredPromotoras.length} de {promotoras.length} promotoras.
+            </p>
+            
+            <PromotoraList
+              promotoras={filteredPromotoras}
+              onEdit={handleOpenEditModal}
+              onDelete={confirmDelete}
+            />
+          </>
         )}
       </main>
 
-      {/* Modal de criação/edição */}
       <PromotoraFormModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
@@ -120,7 +206,6 @@ const PromotorasPage = () => {
         promotoraToEdit={editingPromotora}
       />
 
-      {/* Modal de confirmação de exclusão */}
       <ConfirmModal
         isOpen={isConfirmModalOpen}
         message="Tem certeza que deseja excluir este item? Esta ação não pode ser desfeita."

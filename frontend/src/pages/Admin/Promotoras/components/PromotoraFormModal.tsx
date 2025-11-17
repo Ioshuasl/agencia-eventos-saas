@@ -1,24 +1,28 @@
-// src/pages/Admin/Promotoras/components/PromotoraFormModal.tsx (Completo e Atualizado)
-
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search } from 'lucide-react';
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, UploadCloudIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
-import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; // Ajuste o caminho
+import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; 
 
 // Tipos
 import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface';
 import { promotoraSchema, type PromotoraFormData } from '../../../../schemas/PromotoraSchema';
-import { createPromotora, updatePromotora, getPromotoraById } from '../../../../api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
+import { 
+  createPromotora, 
+  updatePromotora, 
+  getPromotoraById, 
+  adminUploadFotoPromotora
+} from '../../../../api/Promotora/promotoraService';
+import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum'; // <-- Enum já importado
 import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
 import { buscarCEP } from '@/functions/buscarCep';
+import { ufsBrasil } from '../../../../constants/ufsBrasil'; // <-- Importa a lista de UFs
 
-// Componentes de UI Refatorados
+// Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -40,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+// ... (outros imports)
 import {
   Command,
   CommandEmpty,
@@ -54,23 +59,19 @@ import {
 } from "@/components/ui/popover";
 import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQuickAddModal';
 
-// Tipo local para os dados reais da API
+// Interfaces locais (corrigidas)
 interface ApiExperienciaAssociada {
   id: number;
   descricao: string;
   PromotoraExperiencia: {
-    tempo_em_ses: number;
+    tempo_em_meses: number;
   }
 }
-
-// Tipo para os dados completos da promotora (API retorna isso)
 type FullPromotoraData = PromotoraInterface & {
   endereco: any;
   experiencias: ApiExperienciaAssociada[];
-  avaliacoes?: AvaliacaoInterface[]; // <-- Inclui avaliações
+  avaliacoes?: AvaliacaoInterface[];
 }
-
-
 interface PromotoraFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -86,17 +87,25 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const [openCombobox, setOpenCombobox] = useState<number | null>(null);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
-  const [avaliacoes, setAvaliacoes] = useState<AvaliacaoInterface[]>([]); // Estado local para avaliações
+  const [avaliacoes, setAvaliacoes] = useState<AvaliacaoInterface[]>([]);
+  const [fotoFile, setFotoFile] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | null>(null);
+  const [isUploadingFoto, setIsUploadingFoto] = useState(false);
 
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm<PromotoraFormData>({
     resolver: zodResolver(promotoraSchema),
+    mode: 'onBlur', // Validação ao sair do campo
     defaultValues: {
+      data_nascimento: '', 
       possui_carro: false,
       possui_moto: false,
       experiencias: [],
-      endereco: { logradouro: '', numero: '', bairro: '', cep: '', cidade: '', estado: '', complemento: '' }
+      endereco: { 
+        logradouro: '', numero: '', bairro: '', cep: '', cidade: '', 
+        estado: undefined, complemento: '' 
+      }
     }
   });
 
@@ -105,30 +114,50 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     name: "experiencias"
   });
 
-  // Busca as experiências (para o combobox)
+  // --- NOVA LÓGICA DE AUTO-PREENCHIMENTO ---
+  // Observa os valores do 'tipo_chave_pix', 'cpf' e 'telefone'
+  const tipoChavePix = watch('tipo_chave_pix');
+  const cpfValue = watch('cpf');
+  const telefoneValue = watch('telefone');
+
+  useEffect(() => {
+    // Se o tipo for CPF, atualiza a chave PIX com o valor do CPF (só números)
+    if (tipoChavePix === TipoChavePixEnum.CPF) {
+      const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
+      setValue('chave_pix', cpfLimpo, { shouldValidate: true, shouldDirty: true });
+    } 
+    // Se o tipo for Telefone, atualiza a chave PIX com o valor do Telefone (só números)
+    else if (tipoChavePix === TipoChavePixEnum.Telefone) {
+      const telefoneLimpo = (telefoneValue || '').replace(/[^\d]/g, '');
+      setValue('chave_pix', telefoneLimpo, { shouldValidate: true, shouldDirty: true });
+    }
+  }, [tipoChavePix, cpfValue, telefoneValue, setValue]); // Re-executa se qualquer um desses valores mudar
+  // ----------------------------------------
+
   useEffect(() => {
     if (isOpen) {
       const fetchExperiencias = async () => {
         try {
           const data = await getExperiencias();
           setAvailableExperiencias(data);
-        } catch (err) {
-          toast.error('Erro ao carregar lista de experiências.');
-          console.error(err);
-        }
+        } catch (err) { toast.error('Erro ao carregar lista de experiências.'); }
       };
       fetchExperiencias();
     }
   }, [isOpen]);
 
-  // Gerencia o preenchimento (edição) ou limpeza (criação) do formulário
   useEffect(() => {
     if (!isOpen) {
       setTimeout(() => reset(), 300);
       setOpenCombobox(null);
-      setAvaliacoes([]); // Limpa as avaliações ao fechar
+      setAvaliacoes([]);
+      setFotoFile(null); 
+      setFotoPreview(null); 
       return;
     }
+
+    setFotoFile(null);
+    setFotoPreview(null);
 
     if (isEditing && promotoraToEdit) {
       // --- MODO EDIÇÃO ---
@@ -137,24 +166,29 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         setApiError(null);
         try {
           const fullData = await getPromotoraById(promotoraToEdit.id) as FullPromotoraData;
-
-          setAvaliacoes(fullData.avaliacoes || []); // Salva as avaliações no estado local
+          setAvaliacoes(fullData.avaliacoes || []); 
 
           const experiencesForForm = fullData.experiencias.map((exp: ApiExperienciaAssociada) => ({
             experiencia_id: exp.id,
-            tempo_em_meses: exp.PromotoraExperiencia.tempo_em_ses || null
+            tempo_em_meses: exp.PromotoraExperiencia.tempo_em_meses || null 
           }));
-
+          
           reset({
             ...fullData,
+            data_nascimento: fullData.data_nascimento ? format(new Date(fullData.data_nascimento), 'yyyy-MM-dd') : '',
             experiencias: experiencesForForm,
-            senha: '', // Senha sempre vazia na edição
+            senha: '', 
+            // Garante que o endereço é setado
+            endereco: {
+              ...fullData.endereco,
+              estado: fullData.endereco.estado || undefined
+            }
           });
 
+          setFotoPreview(fullData.foto_url || null);
+
         } catch (err) {
-          setApiError("Erro ao carregar os dados da promotora para edição.");
           toast.error("Erro ao carregar os dados da promotora.");
-          console.error(err);
           onClose();
         } finally {
           setIsFetchingDetails(false);
@@ -164,80 +198,91 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
     } else {
       // --- MODO CRIAÇÃO ---
-      setAvaliacoes([]); // Garante que está limpo no modo de criação
+      setAvaliacoes([]);
       reset({
-        nome: '',
-        cpf: '',
-        instagram: '',
-        telefone: '',
-        username: '',
-        senha: '',
-        possui_carro: false,
-        possui_moto: false,
-        chave_pix: '',
-        tipo_chave_pix: undefined,
-        experiencias: [],
-        endereco: { logradouro: '', numero: '', bairro: '', cep: '', cidade: '', estado: '', complemento: '' }
+        nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
+        username: '', senha: '', possui_carro: false, possui_moto: false,
+        chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
+        endereco: { 
+          logradouro: '', numero: '', bairro: '', cep: '', cidade: '', 
+          estado: undefined, complemento: '' 
+        }
       });
     }
   }, [isOpen, isEditing, promotoraToEdit, reset, onClose]);
 
-  /**
-   * Chamado quando o mini-modal 'ExperienciaQuickAddModal' salva com sucesso.
-   */
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
-    append({
-      experiencia_id: novaExperiencia.id,
-      tempo_em_meses: null
-    });
+    append({ experiencia_id: novaExperiencia.id, tempo_em_meses: null });
     setIsQuickAddModalOpen(false);
+  };
+
+  const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        toast.error("Formato de arquivo inválido. Use JPG, PNG ou WebP.");
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Arquivo muito grande. O limite é de 5MB.");
+        return;
+      }
+      setFotoFile(file);
+      setFotoPreview(URL.createObjectURL(file));
+    }
   };
 
   const onSubmit = async (data: PromotoraFormData) => {
     setApiError(null);
+    setIsUploadingFoto(false);
+    const fotoParaUpload = fotoFile; 
+
     try {
       if (isEditing) {
-        if (data.senha === '') {
-          delete data.senha;
-        }
+        if (data.senha === '') delete data.senha;
+        
         await updatePromotora(promotoraToEdit!.id, data);
-        toast.success('Promotora atualizada com sucesso!');
+        toast.success('Dados da promotora atualizados!');
+
+        if (fotoParaUpload) {
+          setIsUploadingFoto(true);
+          await adminUploadFotoPromotora(promotoraToEdit!.id, fotoParaUpload);
+          toast.success('Foto de perfil atualizada com sucesso!');
+        }
       } else {
-        await createPromotora(data);
+        const novaPromotora = await createPromotora(data);
         toast.success('Promotora criada com sucesso!');
+        
+        if (fotoParaUpload) {
+          setIsUploadingFoto(true);
+          await adminUploadFotoPromotora(novaPromotora.id, fotoParaUpload);
+          toast.success('Foto de perfil enviada com sucesso!');
+        }
       }
-      onSuccess();
+      onSuccess(); 
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar a promotora.';
       setApiError(errorMessage);
       toast.error(errorMessage);
+    } finally {
+      setIsUploadingFoto(false);
     }
   };
 
   const handleConsultaCep = async () => {
     const cep = watch('endereco.cep');
-    if (!cep) {
-      toast.error("Por favor, digite um CEP.");
-      return;
-    }
-
+    if (!cep) { toast.error("Por favor, digite um CEP."); return; }
     setIsConsultingCep(true);
     setApiError(null);
-
     try {
-
       const data = await buscarCEP(cep); 
-
       setValue('endereco.logradouro', data.street, { shouldValidate: true });      
       setValue('endereco.bairro', data.neighborhood, { shouldValidate: true }); 
       setValue('endereco.cidade', data.city, { shouldValidate: true });         
-      setValue('endereco.estado', data.state, { shouldValidate: true });        
-
+      setValue('endereco.estado', data.state as any, { shouldValidate: true }); // Faz o cast para a sigla       
       toast.success("Endereço preenchido!");
-
     } catch (error: any) {
-      // A mensagem de erro agora vem da função buscarCEP
       const msg = error.message || "CEP não encontrado ou inválido.";
       setApiError(msg);
       toast.error(msg);
@@ -246,21 +291,24 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     }
   };
 
-  // Lógica para calcular a média
   let mediaNotas: number | null = null;
   if (isEditing && avaliacoes.length > 0) {
     const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
     mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
   }
 
+  const isProcessing = isSubmitting || isFetchingDetails || isUploadingFoto;
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0 bg-white">
 
-          {isFetchingDetails && (
+          {isProcessing && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
-              <p className="text-lg font-semibold text-gray-700">Carregando dados...</p>
+              <p className="text-lg font-semibold text-gray-700">
+                {isFetchingDetails ? 'Carregando dados...' : (isUploadingFoto ? 'Enviando foto...' : 'Salvando...')}
+              </p>
             </div>
           )}
 
@@ -274,21 +322,56 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
           </DialogHeader>
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              
+              <section>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Foto de Perfil</h3>
+                <div className="flex items-center gap-6">
+                  <div className="relative w-32 h-32 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
+                    {fotoPreview ? (
+                      <img src={fotoPreview} alt="Preview da Promotora" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-xs text-gray-500">Sem foto</span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Button asChild variant="outline" className={cn(focusStyle)}>
+                      <label htmlFor="foto-upload" className="cursor-pointer">
+                        <UploadCloudIcon className="w-4 h-4 mr-2" />
+                        {fotoFile ? "Trocar Arquivo" : (isEditing ? "Alterar Foto" : "Enviar Foto")}
+                      </label>
+                    </Button>
+                    <input 
+                      id="foto-upload" 
+                      type="file" 
+                      className="hidden" 
+                      accept="image/png, image/jpeg, image/webp"
+                      onChange={handleFotoChange}
+                      disabled={isProcessing}
+                    />
+                    <span className="text-xs text-gray-500">JPG, PNG ou WebP (Máx 5MB)</span>
+                  </div>
+                </div>
+              </section>
 
-              {/* Seção de Dados Pessoais */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados Pessoais</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
                   <Input id="cpf" label="CPF *" {...register('cpf')} error={errors.cpf?.message} className={cn(focusStyle)} />
                   <Input id="telefone" label="Telefone *" {...register('telefone')} error={errors.telefone?.message} className={cn(focusStyle)} />
+                  <Input 
+                    id="data_nascimento" 
+                    label="Data de Nascimento *" 
+                    type="date" 
+                    {...register('data_nascimento')} 
+                    error={errors.data_nascimento?.message} 
+                    className={cn(focusStyle)}
+                  />
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
                 </div>
               </section>
 
-              {/* Seção de Acesso */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Acesso</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -297,7 +380,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                 </div>
               </section>
 
-              {/* Seção de Pagamento (PIX) */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados de Pagamento (PIX)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -312,20 +394,27 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                             <SelectValue placeholder="Selecione..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {Object.values(TipoChavePixEnum).map((tipo) => (
-                              <SelectItem key={tipo} value={tipo}>{tipo}</SelectItem>
-                            ))}
+                            {/* Assumindo que seu enum tem os valores corretos */}
+                            <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
+                            <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
+                            <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
+                            <SelectItem value={TipoChavePixEnum.Aleatoria}>Chave Aleatória</SelectItem>
                           </SelectContent>
                         </Select>
                       )}
                     />
                     {errors.tipo_chave_pix && <p className="mt-1 text-sm text-red-600">{errors.tipo_chave_pix.message}</p>}
                   </div>
-                  <Input id="chave_pix" label="Chave PIX *" {...register('chave_pix')} error={errors.chave_pix?.message} className={cn(focusStyle)} />
+                  <Input 
+                    id="chave_pix" 
+                    label="Chave PIX *" 
+                    {...register('chave_pix')} 
+                    error={errors.chave_pix?.message} 
+                    className={cn(focusStyle)}
+                  />
                 </div>
               </section>
 
-              {/* Seção de Transporte (com Checkbox Shadcn) */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Transporte</h3>
                 <div className="flex space-x-6">
@@ -368,7 +457,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                 </div>
               </section>
 
-              {/* Seção de Endereço */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -396,7 +484,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                       <Search size={16} />
                     </LoadingButton>
                   </div>
-
                   <div className="md:col-span-2">
                     <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                   </div>
@@ -404,17 +491,38 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
                   <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
                   <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.estado" label="Estado (UF) *" {...register('endereco.estado')} error={errors.endereco?.estado?.message} maxLength={2} className={cn(focusStyle)} />
+                  
+                  {/* Campo de Estado (UF) como Select */}
+                  <div>
+                    <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
+                    <Controller
+                      name="endereco.estado"
+                      control={control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                          <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ufsBrasil.map((uf) => (
+                              <SelectItem key={uf.sigla} value={uf.sigla}>
+                                {uf.sigla} - {uf.nome}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
+                  </div>
                 </div>
               </section>
-
-              {/* Seção de Experiências */}
+              
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Experiências</h3>
                 <div className="space-y-4">
                   {fields.map((fieldItem, index) => (
                     <div key={fieldItem.id} className="flex items-end space-x-4">
-                      {/* Combobox */}
                       <div className="flex-1">
                         <label className="block text-sm font-medium text-gray-700 mb-1">Experiência *</label>
                         <Controller
@@ -460,7 +568,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>
                         )}
                       </div>
-
                       <div className="flex-1">
                         <Input
                           id={`experiencias.${index}.tempo_em_meses`}
@@ -471,7 +578,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           className={cn(focusStyle)}
                         />
                       </div>
-
                       <Button
                         type="button"
                         variant="ghost"
@@ -484,18 +590,16 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                       </Button>
                     </div>
                   ))}
-
                   <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => append({ experiencia_id: NaN, tempo_em_meses: null })}
-                      className={cn("border-[#e30613] text-[#e30613] hover:text-[#e3Vogal13] hover:bg-[#e30613]/10", focusStyle)}
+                      className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
                     >
                       <PlusCircleIcon className="w-4 h-4 mr-2" />
                       Adicionar Experiência
                     </Button>
-
                     <Button
                       type="button"
                       variant="link"
@@ -509,13 +613,11 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                 </div>
               </section>
 
-              {/* Nova Seção de Avaliações (Apenas em Edição) */}
               {isEditing && (
                 <section>
                   <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Avaliações Recebidas</h3>
-                  {avaliacoes.length > 0 && mediaNotas ? (
+                   {avaliacoes.length > 0 && mediaNotas ? (
                     <>
-                      {/* Card da Média */}
                       <div className="p-4 bg-gray-100 rounded-lg mb-4 flex items-center justify-between">
                         <div>
                           <span className="text-sm text-gray-600 block">Média Geral</span>
@@ -536,8 +638,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           </span>
                         </div>
                       </div>
-
-                      {/* Lista de Avaliações */}
                       <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
                         {avaliacoes.map((avaliacao) => (
                           <div key={avaliacao.id} className="p-3 border border-gray-200 rounded-md bg-white">
@@ -575,15 +675,15 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
             </div>
 
             <DialogFooter className="p-6 border-t bg-gray-50">
-              <Button type="button" variant="outline" onClick={onClose} disabled={isFetchingDetails || isSubmitting} className={cn(focusStyle)}>
+              <Button type="button" variant="outline" onClick={onClose} disabled={isProcessing} className={cn(focusStyle)}>
                 Cancelar
               </Button>
               <LoadingButton
                 type="submit"
-                isLoading={isSubmitting || isFetchingDetails}
+                isLoading={isProcessing}
                 className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
               >
-                {isFetchingDetails ? 'Carregando...' : (isSubmitting ? 'Salvando...' : 'Salvar Promotora')}
+                {isProcessing ? 'Salvando...' : 'Salvar Promotora'}
               </LoadingButton>
             </DialogFooter>
           </form>

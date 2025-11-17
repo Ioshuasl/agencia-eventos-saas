@@ -5,9 +5,9 @@ import { Promotora, Endereco, Experiencia, PromotoraExperiencia, Avaliacao, Even
 import { PromotoraCreationInterface } from '../../interfaces/Promotora/PromotoraInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
+import { s3 } from '../../config/s3';
 
 const JWT_SECRET = String(process.env.JWT_SECRET);
-console.log(JWT_SECRET)
 
 // Tipo para os dados de entrada, incluindo endereço e um array opcional de experiências
 type ExperienciaPayload = {
@@ -19,6 +19,17 @@ type PromotoraCompletaCreation = PromotoraCreationInterface & {
   endereco: EnderecoCreationInterface;
   experiencias?: ExperienciaPayload[];
 };
+
+function extractS3KeyFromUrl(urlString: string): string | null {
+    try {
+        const url = new URL(urlString);
+        const keyWithPath = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+        return decodeURIComponent(keyWithPath);
+    } catch (e) {
+        console.error(`Erro ao parsear URL ou extrair chave: ${urlString}`, e);
+        return null;
+    }
+}
 
 class PromotoraController {
 
@@ -221,12 +232,26 @@ class PromotoraController {
       if (!promotora) throw new Error('Promotora não encontrada.');
 
       const enderecoId = promotora.endereco_id;
+      const fotoUrlAntiga = promotora.foto_url; // Pega a URL da foto
 
-      // As associações em 'promotora_experiencia' serão deletadas em cascata (ON DELETE CASCADE)
       await promotora.destroy({ transaction: t });
       await Endereco.destroy({ where: { id: enderecoId }, transaction: t });
 
       await t.commit();
+
+      // DELETA A FOTO DO S3 (DEPOIS do commit)
+      if (fotoUrlAntiga) {
+        const s3Key = extractS3KeyFromUrl(fotoUrlAntiga);
+        if (s3Key) {
+          try {
+            await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise();
+          } catch (s3Error) {
+            console.error(`[deletePromotora] Erro ao deletar foto antiga do S3 (${s3Key}):`, s3Error);
+            // Não retorna erro, pois a promotora já foi deletada do DB
+          }
+        }
+      }
+
       return { message: "Promotora e dados associados deletados com sucesso." };
     } catch (error: any) {
       await t.rollback();
@@ -263,6 +288,108 @@ class PromotoraController {
     } catch (error: any) {
       console.error("Erro no login da promotora:", error);
       return { error: true, message: error.message };
+    }
+  }
+
+  async uploadFotoPromotora(promotora_id: number, file: Express.Multer.File) {
+    if (!file) {
+      return { error: true, message: 'Nenhum arquivo enviado.', status: 400 };
+    }
+
+    const t = await sequelize.transaction();
+    let promotora;
+    let fotoUrlAntiga: string | null = null;
+    let newFotoUrl: string;
+
+    try {
+      // 1. Encontra a promotora e bloqueia a linha para atualização
+      promotora = await Promotora.findByPk(promotora_id, { transaction: t, lock: true });
+      if (!promotora) {
+        throw new Error('Promotora não encontrada.');
+      }
+      
+      fotoUrlAntiga = promotora.foto_url; // Salva a URL antiga
+
+      // 2. Define o nome do arquivo no S3
+      const nomeUnico = `promotora-perfil/${promotora.id}/${Date.now()}-${file.originalname.replace(/\s/g, '_')}`;
+      const params = {
+        Bucket: process.env.AWS_BUCKET_NAME!,
+        Key: nomeUnico,
+        Body: file.buffer,
+        ContentType: file.mimetype
+      };
+
+      // 3. Faz o upload para o S3
+      const resultadoUpload = await s3.upload(params).promise();
+      newFotoUrl = resultadoUpload.Location;
+
+      // 4. Atualiza o banco de dados com a nova URL
+      await promotora.update({ foto_url: newFotoUrl }, { transaction: t });
+
+      // 5. Confirma a transação no banco
+      await t.commit();
+
+    } catch (error: any) {
+      await t.rollback();
+      console.error(`Erro ao fazer upload da foto para promotora ${promotora_id}:`, error);
+      return { error: true, message: error.message || "Erro desconhecido ao fazer upload." };
+    }
+
+    // 6. Deleta a foto antiga do S3 (APÓS o commit)
+    if (fotoUrlAntiga) {
+      const s3Key = extractS3KeyFromUrl(fotoUrlAntiga);
+      if (s3Key) {
+        try {
+          await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise();
+          console.log(`Foto de perfil antiga deletada do S3: ${s3Key}`);
+        } catch (s3Error: any) {
+          // Loga o erro, mas não falha a requisição, pois o upload principal deu certo.
+          console.error(`[uploadFotoPromotora] Erro ao deletar foto antiga do S3 (${s3Key}):`, s3Error);
+        }
+      }
+    }
+
+    return { promotora: promotora, newFotoUrl: newFotoUrl };
+  }
+
+  /**
+   * Deleta a foto de perfil de uma promotora (define como null).
+   */
+  async deleteFotoPromotora(promotora_id: number) {
+    const t = await sequelize.transaction();
+    try {
+      const promotora = await Promotora.findByPk(promotora_id, { transaction: t, lock: true });
+      if (!promotora) {
+        throw new Error('Promotora não encontrada.');
+      }
+
+      const fotoUrlAntiga = promotora.foto_url;
+      if (!fotoUrlAntiga) {
+        await t.rollback(); // Não precisa de transação se não há nada para fazer
+        return { message: "Promotora já não possui foto." };
+      }
+
+      // 1. Remove do banco
+      await promotora.update({ foto_url: null }, { transaction: t });
+      await t.commit();
+
+      // 2. Remove do S3 (Após commit)
+      const s3Key = extractS3KeyFromUrl(fotoUrlAntiga);
+      if (s3Key) {
+        try {
+          await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise();
+        } catch (s3Error: any)
+        {
+          console.error(`[deleteFotoPromotora] Erro ao deletar foto do S3 (${s3Key}):`, s3Error);
+        }
+      }
+      
+      return { promotora: promotora };
+
+    } catch (error: any) {
+      await t.rollback();
+      console.error(`Erro ao deletar foto da promotora ${promotora_id}:`, error);
+      return { error: true, message: error.message || "Erro desconhecido ao deletar foto." };
     }
   }
 }

@@ -1,3 +1,5 @@
+// imports/PromotoraRoutes.ts
+
 import { Router } from 'express';
 import PromotoraController from '../controller/Promotora/PromotoraController';
 import { authenticateToken, authorizePromotora, RequestWithUser } from '../middlewares/authMiddleware';
@@ -5,8 +7,12 @@ import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
 import { createPromotoraSchema, updatePromotoraSchema, loginPromotoraSchema } from '../schemas/PromotoraSchema';
 
+// NOVA IMPORTAÇÃO: Middleware de upload do S3
+import { upload } from '../config/s3';
+
 const promotoraRoutes = Router();
 
+// Rota pública para cadastro
 promotoraRoutes.post(
   '/promotoras/cadastrar',
   validate(createPromotoraSchema),
@@ -17,6 +23,111 @@ promotoraRoutes.post(
   }
 );
 
+// Rota de login
+promotoraRoutes.post(
+  '/promotoras/login',
+  validate(loginPromotoraSchema),
+  async (req, res) => {
+    const { username, senha } = req.body;
+    const resultado = await PromotoraController.loginPromotora(username, senha);
+    
+    if (resultado && 'error' in resultado) {
+      return res.status(401).json(resultado); // Unauthorized
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
+// Rota para promotora ver seus próprios eventos
+promotoraRoutes.get(
+  '/promotora/meus-eventos',
+  authenticateToken,
+  authorizePromotora,
+  async (req: RequestWithUser, res) => {
+    const id = req.user!.id; // Pega o ID do token
+    
+    const resultado = await PromotoraController.findEventosPromotora(id);
+    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    if (!resultado) return res.status(404).json({ message: 'Eventos da Promotora não encontrada' });
+    return res.status(200).json(resultado);
+  }
+);
+
+// ======================================================
+// NOVAS ROTAS PARA FOTO DE PERFIL DA PROMOTORA LOGADA
+// ======================================================
+
+/**
+ * Rota para a promotora logada fazer upload/substituir sua foto de perfil.
+ * Espera um campo 'foto' no form-data.
+ */
+promotoraRoutes.post(
+  '/promotora/minha-foto',
+  authenticateToken,
+  authorizePromotora,
+  upload.single('foto'), // Middleware do Multer para S3
+  async (req: RequestWithUser, res) => {
+    
+    if (!req.file) {
+      return res.status(400).json({ error: true, message: "Nenhum arquivo 'foto' foi enviado." });
+    }
+
+    const promotoraId = req.user!.id; // ID seguro do token
+    const resultado = await PromotoraController.uploadFotoPromotora(promotoraId, req.file);
+
+    if (resultado && 'error' in resultado) {
+      return res.status(resultado.status || 500).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
+/**
+ * Rota para a promotora logada deletar sua foto de perfil.
+ */
+promotoraRoutes.delete(
+  '/promotora/minha-foto',
+  authenticateToken,
+  authorizePromotora,
+  async (req: RequestWithUser, res) => {
+    
+    const promotoraId = req.user!.id; // ID seguro do token
+    const resultado = await PromotoraController.deleteFotoPromotora(promotoraId);
+
+    if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+promotoraRoutes.post(
+  '/admin/promotoras/:id/foto', // <- A rota que o frontend está chamando
+  authenticateToken,
+  can('promotora:editar'),     // <- Protege a rota
+  upload.single('foto'),       // <- Middleware do S3
+  async (req: RequestWithUser, res) => {
+    if (!req.file) {
+      return res.status(400).json({ error: true, message: "Nenhum arquivo 'foto' foi enviado." });
+    }
+    
+    // Pega o ID da URL (diferente da rota /minha-foto)
+    const promotoraId = parseInt(req.params.id, 10);
+    if (isNaN(promotoraId)) {
+      return res.status(400).json({ error: true, message: "ID da promotora inválido." });
+    }
+
+    const resultado = await PromotoraController.uploadFotoPromotora(promotoraId, req.file);
+
+    if (resultado && 'error' in resultado) {
+      return res.status(resultado.status || 500).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
+
+// --- Rotas Administrativas (Protegidas por Permissão) ---
+
+// Criar promotora (Admin)
 promotoraRoutes.post(
   '/promotoras',
   authenticateToken,
@@ -29,6 +140,7 @@ promotoraRoutes.post(
   }
 );
 
+// Listar todas as promotoras (Admin)
 promotoraRoutes.get(
   '/promotoras',
   authenticateToken,
@@ -40,10 +152,10 @@ promotoraRoutes.get(
   }
 );
 
-// Rota para listar promotoras (apenas ID e nome)
+// Rota para listar promotoras (ID e nome) para selects
 promotoraRoutes.get(
   '/promotoras/list',
-  authenticateToken,
+  authenticateToken, // Qualquer usuário logado pode ver a lista
   async (req, res) => {
     const resultado = await PromotoraController.findAllPromotorasList();
     if (resultado && 'error' in resultado) return res.status(500).json(resultado);
@@ -51,6 +163,7 @@ promotoraRoutes.get(
   }
 );
 
+// Ver promotora específica (Admin)
 promotoraRoutes.get(
   '/promotoras/:id',
   authenticateToken,
@@ -64,35 +177,23 @@ promotoraRoutes.get(
   }
 );
 
-promotoraRoutes.get(
-  '/promotora/meus-eventos', // MUDANÇA 1: Rota alterada (não aceita mais ID)
-  authenticateToken,         // MUDANÇA 2: Primeiro autentica o token
-  authorizePromotora,        // MUDANÇA 3: Depois autoriza (garante que é promotora)
-  async (req: RequestWithUser, res) => { // MUDANÇA 4: Tipa a requisição
-    
-    // MUDANÇA 5: O ID vem do token, não da URL. É seguro.
-    const id = req.user!.id; // Usamos '!' pois os middlewares garantem que req.user existe e é uma promotora
-    
-    const resultado = await PromotoraController.findEventosPromotora(id);
-    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
-    if (!resultado) return res.status(404).json({ message: 'Eventos da Promotora não encontrada' });
-    return res.status(200).json(resultado);
-  }
-);
-
+// Editar promotora (Admin)
 promotoraRoutes.put(
   '/promotoras/:id',
   authenticateToken,
   can('promotora:editar'),
   validate(updatePromotoraSchema),
   async (req, res) => {
-    const id = parseInt(req.params.id, 10);
+    // O 'validate' do Zod já transformou o 'id' em número
+    const id = req.params.id as unknown as number; 
+    
     const resultado = await PromotoraController.updatePromotora(id, req.body);
     if (resultado && 'error' in resultado) return res.status(404).json(resultado);
     return res.status(200).json(resultado);
   }
 );
 
+// Deletar promotora (Admin)
 promotoraRoutes.delete(
   '/promotoras/:id',
   authenticateToken,
@@ -101,20 +202,6 @@ promotoraRoutes.delete(
     const id = parseInt(req.params.id, 10);
     const resultado = await PromotoraController.deletePromotora(id);
     if (resultado && 'error' in resultado) return res.status(404).json(resultado);
-    return res.status(200).json(resultado);
-  }
-);
-
-promotoraRoutes.post(
-  '/promotoras/login',
-  validate(loginPromotoraSchema),
-  async (req, res) => {
-    const { username, senha } = req.body;
-    const resultado = await PromotoraController.loginPromotora(username, senha);
-    
-    if (resultado && 'error' in resultado) {
-      return res.status(401).json(resultado); // Unauthorized
-    }
     return res.status(200).json(resultado);
   }
 );

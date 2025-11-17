@@ -1,3 +1,5 @@
+// schemas/PromotoraSchema.ts
+
 import { z } from 'zod';
 import { TipoChavePixEnum } from '../enum/TipoChavePixEnum';
 import { enderecoSchema } from './EnderecoSchema';
@@ -14,6 +16,12 @@ const createPromotoraBodySchema = z.object({
   telefone: z.string().min(10, { message: 'O telefone é obrigatório.' }),
   username: z.string().min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
   senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),
+  
+  // NOVO CAMPO
+  data_nascimento: z.coerce.date({ 
+    message: "A data de nascimento é obrigatória.",
+  }),
+
   possui_carro: z.boolean(),
   possui_moto: z.boolean(),
   tipo_chave_pix: z.nativeEnum(TipoChavePixEnum, { message: 'Tipo de chave PIX inválido.' }),
@@ -30,7 +38,8 @@ export const updatePromotoraSchema = z.object({
   params: z.object({
     id: z.string().regex(/^\d+$/, { message: "O ID da promotora deve ser um número." }).transform(Number),
   }),
-  body: createPromotoraBodySchema.partial(),
+  // Adiciona o .partial() ao schema de criação, que já inclui a data_nascimento
+  body: createPromotoraBodySchema.partial(), 
 });
 
 export const loginPromotoraSchema = z.object({

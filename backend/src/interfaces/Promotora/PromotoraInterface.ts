@@ -1,3 +1,5 @@
+// interfaces/Promotora/PromotoraInterface.ts
+
 import { Optional } from 'sequelize';
 import { TipoChavePixEnum } from '../../enum/TipoChavePixEnum'; 
 
@@ -14,6 +16,10 @@ export interface PromotoraInterface {
   tipo_chave_pix: TipoChavePixEnum;
   chave_pix: string;
   endereco_id: number;
+
+  // NOVOS CAMPOS
+  data_nascimento: Date;
+  foto_url: string | null;
 }
 
-export interface PromotoraCreationInterface extends Optional<PromotoraInterface, 'id'> {}
+export interface PromotoraCreationInterface extends Optional<PromotoraInterface, 'id' | 'foto_url'> {}
