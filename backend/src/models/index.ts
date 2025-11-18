@@ -24,6 +24,7 @@ import ProdutoFornecedor from './Fornecedor/ProdutoFornecedorModels';
 import CategoriaFornecedor from './Fornecedor/CategoriaFornecedorModels';
 import TipoEvento from './Evento/TipoEventoModels';
 import ItemEntregaFornecedor from './Evento/ItemEntregaFornecedorModels';
+import Sequencia from './Sequencia/SequenciaModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -383,5 +384,6 @@ export {
   ProdutoFornecedor,
   CategoriaFornecedor,
   TipoEvento,
-  ItemEntregaFornecedor
+  ItemEntregaFornecedor,
+  Sequencia
 };

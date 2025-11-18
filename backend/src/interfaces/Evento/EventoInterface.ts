@@ -9,7 +9,7 @@ import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
  */
 export interface EventoInterface {
   id: number;
-  codigo: string | null;
+  codigo: string;
   status: EventoStatusEnum;
   cliente_id: number;
   usuario_id: number;

@@ -255,7 +255,6 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
       // Monta o payload para a API (atualizado)
       const apiPayload: EventoApiPayload = {
-        codigo: data.codigo ?? null,
         status: data.status,
         cliente_id: data.cliente_id,
         usuario_id: data.usuario_id,

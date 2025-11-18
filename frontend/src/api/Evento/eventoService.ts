@@ -49,7 +49,8 @@ export type EventoApiPayload = Omit<EventoInterface,
   'id' | 'cliente' | 'usuario' | 'itens' | 
   'detalhesPromotoras' | 'detalhesFornecedores' | 
   'registros_ponto' | 'fotos' |
-  'tipo_evento'
+  'tipo_evento' |
+  'codigo'
 > & {
 
   valor: number; 

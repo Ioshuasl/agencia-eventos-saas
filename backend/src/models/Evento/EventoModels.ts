@@ -8,7 +8,7 @@ import TipoEvento from './TipoEventoModels';
 
 class Evento extends Model<EventoInterface, EventoCreationInterface> implements EventoInterface {
   public id!: number;
-  public codigo!: string | null;
+  public codigo!: string;
   public status!: EventoStatusEnum;
   public cliente_id!: number;
   public usuario_id!: number;
@@ -34,7 +34,7 @@ Evento.init(
     codigo: {
       type: new DataTypes.STRING(50),
       unique: true,
-      allowNull: true,
+      allowNull: false,
     },
     status: {
       type: DataTypes.ENUM(...Object.values(EventoStatusEnum)),
@@ -78,7 +78,6 @@ Evento.init(
       },
       defaultValue: 1
     },
-    // -------------------------
     valor: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,

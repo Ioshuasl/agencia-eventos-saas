@@ -12,7 +12,7 @@ import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; /
 // --- (FIM DA REFATORAÇÃO) ---
 
 // --- IMPORTAÇÃO DA LOGO ---
-import logoOppus from '../../../../assets/logo-oppus.jpeg';
+import logoOppus from '../../../../assets/oppus.png';
 
 // --- Funções Helper (Sem alteração) ---
 const formatCurrency = (value: number | null | undefined) => {

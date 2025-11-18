@@ -18,7 +18,8 @@ import {
   AjusteDiaria,
   LancamentoFinanceiro,
   TipoEvento,
-  ItemEntregaFornecedor
+  ItemEntregaFornecedor,
+  Sequencia
 } from '../../models';
 import { EventoCreationInterface } from '../../interfaces/Evento/EventoInterface';
 import { ItemEventoCreationInterface } from '../../interfaces/Evento/ItemEventoInterface';
@@ -85,37 +86,80 @@ class EventoController {
   async createEvento(data: EventoCompletoCreation) {
     const { itens, promotoras, fornecedores, ...dadosEvento } = data;
 
-    try {
-      const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
-      if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
-
-      const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
-      if (!usuario) return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
-
-      const tipoEvento = await TipoEvento.findByPk(dadosEvento.tipo_evento_id);
-      if (!tipoEvento) return { error: true, message: `Tipo de Evento com ID ${dadosEvento.tipo_evento_id} não encontrado.` };
-
-    } catch (error: any) {
-      return { error: true, message: "Erro ao verificar cliente/usuário/tipo de evento: " + error.message };
-    }
-
+    // 1. Inicia a transação
     const t = await sequelize.transaction();
+    
     try {
-      // 2. Status Padrão
+      
+      // --- 2. GERAÇÃO DO CÓDIGO AUTO-INCREMENTAL ---
+      const nomeSequencia = 'evento';
+      let novoCodigo: string;
+
+      // Busca a sequência dentro da transação e trava a linha para update
+      // Isso é crucial para evitar que dois usuários peguem o mesmo número ao mesmo tempo.
+      const sequencia = await Sequencia.findOne({
+        where: { nome: nomeSequencia },
+        transaction: t,
+        lock: t.LOCK.UPDATE // Trava a linha até o fim da transação
+      });
+
+      if (!sequencia) {
+        // Se a configuração 'evento' não existir na tabela 'sequencia'
+        await t.rollback();
+        return { error: true, message: `Configuração de sequência '${nomeSequencia}' não encontrada.` };
+      }
+
+      // Pega o valor atual e formata o novo código
+      const valorAtual = sequencia.proximo_valor;
+      // Usando 5 dígitos com 'padStart'. Ex: 1 -> "00001" => "OP00001"
+      // Você pode ajustar o '5' para o número de dígitos desejado.
+      novoCodigo = `OP${String(valorAtual).padStart(5, '0')}`;
+      
+      // Atualiza o valor na tabela de sequência para o próximo uso
+      // Isso também fica dentro da transação.
+      await sequencia.update({ proximo_valor: valorAtual + 1 }, { transaction: t });
+      // --- FIM DA GERAÇÃO DO CÓDIGO ---
+
+
+      // --- 3. VERIFICAÇÕES DE CHAVES ESTRANGEIRAS ---
+      // (Mantido como antes, mas agora dentro do try/catch principal)
+      try {
+        const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
+        if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
+
+        const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
+        if (!usuario) return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
+
+        const tipoEvento = await TipoEvento.findByPk(dadosEvento.tipo_evento_id);
+        if (!tipoEvento) return { error: true, message: `Tipo de Evento com ID ${dadosEvento.tipo_evento_id} não encontrado.` };
+
+      } catch (error: any) {
+        // Se falhar aqui, o rollback principal (no catch externo) 
+        // reverterá o incremento da sequência.
+        return { error: true, message: "Erro ao verificar cliente/usuário/tipo de evento: " + error.message };
+      }
+
+      // --- 4. CRIAÇÃO DO EVENTO ---
       if (!dadosEvento.status) {
         dadosEvento.status = EventoStatusEnum.Orcamento;
       }
 
-      // 3. Cria o Evento
-      const novoEvento = await Evento.create(dadosEvento, { transaction: t });
+      // Cria o Evento injetando o novo código
+      const novoEvento = await Evento.create({
+        ...dadosEvento,
+        codigo: novoCodigo
+      }, { transaction: t });
 
-      // 4. Cria Itens (Mantido)
+      
+      // --- 5. CRIAÇÃO DOS FILHOS (Itens, Promotoras, Fornecedores) ---
+
+      // Cria Itens
       if (itens && itens.length > 0) {
         const itensParaCriar = itens.map(item => ({ ...item, evento_id: novoEvento.id }));
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
-      // 5. Cria Alocações de Promotoras e Diárias (Mantido)
+      // Cria Alocações de Promotoras e Diárias
       if (promotoras && promotoras.length > 0) {
         for (const p of promotoras) {
           const alocacao = await EventoPromotora.create({
@@ -137,11 +181,9 @@ class EventoController {
         }
       }
 
-      // 6. Cria Associações de Fornecedores (Mantido)
+      // Cria Associações de Fornecedores e Itens de Entrega
       if (fornecedores && fornecedores.length > 0) {
-        // --- SUBSTITUA A LÓGICA ANTERIOR POR ISTO ---
         for (const f of fornecedores) {
-          // 1. Cria a associação principal
           const novaAssociacao = await EventoFornecedor.create({
             evento_id: novoEvento.id,
             fornecedor_id: f.fornecedor_id,
@@ -149,25 +191,30 @@ class EventoController {
             data_previsao_pagamento: f.data_previsao_pagamento || null,
           }, { transaction: t });
 
-          // 2. Cria os itens de entrega para esta associação
           if (f.itens_entrega && f.itens_entrega.length > 0) {
             const itensParaCriar = f.itens_entrega.map(item => ({
               nome_produto: item.nome_produto,
               data_hora_entrega: item.data_hora_entrega,
               entregue: item.entregue || false,
-              evento_fornecedor_id: novaAssociacao.id // Link para o pai
+              evento_fornecedor_id: novaAssociacao.id
             }));
             await ItemEntregaFornecedor.bulkCreate(itensParaCriar, { transaction: t });
           }
         }
       }
 
-      // 7. Cria Formulários e Campos (REMOVIDO)
-      // A lógica que existia aqui foi removida.
-
+      // --- 6. COMMIT ---
+      // Se todas as operações (Sequencia, Evento, Itens, Promotoras, Fornecedores)
+      // deram certo, efetiva a transação.
       await t.commit();
+      
+      // Retorna o evento recém-criado com todos os dados
       return this.findEventoById(novoEvento.id);
+      
     } catch (error: any) {
+      // --- 7. ROLLBACK ---
+      // Se qualquer etapa falhar, reverte TUDO.
+      // (inclusive o incremento da sequência, evitando "gaps" nos códigos)
       await t.rollback();
       console.error("Erro ao criar evento/orçamento:", error);
       return { error: true, message: error.message || "Erro desconhecido." };
@@ -197,10 +244,10 @@ class EventoController {
       // (O frontend envia 'dataInicio' e 'dataFim')
       if (filtros.dataInicio || filtros.dataFim) {
         // Usamos 'data_inicio' do evento para o range
-        where.data_inicio = {}; 
+        where.data_inicio = {};
         if (filtros.dataInicio) {
           // Maior ou igual (>=) à data de início do filtro
-          where.data_inicio[Op.gte] = new Date(filtros.dataInicio); 
+          where.data_inicio[Op.gte] = new Date(filtros.dataInicio);
         }
         if (filtros.dataFim) {
           // Menor ou igual (<=) à data de fim do filtro

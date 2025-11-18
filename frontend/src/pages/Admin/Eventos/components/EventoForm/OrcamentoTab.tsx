@@ -366,14 +366,16 @@ const OrcamentoTab = ({
             disabled={isDisabled}
           />
 
-          <Input
-            id="codigo"
-            label="Código (Opcional)"
-            {...register('codigo')}
-            error={errors.codigo?.message}
-            className={focusStyle}
-            disabled={isDisabled}
-          />
+          {isEditing && (
+            <Input
+              id="codigo"
+              label="Código" // Label corrigida
+              {...register('codigo')}
+              error={errors.codigo?.message}
+              className={focusStyle}
+              disabled // <-- ADICIONADO: Campo é somente leitura
+            />
+          )}
 
           <Input
             id="data_inicio"
