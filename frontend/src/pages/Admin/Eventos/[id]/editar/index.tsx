@@ -1,10 +1,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify'; 
+import { toast } from 'react-toastify';
 
 // Tipos atualizados do service
 import {
+  aprovarEvento,
+  finalizarEvento,
   getEventoById,
   updateEvento,
   type EventoApiPayload,
@@ -27,7 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AvaliacaoForm } from '@/pages/Admin/Avaliacao/components/AvaliacaoForm';
-import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum'; 
+import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum';
 import { RelatorioEventoModal } from '../../components/RelatorioEventoModal';
 
 
@@ -147,33 +149,25 @@ const EditarEventoPage = () => {
     }
   };
 
-  // (Função handleChangeStatus - sem alterações, ela será chamada *depois* da fila)
-  const handleChangeStatus = async (newStatus: EventoStatusEnum) => {
+  const handleAprovarEvento = async () => {
     setIsStatusChanging(true);
     try {
-      await updateEvento(eventoId, { status: newStatus });
+      // 1. Chama a nova API específica para aprovação
+      await aprovarEvento(eventoId);
 
-      let successMessage = 'Status atualizado!';
-      if (newStatus === EventoStatusEnum.Aprovado) {
-        successMessage = 'Evento aprovado com sucesso!';
-      } else if (newStatus === EventoStatusEnum.Finalizado) {
-        successMessage = 'Evento finalizado com sucesso!';
-      }
-      toast.success(successMessage);
+      // 2. Feedback de sucesso
+      toast.success('Evento aprovado e Lançamento Financeiro A RECEBER gerado com sucesso!');
 
+      // 3. Recarrega os dados do evento para refletir o novo status e, se desejar, o lançamento (se for buscado)
       await fetchData(1);
 
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Erro ao atualizar o status.');
-      console.error("Erro ao mudar status:", error);
+      toast.error(error.response?.data?.message || 'Erro ao aprovar o evento.');
+      console.error("Erro ao aprovar evento:", error);
     } finally {
       setIsStatusChanging(false);
     }
   };
-
-
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  // 4. Funções para controlar a Fila de Avaliação
 
   /**
    * Avança para o próximo item da fila ou finaliza o evento se a fila terminar.
@@ -187,9 +181,23 @@ const EditarEventoPage = () => {
       setAvaliacaoQueue([]); // Limpa a fila (fecha o modal)
       setCurrentAvaliacaoIndex(0);
 
-      // AGORA sim, executa a ação original de finalizar o evento
-      toast.success('Todas as avaliações concluídas. Finalizando evento...');
-      handleChangeStatus(EventoStatusEnum.Finalizado);
+      // AGORA: Chama a API de finalização (que muda o status e gera os lançamentos)
+      handleFinalizarEventoApi(); // <-- NOVA CHAMADA
+    }
+  };
+
+  const handleFinalizarEventoApi = async () => {
+    setIsStatusChanging(true);
+    try {
+      await finalizarEvento(eventoId); // <-- NOVA API
+      toast.success('Evento finalizado e lançamentos a pagar gerados com sucesso!');
+      await fetchData(1); // Recarrega os dados
+
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Erro ao finalizar o evento.');
+      console.error("Erro ao finalizar evento:", error);
+    } finally {
+      setIsStatusChanging(false);
     }
   };
 
@@ -240,10 +248,9 @@ const EditarEventoPage = () => {
       setCurrentAvaliacaoIndex(0);
     } else {
       // Ninguém para avaliar, apenas finaliza o evento
-      handleChangeStatus(EventoStatusEnum.Finalizado);
+      handleFinalizarEventoApi();
     }
   };
-  // --- (FIM DA REFATORAÇÃO) ---
 
 
   // (Função handleGoBack - sem alterações)
@@ -305,7 +312,7 @@ const EditarEventoPage = () => {
           {currentStatus === EventoStatusEnum.Orcamento && (
             <LoadingButton
               type="button"
-              onClick={() => handleChangeStatus(EventoStatusEnum.Aprovado)}
+              onClick={handleAprovarEvento}
               isLoading={isStatusChanging}
               disabled={isSaving || isRefreshing}
               className="bg-green-600 text-white hover:bg-green-700"
@@ -325,7 +332,7 @@ const EditarEventoPage = () => {
           {currentStatus === EventoStatusEnum.Aprovado && (
             <LoadingButton
               type="button"
-              onClick={handleIniciarFinalizacao} 
+              onClick={handleIniciarFinalizacao}
               isLoading={isStatusChanging}
               disabled={isSaving || isRefreshing || isAvaliacaoModalOpen} // <-- Desabilita se o modal estiver aberto
               className="bg-blue-600 text-white hover:bg-blue-700"

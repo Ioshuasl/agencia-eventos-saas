@@ -34,7 +34,6 @@ lancamentoFinanceiroRoutes.get(
 lancamentoFinanceiroRoutes.get(
   '/lancamentos/:id',
   authenticateToken,
-  can('financeiro:visualizar'), // Suposição de permissão
   async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const resultado = await LancamentoFinanceiroController.findLancamentoById(id);

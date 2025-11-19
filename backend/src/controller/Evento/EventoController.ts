@@ -25,6 +25,8 @@ import { EventoCreationInterface } from '../../interfaces/Evento/EventoInterface
 import { ItemEventoCreationInterface } from '../../interfaces/Evento/ItemEventoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 import { Op } from 'sequelize';
+import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
 
 type PaginationInfo = {
   totalItems: number;
@@ -59,6 +61,19 @@ type AssociacaoFornecedor = {
   data_previsao_pagamento?: Date | null;
   itens_entrega?: DadosItemEntrega[];
 };
+
+interface AlocacaoComDetalhes extends EventoPromotora {
+  diarias: (DiaTrabalhoPromotora & {
+    ajustes: AjusteDiaria[];
+  })[]; 
+}
+
+// 2. Interface que estende Evento e inclui as associações carregadas no include
+interface EventoComDetalhes extends Evento {
+  detalhesPromotoras: AlocacaoComDetalhes[];
+  detalhesFornecedores: EventoFornecedor[];
+}
+
 // --- Tipo de Criação ATUALIZADO ---
 type EventoCompletoCreation = EventoCreationInterface & {
   itens?: Omit<ItemEventoCreationInterface, 'evento_id'>[];
@@ -78,6 +93,38 @@ const normalizeDateKey = (dateInput: Date | string): string => {
   return dateInput.toISOString().substring(0, 10);
 };
 
+interface AlocacaoComDetalhes extends EventoPromotora {
+  diarias: (DiaTrabalhoPromotora & {
+    ajustes: AjusteDiaria[]; // Diária tem muitos Ajustes
+  })[]; // Alocação tem muitas Diárias
+}
+
+// --- FUNÇÃO CORRIGIDA DE CÁLCULO DE PAGAMENTO DA PROMOTORA ---
+const calcularPagamentoPromotoraController = (alocacao: AlocacaoComDetalhes): number => {
+    let total = 0;
+
+    // 1. Itera sobre as Diárias (usando || [] para segurança)
+    (alocacao.diarias || []).forEach(diaria => {
+        // cache_dia é um campo DECIMAL, usando parseFloat para garantir que seja um número.
+        total += parseFloat(diaria.cache_dia as any || '0'); 
+        
+        // 2. Itera sobre os Ajustes de cada diária (gastos extras ou descontos)
+        (diaria.ajustes || []).forEach(ajuste => {
+            const valorAjuste = parseFloat(ajuste.valor as any || '0');
+
+            if (ajuste.tipo === 'gasto_extra') {
+                total += valorAjuste;
+            } else if (ajuste.tipo === 'desconto') {
+                total -= valorAjuste;
+            }
+        });
+    });
+    
+    // CRÍTICO: Arredonda o resultado para duas casas decimais
+    // para evitar erros de ponto flutuante, mantendo a precisão DECIMAL(12, 2).
+    return Math.round(total * 100) / 100;
+};
+
 class EventoController {
 
   /**
@@ -88,9 +135,9 @@ class EventoController {
 
     // 1. Inicia a transação
     const t = await sequelize.transaction();
-    
+
     try {
-      
+
       // --- 2. GERAÇÃO DO CÓDIGO AUTO-INCREMENTAL ---
       const nomeSequencia = 'evento';
       let novoCodigo: string;
@@ -114,7 +161,7 @@ class EventoController {
       // Usando 5 dígitos com 'padStart'. Ex: 1 -> "00001" => "OP00001"
       // Você pode ajustar o '5' para o número de dígitos desejado.
       novoCodigo = `OP${String(valorAtual).padStart(5, '0')}`;
-      
+
       // Atualiza o valor na tabela de sequência para o próximo uso
       // Isso também fica dentro da transação.
       await sequencia.update({ proximo_valor: valorAtual + 1 }, { transaction: t });
@@ -150,7 +197,7 @@ class EventoController {
         codigo: novoCodigo
       }, { transaction: t });
 
-      
+
       // --- 5. CRIAÇÃO DOS FILHOS (Itens, Promotoras, Fornecedores) ---
 
       // Cria Itens
@@ -207,10 +254,10 @@ class EventoController {
       // Se todas as operações (Sequencia, Evento, Itens, Promotoras, Fornecedores)
       // deram certo, efetiva a transação.
       await t.commit();
-      
+
       // Retorna o evento recém-criado com todos os dados
       return this.findEventoById(novoEvento.id);
-      
+
     } catch (error: any) {
       // --- 7. ROLLBACK ---
       // Se qualquer etapa falhar, reverte TUDO.
@@ -441,7 +488,167 @@ class EventoController {
       console.error(`Erro ao buscar evento com ID ${id}:`, error);
       return { error: true, message: error.message || "Erro desconhecido." };
     }
-  } // Fim de findEventoById
+  }
+
+  async aprovarEvento(id: number, usuarioId: number) {
+    const t = await sequelize.transaction();
+    try {
+      // 1. Buscar o evento para validação
+      const evento = await Evento.findByPk(id, { transaction: t });
+
+      if (!evento) {
+        await t.rollback();
+        // Erro de 'Não Encontrado'
+        return { error: true, message: "Evento não encontrado." };
+      }
+
+      if (evento.status !== EventoStatusEnum.Orcamento) {
+        await t.rollback();
+        // Erro de 'Regra de Negócio/Bad Request'
+        return { error: true, message: `O evento não pode ser aprovado. Status atual: ${evento.status}` };
+      }
+
+      // 2. Atualizar o status do Evento para 'aprovado'
+      await evento.update({ status: EventoStatusEnum.Aprovado }, { transaction: t });
+
+      // 3. Criar o Lançamento Financeiro (a Receber)
+      const novoLancamento = await LancamentoFinanceiro.create({
+        tipo: LancamentoTipoEnum.Receber,
+        categoria_entidade: CategoriaEntidadeEnum.Cliente, // Evento referencia Cliente
+        entidade_id: evento.cliente_id,
+        descricao: `Recebimento do Evento: ${evento.codigo}`,
+        valor: evento.valor,
+        data_vencimento: evento.previsao_recebimento, // Reutilizando a previsão de recebimento do evento
+        usuario_lancamento: usuarioId, // ID do usuário que aprovou (do token)
+        evento_id: evento.id,
+      }, { transaction: t });
+
+      await t.commit();
+      
+      // Retorno de sucesso
+      return { 
+        message: "Evento aprovado e Lançamento Financeiro criado com sucesso.",
+        evento: evento, // Opcional: retornar o evento atualizado
+        lancamento: novoLancamento // Opcional: retornar o lançamento criado
+      };
+
+    } catch (error: any) {
+      await t.rollback();
+      console.error(`Erro ao aprovar evento ${id}:`, error);
+      // Retorno de erro no padrão do Controller (500)
+      return { error: true, message: error.message || "Erro interno ao aprovar evento." };
+    }
+  }
+
+  async finalizarEvento(id: number, usuarioId: number) {
+    const t = await sequelize.transaction();
+    try {
+      // 1. Buscar o Evento com TODOS os detalhes necessários (Promotoras, Diárias, Ajustes, Fornecedores)
+      const evento = await Evento.findByPk(id, {
+        include: [
+          {
+            model: EventoPromotora,
+            as: 'detalhesPromotoras',
+            include: [
+              {
+                model: DiaTrabalhoPromotora,
+                as: 'diarias',
+                include: [
+                  { model: AjusteDiaria, as: 'ajustes' }
+                ],
+                separate: true, // Garante que traga todos os filhos da diária
+              }
+            ],
+            separate: true, // Garante que traga todas as alocações
+          },
+          {
+            model: EventoFornecedor,
+            as: 'detalhesFornecedores',
+            separate: true,
+          }
+        ],
+        transaction: t,
+      }) as EventoComDetalhes | null;
+
+      if (!evento) {
+        await t.rollback();
+        return { error: true, message: "Evento não encontrado." };
+      }
+
+      if (evento.status !== EventoStatusEnum.Aprovado) {
+        await t.rollback();
+        return { error: true, message: `O evento só pode ser finalizado no status '${EventoStatusEnum.Aprovado}'. Status atual: ${evento.status}` };
+      }
+
+      const lancamentosParaCriar = [];
+      let totalPromotoras = 0;
+      let totalFornecedores = 0;
+
+      // 2. Geração dos Lançamentos para PROMOTORAS
+      for (const alocacao of evento.detalhesPromotoras) {
+        const valorAPagar = calcularPagamentoPromotoraController(alocacao);
+        totalPromotoras += valorAPagar;
+
+        if (valorAPagar > 0) {
+          lancamentosParaCriar.push({
+            tipo: LancamentoTipoEnum.Pagar,
+            categoria_entidade: CategoriaEntidadeEnum.Promotora,
+            entidade_id: alocacao.promotora_id,
+            descricao: `Pagamento de cachê e extras - Evento ${evento.codigo}`,
+            valor: valorAPagar,
+            data_vencimento: evento.previsao_pagamento, // Reutiliza a previsão de pagamento do evento
+            usuario_lancamento: usuarioId,
+            evento_id: evento.id,
+            evento_promotora_id: alocacao.id, // Referência à tabela de junção
+          });
+        }
+      }
+
+      // 3. Geração dos Lançamentos para FORNECEDORES
+      for (const associacao of evento.detalhesFornecedores) {
+        const valor = parseFloat(associacao.valor as any || '0');
+        totalFornecedores += valor;
+
+        if (valor > 0) {
+          lancamentosParaCriar.push({
+            tipo: LancamentoTipoEnum.Pagar,
+            categoria_entidade: CategoriaEntidadeEnum.Fornecedor,
+            entidade_id: associacao.fornecedor_id,
+            descricao: `Pagamento por serviço - Evento ${evento.codigo}`,
+            valor: valor,
+            data_vencimento: associacao.data_previsao_pagamento || evento.previsao_pagamento, 
+            usuario_lancamento: usuarioId,
+            evento_id: evento.id,
+            evento_fornecedor_id: associacao.id, // Referência à tabela de junção
+          });
+        }
+      }
+
+      // 4. Inserção em Massa dos Lançamentos
+      if (lancamentosParaCriar.length > 0) {
+        await LancamentoFinanceiro.bulkCreate(lancamentosParaCriar, { transaction: t });
+      }
+      
+      // 5. Atualização do Status do Evento e Custos Totais
+      await evento.update({
+        status: EventoStatusEnum.Finalizado,
+        valor_promotoras: totalPromotoras, // Atualiza o custo real das promotoras
+      }, { transaction: t });
+
+      await t.commit();
+      
+      return { 
+        message: `Evento finalizado e ${lancamentosParaCriar.length} lançamentos a pagar criados com sucesso.`,
+        totalPromotoras,
+        totalFornecedores,
+      };
+
+    } catch (error: any) {
+      await t.rollback();
+      console.error(`Erro ao finalizar evento ${id}:`, error);
+      return { error: true, message: error.message || "Erro interno ao finalizar evento." };
+    }
+  }
 
   /**
    * Atualiza um evento e sincroniza todos os seus filhos.

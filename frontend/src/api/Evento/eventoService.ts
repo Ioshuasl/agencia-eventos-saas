@@ -146,6 +146,25 @@ export const updateEvento = async (id: number, data: Partial<EventoApiPayload>):
   return response.data; 
 };
 
+/**
+ * Rota: PUT /api/eventos/:id/aprovar
+ * Aprova o evento (muda status) e gera o lançamento financeiro 'a receber'.
+ */
+export const aprovarEvento = async (id: number): Promise<{ message: string }> => {
+  const response = await api.put(`/eventos/${id}/aprovar`, {}); 
+  return response.data;
+};
+
+/**
+ * Finaliza o evento (muda status) e gera os lançamentos financeiros 'a pagar' para 
+ * promotoras e fornecedores.
+ * Rota: PUT /api/eventos/:id/finalizar
+ */
+export const finalizarEvento = async (id: number): Promise<{ message: string }> => {
+  const response = await api.put(`/eventos/${id}/finalizar`, {}); 
+  return response.data;
+};
+
 export const deleteEvento = async (id: number): Promise<{ message: string }> => {
   const response = await api.delete(`/eventos/${id}`);
   return response.data;

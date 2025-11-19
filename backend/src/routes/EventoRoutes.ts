@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import EventoController from '../controller/Evento/EventoController';
-import { authenticateToken } from '../middlewares/authMiddleware';
+import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
 import { createEventoSchema, updateEventoSchema } from '../schemas/EventoSchema';
@@ -78,6 +78,60 @@ eventoRoutes.put(
     const resultado = await EventoController.updateEvento(id, req.body); 
     if (resultado && 'error' in resultado) return res.status(404).json(resultado);
     return res.status(200).json(resultado);
+  }
+);
+
+eventoRoutes.put(
+  '/eventos/:id/aprovar',
+  authenticateToken,
+  async (req: RequestWithUser, res) => {
+    const id = parseInt(req.params.id, 10);
+    
+    // 1. EXTRAÇÃO DO ID DO USUÁRIO LOGADO (Necessário para registrar quem aprovou)
+    const usuarioId = req.user?.id; 
+
+    if (!usuarioId) {
+        return res.status(401).json({ error: true, message: 'Usuário não autenticado ou ID de usuário não encontrado no token.' });
+    }
+    
+    // 2. Chama o método do Controller
+    const resultado = await EventoController.aprovarEvento(id, usuarioId); 
+
+    // 3. Verifica o padrão de retorno do Controller e define o status HTTP
+    if (resultado && 'error' in resultado) {
+        // Usa 404 para "Não Encontrado" e 400 para erros de regra de negócio (padrão LancamentoFinanceiroRoutes.ts)
+        const statusCode = resultado.message.includes('não encontrado') ? 404 : 400;
+        return res.status(statusCode).json(resultado);
+    }
+    
+    return res.status(200).json(resultado);
+  }
+);
+
+eventoRoutes.put(
+  '/eventos/:id/finalizar',
+  authenticateToken,
+  async (req: RequestWithUser, res) => {
+    const id = parseInt(req.params.id, 10);
+    const usuarioId = req.user?.id;
+
+    if (!usuarioId) {
+        return res.status(401).json({ error: true, message: 'Usuário não autenticado.' });
+    }
+
+    try {
+        const resultado = await EventoController.finalizarEvento(id, usuarioId); 
+        
+        if (resultado && 'error' in resultado) {
+            const statusCode = resultado.message.includes('não encontrado') ? 404 : 400;
+            return res.status(statusCode).json(resultado);
+        }
+        
+        return res.status(200).json(resultado);
+    } catch (error: any) {
+        console.error("Erro não capturado na rota de finalização:", error);
+        return res.status(500).json({ error: true, message: 'Erro interno do servidor.' });
+    }
   }
 );
 

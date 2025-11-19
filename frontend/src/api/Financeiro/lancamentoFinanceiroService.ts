@@ -30,6 +30,7 @@ export interface LancamentosResponse {
  */
 export const getLancamentos = async (filtros?: LancamentoFiltros): Promise<LancamentosResponse> => {
   const response = await api.get('/lancamentos', { params: filtros });
+  console.log(response.data)
   return response.data;
 };
 
@@ -41,6 +42,7 @@ export const getLancamentos = async (filtros?: LancamentoFiltros): Promise<Lanca
  */
 export const getLancamentoById = async (id: number): Promise<LancamentoFinanceiroInterface> => {
   const response = await api.get(`/lancamentos/${id}`);
+  console.log(response.data)
   return response.data;
 };
 
