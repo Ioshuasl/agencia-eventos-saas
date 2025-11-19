@@ -28,7 +28,8 @@ export const fornecedorSchema = z.object({
   telefone: z.string().min(10, { message: 'O telefone do fornecedor é obrigatório.' }),
   
   // 5. Usa o novo schema de endereço
-  endereco: novoEnderecoSchema, 
+  endereco: novoEnderecoSchema,
+  //categoriaFornecedor_id: z.number({message: "A categoria do Fornecedor é obrigatório"}).positive()
 });
 
 // Este tipo será usado no formulário

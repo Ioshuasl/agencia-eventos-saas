@@ -8,13 +8,11 @@ import { type EventoInterface } from '../../../types/Evento/EventoInterface';
 import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
 import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
 
-// --- 1. Importações Adicionais ---
 import { getClientesList } from '../../../api/Cliente/ClienteService'; // Assumindo este caminho
 import { getTiposEvento } from '../../../api/Evento/tipoEventoService'; // Usando a função do seu service
 import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
 import { type TipoEventoInterface } from '../../../types/Evento/TipoEventoInterface';
 import EventoFilters, { type EventoFilterState } from './components/EventoFilters'; // Importa o novo filtro
-// --------------------------------
 
 import EventoList from './components/EventoList';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -91,11 +89,6 @@ const EventosPage = () => {
 
   const handleNavigateToCreate = () => {
     navigate('/eventos/novo');
-  };
-
-  // --- 7. Nova função de 'Editar' para o clique na linha ---
-  const handleEdit = (id: number) => {
-    navigate(`/eventos/${id}/editar`);
   };
 
   const confirmDelete = (id: number) => {

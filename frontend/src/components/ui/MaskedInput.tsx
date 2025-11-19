@@ -22,23 +22,25 @@ export type MaskedInputProps = IMaskInputProps<HTMLInputElement> & {
  */
 export const MaskedInput = React.forwardRef<HTMLInputElement, MaskedInputProps>(
   ({ label, error, className, id, name, ...props }, ref) => {
-    
+
     // 2. Recria a mesma estrutura de DOM do seu Input.tsx
     return (
       <div className="w-full">
-        <Label 
-          htmlFor={id || name} 
-          className={cn("block text-sm font-medium text-gray-700", error && "text-red-600")}
-        >
-          {label}
-        </Label>
+        {label && (
+          <Label
+            htmlFor={id || name}
+            className={cn("block text-sm font-medium text-gray-700", error && "text-red-600")}
+          >
+            {label}
+          </Label>
+        )}
         <div className="mt-1">
           <IMaskInput
-            {...props} // Passa (mask, unmask, value, onAccept, onBlur, etc.)
+            {...props} 
             id={id}
             name={name}
-            inputRef={ref} // Passa a ref para o input interno
-            
+            inputRef={ref} 
+
             // 3. Aplica as mesmas classes de estilo do seu Input.tsx
             className={cn(
               "w-full px-3 py-2 border rounded-md shadow-sm transition-colors",

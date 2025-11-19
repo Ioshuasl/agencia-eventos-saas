@@ -48,6 +48,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImpressao';
+import { MaskedInput } from '@/components/ui/MaskedInput';
 
 // Define a forma das props que este componente espera
 interface OrcamentoTabProps {
@@ -61,7 +62,7 @@ interface OrcamentoTabProps {
   removeItem: UseFieldArrayRemove;
   clientes: ClienteInterface[];
   usuarios: UsuarioInterface[];
-  
+
   // --- (INÍCIO DA REFATORAÇÃO) ---
   tiposEvento: TipoEventoInterface[];
   // --- (FIM DA REFATORAÇÃO) ---
@@ -70,7 +71,7 @@ interface OrcamentoTabProps {
   setClienteComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   usuarioComboboxOpen: boolean;
   setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  
+
   // --- (INÍCIO DA REFATORAÇÃO) ---
   tipoEventoComboboxOpen: boolean;
   setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -157,7 +158,7 @@ const OrcamentoTab = ({
         <input type="hidden" {...register('status')} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          
+
           {/* Combobox Cliente */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
@@ -290,9 +291,9 @@ const OrcamentoTab = ({
           {/* Combobox Tipo de Evento */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
-            
+
             <div className="flex items-start gap-2"> {/* Wrapper Flex */}
-              
+
               <div className="flex-1"> {/* Div para Combobox + Erro */}
                 <Controller
                   control={control}
@@ -355,15 +356,32 @@ const OrcamentoTab = ({
           </div>
           {/* --- (FIM DA REFATORAÇÃO) --- */}
 
-          <Input
-            id="valor"
-            label="Valor Total *"
-            type="number"
-            step="0.01"
-            {...register('valor', { valueAsNumber: true })}
-            error={errors.valor?.message}
-            className={focusStyle}
-            disabled={isDisabled}
+          <Controller
+            name="valor"
+            control={control}
+            render={({ field: { onChange, onBlur, value, ref } }) => (
+              // 2. Usar MaskedInput
+              <MaskedInput
+                id="valor"
+                label="Valor Total *"
+                mask={Number}
+                thousandsSeparator="."
+                radix=","
+                scale={2}
+                padFractionalZeros={true}
+                prefix="R$ "
+                unmask={true}
+
+                value={String(value ?? '')} // 'value' pode ser number ou string limpa do RHF/Zod
+                onAccept={(val) => onChange(val)} // Envia string numérica limpa para o RHF
+                onBlur={onBlur}
+                ref={ref}
+
+                error={errors.valor?.message}
+                className={focusStyle}
+                disabled={isDisabled}
+              />
+            )}
           />
 
           {isEditing && (
@@ -438,15 +456,33 @@ const OrcamentoTab = ({
                 disabled={isDisabled}
               />
 
-              <Input
-                id={`itens.${index}.valor_unitario`}
-                label="Valor Unitário *"
-                type="number"
-                step="0.01"
-                {...register(`itens.${index}.valor_unitario`, { valueAsNumber: true })}
-                error={errors.itens?.[index]?.valor_unitario?.message}
-                className={focusStyle}
-                disabled={isDisabled}
+              <Controller
+                name={`itens.${index}.valor_unitario`}
+                control={control}
+                render={({ field: { onChange, onBlur, value, ref } }) => (
+                  <MaskedInput
+                    id={`itens.${index}.valor_unitario`}
+                    label="Valor Unitário *"
+                    mask={Number}
+                    thousandsSeparator="."
+                    radix=","
+  
+
+                    scale={2}
+                    padFractionalZeros={true}
+                    prefix="R$ "
+                    unmask={true}
+
+                    value={String(value ?? '')}
+                    onAccept={(val) => onChange(val)} // Envia string numérica limpa para o RHF
+                    onBlur={onBlur}
+                    ref={ref}
+
+                    error={errors.itens?.[index]?.valor_unitario?.message}
+                    className={focusStyle}
+                    disabled={isDisabled}
+                  />
+                )}
               />
 
               <div className="md:absolute md:top-2 md:right-4 mt-2 md:mt-0 flex justify-end">
@@ -482,15 +518,32 @@ const OrcamentoTab = ({
       <section className="p-6 bg-white rounded-lg shadow-md">
         <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Valores e Pagamentos</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Input
-            id="valor_recebido"
-            label="Valor a Receber"
-            type="number"
-            step="0.01"
-            {...register('valor_recebido', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-            error={errors.valor_recebido?.message}
-            className={focusStyle}
-            disabled={isDisabled}
+          <Controller
+            name="valor_recebido"
+            control={control}
+            render={({ field: { onChange, onBlur, value, ref } }) => (
+              <MaskedInput
+                id="valor_recebido"
+                label="Valor a Receber"
+                mask={Number}
+                thousandsSeparator="."
+                radix=","
+
+                scale={2}
+                padFractionalZeros={true}
+                prefix="R$ "
+                unmask={true}
+
+                value={String(value ?? '')}
+                onAccept={(val) => onChange(val)}
+                onBlur={onBlur}
+                ref={ref}
+
+                error={errors.valor_recebido?.message}
+                className={focusStyle}
+                disabled={isDisabled}
+              />
+            )}
           />
           <Input
             id="previsao_recebimento"
@@ -501,15 +554,32 @@ const OrcamentoTab = ({
             className={focusStyle}
             disabled={isDisabled}
           />
-          <Input
-            id="valor_promotoras"
-            label="Custo Promotoras"
-            type="number"
-            step="0.01"
-            {...register('valor_promotoras', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-            error={errors.valor_promotoras?.message}
-            className={focusStyle}
-            disabled={isDisabled}
+          <Controller
+            name="valor_promotoras"
+            control={control}
+            render={({ field: { onChange, onBlur, value, ref } }) => (
+              <MaskedInput
+                id="valor_promotoras"
+                label="Custo Promotoras"
+                mask={Number}
+                thousandsSeparator="."
+                radix=","
+
+                scale={2}
+                padFractionalZeros={true}
+                prefix="R$ "
+                unmask={true}
+
+                value={String(value ?? '')}
+                onAccept={(val) => onChange(val)}
+                onBlur={onBlur}
+                ref={ref}
+
+                error={errors.valor_promotoras?.message}
+                className={focusStyle}
+                disabled={isDisabled}
+              />
+            )}
           />
           <Input
             id="previsao_pagamento"
@@ -520,15 +590,32 @@ const OrcamentoTab = ({
             className={focusStyle}
             disabled={isDisabled}
           />
-          <Input
-            id="lucro"
-            label="Lucro"
-            type="number"
-            step="0.01"
-            {...register('lucro', { setValueAs: (v) => (v === "" ? null : Number(v)) })}
-            error={errors.lucro?.message}
-            className={focusStyle}
-            disabled={isDisabled}
+          <Controller
+            name="lucro"
+            control={control}
+            render={({ field: { onChange, onBlur, value, ref } }) => (
+              <MaskedInput
+                id="lucro"
+                label="Lucro"
+                mask={Number}
+                thousandsSeparator="."
+                radix=","
+
+                scale={2}
+                padFractionalZeros={true}
+                prefix="R$ "
+                unmask={true}
+
+                value={String(value ?? '')}
+                onAccept={(val) => onChange(val)}
+                onBlur={onBlur}
+                ref={ref}
+
+                error={errors.lucro?.message}
+                className={focusStyle}
+                disabled={isDisabled}
+              />
+            )}
           />
         </div>
       </section>

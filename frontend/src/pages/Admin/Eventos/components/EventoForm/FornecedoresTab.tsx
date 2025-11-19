@@ -49,15 +49,7 @@ import {
 } from '@/components/ui/accordion';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-
-// ====================================================================
-// --- INÍCIO DA CORREÇÃO ---
-//
-// 1. Criação de um sub-componente para os "Itens de Entrega".
-// Este componente pode chamar 'useFieldArray' com segurança, pois
-// ele é chamado no nível superior *deste* componente.
-//
-// ====================================================================
+import { MaskedInput } from '@/components/ui/MaskedInput';
 
 interface FornecedorItemContentProps {
   control: Control<EventoFormData>;
@@ -199,11 +191,6 @@ const FornecedorItemContent: React.FC<FornecedorItemContentProps> = ({
     </div>
   );
 };
-// ====================================================================
-// --- FIM DA CORREÇÃO ---
-// ====================================================================
-
-// Props Interface (Original, sem alterações)
 interface FornecedoresTabProps {
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
@@ -243,10 +230,6 @@ const FornecedoresTab = ({
             const fornecedorSelecionado = allFornecedores.find(
               f => f.id === watchedFornecedorId
             );
-
-            // --- CORREÇÃO ---
-            // O hook 'useFieldArray' foi REMOVIDO daqui.
-            // --- FIM DA CORREÇÃO ---
 
             return (
               <AccordionItem
@@ -404,16 +387,31 @@ const FornecedoresTab = ({
                       )}
                     </div>
 
-                    <Input
-                      id={`fornecedores.${index}.valor`}
-                      label="Valor (Custo)"
-                      type="number"
-                      step="0.01"
-                      {...register(`fornecedores.${index}.valor`, {
-                        setValueAs: v => (v === '' ? null : Number(v)),
-                      })}
-                      error={errors.fornecedores?.[index]?.valor?.message}
-                      className={focusStyle}
+                    <Controller
+                      name={`fornecedores.${index}.valor`}
+                      control={control}
+                      render={({ field: { onChange, onBlur, value, ref } }) => (
+                        <MaskedInput
+                          id={`fornecedores.${index}.valor`}
+                          label="Valor (Custo)"
+                          mask={Number}
+                          thousandsSeparator="."
+                          radix=","
+
+                          scale={2}
+                          padFractionalZeros={true}
+                          prefix="R$ "
+                          unmask={true}
+
+                          value={String(value ?? '')} // 'value' pode ser number ou string limpa do RHF/Zod
+                          onAccept={(val) => onChange(val)} // Envia string numérica limpa para o RHF
+                          onBlur={onBlur}
+                          ref={ref}
+
+                          error={errors.fornecedores?.[index]?.valor?.message}
+                          className={focusStyle}
+                        />
+                      )}
                     />
 
                     <Input

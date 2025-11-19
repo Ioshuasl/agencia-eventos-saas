@@ -20,8 +20,11 @@ const itemEventoSchema = z.object({
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number({ message: "A quantidade deve ser um número."})
     .positive({ message: 'A quantidade deve ser maior que zero.' }),
-  valor_unitario: z.number({ message: "O valor deve ser um número."})
-    .nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
+  valor_unitario: z.preprocess(
+    (val) => (val === "" || val === null ? null : Number(val)), // Converte string para Number ou para null
+    z.number({ message: "O valor unitário é obrigatório."})
+      .positive({ message: 'O valor unitário deve ser maior que zero.' })
+  ),
 });
 
 const fornecedorSchema = z.object({

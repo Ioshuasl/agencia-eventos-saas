@@ -54,15 +54,21 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
     mode: 'onBlur',
   });
 
-  // ... (useEffect de 'reset' mantido) ...
   useEffect(() => {
     if (isEditing && clienteToEdit) {
-      reset(clienteToEdit);
+
+      reset({
+        ...clienteToEdit,
+        representante: clienteToEdit.representante || '',
+        telefone_representante: clienteToEdit.telefone_representante || '',
+      });
     } else {
       reset({
         nome_fantasia: '', razao_social: '', cnpj: '', telefone_empresa: '',
-        inscricao_estadual: '', inscricao_municipal: '', representante: '',
-        cpf_representante: '', telefone_representante: '',
+        inscricao_estadual: '', inscricao_municipal: '', 
+        representante: '',
+        cpf_representante: '', 
+        telefone_representante: '',
         endereco: {
           logradouro: '', numero: '', complemento: '', bairro: '',
           cep: '', cidade: '', estado: '',
@@ -85,7 +91,8 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
       onSuccess();
       onClose();
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || 'Erro ao salvar o cliente. Tente novamente.';
+      const errorMessage = error.response?.data?.errors?.body || 'Erro ao salvar o fornecedor. Tente novamente.';
+      console.log(errorMessage)
       setApiError(errorMessage);
       toast.error(errorMessage);
     }
@@ -183,8 +190,6 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4">Dados da Empresa</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input id="nome_fantasia" label="Nome Fantasia *" {...register('nome_fantasia')} error={errors.nome_fantasia?.message} className={cn(focusStyle)} />
-                <Input id="razao_social" label="Razão Social" {...register('razao_social')} error={errors.razao_social?.message} className={cn(focusStyle)} />
 
                 <div className="relative">
                   <Controller
@@ -198,13 +203,11 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                         unmask={true} 
                         value={value || ''}
                         onAccept={(val) => {
-                          onChange(val); // Atualiza o form
-                          // Dispara a busca quando o campo está completo (14 dígitos)
+                          onChange(val);
                           if (String(val).length === 14) {
                             handleConsultaCnpj(String(val));
                           }
                         }}
-                        // --------------------
                         onBlur={onBlur}
                         ref={ref}
                         disabled={isConsultingCnpj}
@@ -213,7 +216,6 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                       />
                     )}
                   />
-                  {/*
                   <LoadingButton
                     type="button"
                     onClick={() => handleConsultaCnpj()} // Botão manual ainda funciona
@@ -229,8 +231,12 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                   >
                     <Search size={16} />
                   </LoadingButton>
-                  */}
                 </div>
+
+                <Input id="nome_fantasia" label="Nome Fantasia *" {...register('nome_fantasia')} error={errors.nome_fantasia?.message} className={cn(focusStyle)} />
+                <Input id="razao_social" label="Razão Social" {...register('razao_social')} error={errors.razao_social?.message} className={cn(focusStyle)} />
+
+                
 
                 <Controller
                   name="telefone_empresa"
@@ -259,9 +265,8 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados do Representante</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input id="representante" label="Nome do Representante *" {...register('representante')} error={errors.representante?.message} className={cn(focusStyle)} />
+                <Input id="representante" label="Nome do Representante" {...register('representante')} error={errors.representante?.message} className={cn(focusStyle)} />
 
-                {/* --- CAMPO CPF REPRESENTANTE COM MÁSCARA --- */}
                 <Controller
                   name="cpf_representante"
                   control={control}
@@ -287,7 +292,7 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                   render={({ field: { onChange, onBlur, value, ref } }) => (
                     <MaskedInput
                       id="telefone_representante"
-                      label="Telefone do Representante *"
+                      label="Telefone do Representante"
                       mask="(00) 00000-0000"
                       unmask={true}
                       value={value || ''} //
@@ -305,13 +310,6 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="md:col-span-2">
-                  <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
-                </div>
-                <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
-                <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
-                <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
-
                 <Controller
                   name="endereco.cep"
                   control={control}
@@ -320,16 +318,15 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                       id="endereco.cep"
                       label="CEP *"
                       mask="00000-000"
-                      unmask={true} // Salva só os números
+                      unmask={true}
                       value={value}
                       onAccept={(val) => {
-                        onChange(val); // Atualiza o form
-                        // Dispara a busca de CEP quando o campo está completo (8 dígitos)
+                        onChange(val);
                         if (String(val).length === 8) {
                           handleConsultaCep(String(val));
                         }
                       }}
-                      onBlur={onBlur} // Dispara a validação
+                      onBlur={onBlur} 
                       ref={ref}
                       disabled={isConsultingCep}
                       error={errors.endereco?.cep?.message}
@@ -337,7 +334,13 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                     />
                   )}
                 />
-                {/* --------------------------- */}
+                <div className="md:col-span-2">
+                  <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
+                </div>
+                <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
+                <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
+                <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
+
 
                 <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
                 <div>

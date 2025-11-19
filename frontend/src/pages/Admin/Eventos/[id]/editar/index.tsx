@@ -1,12 +1,7 @@
-// pages/Admin/Eventos/EditarEventoPage/index.tsx (REFATORADO)
 
-import { useState, useEffect, useCallback } from 'react'; // (sem alterações)
-import { useNavigate, useParams } from 'react-router-dom'; // (sem alterações)
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// toast foi removido do exemplo anterior, mas se você usa sonner, mantenha-o
-// import { toast } from 'sonner'; 
-// --- (FIM DA REFATORAÇÃO) ---
-import { toast } from 'react-toastify'; // Mantendo o seu import original
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'react-toastify'; 
 
 // Tipos atualizados do service
 import {
@@ -20,13 +15,10 @@ import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 
 import EventoForm from '../../components/EventoForm';
 
-// Imports de UI
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { Button } from '@/components/ui/Button';
 import { ChevronLeftIcon } from 'lucide-react';
 
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// 1. Imports Adicionais para o Modal de Avaliação
 import {
   Dialog,
   DialogContent,
@@ -35,15 +27,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AvaliacaoForm } from '@/pages/Admin/Avaliacao/components/AvaliacaoForm';
-import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum'; // Ajuste o caminho
+import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum'; 
 import { RelatorioEventoModal } from '../../components/RelatorioEventoModal';
-// --- (FIM DA REFATORAÇÃO) ---
 
 
-// Define um tamanho de página padrão para as fotos
 const FOTOS_PAGE_SIZE = 12;
 
-// (Função getStatusStyles - sem alterações)
 const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   let className = 'inline-block px-3 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider';
   let text = status || 'Indefinido';
@@ -75,15 +64,11 @@ const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   return { className, text };
 };
 
-
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// 2. Tipo para a Fila de Avaliação
 type AvaliacaoQueueItem = {
   id: number;
   tipo: AvaliacaoEntidadeEnum;
   nome: string;
 };
-// --- (FIM DA REFATORAÇÃO) ---
 
 
 const EditarEventoPage = () => {

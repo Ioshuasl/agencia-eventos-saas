@@ -44,7 +44,7 @@ Cliente.init(
     },
     representante: {
       type: new DataTypes.STRING(150),
-      allowNull: false,
+      allowNull: true,
     },
     cpf_representante: {
       type: new DataTypes.STRING(20),
@@ -52,7 +52,7 @@ Cliente.init(
     },
     telefone_representante: {
       type: new DataTypes.STRING(20),
-      allowNull: false,
+      allowNull: true,
     },
     inscricao_estadual: {
       type: new DataTypes.STRING(50),

@@ -399,8 +399,6 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
-                    {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                    {/* ✅ Renderiza o novo componente, passando o índice pai */}
                     <PromotoraDiariasForm
                       parentIndex={index}
                       control={control}
@@ -408,7 +406,6 @@ const PromotorasTab = ({
                       errors={errors}
                       focusStyle={focusStyle}
                     />
-                    {/* --- (FIM DA REFATORAÇÃO) --- */}
                   </div>
 
                   {/* --- 2. SEÇÃO DE DETALHES (SOMENTE LEITURA) --- */}

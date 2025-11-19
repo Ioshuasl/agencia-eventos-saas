@@ -2,34 +2,33 @@ import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema'; // Ajuste o caminho
-import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum'; // Ajuste o caminho
+import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema';
+import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum';
 
 // Tipos atualizados de eventoService
 import {
   type EventoInterface,
-} from '../../../../types/Evento/EventoInterface'; // Ajuste o caminho
+} from '../../../../types/Evento/EventoInterface';
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
-import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface'; // Ajuste o caminho
-import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface'; // Ajuste o caminho
-import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface'; // Ajuste o caminho
-import { type FornecedorInterface } from '../../../../types/Fornecedor/FornecedorInterface'; // Ajuste o caminho
+import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';
+import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface';
+import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface';
+import { type FornecedorInterface } from '../../../../types/Fornecedor/FornecedorInterface';
 
-import { getClientes } from '../../../../api/Cliente/ClienteService'; // Ajuste o caminho
-import { getUsuarios } from '../../../../api/Usuario/usuarioService'; // Ajuste o caminho
-import { getPromotoras } from '../../../../api/Promotora/promotoraService'; // Ajuste o caminho
-import { getFornecedores } from '../../../../api/Fornecedor/FornecedorService'; // Ajuste o caminho
-import { type EventoApiPayload, type GetEventoByIdResponse } from '../../../../api/Evento/eventoService'; // Payload para salvar // Ajuste o caminho
+import { getClientes } from '../../../../api/Cliente/ClienteService';
+import { getUsuarios } from '../../../../api/Usuario/usuarioService';
+import { getPromotoras } from '../../../../api/Promotora/promotoraService';
+import { getFornecedores } from '../../../../api/Fornecedor/FornecedorService';
+import { type EventoApiPayload, type GetEventoByIdResponse } from '../../../../api/Evento/eventoService'; // Payload para salvar
 
-// ADICIONADO: Importa o serviço para buscar os tipos de evento
 import { getTiposEvento } from '@/api/Evento/tipoEventoService';
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"; // Ajuste o caminho
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from 'react-toastify';
 
-import ClienteFormModal from '../../Clientes/components/ClienteFormModal'; // Ajuste o caminho
-import FornecedorFormModal from '../../Fornecedores/components/FornecedorFormModal'; // Ajuste o caminho
-import PromotoraFormModal from '../../Promotoras/components/PromotoraFormModal'; // Ajuste o caminho
+import ClienteFormModal from '../../Clientes/components/ClienteFormModal';
+import FornecedorFormModal from '../../Fornecedores/components/FornecedorFormModal';
+import PromotoraFormModal from '../../Promotoras/components/PromotoraFormModal';
 
 import {
   parseApiNumberToNull,
@@ -38,13 +37,13 @@ import {
   safeStringToDate,
   dateToYyyyMmDd,
   cn
-} from '../../../../lib/utils'; // Ajuste o caminho
+} from '../../../../lib/utils';
 
 // Importa todas as Tabs
-import OrcamentoTab from './EventoForm/OrcamentoTab'; // Ajuste o caminho
-import FornecedoresTab from './EventoForm/FornecedoresTab'; // Ajuste o caminho
-import PromotorasTab from './EventoForm/PromotorasTab'; // Ajuste o caminho
-import FotosTab from './EventoForm/FotosTab'; // Ajuste o caminho
+import OrcamentoTab from './EventoForm/OrcamentoTab';
+import FornecedoresTab from './EventoForm/FornecedoresTab';
+import PromotorasTab from './EventoForm/PromotorasTab';
+import FotosTab from './EventoForm/FotosTab';
 import TipoEventoQuickModal from '../../TipoEvento/components/TipoEventoQuickModal';
 
 // Interface de Props Atualizada
@@ -198,7 +197,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           descricao: item.descricao,
           tipo_unidade: item.tipo_unidade,
           quantidade: item.quantidade,
-          valor_unitario: parseApiNumber(item.valor_unitario, 0),
+          valor_unitario: parseApiNumber(item.valor_unitario),
         })) || [], //
         promotoras: eventoData.detalhesPromotoras?.map(p => ({
           promotora_id: p.promotora_id,

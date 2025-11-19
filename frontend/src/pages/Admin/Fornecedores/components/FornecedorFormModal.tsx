@@ -81,6 +81,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
   }, [isOpen, isEditing, fornecedorToEdit, reset]);
 
   const onSubmit = async (data: FornecedorFormData) => { // <-- Tipo atualizado
+    console.log(data)
     setApiError(null);
     try {
       if (isEditing) {
@@ -93,7 +94,8 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
       onSuccess();
       onClose();
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || 'Erro ao salvar o fornecedor. Tente novamente.';
+      const errorMessage = error.response?.data?.errors?.body || 'Erro ao salvar o fornecedor. Tente novamente.';
+      console.log(errorMessage)
       setApiError(errorMessage);
       toast.error(errorMessage);
     }
@@ -197,7 +199,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados do Fornecedor</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input id="nome" label="Nome *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
+                
                 
                 {/* --- MUDANÇA AQUI: CNPJ --- */}
                 <div className="relative">
@@ -241,9 +243,9 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                     <Search size={16}/>
                   </LoadingButton>
                 </div>
-                {/* --------------------------- */}
 
-                {/* --- MUDANÇA AQUI: TELEFONE --- */}
+                <Input id="nome" label="Nome *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
+
                 <Controller
                   name="telefone"
                   control={control}
@@ -262,13 +264,36 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                     />
                   )}
                 />
-                {/* ----------------------------- */}
               </div>
             </section>
 
             <section>
               <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Controller
+                  name="endereco.cep"
+                  control={control}
+                  render={({ field: { onChange, onBlur, value, ref } }) => (
+                    <MaskedInput
+                      id="endereco.cep"
+                      label="CEP *"
+                      mask="00000-000"
+                      unmask={true}
+                      value={value || ''}
+                      onAccept={(val) => {
+                        onChange(val);
+                        if (String(val).length === 8) {
+                          handleConsultaCep(String(val));
+                        }
+                      }}
+                      onBlur={onBlur}
+                      ref={ref}
+                      disabled={isConsultingCep}
+                      error={errors.endereco?.cep?.message}
+                      className={cn(focusStyle)}
+                    />
+                  )}
+                />
                 <div className="md:col-span-2">
                   <Input
                     id="endereco.logradouro"
@@ -299,33 +324,6 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                   error={errors.endereco?.bairro?.message}
                   className={cn(focusStyle)}
                 />
-                
-                {/* --- MUDANÇA AQUI: CEP --- */}
-                <Controller
-                  name="endereco.cep"
-                  control={control}
-                  render={({ field: { onChange, onBlur, value, ref } }) => (
-                    <MaskedInput
-                      id="endereco.cep"
-                      label="CEP *"
-                      mask="00000-000"
-                      unmask={true}
-                      value={value || ''}
-                      onAccept={(val) => {
-                        onChange(val);
-                        if (String(val).length === 8) {
-                          handleConsultaCep(String(val));
-                        }
-                      }}
-                      onBlur={onBlur}
-                      ref={ref}
-                      disabled={isConsultingCep}
-                      error={errors.endereco?.cep?.message}
-                      className={cn(focusStyle)}
-                    />
-                  )}
-                />
-                {/* ------------------------- */}
                 
                 <Input
                   id="endereco.cidade"

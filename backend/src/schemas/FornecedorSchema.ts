@@ -10,7 +10,8 @@ const createFornecedorBodySchema = z.object({
     message: "O ID da categoria deve ser um número.",
   })
     .int()
-    .positive({ message: "O ID da categoria deve ser um número positivo." }),
+    .positive({ message: "O ID da categoria deve ser um número positivo." })
+    .optional(),
   endereco: enderecoSchema,
   produtos: z.array(produtoFornecedorCreateSchema).optional(),
 });

@@ -33,13 +33,12 @@ class FornecedorController {
       // Separa os dados
       const { endereco, produtos, ...dadosFornecedor } = data;
 
-      // 1. Valida a Categoria (obrigatória na criação)
-      if (!dadosFornecedor.categoriaFornecedor_id) {
-        throw new Error('O ID da categoria é obrigatório.');
-      }
-      const categoria = await CategoriaFornecedor.findByPk(dadosFornecedor.categoriaFornecedor_id, { transaction: t });
-      if (!categoria) {
-        throw new Error('Categoria não encontrada.');
+      // 1. Valida a Categoria
+      if (dadosFornecedor.categoriaFornecedor_id) { 
+        const categoria = await CategoriaFornecedor.findByPk(dadosFornecedor.categoriaFornecedor_id, { transaction: t }); //
+        if (!categoria) {
+          throw new Error('Categoria não encontrada.');
+        }
       }
 
       // 2. Cria o endereço

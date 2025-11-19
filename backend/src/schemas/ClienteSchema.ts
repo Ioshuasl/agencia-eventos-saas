@@ -8,12 +8,27 @@ const createClienteBodySchema = z.object({
   razao_social: z.string().optional().nullable(),
   cnpj: z.string().min(14, { message: 'O CNPJ deve ter no mínimo 14 dígitos.' }),
   telefone_empresa: z.string().min(10, { message: 'O telefone da empresa é obrigatório.' }),
-  representante: z.string().min(1, { message: 'O nome do representante é obrigatório.' }),
-  cpf_representante: z.string().length(11, { message: 'O CPF do representante deve ter 11 dígitos.' }).optional().nullable(),
-  telefone_representante: z.string().min(10, { message: 'O telefone do representante é obrigatório.' }),
+  representante: z.string().optional().nullable(), 
+  cpf_representante: z.string()
+    .nullable()
+    .optional()
+    // Validação que cobre tamanho e validade, mas só se o campo for preenchido
+    .refine(val => {
+      if (!val) return true; // Permite null ou string vazia
+
+      const cleanedVal = val.replace(/\D/g, '');
+      
+      // 1. Verifica se o tamanho é 11
+      if (cleanedVal.length !== 11) {
+        return false;
+      }
+      
+    }, {
+      message: "O CPF do representante é inválido ou não possui 11 dígitos."
+    }),
+  telefone_representante: z.string().optional().nullable(),
   inscricao_estadual: z.string().optional().nullable(),
   inscricao_municipal: z.string().optional().nullable(),
-  // Incluímos o schema de endereço como um objeto aninhado obrigatório.
   endereco: enderecoSchema,
 });
 
