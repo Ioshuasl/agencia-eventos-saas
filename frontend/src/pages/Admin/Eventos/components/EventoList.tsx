@@ -1,6 +1,5 @@
-// src/pages/Admin/Eventos/components/EventoList.tsx (Corrigido)
 
-import { Link, useNavigate } from 'react-router-dom'; // <-- 1. Importa useNavigate
+import { useNavigate } from 'react-router-dom'; // <-- 1. Importa useNavigate
 import { type EventoInterface } from "../../../../types/Evento/EventoInterface";
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';

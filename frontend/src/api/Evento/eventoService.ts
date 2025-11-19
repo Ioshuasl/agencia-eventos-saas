@@ -1,7 +1,6 @@
 import api from '../api';
 import { type EventoInterface } from '../../types/Evento/EventoInterface'; 
 import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
-import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 import { type EventoFilterState } from '@/pages/Admin/Eventos/components/EventoFilters'; // Ajuste o caminho se necessário
 
 

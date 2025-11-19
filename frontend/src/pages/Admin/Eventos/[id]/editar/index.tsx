@@ -302,7 +302,6 @@ const EditarEventoPage = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Botão Aprovar (sem alterações) */}
           {currentStatus === EventoStatusEnum.Orcamento && (
             <LoadingButton
               type="button"
@@ -323,12 +322,10 @@ const EditarEventoPage = () => {
             Ver Relatório
           </Button>
 
-          {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-          {/* 5. O botão "Finalizar Evento" agora chama handleIniciarFinalizacao */}
           {currentStatus === EventoStatusEnum.Aprovado && (
             <LoadingButton
               type="button"
-              onClick={handleIniciarFinalizacao} // <-- MUDANÇA AQUI
+              onClick={handleIniciarFinalizacao} 
               isLoading={isStatusChanging}
               disabled={isSaving || isRefreshing || isAvaliacaoModalOpen} // <-- Desabilita se o modal estiver aberto
               className="bg-blue-600 text-white hover:bg-blue-700"
@@ -336,10 +333,6 @@ const EditarEventoPage = () => {
               Finalizar Evento
             </LoadingButton>
           )}
-          {/* --- (FIM DA REFATORAÇÃO) --- */}
-
-
-          {/* Botão Salvar (sem alterações) */}
           <LoadingButton
             type="submit"
             form="evento-form"
@@ -353,7 +346,6 @@ const EditarEventoPage = () => {
       </header>
 
       <main>
-        {/* (Renderização do EventoForm - sem alterações) */}
         <EventoForm
           isEditing={true}
           initialData={initialData}
@@ -361,9 +353,6 @@ const EditarEventoPage = () => {
           onRefresh={fetchData}
         />
       </main>
-
-      {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-      {/* 6. Adiciona o Modal de Avaliação no final do JSX */}
       <Dialog open={isAvaliacaoModalOpen}>
         <DialogContent
           className="sm:max-w-md bg-white"
@@ -384,8 +373,6 @@ const EditarEventoPage = () => {
           {currentAvaliacaoItem && (
             <div className="py-4">
               <AvaliacaoForm
-                // A 'key' é essencial para forçar o reset do formulário
-                // toda vez que o item atual da fila mudar.
                 key={`${currentAvaliacaoItem.tipo}-${currentAvaliacaoItem.id}`}
                 entidadeId={currentAvaliacaoItem.id}
                 entidadeTipo={currentAvaliacaoItem.tipo}
@@ -395,7 +382,6 @@ const EditarEventoPage = () => {
           )}
         </DialogContent>
       </Dialog>
-      {/* --- (FIM DA REFATORAÇÃO) --- */}
 
       <RelatorioEventoModal
         evento={initialData.evento}

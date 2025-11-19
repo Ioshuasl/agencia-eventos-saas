@@ -95,11 +95,6 @@ const OrcamentosPage = () => {
     navigate('/eventos/novo');
   };
 
-  // --- 7. ADICIONA A FUNÇÃO DE EDITAR ---
-  const handleEdit = (id: number) => {
-    navigate(`/eventos/${id}/editar`);
-  };
-
   const confirmDelete = (id: number) => {
     const evento = eventos.find((e) => e.id === id);
     if (!evento) return;

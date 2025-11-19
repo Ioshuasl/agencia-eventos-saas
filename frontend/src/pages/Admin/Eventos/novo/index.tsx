@@ -26,7 +26,6 @@ const NovoEventoPage = () => {
     try {
       const apiPayload: EventoApiPayload = {
         ...formData,
-        codigo: formData.codigo ?? null, 
         data_fim: formData.data_fim ?? null,
         previsao_recebimento: formData.previsao_recebimento ?? null,
         previsao_pagamento: formData.previsao_pagamento ?? null,

@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, UploadCloudIcon } from 'lucide-react';
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, UploadCloudIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
 import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; 
@@ -16,12 +16,11 @@ import {
   getPromotoraById, 
   adminUploadFotoPromotora
 } from '../../../../api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum'; // <-- Enum já importado
+import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum'; 
 import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
 import { buscarCEP } from '@/functions/buscarCep';
-import { ufsBrasil } from '../../../../constants/ufsBrasil'; // <-- Importa a lista de UFs
-
+import { ufsBrasil } from '../../../../constants/ufsBrasil';
 // Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
@@ -44,7 +43,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-// ... (outros imports)
 import {
   Command,
   CommandEmpty,
@@ -60,7 +58,6 @@ import {
 import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQuickAddModal';
 import { MaskedInput } from '@/components/ui/MaskedInput';
 
-// Interfaces locais (corrigidas)
 interface ApiExperienciaAssociada {
   id: number;
   descricao: string;
@@ -115,25 +112,20 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     name: "experiencias"
   });
 
-  // --- NOVA LÓGICA DE AUTO-PREENCHIMENTO ---
-  // Observa os valores do 'tipo_chave_pix', 'cpf' e 'telefone'
   const tipoChavePix = watch('tipo_chave_pix');
   const cpfValue = watch('cpf');
   const telefoneValue = watch('telefone');
 
   useEffect(() => {
-    // Se o tipo for CPF, atualiza a chave PIX com o valor do CPF (só números)
     if (tipoChavePix === TipoChavePixEnum.CPF) {
       const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', cpfLimpo, { shouldValidate: true, shouldDirty: true });
     } 
-    // Se o tipo for Telefone, atualiza a chave PIX com o valor do Telefone (só números)
     else if (tipoChavePix === TipoChavePixEnum.Telefone) {
       const telefoneLimpo = (telefoneValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', telefoneLimpo, { shouldValidate: true, shouldDirty: true });
     }
-  }, [tipoChavePix, cpfValue, telefoneValue, setValue]); // Re-executa se qualquer um desses valores mudar
-  // ----------------------------------------
+  }, [tipoChavePix, cpfValue, telefoneValue, setValue]); 
 
   useEffect(() => {
     if (isOpen) {
@@ -161,7 +153,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     setFotoPreview(null);
 
     if (isEditing && promotoraToEdit) {
-      // --- MODO EDIÇÃO ---
       const fetchPromotoraDetails = async () => {
         setIsFetchingDetails(true);
         setApiError(null);
@@ -179,7 +170,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
             data_nascimento: fullData.data_nascimento ? format(new Date(fullData.data_nascimento), 'yyyy-MM-dd') : '',
             experiencias: experiencesForForm,
             senha: '', 
-            // Garante que o endereço é setado
             endereco: {
               ...fullData.endereco,
               estado: fullData.endereco.estado || undefined
@@ -198,7 +188,6 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       fetchPromotoraDetails();
 
     } else {
-      // --- MODO CRIAÇÃO ---
       setAvaliacoes([]);
       reset({
         nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',

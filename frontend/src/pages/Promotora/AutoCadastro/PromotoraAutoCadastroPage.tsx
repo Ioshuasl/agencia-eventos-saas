@@ -1,17 +1,12 @@
-// src/pages/Admin/Promotoras/components/PromotoraAutoCadastroPage.tsx (Completo)
-
 'use client';
 
 import { useEffect, useState, type ChangeEvent } from 'react';
-// --- MUDANÇA AQUI ---
 import { useForm, useFieldArray, Controller } from 'react-hook-form'; 
-// --------------------
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, Search, ChevronLeftIcon, UploadCloudIcon } from 'lucide-react';
+import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, ChevronLeftIcon, UploadCloudIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
-// Tipos
 import { promotoraSchema, type PromotoraFormData } from '@/schemas/PromotoraSchema';
 import { 
   autoCadastroPromotora,
@@ -28,10 +23,8 @@ import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/Input'; // <-- Mantém para campos normais
-// --- MUDANÇA AQUI ---
-import { MaskedInput } from '@/components/ui/MaskedInput'; // <-- Importa o novo componente
-// --------------------
+import { Input } from '@/components/ui/Input'; 
+import { MaskedInput } from '@/components/ui/MaskedInput';
 import {
   Select,
   SelectContent,
@@ -60,7 +53,6 @@ const PromotoraAutoCadastroPage = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  // ... (Todos os 'useState' mantidos) ...
   const [apiError, setApiError] = useState<string | null>(null);
   const [availableExperiencias, setAvailableExperiencias] = useState<ExperienciaInterface[]>([]);
   const [openCombobox, setOpenCombobox] = useState<number | null>(null);
@@ -90,7 +82,6 @@ const PromotoraAutoCadastroPage = () => {
     name: "experiencias"
   });
 
-  // ... (Lógica de 'watch' para 'tipoChavePix' mantida) ...
   const tipoChavePix = watch('tipo_chave_pix');
   const cpfValue = watch('cpf');
   const telefoneValue = watch('telefone');
@@ -106,7 +97,6 @@ const PromotoraAutoCadastroPage = () => {
     }
   }, [tipoChavePix, cpfValue, telefoneValue, setValue]);
 
-  // ... (useEffect de 'fetchExperiencias' mantido) ...
   useEffect(() => {
     const fetchExperiencias = async () => {
       try {
@@ -119,14 +109,12 @@ const PromotoraAutoCadastroPage = () => {
     fetchExperiencias();
   }, []);
 
-  // ... (handleQuickAddSuccess mantido) ...
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
     append({ experiencia_id: novaExperiencia.id, tempo_em_meses: null });
     setIsQuickAddModalOpen(false);
   };
 
-  // ... (handleFotoChange mantido) ...
   const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -143,13 +131,11 @@ const PromotoraAutoCadastroPage = () => {
     }
   };
 
-  // ... (onSubmit mantido) ...
   const onSubmit = async (data: PromotoraFormData) => {
     setApiError(null);
     const fotoParaUpload = fotoFile; 
 
     try {
-      // Passo 1: Cadastrar
       await autoCadastroPromotora(data);
       toast.success('Cadastro realizado com sucesso! Fazendo login...');
 
@@ -159,12 +145,10 @@ const PromotoraAutoCadastroPage = () => {
         return;
       }
 
-      // Passo 2: Login
       const loginCredentials = { login: data.username, senha: data.senha };
       const responseData = await loginService(loginCredentials, 'promotora');
       login(responseData, 'promotora');
       
-      // Passo 3: Upload da Foto (se houver)
       if (fotoParaUpload) {
         toast.info('Enviando sua foto de perfil...');
         try {
@@ -175,7 +159,6 @@ const PromotoraAutoCadastroPage = () => {
         }
       }
 
-      // Passo 4: Redirecionar
       navigate('/promotora/dashboard');
 
     } catch (error: any) {
@@ -184,9 +167,7 @@ const PromotoraAutoCadastroPage = () => {
       toast.error(errorMessage);
     }
   };
-  
-  // --- MUDANÇA AQUI ---
-  // Atualiza a função para aceitar o CEP como argumento
+
   const handleConsultaCep = async (cepValue?: string) => {
     const cep = cepValue || watch('endereco.cep');
     if (!cep || cep.length < 8) { 
@@ -211,7 +192,6 @@ const PromotoraAutoCadastroPage = () => {
       setIsConsultingCep(false);
     }
   };
-  // --------------------
 
   return (
     <>
@@ -220,7 +200,6 @@ const PromotoraAutoCadastroPage = () => {
 
         <div className="max-w-5xl mx-auto bg-white rounded-lg shadow-xl overflow-hidden">
 
-          {/* ... (Header mantido) ... */}
           <div className="p-4 sm:p-6 pb-4">
             <div className="flex items-center gap-4 mb-4">
               <Button asChild variant="outline" size="icon" className="rounded-full" aria-label="Voltar para o login">
