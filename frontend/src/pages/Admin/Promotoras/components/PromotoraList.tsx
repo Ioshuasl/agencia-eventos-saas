@@ -34,7 +34,7 @@ type PromotoraComAvaliacoes = BasePromotoraInterface & {
 };
 interface PromotoraListProps {
   promotoras: PromotoraComAvaliacoes[];
-  onEdit: (promotora: PromotoraComAvaliacoes) => void;
+  onEdit: (id: number) => void;
   onDelete: (id: number) => void;
 }
 
@@ -97,7 +97,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                         <ContextMenuTrigger asChild>
                           <tr 
                             className="hover:bg-gray-50 transition-all duration-200 cursor-pointer" // <-- Cursor alterado
-                            onClick={() => onEdit(promotora)} // <-- Ação de clique na linha
+                            onClick={() => onEdit(promotora.id)} // <-- Ação de clique na linha
                           > 
                             
                             <td className="px-4 py-3">
@@ -155,7 +155,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                                 <DropdownMenuContent align="end" className="w-48 bg-white border-gray-300">
                                   <DropdownMenuItem 
                                     className="cursor-pointer group"
-                                    onSelect={() => onEdit(promotora)}
+                                    onSelect={() => onEdit(promotora.id)}
                                   >
                                     <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
                                     <span>Editar</span>
@@ -176,7 +176,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
 
                         {/* Context Menu (mantido) */}
                         <ContextMenuContent className="w-48 bg-white border-gray-300"> 
-                          <ContextMenuItem className="cursor-pointer group" onSelect={() => onEdit(promotora)}>
+                          <ContextMenuItem className="cursor-pointer group" onSelect={() => onEdit(promotora.id)}>
                             <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
                             <span>Editar</span>
                           </ContextMenuItem>
@@ -220,7 +220,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                     {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
                     <div 
                       className="relative bg-white shadow-lg rounded-lg overflow-hidden flex flex-col cursor-pointer transition-all hover:shadow-xl" // <-- Cursor alterado
-                      onClick={() => onEdit(promotora)} // <-- Ação de clique no card
+                      onClick={() => onEdit(promotora.id)} // <-- Ação de clique no card
                     >
                     {/* --- (FIM DA REFATORAÇÃO) --- */}
                       
@@ -237,7 +237,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48 bg-white border-gray-300">
-                            <DropdownMenuItem className="cursor-pointer group" onSelect={() => onEdit(promotora)}>
+                            <DropdownMenuItem className="cursor-pointer group" onSelect={() => onEdit(promotora.id)}>
                               <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
                               <span>Editar</span>
                             </DropdownMenuItem>
@@ -307,7 +307,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                   
                   {/* Context Menu (mantido) */}
                   <ContextMenuContent className="w-48 bg-white border-gray-300">
-                    <ContextMenuItem className="cursor-pointer group" onSelect={() => onEdit(promotora)}>
+                    <ContextMenuItem className="cursor-pointer group" onSelect={() => onEdit(promotora.id)}>
                       <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
                       <span>Editar</span>
                     </ContextMenuItem>

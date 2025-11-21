@@ -1,16 +1,17 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../../config/database';
-import { EnderecoInterface, EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
+// Garanta que você usou a interface modificada
+import { EnderecoInterface, EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface'; 
 
 class Endereco extends Model<EnderecoInterface, EnderecoCreationInterface> implements EnderecoInterface {
   public id!: number;
-  public logradouro!: string;
-  public numero!: string;
+  public logradouro!: string | null;
+  public numero!: string | null;    
   public complemento!: string | null;
-  public bairro!: string;
+  public bairro!: string | null;    
   public cidade!: string;
   public estado!: string;
-  public cep!: string;
+  public cep!: string | null;       
 }
 
 Endereco.init(
@@ -22,19 +23,19 @@ Endereco.init(
     },
     logradouro: {
       type: new DataTypes.STRING(150),
-      allowNull: false,
+      allowNull: true,
     },
     numero: {
       type: new DataTypes.STRING(10),
-      allowNull: false,
+      allowNull: true,
     },
     complemento: {
       type: new DataTypes.STRING(100),
-      allowNull: true, // Corresponde à ausência de 'NOT NULL' no SQL
+      allowNull: true,
     },
     bairro: {
       type: new DataTypes.STRING(100),
-      allowNull: false,
+      allowNull: true,
     },
     cidade: {
       type: new DataTypes.STRING(100),
@@ -46,13 +47,13 @@ Endereco.init(
     },
     cep: {
       type: new DataTypes.STRING(15),
-      allowNull: false,
+      allowNull: true,
     },
   },
   {
     sequelize,
     tableName: 'endereco',
-    timestamps: false, // A tabela 'endereco' não possui os campos created_at e updated_at
+    timestamps: false,
   }
 );
 

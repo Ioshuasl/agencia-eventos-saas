@@ -145,3 +145,12 @@ export interface EventoInterface {
   registros_ponto?: any[];
   fotos?: any[];
 }
+
+export interface EventoAssociadoInterface {
+  id: number;
+  codigo: string;
+  valor: number;
+  tipo_evento: {
+    nome: string; // Vem de TipoEvento.nome
+  }
+}

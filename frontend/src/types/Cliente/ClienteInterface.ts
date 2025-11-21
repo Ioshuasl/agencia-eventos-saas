@@ -1,6 +1,7 @@
 // ClienteInterface.ts (Refatorado)
 import { type EnderecoInterface } from '../Endereco/EnderecoInterface';
 import { type AvaliacaoInterface } from '../Avaliacao/AvaliacaoInterface';
+import type { EventoAssociadoInterface } from '../Evento/EventoInterface';
 
 export interface ClienteInterface {
   id: number;
@@ -17,4 +18,5 @@ export interface ClienteInterface {
   endereco_id: number;
   endereco?: EnderecoInterface;
   avaliacoes?: AvaliacaoInterface[];
+  eventos?: EventoAssociadoInterface[];
 }

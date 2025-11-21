@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'; // <-- Adicionado useMemo
 import { toast } from 'react-toastify';
 import { type FornecedorInterface } from '../../../types/Fornecedor/FornecedorInterface';
-import { getFornecedores, deleteFornecedor } from '../../../api/Fornecedor/FornecedorService';
+import { getFornecedores, deleteFornecedor, getFornecedorById } from '../../../api/Fornecedor/FornecedorService';
 import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
 
 // Componentes
@@ -127,9 +127,20 @@ const FornecedoresPage = () => {
   };
 
   // Abrir modal de edição
-  const handleOpenEditModal = (fornecedor: FornecedorCompleto) => {
-    setEditingFornecedor(fornecedor);
-    setIsModalOpen(true);
+  const handleOpenEditModal = async (id: number) => {
+    setIsLoading(true); // Opcional: mostrar loading no modal ou na tela principal
+    try {
+        // Realiza a chamada individual para obter os dados mais recentes
+        const data = await getFornecedorById(id) as FornecedorCompleto; 
+        
+        // Define os dados e abre o modal
+        setEditingFornecedor(data);
+        setIsModalOpen(true);
+    } catch (error) {
+        toast.error('Erro ao carregar os detalhes do fornecedor.');
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   const handleCloseModal = () => {

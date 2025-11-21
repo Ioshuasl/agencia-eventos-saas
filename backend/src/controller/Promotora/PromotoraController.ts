@@ -123,7 +123,20 @@ class PromotoraController {
             model: Experiencia,
             as: 'experiencias',
             through: { attributes: ['tempo_em_meses'] } // Inclui o campo extra da tabela de junção
-          }
+          },
+          {
+              model: Evento, // Inclui a associação de Eventos
+              as: 'eventos', // <--- VERIFIQUE ESTE ALIAS NO SEU index.ts
+              attributes: ['id','codigo', 'valor'], // Seleciona apenas 'codigo' e 'valor' do Evento
+              through: { attributes: [] }, // Oculta os campos da tabela de junção (EventoPromotora)
+              include: [
+                {
+                  model: TipoEvento, // Inclui o TipoEvento dentro do Evento
+                  as: 'tipo_evento', // Alias definido na relação Evento -> TipoEvento
+                  attributes: ['nome'], // Seleciona apenas o nome do TipoEvento
+                }
+              ]
+            }
         ],
       });
       return promotora;

@@ -1,7 +1,6 @@
 import z from "zod";
 import { TipoChavePixEnum } from "@/enum/TipoChavePixEnum";
 import { enderecoSchema } from './EnderecoSchema';
-import { siglasUFs } from '@/constants/ufsBrasil'; 
 import { validarCPF } from '@/functions/validarCpf'; // <-- 1. Importa a função
 
 // Schema para o payload de experiência
@@ -10,25 +9,14 @@ const experienciaPayloadSchema = z.object({
   tempo_em_meses: z.number().int().positive().nullable().optional()
 });
 
-// Atualiza o schema de endereço para usar o enum de UFs
-const novoEnderecoSchema = enderecoSchema.extend({
-  estado: z.enum(siglasUFs, {
-    message: "O estado (UF) é obrigatório.",
-  })
-});
 
 export const promotoraSchema = z.object({
   nome: z.string().min(1, { message: 'O nome da promotora é obrigatório.' }),
-  
-  // --- CAMPO DE CPF REFATORADO ---
   cpf: z.string()
     .min(1, { message: 'O CPF é obrigatório.' })
-    // 2. Adiciona a validação com .refine()
     .refine(validarCPF, {
-      message: 'O CPF informado é inválido.' // Mensagem de erro se a função retornar false
+      message: 'O CPF informado é inválido.'
     }),
-  // --------------------------------
-
   instagram: z.string().optional(),
   telefone: z.string().min(10, { message: 'O telefone deve ter no mínimo 10 dígitos.' }),
   data_nascimento: z.string()
@@ -40,7 +28,7 @@ export const promotoraSchema = z.object({
   possui_moto: z.boolean(),
   tipo_chave_pix: z.nativeEnum(TipoChavePixEnum, { message: 'Tipo de chave Pix inválido.' }),
   chave_pix: z.string().min(1, { message: 'A chave Pix é obrigatória.' }),
-  endereco: novoEnderecoSchema, 
+  endereco: enderecoSchema, 
   experiencias: z.array(experienciaPayloadSchema).optional()
 });
 

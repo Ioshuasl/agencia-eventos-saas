@@ -5,18 +5,18 @@ import { toast } from 'react-toastify';
 import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, UploadCloudIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
-import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface'; 
+import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
 
 // Tipos
 import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface';
 import { promotoraSchema, type PromotoraFormData } from '../../../../schemas/PromotoraSchema';
-import { 
-  createPromotora, 
-  updatePromotora, 
-  getPromotoraById, 
+import {
+  createPromotora,
+  updatePromotora,
+  getPromotoraById,
   adminUploadFotoPromotora
 } from '../../../../api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum'; 
+import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
 import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
 import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
 import { buscarCEP } from '@/functions/buscarCep';
@@ -57,6 +57,8 @@ import {
 } from "@/components/ui/popover";
 import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQuickAddModal';
 import { MaskedInput } from '@/components/ui/MaskedInput';
+import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
+import { useNavigate } from 'react-router-dom';
 
 interface ApiExperienciaAssociada {
   id: number;
@@ -69,6 +71,7 @@ type FullPromotoraData = PromotoraInterface & {
   endereco: any;
   experiencias: ApiExperienciaAssociada[];
   avaliacoes?: AvaliacaoInterface[];
+  eventos?: EventoAssociadoInterface[];
 }
 interface PromotoraFormModalProps {
   isOpen: boolean;
@@ -86,9 +89,11 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
   const [avaliacoes, setAvaliacoes] = useState<AvaliacaoInterface[]>([]);
+  const [eventos, setEventos] = useState<EventoAssociadoInterface[]>([]);
   const [fotoFile, setFotoFile] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
   const [isUploadingFoto, setIsUploadingFoto] = useState(false);
+  const navigate = useNavigate();
 
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
@@ -96,13 +101,13 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     resolver: zodResolver(promotoraSchema),
     mode: 'onBlur', // Validação ao sair do campo
     defaultValues: {
-      data_nascimento: '', 
+      data_nascimento: '',
       possui_carro: false,
       possui_moto: false,
       experiencias: [],
-      endereco: { 
-        logradouro: '', numero: '', bairro: '', cep: '', cidade: '', 
-        estado: undefined, complemento: '' 
+      endereco: {
+        logradouro: '', numero: '', bairro: '', cep: '', cidade: '',
+        estado: undefined, complemento: ''
       }
     }
   });
@@ -120,12 +125,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     if (tipoChavePix === TipoChavePixEnum.CPF) {
       const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', cpfLimpo, { shouldValidate: true, shouldDirty: true });
-    } 
+    }
     else if (tipoChavePix === TipoChavePixEnum.Telefone) {
       const telefoneLimpo = (telefoneValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', telefoneLimpo, { shouldValidate: true, shouldDirty: true });
     }
-  }, [tipoChavePix, cpfValue, telefoneValue, setValue]); 
+  }, [tipoChavePix, cpfValue, telefoneValue, setValue]);
 
   useEffect(() => {
     if (isOpen) {
@@ -144,8 +149,8 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       setTimeout(() => reset(), 300);
       setOpenCombobox(null);
       setAvaliacoes([]);
-      setFotoFile(null); 
-      setFotoPreview(null); 
+      setFotoFile(null);
+      setFotoPreview(null);
       return;
     }
 
@@ -158,18 +163,19 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         setApiError(null);
         try {
           const fullData = await getPromotoraById(promotoraToEdit.id) as FullPromotoraData;
-          setAvaliacoes(fullData.avaliacoes || []); 
+          setAvaliacoes(fullData.avaliacoes || []);
+          setEventos(fullData.eventos || []);
 
           const experiencesForForm = fullData.experiencias.map((exp: ApiExperienciaAssociada) => ({
             experiencia_id: exp.id,
-            tempo_em_meses: exp.PromotoraExperiencia.tempo_em_meses || null 
+            tempo_em_meses: exp.PromotoraExperiencia.tempo_em_meses || null
           }));
-          
+
           reset({
             ...fullData,
             data_nascimento: fullData.data_nascimento ? format(new Date(fullData.data_nascimento), 'yyyy-MM-dd') : '',
             experiencias: experiencesForForm,
-            senha: '', 
+            senha: '',
             endereco: {
               ...fullData.endereco,
               estado: fullData.endereco.estado || undefined
@@ -193,9 +199,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
         username: '', senha: '', possui_carro: false, possui_moto: false,
         chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
-        endereco: { 
-          logradouro: '', numero: '', bairro: '', cep: '', cidade: '', 
-          estado: undefined, complemento: '' 
+        endereco: {
+          logradouro: '', numero: '', bairro: '', cep: '', cidade: '',
+          estado: undefined, complemento: ''
         }
       });
     }
@@ -226,12 +232,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const onSubmit = async (data: PromotoraFormData) => {
     setApiError(null);
     setIsUploadingFoto(false);
-    const fotoParaUpload = fotoFile; 
+    const fotoParaUpload = fotoFile;
 
     try {
       if (isEditing) {
         if (data.senha === '') delete data.senha;
-        
+
         await updatePromotora(promotoraToEdit!.id, data);
         toast.success('Dados da promotora atualizados!');
 
@@ -243,14 +249,14 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       } else {
         const novaPromotora = await createPromotora(data);
         toast.success('Promotora criada com sucesso!');
-        
+
         if (fotoParaUpload) {
           setIsUploadingFoto(true);
           await adminUploadFotoPromotora(novaPromotora.id, fotoParaUpload);
           toast.success('Foto de perfil enviada com sucesso!');
         }
       }
-      onSuccess(); 
+      onSuccess();
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar a promotora.';
       setApiError(errorMessage);
@@ -262,18 +268,18 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
   const handleConsultaCep = async (cepValue?: string) => {
     const cep = cepValue || watch('endereco.cep');
-    if (!cep || cep.length < 8) { 
-      toast.error("Por favor, digite um CEP válido."); 
-      return; 
+    if (!cep || cep.length < 8) {
+      toast.error("Por favor, digite um CEP válido.");
+      return;
     }
 
     setIsConsultingCep(true);
     setApiError(null);
     try {
-      const data = await buscarCEP(cep); 
-      setValue('endereco.logradouro', data.street, { shouldValidate: true });      
-      setValue('endereco.bairro', data.neighborhood, { shouldValidate: true }); 
-      setValue('endereco.cidade', data.city, { shouldValidate: true });         
+      const data = await buscarCEP(cep);
+      setValue('endereco.logradouro', data.street, { shouldValidate: true });
+      setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
+      setValue('endereco.cidade', data.city, { shouldValidate: true });
       setValue('endereco.estado', data.state as any, { shouldValidate: true }); // Faz o cast para a sigla       
       toast.success("Endereço preenchido!");
     } catch (error: any) {
@@ -283,6 +289,14 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     } finally {
       setIsConsultingCep(false);
     }
+  };
+
+  const handleVerEvento = (eventoId: number) => {
+    // Constrói a rota com o ID dinâmico
+    const rotaEdicao = `/eventos/${eventoId}/editar`;
+
+    // Realiza a navegação
+    navigate(rotaEdicao);
   };
 
   let mediaNotas: number | null = null;
@@ -317,7 +331,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
-              
+
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Foto de Perfil</h3>
                 <div className="flex items-center gap-6">
@@ -335,10 +349,10 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                         {fotoFile ? "Trocar Arquivo" : (isEditing ? "Alterar Foto" : "Enviar Foto")}
                       </label>
                     </Button>
-                    <input 
-                      id="foto-upload" 
-                      type="file" 
-                      className="hidden" 
+                    <input
+                      id="foto-upload"
+                      type="file"
+                      className="hidden"
                       accept="image/png, image/jpeg, image/webp"
                       onChange={handleFotoChange}
                       disabled={isProcessing}
@@ -388,12 +402,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                       />
                     )}
                   />
-                  <Input 
-                    id="data_nascimento" 
-                    label="Data de Nascimento *" 
-                    type="date" 
-                    {...register('data_nascimento')} 
-                    error={errors.data_nascimento?.message} 
+                  <Input
+                    id="data_nascimento"
+                    label="Data de Nascimento *"
+                    type="date"
+                    {...register('data_nascimento')}
+                    error={errors.data_nascimento?.message}
                     className={cn(focusStyle)}
                   />
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
@@ -433,11 +447,11 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                     />
                     {errors.tipo_chave_pix && <p className="mt-1 text-sm text-red-600">{errors.tipo_chave_pix.message}</p>}
                   </div>
-                  <Input 
-                    id="chave_pix" 
-                    label="Chave PIX *" 
-                    {...register('chave_pix')} 
-                    error={errors.chave_pix?.message} 
+                  <Input
+                    id="chave_pix"
+                    label="Chave PIX *"
+                    {...register('chave_pix')}
+                    error={errors.chave_pix?.message}
                     className={cn(focusStyle)}
                   />
                 </div>
@@ -495,10 +509,10 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                       render={({ field: { onChange, onBlur, value, ref } }) => (
                         <MaskedInput
                           id="endereco.cep"
-                          label="CEP *"
+                          label="CEP"
                           mask="00000-000"
                           unmask={true} // Salva só os números
-                          value={value}
+                          value={value || ''}
                           onAccept={(val) => {
                             onChange(val); // Atualiza o form
                             // Dispara a busca de CEP quando o campo está completo (8 dígitos)
@@ -532,13 +546,13 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                     */}
                   </div>
                   <div className="md:col-span-2">
-                    <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
+                    <Input id="endereco.logradouro" label="Logradouro" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                   </div>
-                  <Input id="endereco.numero" label="Número *" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
+                  <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
                   <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
                   <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
                   <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-                  
+
                   {/* Campo de Estado (UF) como Select */}
                   <div>
                     <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
@@ -564,7 +578,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   </div>
                 </div>
               </section>
-              
+
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Experiências</h3>
                 <div className="space-y-4">
@@ -663,7 +677,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
               {isEditing && (
                 <section>
                   <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Avaliações Recebidas</h3>
-                   {avaliacoes.length > 0 && mediaNotas ? (
+                  {avaliacoes.length > 0 && mediaNotas ? (
                     <>
                       <div className="p-4 bg-gray-100 rounded-lg mb-4 flex items-center justify-between">
                         <div>
@@ -713,6 +727,58 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                   ) : (
                     <p className="text-sm text-gray-500 italic text-center">
                       Esta promotora ainda não possui avaliações.
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {isEditing && (
+                <section>
+                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Eventos Vinculados</h3>
+                  {eventos.length > 0 ? (
+                    <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
+                      {/* TABELA DE EVENTOS */}
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
+                              <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Valor (R$)</th>
+                              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {eventos.map((evento) => (
+                              <tr key={evento.id}>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+                                  {evento.codigo}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-600">
+                                  {evento.tipo_evento?.nome || 'N/A'}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-600">
+                                  {evento.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-center">
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 h-auto text-[#e30613] hover:text-[#e30613]/90"
+                                    onClick={() => handleVerEvento(evento.id)} // Chama a função de navegação
+                                  >
+                                    Ver Evento
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic text-center">
+                      Esta promotora não está vinculada a nenhum evento.
                     </p>
                   )}
                 </section>

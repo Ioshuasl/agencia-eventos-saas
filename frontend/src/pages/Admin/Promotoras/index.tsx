@@ -4,12 +4,13 @@ import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import { type PromotoraInterface as BasePromotoraInterface } from '../../../types/Promotora/PromotoraInterface';
 import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
-import { getPromotoras, deletePromotora } from '../../../api/Promotora/promotoraService';
+import { getPromotoras, deletePromotora, getPromotoraById } from '../../../api/Promotora/promotoraService';
 import PromotoraList from './components/PromotoraList';
 import PromotoraFormModal from './components/PromotoraFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
 import PromotoraFilters from './components/PromotoraFilters';
+import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
 
 // (Interfaces mantidas)
 interface EnderecoInterface {
@@ -20,6 +21,7 @@ type PromotoraCompleta = BasePromotoraInterface & {
   avaliacoes?: AvaliacaoInterface[];
   foto_url: string | null;
   endereco: EnderecoInterface;
+  eventos?: EventoAssociadoInterface[];
 };
 
 const PromotorasPage = () => {
@@ -123,9 +125,26 @@ const PromotorasPage = () => {
     setIsModalOpen(true);
   };
 
-  const handleOpenEditModal = (promotora: PromotoraCompleta) => { 
-    setEditingPromotora(promotora);
-    setIsModalOpen(true);
+  const handleOpenEditModal = async (id: number) => {
+    setIsLoading(true); // Opcional: mostrar loading no modal ou na tela principal
+    try {
+        // Realiza a chamada individual para obter os dados mais recentes
+        // O PromotoraFormModal já tem o getPromotoraById importado, então podemos
+        // tipar aqui como BasePromotoraInterface para garantir a compatibilidade
+        const data = await getPromotoraById(id) as PromotoraCompleta; 
+        
+        // Define os dados e abre o modal
+        setEditingPromotora(data);
+        setIsModalOpen(true);
+    } catch (error) {
+        console.error('Erro ao buscar detalhes da promotora:', error);
+        toast.error('Erro ao carregar os detalhes da promotora. Por favor, tente novamente.');
+    } finally {
+        // Redefine o loading geral. Se preferir um loading no modal, mude o estado aqui
+        // Mas o importante é que o modal será aberto após o fim do loading.
+        // O modal de edição é inteligente o suficiente para não depender do loading desta página.
+        setIsLoading(false);
+    }
   };
 
   const handleCloseModal = () => {

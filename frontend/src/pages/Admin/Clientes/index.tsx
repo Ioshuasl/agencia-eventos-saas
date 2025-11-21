@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'; // <-- Adicionado useMemo
 import { toast } from 'react-toastify';
 import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
-import { getClientes, deleteCliente } from '../../../api/Cliente/ClienteService';
+import { getClientes, deleteCliente, getClienteById } from '../../../api/Cliente/ClienteService';
 import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
 
 // Componentes
@@ -128,10 +128,21 @@ const ClientesPage = () => {
   };
 
   // Abrir modal de edição
-  const handleOpenEditModal = (cliente: ClienteCompleto) => {
-    setEditingCliente(cliente);
-    setIsModalOpen(true);
-  };
+  const handleOpenEditModal = async (id: number) => {
+    setIsLoading(true); // Opcional: mostrar loading no modal ou na tela
+    try {
+        // 1. CHAMA O SERVIÇO DE API com getClienteById
+        const data = await getClienteById(id) as ClienteCompleto; 
+        
+        // 2. Define os dados e abre o modal
+        setEditingCliente(data);
+        setIsModalOpen(true);
+    } catch (error) {
+        toast.error('Erro ao carregar os detalhes do cliente.');
+    } finally {
+        setIsLoading(false);
+    }
+};
 
   const handleCloseModal = () => {
     setIsModalOpen(false);

@@ -1,5 +1,5 @@
 import sequelize from '../../config/database';
-import { Cliente, Endereco, Avaliacao } from '../../models';
+import { Cliente, Endereco, Avaliacao, Evento, TipoEvento } from '../../models';
 import { ClienteCreationInterface } from '../../interfaces/Cliente/ClienteInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
 
@@ -93,6 +93,18 @@ class ClienteController {
         include: [
           { model: Endereco, as: 'endereco' },
           { model: Avaliacao, as: 'avaliacoes' },
+          {
+              model: Evento, // Inclui a associação 'eventos'
+              as: 'eventos',
+              attributes: ['id','codigo', 'valor'], // Seleciona apenas 'codigo' e 'valor' do Evento
+              include: [
+                {
+                  model: TipoEvento, // Inclui o TipoEvento dentro do Evento
+                  as: 'tipo_evento', // Nome do alias definido em index.ts
+                  attributes: ['nome'], // Seleciona apenas o nome do TipoEvento
+                }
+              ]
+            }
         ],
       });
       return cliente;

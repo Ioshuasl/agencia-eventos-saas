@@ -1,20 +1,13 @@
-// Localização: src/pages/Admin/Eventos/components/EventoForm/OrcamentoImpressao.tsx
-//
-
 import { PrinterIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 
-// --- (INÍCIO DA REFATORAÇÃO) ---
-import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface'; // (Caminho assumido)
-// --- (FIM DA REFATORAÇÃO) ---
+import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
 
-// --- IMPORTAÇÃO DA LOGO ---
 import logoOppus from '../../../../assets/oppus.png';
 
-// --- Funções Helper (Sem alteração) ---
 const formatCurrency = (value: number | null | undefined) => {
   const numericValue = Number(value || 0);
   return new Intl.NumberFormat('pt-BR', {
@@ -173,7 +166,6 @@ const OrcamentoImpressao = ({
           </Button>
         </div>
 
-        {/* Container A4 */}
         <div 
           id="printable-budget"
           className="printable-area bg-white rounded-lg shadow-xl my-16 p-10 sm:p-14 w-[794px] min-h-[1123px] flex flex-col"
@@ -181,7 +173,6 @@ const OrcamentoImpressao = ({
           
           <div className="flex-grow printable-content-grow">
 
-            {/* --- Cabeçalho --- */}
             <header className="flex justify-between items-start pb-6">
               <div>
                 <img src={logoOppus} alt="Logo Oppus" className="w-40" />
@@ -200,13 +191,11 @@ const OrcamentoImpressao = ({
               </div>
             </header>
 
-            {/* --- Informações do Cliente --- */}
             <section className="mt-10">
               <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
                 INFORMAÇÕES DO CLIENTE
               </h3>
               <div className="mt-4 px-4 grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
-                {/* Coluna da Esquerda (Rótulos) */}
                 <div className="flex flex-col gap-1 text-gray-800 font-bold">
                   <p>CLIENTE:</p>
                   <p>CNPJ:</p>
@@ -227,7 +216,6 @@ const OrcamentoImpressao = ({
               </div>
             </section>
 
-            {/* --- Tabela de Itens --- */}
             <section className="mt-10">
               <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
                 SERVIÇOS INCLUÍDOS
@@ -267,10 +255,8 @@ const OrcamentoImpressao = ({
             </section>
           
           </div> 
-          {/* --- FIM DO DIV WRAPPER --- */}
 
 
-          {/* --- Rodapé (Total e Data) (Mantido) --- */}
           <footer className="flex justify-between items-end mt-16 pt-8 border-t-2 border-gray-300">
             <div>
               <p className="text-sm font-bold text-gray-700">DATA DO LANÇAMENTO</p>

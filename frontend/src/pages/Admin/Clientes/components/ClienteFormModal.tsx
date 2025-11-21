@@ -35,11 +35,13 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { buscarCEP } from '@/functions/buscarCep';
+import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
+import { useNavigate } from 'react-router-dom';
 interface ClienteFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  clienteToEdit: (ClienteInterface & { avaliacoes?: AvaliacaoInterface[] }) | null;
+  clienteToEdit: (ClienteInterface & { avaliacoes?: AvaliacaoInterface[], eventos?: EventoAssociadoInterface[] }) | null;
 }
 
 const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: ClienteFormModalProps) => {
@@ -48,6 +50,8 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
   const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
   const isEditing = !!clienteToEdit;
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+  const [eventos, setEventos] = useState<EventoAssociadoInterface[]>([]);
+  const navigate = useNavigate();
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue, control } = useForm<ClienteFormData>({
     resolver: zodResolver(clienteSchema),
@@ -56,6 +60,7 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
 
   useEffect(() => {
     if (isEditing && clienteToEdit) {
+      setEventos(clienteToEdit.eventos || []);
 
       reset({
         ...clienteToEdit,
@@ -171,6 +176,14 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
     const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
     mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
   }
+
+  const handleVerEvento = (eventoId: number) => {
+    // Constrói a rota com o ID dinâmico
+    const rotaEdicao = `/eventos/${eventoId}/editar`;
+
+    // Realiza a navegação
+    navigate(rotaEdicao);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -316,10 +329,10 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                   render={({ field: { onChange, onBlur, value, ref } }) => (
                     <MaskedInput
                       id="endereco.cep"
-                      label="CEP *"
+                      label="CEP"
                       mask="00000-000"
                       unmask={true}
-                      value={value}
+                      value={value || ''}
                       onAccept={(val) => {
                         onChange(val);
                         if (String(val).length === 8) {
@@ -335,11 +348,11 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                   )}
                 />
                 <div className="md:col-span-2">
-                  <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
+                  <Input id="endereco.logradouro" label="Logradouro" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                 </div>
                 <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
                 <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
-                <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
+                <Input id="endereco.bairro" label="Bairro" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
 
 
                 <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
@@ -429,6 +442,58 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
                 )}
               </section>
             )}
+
+            {isEditing && (
+                <section>
+                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Eventos Vinculados</h3>
+                  {eventos.length > 0 ? (
+                    <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
+                      {/* TABELA DE EVENTOS */}
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
+                              <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Valor (R$)</th>
+                              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {eventos.map((evento) => (
+                              <tr key={evento.id}>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+                                  {evento.codigo}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-600">
+                                  {evento.tipo_evento?.nome || 'N/A'}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-600">
+                                  {evento.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-center">
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 h-auto text-[#e30613] hover:text-[#e30613]/90"
+                                    onClick={() => handleVerEvento(evento.id)} // Chama a função de navegação
+                                  >
+                                    Ver Evento
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic text-center">
+                      Este cliente não está vinculada a nenhum evento.
+                    </p>
+                  )}
+                </section>
+              )}
 
             {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
           </div>

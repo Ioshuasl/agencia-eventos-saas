@@ -1,17 +1,7 @@
-// ClienteSchema.ts (Refatorado)
 import { z } from 'zod';
 import { enderecoSchema } from './EnderecoSchema';
 import { validarCPF } from '@/functions/validarCpf'; 
 import { validarCNPJ } from '@/functions/validarCNPJ'; 
-import { siglasUFs } from '@/constants/ufsBrasil';
-
-// 1. Estende o schema de endereço
-const novoEnderecoSchema = enderecoSchema.extend({
-  cep: z.string().min(8, { message: "O CEP deve ter 8 dígitos." }),
-  estado: z.enum(siglasUFs, {
-    message: "O estado (UF) é obrigatório.",
-  })
-});
 
 // 2. Schema principal do Cliente
 export const clienteSchema = z.object({
@@ -53,7 +43,7 @@ export const clienteSchema = z.object({
 
   telefone_representante: z.string().nullable().optional(),
   
-  endereco: novoEnderecoSchema,
+  endereco: enderecoSchema,
 });
 
 export type ClienteFormData = z.infer<typeof clienteSchema>;

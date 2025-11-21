@@ -1,6 +1,6 @@
 import sequelize from '../../config/database';
 // Importa todos os modelos necessários
-import { Fornecedor, Endereco, Avaliacao, ProdutoFornecedor, CategoriaFornecedor } from '../../models'; 
+import { Fornecedor, Endereco, Avaliacao, ProdutoFornecedor, CategoriaFornecedor, Evento, TipoEvento } from '../../models';
 import { FornecedorCreationInterface } from '../../interfaces/Fornecedor/FornecedorInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
 import { ProdutoFornecedorInterface, ProdutoFornecedorCreationInterface } from '../../interfaces/Fornecedor/ProdutoFornecedorInterface';
@@ -8,7 +8,7 @@ import { ProdutoFornecedorInterface, ProdutoFornecedorCreationInterface } from '
 // --- TIPO DE CRIAÇÃO ATUALIZADO ---
 type FornecedorCompletoCreation = FornecedorCreationInterface & {
   endereco: EnderecoCreationInterface;
-  produtos?: ProdutoFornecedorCreationInterface[]; 
+  produtos?: ProdutoFornecedorCreationInterface[];
 };
 
 // --- TIPO DE ATUALIZAÇÃO ATUALIZADO ---
@@ -34,7 +34,7 @@ class FornecedorController {
       const { endereco, produtos, ...dadosFornecedor } = data;
 
       // 1. Valida a Categoria
-      if (dadosFornecedor.categoriaFornecedor_id) { 
+      if (dadosFornecedor.categoriaFornecedor_id) {
         const categoria = await CategoriaFornecedor.findByPk(dadosFornecedor.categoriaFornecedor_id, { transaction: t }); //
         if (!categoria) {
           throw new Error('Categoria não encontrada.');
@@ -115,7 +115,20 @@ class FornecedorController {
           { model: Endereco, as: 'endereco' },
           { model: Avaliacao, as: 'avaliacoes' },
           { model: ProdutoFornecedor, as: 'produtos' },
-          { model: CategoriaFornecedor, as: 'categoria' } // <-- ADICIONADO
+          { model: CategoriaFornecedor, as: 'categoria' },
+          {
+            model: Evento, // Inclui o modelo Evento
+            as: 'eventos', // <--- ALIAS A SER VERIFICADO NO index.ts
+            attributes: ['id','codigo', 'valor'], // Filtra 'codigo' e 'valor' do Evento
+            through: { attributes: [] }, // Oculta os campos da tabela de junção (EventoFornecedor)
+            include: [
+              {
+                model: TipoEvento, // Inclui o TipoEvento
+                as: 'tipo_evento', // Alias definido em index.ts (Evento -> TipoEvento)
+                attributes: ['nome'], // Filtra apenas o nome do TipoEvento
+              }
+            ]
+          }
         ],
       });
       return fornecedor;
@@ -154,7 +167,7 @@ class FornecedorController {
       if (Object.keys(dadosFornecedor).length > 0) {
         await Fornecedor.update(dadosFornecedor, { where: { id }, transaction: t });
       }
-      
+
       // 4. Processa os produtos (Upsert: Update or Insert)
       if (produtos && produtos.length > 0) {
         await Promise.all(
@@ -169,8 +182,8 @@ class FornecedorController {
               // CRIAR NOVO PRODUTO
               await ProdutoFornecedor.create({
                 ...produtoData,
-                fornecedor_id: id 
-              } as ProdutoFornecedorCreationInterface, { 
+                fornecedor_id: id
+              } as ProdutoFornecedorCreationInterface, {
                 transaction: t
               });
             }
@@ -195,7 +208,7 @@ class FornecedorController {
     try {
       const fornecedor = await Fornecedor.findByPk(id);
       if (!fornecedor) throw new Error('Fornecedor não encontrado.');
-      
+
       await fornecedor.destroy({ transaction: t });
 
       await t.commit();

@@ -35,7 +35,7 @@ type FornecedorComAvaliacoes = BaseFornecedorInterface & {
 // 3. Atualiza as props para usar o novo tipo
 interface FornecedorListProps {
   fornecedores: FornecedorComAvaliacoes[];
-  onEdit: (fornecedor: FornecedorComAvaliacoes) => void;
+  onEdit: (id: number) => void;
   onDelete: (id: number) => void;
 }
 
@@ -76,7 +76,7 @@ const FornecedorList = ({ fornecedores, onEdit, onDelete }: FornecedorListProps)
                     <ContextMenuTrigger asChild>
                       <tr 
                         className="hover:bg-gray-50 transition-all duration-200 cursor-pointer"
-                        onClick={() => onEdit(fornecedor)} // Ação de clique na linha
+                        onClick={() => onEdit(fornecedor.id)} // Ação de clique na linha
                       > 
                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{fornecedor.nome}</td> 
                         <td className="px-6 py-4 text-sm text-gray-500">{fornecedor.cnpj}</td> 
@@ -130,7 +130,7 @@ const FornecedorList = ({ fornecedores, onEdit, onDelete }: FornecedorListProps)
                              <DropdownMenuContent align="end" className="w-48 bg-white border-gray-300">
                                 <DropdownMenuItem 
                                   className="cursor-pointer group"
-                                  onSelect={() => onEdit(fornecedor)}
+                                  onSelect={() => onEdit(fornecedor.id)}
                                 >
                                   <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
                                   <span>Editar</span>
@@ -156,7 +156,7 @@ const FornecedorList = ({ fornecedores, onEdit, onDelete }: FornecedorListProps)
                     <ContextMenuContent className="w-48 bg-white border-gray-300"> 
                       <ContextMenuItem 
                         className="cursor-pointer group"
-                        onSelect={() => onEdit(fornecedor)} 
+                        onSelect={() => onEdit(fornecedor.id)} 
                       >
                         <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
                         <span>Editar</span>

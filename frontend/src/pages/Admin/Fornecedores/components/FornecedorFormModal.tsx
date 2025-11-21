@@ -12,7 +12,7 @@ import { type FornecedorInterface } from '../../../../types/Fornecedor/Fornecedo
 import { fornecedorSchema, type FornecedorFormData } from '../../../../schemas/FornecedorSchema'; // <-- Atualizado
 import { createFornecedor, updateFornecedor } from '../../../../api/Fornecedor/FornecedorService';
 import { Input } from '../../../../components/ui/Input';
-import { MaskedInput } from '../../../../components/ui/MaskedInput'; // <-- Novo
+import { MaskedInput } from '../../../../components/ui/MaskedInput'; 
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { buscarCNPJ } from '@/functions/BuscarCnpj';
@@ -26,27 +26,31 @@ import {
   DialogDescription, 
   DialogFooter 
 } from "@/components/ui/dialog";
-import { buscarCEP } from '@/functions/buscarCep'; // <-- Novo
+import { buscarCEP } from '@/functions/buscarCep'; 
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"; // <-- Novo
-import { ufsBrasil } from '../../../../constants/ufsBrasil'; // <-- Novo
+} from "@/components/ui/select"; 
+import { ufsBrasil } from '../../../../constants/ufsBrasil'; 
+import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
+import { useNavigate } from 'react-router-dom';
 
 interface FornecedorFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  fornecedorToEdit: (FornecedorInterface & { avaliacoes?: AvaliacaoInterface[] }) | null;
+  fornecedorToEdit: (FornecedorInterface & { avaliacoes?: AvaliacaoInterface[], eventos?: EventoAssociadoInterface[] }) | null;
 }
 
 const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: FornecedorFormModalProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
-  const [isConsultingCep, setIsConsultingCep] = useState(false); // <-- Novo
+  const [isConsultingCep, setIsConsultingCep] = useState(false); 
+  const [eventos, setEventos] = useState<EventoAssociadoInterface[]>([]);
+  const navigate = useNavigate();
 
   const isEditing = !!fornecedorToEdit;
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
@@ -58,6 +62,8 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
 
   useEffect(() => {
     if (isEditing && fornecedorToEdit) {
+      setEventos(fornecedorToEdit.eventos || []);
+
       reset({
         ...fornecedorToEdit,
         // Garante que o estado (UF) seja 'undefined' se for nulo
@@ -165,20 +171,25 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
         setIsConsultingCep(false);
       }
     };
-  // -------------------
 
   if (!isOpen) {
     return null;
   }
 
-  // --- (Lógica de 'mediaNotas' mantida) ---
+  const handleVerEvento = (eventoId: number) => {
+    // Constrói a rota com o ID dinâmico
+    const rotaEdicao = `/eventos/${eventoId}/editar`;
+
+    // Realiza a navegação
+    navigate(rotaEdicao);
+  };
+
   const avaliacoes = fornecedorToEdit?.avaliacoes || [];
   let mediaNotas: number | null = null;
   if (isEditing && avaliacoes.length > 0) {
     const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
     mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
   }
-  // ----------------------------------------
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -276,7 +287,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                   render={({ field: { onChange, onBlur, value, ref } }) => (
                     <MaskedInput
                       id="endereco.cep"
-                      label="CEP *"
+                      label="CEP"
                       mask="00000-000"
                       unmask={true}
                       value={value || ''}
@@ -297,7 +308,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                 <div className="md:col-span-2">
                   <Input
                     id="endereco.logradouro"
-                    label="Logradouro *"
+                    label="Logradouro"
                     {...register('endereco.logradouro')}
                     error={errors.endereco?.logradouro?.message}
                     className={cn(focusStyle)}
@@ -319,7 +330,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                 />
                 <Input
                   id="endereco.bairro"
-                  label="Bairro *"
+                  label="Bairro"
                   {...register('endereco.bairro')}
                   error={errors.endereco?.bairro?.message}
                   className={cn(focusStyle)}
@@ -333,7 +344,6 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                   className={cn(focusStyle)}
                 />
 
-                {/* --- MUDANÇA AQUI: ESTADO (UF) --- */}
                 <div>
                   <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
                   <Controller
@@ -422,6 +432,58 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                 )}
               </section>
             )}
+
+            {isEditing && (
+                <section>
+                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Eventos Vinculados</h3>
+                  {eventos.length > 0 ? (
+                    <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
+                      {/* TABELA DE EVENTOS */}
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full divide-y divide-gray-200">
+                          <thead className="bg-gray-50 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
+                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
+                              <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Valor (R$)</th>
+                              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th>
+                            </tr>
+                          </thead>
+                          <tbody className="bg-white divide-y divide-gray-200">
+                            {eventos.map((evento) => (
+                              <tr key={evento.id}>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
+                                  {evento.codigo}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-600">
+                                  {evento.tipo_evento?.nome || 'N/A'}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-600">
+                                  {evento.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-center">
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 h-auto text-[#e30613] hover:text-[#e30613]/90"
+                                    onClick={() => handleVerEvento(evento.id)} // Chama a função de navegação
+                                  >
+                                    Ver Evento
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic text-center">
+                      Este Fornecedor não está vinculada a nenhum evento.
+                    </p>
+                  )}
+                </section>
+              )}
 
             {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
           </div>

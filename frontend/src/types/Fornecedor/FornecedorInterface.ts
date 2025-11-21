@@ -1,4 +1,5 @@
 import { type EnderecoInterface } from '../Endereco/EnderecoInterface';
+import type { EventoAssociadoInterface } from '../Evento/EventoInterface';
 
 export interface FornecedorInterface {
   id: number;
@@ -7,4 +8,6 @@ export interface FornecedorInterface {
   telefone: string;
   endereco_id: number;
   endereco?: EnderecoInterface;
+
+  eventos_associados?: EventoAssociadoInterface[];
 }
