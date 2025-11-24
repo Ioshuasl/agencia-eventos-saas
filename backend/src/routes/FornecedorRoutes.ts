@@ -7,6 +7,25 @@ import { createFornecedorSchema, updateFornecedorSchema } from '../schemas/Forne
 
 const fornecedorRoutes = Router();
 
+// --- ROTA DE AUTOCADASTRO DE FORNECEDOR ---
+fornecedorRoutes.post(
+  '/public/cadastro/fornecedor',
+  validate(createFornecedorSchema),
+  async (req, res) => {
+    const resultado = await FornecedorController.createFornecedor(req.body);
+
+    if (resultado && 'error' in resultado) {
+      return res.status(400).json(resultado);
+    }
+
+    return res.status(201).json({
+      message: "Cadastro realizado com sucesso!",
+      id: resultado?.id,
+      nome: resultado?.nome
+    });
+  }
+);
+
 fornecedorRoutes.post(
   '/fornecedores',
   authenticateToken,

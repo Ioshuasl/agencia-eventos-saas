@@ -165,7 +165,7 @@ class PromotoraController {
             where: {
               promotora_id: promotora_id_logada
             },
-            attributes: [] // Não precisamos dos dados da tabela de junção no retorno
+            attributes: ['id', 'status_alocacao', 'data_pagamento']
           },
           // 3. (Opcional) Inclui dados básicos do evento para o dashboard
           {

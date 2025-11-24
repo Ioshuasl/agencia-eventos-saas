@@ -20,6 +20,11 @@ export const createFornecedor = async (data: FornecedorFormData): Promise<Fornec
   return response.data;
 };
 
+export const autoCadastroFornecedor = async (data: FornecedorFormData): Promise<FornecedorInterface> => {
+  const response = await api.post('/public/cadastro/fornecedor', data);
+  return response.data;
+};
+
 export const updateFornecedor = async (id: number, data: Partial<FornecedorFormData>): Promise<FornecedorInterface> => {
   const response = await api.put(`/fornecedores/${id}`, data);
   return response.data;

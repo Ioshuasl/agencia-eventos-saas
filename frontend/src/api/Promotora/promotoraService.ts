@@ -5,6 +5,7 @@ import type { AuthResponse } from '@/types/Auth/AuthInterface';
 import type { LoginFormData } from '@/types/Auth/AuthInterface';
 import type { PromotoraFormData } from '../../schemas/PromotoraSchema';
 import type { EventoInterface } from '@/types/Evento/EventoInterface';
+import type { PromotoraStatusAlocacaoEnum } from '@/enum/PromotoraStatusAlocacaoEnum';
 
 // Tipo para os dados de criação
 type ExperienciaPayload = {
@@ -23,9 +24,6 @@ export type PromotoraUpdateData = Partial<Omit<PromotoraInterface, 'id' | 'ender
   experiências?: ExperienciaPayload[];
 }>;
 
-// ======================================================
-// NOVAS FUNÇÕES DE UPLOAD DE FOTO
-// ======================================================
 
 /** Tipo de resposta do upload de foto */
 export type FotoUploadResponse = {
@@ -33,11 +31,6 @@ export type FotoUploadResponse = {
   newFotoUrl: string;
 }
 
-/**
- * [PROMOTORA LOGADA] Faz o upload da foto de perfil para a promotora logada.
- * Usado na página de Auto-Cadastro (após o login) e no Perfil da Promotora.
- * Rota: POST /api/promotora/minha-foto
- */
 export const uploadFotoPromotora = async (file: File): Promise<FotoUploadResponse> => {
   const formData = new FormData();
   formData.append('foto', file); // A chave 'foto' deve bater com a do backend
@@ -54,11 +47,6 @@ export const uploadFotoPromotora = async (file: File): Promise<FotoUploadRespons
   return response.data;
 };
 
-/**
- * [ADMIN] Faz o upload ou substitui a foto de uma promotora específica.
- * Usado pelo Admin no PromotoraFormModal.
- * Rota: POST /api/admin/promotoras/:id/foto (Exemplo, crie esta rota no backend)
- */
 export const adminUploadFotoPromotora = async (promotoraId: number, file: File): Promise<FotoUploadResponse> => {
   const formData = new FormData();
   formData.append('foto', file);
@@ -75,10 +63,6 @@ export const adminUploadFotoPromotora = async (promotoraId: number, file: File):
   );
   return response.data;
 };
-
-// ======================================================
-// FUNÇÕES CRUD EXISTENTES
-// ======================================================
 
 /**
  * Busca a lista de todas as promotoras do sistema.
@@ -150,6 +134,7 @@ export const autoCadastroPromotora = async (data: PromotoraFormData): Promise<Pr
  */
 export const getMeusEventos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/promotora/meus-eventos');
+  console.log(response.data)
   return response.data;
 };
 
@@ -158,5 +143,14 @@ export const getMeusEventos = async (): Promise<EventoInterface[]> => {
  */
 export const getPromotorasList = async (): Promise<PromotoraListItem[]> => {
   const response = await api.get('/promotoras/list');
+  return response.data;
+};
+
+export const responderConvite = async (
+  eventoId: number, 
+  status: PromotoraStatusAlocacaoEnum.CONFIRMED | PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
+) => {
+  // Chama a rota criada no PromotoraRoutes.ts
+  const response = await api.put(`/promotora/eventos/${eventoId}/responder`, { status });
   return response.data;
 };

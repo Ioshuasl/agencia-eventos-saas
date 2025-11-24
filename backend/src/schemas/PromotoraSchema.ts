@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { TipoChavePixEnum } from '../enum/TipoChavePixEnum';
 import { enderecoSchema } from './EnderecoSchema';
+import { PromotoraStatusAlocacaoEnum } from '../enum/PromotoraStatusAlocacaoEnum';
 
 const experienciaSchema = z.object({
   experiencia_id: z.number().positive(),
@@ -47,4 +48,13 @@ export const loginPromotoraSchema = z.object({
     username: z.string().min(1, { message: 'O username é obrigatório.' }),
     senha: z.string().min(1, { message: 'A senha é obrigatória.' }),
   }),
+});
+
+export const responderConviteSchema = z.object({
+  body: z.object({
+    status: z.enum([
+      PromotoraStatusAlocacaoEnum.CONFIRMED,
+      PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
+    ])
+  })
 });

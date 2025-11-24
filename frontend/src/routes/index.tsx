@@ -22,6 +22,8 @@ import PromotoraEventoPage from '@/pages/Promotora/Evento/PromotoraEventoPage';
 import PromotoraDiariaDetalhePage from '@/pages/Promotora/Diaria/PromotoraDiariaDetalhePage';
 import LancamentosFinanceirosPage from '@/pages/Admin/Financeiro';
 import SequenciaPage from '@/pages/Admin/Sequencias';
+import ClienteAutoCadastroPage from '@/pages/Cliente/AutoCadastro/ClienteAutoCadastroPage';
+import FornecedorAutoCadastroPage from '@/pages/Fornecedor/AutoCadastro/FornecedorAutoCadastroPage';
 
 const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
@@ -67,6 +69,15 @@ const AppRoutes = () => {
         <Route
           path="/promotora/cadastrar"
           element={isAuthenticated ? <LoginRedirect /> : <PromotoraAutoCadastroPage />}
+        />
+
+        <Route 
+          path="/cadastro-cliente" 
+          element={isAuthenticated ? <LoginRedirect /> : <ClienteAutoCadastroPage />} 
+        />
+        <Route 
+          path="/cadastro-fornecedor" 
+          element={isAuthenticated ? <LoginRedirect /> : <FornecedorAutoCadastroPage />} 
         />
 
         <Route path="/unauthorized" element={<UnauthorizedPage />} />

@@ -5,10 +5,11 @@ import PromotoraController from '../controller/Promotora/PromotoraController';
 import { authenticateToken, authorizePromotora, RequestWithUser } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
-import { createPromotoraSchema, updatePromotoraSchema, loginPromotoraSchema } from '../schemas/PromotoraSchema';
+import { createPromotoraSchema, updatePromotoraSchema, loginPromotoraSchema, responderConviteSchema } from '../schemas/PromotoraSchema';
 
 // NOVA IMPORTAÇÃO: Middleware de upload do S3
 import { upload } from '../config/s3';
+import EventoController from '../controller/Evento/EventoController';
 
 const promotoraRoutes = Router();
 
@@ -53,9 +54,34 @@ promotoraRoutes.get(
   }
 );
 
-// ======================================================
-// NOVAS ROTAS PARA FOTO DE PERFIL DA PROMOTORA LOGADA
-// ======================================================
+promotoraRoutes.put(
+  '/promotora/eventos/:id/responder',
+  authenticateToken,
+  authorizePromotora, // Garante que é uma Promotora e popula o req.user corretamente
+  validate(responderConviteSchema), // Valida se enviou 'status' correto no body
+  async (req: RequestWithUser, res) => {
+    
+    // 1. Pega o ID do evento da URL
+    const eventoId = parseInt(req.params.id, 10);
+    
+    // 2. Pega o ID da promotora DIRETAMENTE do token (graças ao authorizePromotora)
+    const promotoraId = req.user!.id; 
+
+    // 3. Pega o novo status do corpo validado
+    const { status } = req.body;
+
+    // 4. Chama o controller passando os IDs limpos
+    const resultado = await EventoController.responderConvite(eventoId, promotoraId, status);
+
+    if (resultado && 'error' in resultado) {
+      // 404 se não achou o convite, 400 para regras de negócio (ex: evento finalizado)
+      const statusCode = resultado.message.includes('não encontrado') ? 404 : 400;
+      return res.status(statusCode).json(resultado);
+    }
+
+    return res.status(200).json(resultado);
+  }
+);
 
 /**
  * Rota para a promotora logada fazer upload/substituir sua foto de perfil.

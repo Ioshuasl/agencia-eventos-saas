@@ -23,6 +23,11 @@ export const createCliente = async (data: ClienteCreationData): Promise<ClienteI
   return response.data;
 };
 
+export const autoCadastroCliente = async (data: ClienteCreationData): Promise<ClienteInterface> => {
+  const response = await api.post('/public/cadastro/cliente', data);
+  return response.data;
+};
+
 export const updateCliente = async (id: number, data: Partial<ClienteCreationData>): Promise<ClienteInterface> => {
   const response = await api.put(`/clientes/${id}`, data);
   return response.data;

@@ -27,6 +27,7 @@ import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 import { Op } from 'sequelize';
 import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
+import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
 
 type PaginationInfo = {
   totalItems: number;
@@ -648,6 +649,46 @@ class EventoController {
       await t.rollback();
       console.error(`Erro ao finalizar evento ${id}:`, error);
       return { error: true, message: error.message || "Erro interno ao finalizar evento." };
+    }
+  }
+
+  /**
+   * Permite que a promotora responda ao convite de alocação.
+   * Recebe diretamente o ID da promotora vindo do token.
+   */
+  async responderConvite(eventoId: number, promotoraId: number, novoStatus: PromotoraStatusAlocacaoEnum) {
+    try {
+      // 1. Busca a alocação específica cruzando o Evento e o ID da Promotora (do token)
+      const alocacao = await EventoPromotora.findOne({
+        where: {
+          evento_id: eventoId,
+          promotora_id: promotoraId
+        }
+      });
+
+      if (!alocacao) {
+        // Se não achar, é porque essa promotora específica não foi convidada para esse evento
+        return { error: true, message: "Convite não encontrado. Você não está vinculada a este evento." };
+      }
+
+      // 2. (Opcional) Verifica se o evento ainda está ativo/editável
+      const evento = await Evento.findByPk(eventoId);
+      if (evento?.status === EventoStatusEnum.Finalizado || evento?.status === EventoStatusEnum.Orcamento) {
+        return { error: true, message: `Não é possível responder convites de eventos com status: ${evento.status}` };
+      }
+
+      // 3. Atualiza o status
+      await alocacao.update({ status_alocacao: novoStatus });
+
+      return { 
+        message: `Convite ${novoStatus === PromotoraStatusAlocacaoEnum.CONFIRMED ? 'aceito' : 'recusado'} com sucesso.`,
+        status_atual: novoStatus,
+        evento_id: eventoId
+      };
+
+    } catch (error: any) {
+      console.error(`Erro ao responder convite do evento ${eventoId}:`, error);
+      return { error: true, message: error.message || "Erro interno." };
     }
   }
 

@@ -7,6 +7,28 @@ import { createClienteSchema, updateClienteSchema } from '../schemas/ClienteSche
 
 const clienteRoutes = Router();
 
+// --- ROTA DE AUTOCADASTRO DE CLIENTE ---
+clienteRoutes.post(
+  '/public/cadastro/cliente',
+  validate(createClienteSchema),
+  async (req, res) => {
+    // Reutilizamos a lógica do Controller que já verifica CNPJ duplicado e cria transação
+    const resultado = await ClienteController.createCliente(req.body);
+
+    if (resultado && 'error' in resultado) {
+      // Retorna 400 (Bad Request) em caso de erro de validação ou CNPJ duplicado
+      return res.status(400).json(resultado);
+    }
+    
+    // 201 Created
+    return res.status(201).json({
+      message: "Cadastro realizado com sucesso!",
+      id: resultado?.id,
+      nome: resultado?.nome_fantasia
+    });
+  }
+);
+
 // Rota para criar um novo cliente
 clienteRoutes.post(
   '/clientes',

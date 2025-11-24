@@ -28,6 +28,18 @@ class FornecedorController {
    * Agora também valida o categoriaFornecedor_id.
    */
   async createFornecedor(data: FornecedorCompletoCreation) {
+
+    const fornecedorExistente = await Fornecedor.findOne({ 
+      where: { cnpj: data.cnpj } 
+    });
+
+    if (fornecedorExistente) {
+      return { 
+        error: true, 
+        message: "Já existe um fornecedor cadastrado com este CNPJ." 
+      };
+    }
+    
     const t = await sequelize.transaction();
     try {
       // Separa os dados

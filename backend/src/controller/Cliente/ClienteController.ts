@@ -16,6 +16,18 @@ class ClienteController {
    * @returns O cliente recém-criado com seu endereço.
    */
   async createCliente(data: ClienteCompletoCreation) {
+
+    const clienteExistente = await Cliente.findOne({ 
+      where: { cnpj: data.cnpj } 
+    });
+
+    if (clienteExistente) {
+      return { 
+        error: true, 
+        message: "Já existe um cliente cadastrado com este CNPJ." 
+      };
+    }
+    
     const t = await sequelize.transaction(); // Inicia uma transação
 
     try {
