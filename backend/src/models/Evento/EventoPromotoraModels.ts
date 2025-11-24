@@ -3,13 +3,14 @@ import sequelize from '../../config/database';
 import { EventoPromotoraInterface, EventoPromotoraCreationInterface } from '../../interfaces/Evento/EventoPromotoraInterface';
 import Evento from './EventoModels';
 import Promotora from '../Promotora/PromotoraModels';
+import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
 
 class EventoPromotora extends Model<EventoPromotoraInterface, EventoPromotoraCreationInterface> implements EventoPromotoraInterface {
   public id!: number;
   public evento_id!: number;
   public promotora_id!: number;
   public data_pagamento!: Date | null;
-  public status_alocacao!: string;
+  public status_alocacao!: PromotoraStatusAlocacaoEnum;
 }
 
 EventoPromotora.init(
@@ -35,15 +36,18 @@ EventoPromotora.init(
         key: 'id',
       },
     },
-
     data_pagamento: {
       type: DataTypes.DATE,
       allowNull: true,
     },
     status_alocacao: {
-      type: new DataTypes.STRING(50),
+      type: DataTypes.ENUM(
+        PromotoraStatusAlocacaoEnum.PENDING_CONFIRMATION,
+        PromotoraStatusAlocacaoEnum.CONFIRMED,
+        PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
+      ),
       allowNull: false,
-      defaultValue: 'Confirmada' // Valor padrão
+      defaultValue: PromotoraStatusAlocacaoEnum.PENDING_CONFIRMATION 
     }
   },
   {

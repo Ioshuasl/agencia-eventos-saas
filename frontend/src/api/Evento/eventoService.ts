@@ -53,8 +53,6 @@ export type EventoApiPayload = Omit<EventoInterface,
 > & {
 
   valor: number; 
-  valor_recebido?: number | null; 
-  valor_promotoras?: number | null; 
   lucro?: number | null; 
   itens?: ItemEventoCreationPayload[];
   promotoras?: EventoPromotoraPayload[]; 

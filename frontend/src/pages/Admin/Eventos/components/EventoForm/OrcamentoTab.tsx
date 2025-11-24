@@ -1,5 +1,3 @@
-// OrcamentoTab.tsx (Refatorado)
-
 import { useEffect, useState } from 'react';
 import {
   Controller,
@@ -21,16 +19,12 @@ import {
   PrinterIcon
 } from 'lucide-react';
 
-// Tipos
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 import { type ModalState } from '../EventoForm';
-// --- (INÍCIO DA REFATORAÇÃO) ---
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
-// --- (FIM DA REFATORAÇÃO) ---
 
-// Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -50,7 +44,6 @@ import {
 import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImpressao';
 import { MaskedInput } from '@/components/ui/MaskedInput';
 
-// Define a forma das props que este componente espera
 interface OrcamentoTabProps {
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
@@ -62,21 +55,13 @@ interface OrcamentoTabProps {
   removeItem: UseFieldArrayRemove;
   clientes: ClienteInterface[];
   usuarios: UsuarioInterface[];
-
-  // --- (INÍCIO DA REFATORAÇÃO) ---
   tiposEvento: TipoEventoInterface[];
-  // --- (FIM DA REFATORAÇÃO) ---
-
   clienteComboboxOpen: boolean;
   setClienteComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   usuarioComboboxOpen: boolean;
   setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
-
-  // --- (INÍCIO DA REFATORAÇÃO) ---
   tipoEventoComboboxOpen: boolean;
   setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  // --- (FIM DA REFATORAÇÃO) ---
-
   showValoresSection: boolean;
   apiError: string | null;
   watchedClienteId: number | undefined;
@@ -116,10 +101,8 @@ const OrcamentoTab = ({
 
   const watchedDataInicio = watch('data_inicio');
   const watchedUsuarioId = watch('usuario_id');
-  // --- (INÍCIO DA REFATORAÇÃO) ---
   const watchedTipoEventoId = watch('tipo_evento_id');
   const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId);
-  // --- (FIM DA REFATORAÇÃO) ---
   const formData = watch();
 
   useEffect(() => {
@@ -287,14 +270,11 @@ const OrcamentoTab = ({
             {errors.usuario_id && <p className="mt-1 text-sm text-red-600">{errors.usuario_id.message}</p>}
           </div>
 
-          {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
           {/* Combobox Tipo de Evento */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
-
-            <div className="flex items-start gap-2"> {/* Wrapper Flex */}
-
-              <div className="flex-1"> {/* Div para Combobox + Erro */}
+            <div className="flex items-start gap-2">
+              <div className="flex-1">
                 <Controller
                   control={control}
                   name="tipo_evento_id"
@@ -341,26 +321,23 @@ const OrcamentoTab = ({
                 {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
               </div>
 
-              {/* Botão para abrir o Quick Modal */}
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={() => setIsTipoEventoModalOpen(true)} // <-- Ação
+                onClick={() => setIsTipoEventoModalOpen(true)}
                 disabled={isDisabled}
-                className={cn("border-gray-300 mt-px", focusStyle)} // mt-px para alinhar com o input
+                className={cn("border-gray-300 mt-px", focusStyle)}
               >
                 <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
               </Button>
             </div>
           </div>
-          {/* --- (FIM DA REFATORAÇÃO) --- */}
 
           <Controller
             name="valor"
             control={control}
             render={({ field: { onChange, onBlur, value, ref } }) => (
-              // 2. Usar MaskedInput
               <MaskedInput
                 id="valor"
                 label="Valor Total *"
@@ -372,8 +349,8 @@ const OrcamentoTab = ({
                 prefix="R$ "
                 unmask={true}
 
-                value={String(value ?? '')} // 'value' pode ser number ou string limpa do RHF/Zod
-                onAccept={(val) => onChange(val)} // Envia string numérica limpa para o RHF
+                value={String(value ?? '')}
+                onAccept={(val) => onChange(val)}
                 onBlur={onBlur}
                 ref={ref}
 
@@ -387,11 +364,11 @@ const OrcamentoTab = ({
           {isEditing && (
             <Input
               id="codigo"
-              label="Código" // Label corrigida
+              label="Código"
               {...register('codigo')}
               error={errors.codigo?.message}
               className={focusStyle}
-              disabled // <-- ADICIONADO: Campo é somente leitura
+              disabled
             />
           )}
 
@@ -414,6 +391,30 @@ const OrcamentoTab = ({
             className={focusStyle}
             disabled={isDisabled}
           />
+
+          {/* --- CORREÇÃO AQUI: Uso de Controller para formatar a data --- */}
+          <Controller
+            control={control}
+            name="previsao_recebimento"
+            render={({ field: { value, onChange, ...field } }) => {
+              // Extrai apenas a parte da data (YYYY-MM-DD) se houver valor
+              const dateValue = value ? String(value).split('T')[0] : '';
+              return (
+                <Input
+                  {...field}
+                  id="previsao_recebimento"
+                  label="Previsão Recebimento"
+                  type="date"
+                  value={dateValue}
+                  onChange={(e) => onChange(e.target.value)} // O input devolve string formatada
+                  error={errors.previsao_recebimento?.message}
+                  className={focusStyle}
+                  disabled={isDisabled}
+                />
+              );
+            }}
+          />
+          {/* ------------------------------------------------------------- */}
 
         </div>
       </section>
@@ -466,15 +467,13 @@ const OrcamentoTab = ({
                     mask={Number}
                     thousandsSeparator="."
                     radix=","
-  
-
                     scale={2}
                     padFractionalZeros={true}
                     prefix="R$ "
                     unmask={true}
 
                     value={String(value ?? '')}
-                    onAccept={(val) => onChange(val)} // Envia string numérica limpa para o RHF
+                    onAccept={(val) => onChange(val)}
                     onBlur={onBlur}
                     ref={ref}
 
@@ -514,118 +513,10 @@ const OrcamentoTab = ({
         </div>
       </section>
 
-      {/* --- SEÇÃO DE VALORES (CONDICIONAL) --- */}
-      <section className="p-6 bg-white rounded-lg shadow-md">
-        <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2">Valores e Pagamentos</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Controller
-            name="valor_recebido"
-            control={control}
-            render={({ field: { onChange, onBlur, value, ref } }) => (
-              <MaskedInput
-                id="valor_recebido"
-                label="Valor a Receber"
-                mask={Number}
-                thousandsSeparator="."
-                radix=","
-
-                scale={2}
-                padFractionalZeros={true}
-                prefix="R$ "
-                unmask={true}
-
-                value={String(value ?? '')}
-                onAccept={(val) => onChange(val)}
-                onBlur={onBlur}
-                ref={ref}
-
-                error={errors.valor_recebido?.message}
-                className={focusStyle}
-                disabled={isDisabled}
-              />
-            )}
-          />
-          <Input
-            id="previsao_recebimento"
-            label="Previsão Recebimento"
-            type="datetime-local"
-            {...register('previsao_recebimento')}
-            error={errors.previsao_recebimento?.message}
-            className={focusStyle}
-            disabled={isDisabled}
-          />
-          <Controller
-            name="valor_promotoras"
-            control={control}
-            render={({ field: { onChange, onBlur, value, ref } }) => (
-              <MaskedInput
-                id="valor_promotoras"
-                label="Custo Promotoras"
-                mask={Number}
-                thousandsSeparator="."
-                radix=","
-
-                scale={2}
-                padFractionalZeros={true}
-                prefix="R$ "
-                unmask={true}
-
-                value={String(value ?? '')}
-                onAccept={(val) => onChange(val)}
-                onBlur={onBlur}
-                ref={ref}
-
-                error={errors.valor_promotoras?.message}
-                className={focusStyle}
-                disabled={isDisabled}
-              />
-            )}
-          />
-          <Input
-            id="previsao_pagamento"
-            label="Previsão Pagamento"
-            type="datetime-local"
-            {...register('previsao_pagamento')}
-            error={errors.previsao_pagamento?.message}
-            className={focusStyle}
-            disabled={isDisabled}
-          />
-          <Controller
-            name="lucro"
-            control={control}
-            render={({ field: { onChange, onBlur, value, ref } }) => (
-              <MaskedInput
-                id="lucro"
-                label="Lucro"
-                mask={Number}
-                thousandsSeparator="."
-                radix=","
-
-                scale={2}
-                padFractionalZeros={true}
-                prefix="R$ "
-                unmask={true}
-
-                value={String(value ?? '')}
-                onAccept={(val) => onChange(val)}
-                onBlur={onBlur}
-                ref={ref}
-
-                error={errors.lucro?.message}
-                className={focusStyle}
-                disabled={isDisabled}
-              />
-            )}
-          />
-        </div>
-      </section>
-
       {apiError && (
         <p className="text-sm text-red-600 text-center">{apiError}</p>
       )}
 
-      {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-      {/* Passando o objeto 'tipoEventoObj' para o componente de impressão */}
       {isPrinting && (
         <OrcamentoImpressao
           data={formData}
@@ -635,7 +526,6 @@ const OrcamentoTab = ({
           onClose={() => setIsPrinting(false)}
         />
       )}
-      {/* --- (FIM DA REFATORAÇÃO) --- */}
     </div>
   );
 };

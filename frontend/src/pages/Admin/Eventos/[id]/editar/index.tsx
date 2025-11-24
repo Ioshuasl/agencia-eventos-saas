@@ -1,9 +1,7 @@
-
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
-// Tipos atualizados do service
 import {
   aprovarEvento,
   finalizarEvento,
@@ -16,10 +14,9 @@ import { type EventoInterface } from '@/types/Evento/EventoInterface';
 import { EventoStatusEnum } from '@/enum/EventoStatusEnum';
 
 import EventoForm from '../../components/EventoForm';
-
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { Button } from '@/components/ui/Button';
-import { ChevronLeftIcon } from 'lucide-react';
+import { ChevronLeftIcon, DollarSignIcon } from 'lucide-react';
 
 import {
   Dialog,
@@ -31,7 +28,6 @@ import {
 import { AvaliacaoForm } from '@/pages/Admin/Avaliacao/components/AvaliacaoForm';
 import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum';
 import { RelatorioEventoModal } from '../../components/RelatorioEventoModal';
-
 
 const FOTOS_PAGE_SIZE = 12;
 
@@ -66,12 +62,17 @@ const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   return { className, text };
 };
 
+// Helper para formatar moeda
+const formatCurrency = (value: number | null | undefined) => {
+  if (value === null || value === undefined) return 'R$ 0,00';
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+};
+
 type AvaliacaoQueueItem = {
   id: number;
   tipo: AvaliacaoEntidadeEnum;
   nome: string;
 };
-
 
 const EditarEventoPage = () => {
   const navigate = useNavigate();
@@ -85,19 +86,13 @@ const EditarEventoPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [isStatusChanging, setIsStatusChanging] = useState(false);
 
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  // 3. Estado para gerenciar a fila e o modal de avaliação
   const [avaliacaoQueue, setAvaliacaoQueue] = useState<AvaliacaoQueueItem[]>([]);
   const [currentAvaliacaoIndex, setCurrentAvaliacaoIndex] = useState(0);
 
   const isAvaliacaoModalOpen = avaliacaoQueue.length > 0;
   const currentAvaliacaoItem = avaliacaoQueue[currentAvaliacaoIndex];
-  // --- (FIM DA REFATORAÇÃO) ---
-
   const [isRelatorioModalOpen, setIsRelatorioModalOpen] = useState(false);
 
-
-  // (Função fetchData - sem alterações)
   const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
       toast.error('ID do evento inválido.');
@@ -127,12 +122,10 @@ const EditarEventoPage = () => {
     }
   }, [eventoId, navigate, initialData]);
 
-  // (useEffect de busca inicial - sem alterações)
   useEffect(() => {
     fetchData(1);
   }, [eventoId]);
 
-  // (Função handleUpdate - sem alterações)
   const handleUpdate = async (formData: EventoApiPayload): Promise<EventoInterface> => {
     setIsSaving(true);
     try {
@@ -152,66 +145,45 @@ const EditarEventoPage = () => {
   const handleAprovarEvento = async () => {
     setIsStatusChanging(true);
     try {
-      // 1. Chama a nova API específica para aprovação
       await aprovarEvento(eventoId);
-
-      // 2. Feedback de sucesso
       toast.success('Evento aprovado e Lançamento Financeiro A RECEBER gerado com sucesso!');
-
-      // 3. Recarrega os dados do evento para refletir o novo status e, se desejar, o lançamento (se for buscado)
       await fetchData(1);
-
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Erro ao aprovar o evento.');
-      console.error("Erro ao aprovar evento:", error);
     } finally {
       setIsStatusChanging(false);
     }
   };
 
-  /**
-   * Avança para o próximo item da fila ou finaliza o evento se a fila terminar.
-   */
   const handleProximaAvaliacao = () => {
     if (currentAvaliacaoIndex < avaliacaoQueue.length - 1) {
-      // Ainda há itens na fila, avança o índice
       setCurrentAvaliacaoIndex(prev => prev + 1);
     } else {
-      // Fim da fila!
-      setAvaliacaoQueue([]); // Limpa a fila (fecha o modal)
+      setAvaliacaoQueue([]);
       setCurrentAvaliacaoIndex(0);
-
-      // AGORA: Chama a API de finalização (que muda o status e gera os lançamentos)
-      handleFinalizarEventoApi(); // <-- NOVA CHAMADA
+      handleFinalizarEventoApi();
     }
   };
 
   const handleFinalizarEventoApi = async () => {
     setIsStatusChanging(true);
     try {
-      await finalizarEvento(eventoId); // <-- NOVA API
+      await finalizarEvento(eventoId);
       toast.success('Evento finalizado e lançamentos a pagar gerados com sucesso!');
-      await fetchData(1); // Recarrega os dados
-
+      await fetchData(1);
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Erro ao finalizar o evento.');
-      console.error("Erro ao finalizar evento:", error);
     } finally {
       setIsStatusChanging(false);
     }
   };
 
-  /**
-   * Chamado pelo botão "Finalizar Evento".
-   * Constrói a fila de avaliação antes de mudar o status.
-   */
   const handleIniciarFinalizacao = () => {
     if (!initialData?.evento) return;
 
     const { evento } = initialData;
     const queue: AvaliacaoQueueItem[] = [];
 
-    // 1. Adicionar Cliente (baseado no JSON de exemplo)
     if (evento.cliente) {
       queue.push({
         id: evento.cliente.id,
@@ -220,7 +192,6 @@ const EditarEventoPage = () => {
       });
     }
 
-    // 2. Adicionar Fornecedores (baseado no JSON de exemplo)
     evento.detalhesFornecedores?.forEach(detalhe => {
       if (detalhe.fornecedor) {
         queue.push({
@@ -231,7 +202,6 @@ const EditarEventoPage = () => {
       }
     });
 
-    // 3. Adicionar Promotoras (baseado no JSON de exemplo)
     evento.detalhesPromotoras?.forEach(detalhe => {
       if (detalhe.promotora) {
         queue.push({
@@ -243,22 +213,17 @@ const EditarEventoPage = () => {
     });
 
     if (queue.length > 0) {
-      // Se há itens para avaliar, inicia a fila
       setAvaliacaoQueue(queue);
       setCurrentAvaliacaoIndex(0);
     } else {
-      // Ninguém para avaliar, apenas finaliza o evento
       handleFinalizarEventoApi();
     }
   };
 
-
-  // (Função handleGoBack - sem alterações)
   const handleGoBack = () => {
     navigate(-1);
   };
 
-  // (Lógica de Loading/Erro - sem alterações)
   if (isLoading && !initialData?.evento) {
     return (
       <div className="container mx-auto p-4 flex justify-center items-center h-64">
@@ -281,14 +246,13 @@ const EditarEventoPage = () => {
 
   const currentStatus = initialData.evento.status;
   const { className: statusClassName, text: statusText } = getStatusStyles(currentStatus);
+  const lucroValue = initialData.evento.lucro || 0;
 
-  // Renderização principal
   return (
     <div className="container mx-auto bg-gray-50 min-h-screen">
       <title>Editar Evento</title>
       <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
 
-        {/* (Header - sem alterações, o original já estava bom) */}
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={handleGoBack} aria-label="Voltar">
             <ChevronLeftIcon className="w-6 h-6 text-gray-600" />
@@ -298,10 +262,21 @@ const EditarEventoPage = () => {
             <h1 className="text-2xl font-semibold text-gray-800 leading-tight">
               Editar Evento #{initialData.evento.id} {initialData.evento.codigo ? `(${initialData.evento.codigo})` : ''}
             </h1>
-            <div>
+            <div className="flex items-center gap-3">
               <span className={statusClassName}>
                 {statusText}
               </span>
+              
+              {currentStatus === EventoStatusEnum.Finalizado && (
+                <div className="flex items-center gap-1 px-3 py-0.5 rounded-full bg-gray-100 border border-gray-200">
+                  <DollarSignIcon className="w-3 h-3 text-gray-500" />
+                  <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Lucro:</span>
+                  <span className={`text-xs font-bold ${lucroValue >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatCurrency(lucroValue)}
+                  </span>
+                </div>
+              )}
+
             </div>
           </div>
 
@@ -321,20 +296,22 @@ const EditarEventoPage = () => {
             </LoadingButton>
           )}
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsRelatorioModalOpen(true)}
-          >
-            Ver Relatório
-          </Button>
+          {currentStatus === EventoStatusEnum.Finalizado && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsRelatorioModalOpen(true)}
+            >
+              Ver Relatório
+            </Button>
+          )}
 
           {currentStatus === EventoStatusEnum.Aprovado && (
             <LoadingButton
               type="button"
               onClick={handleIniciarFinalizacao}
               isLoading={isStatusChanging}
-              disabled={isSaving || isRefreshing || isAvaliacaoModalOpen} // <-- Desabilita se o modal estiver aberto
+              disabled={isSaving || isRefreshing || isAvaliacaoModalOpen}
               className="bg-blue-600 text-white hover:bg-blue-700"
             >
               Finalizar Evento
@@ -360,12 +337,11 @@ const EditarEventoPage = () => {
           onRefresh={fetchData}
         />
       </main>
+
       <Dialog open={isAvaliacaoModalOpen}>
         <DialogContent
           className="sm:max-w-md bg-white"
-          onInteractOutside={(e) => {
-            e.preventDefault(); // Impede fechar o modal clicando fora
-          }}
+          onInteractOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>
             <DialogTitle className="text-xl">
@@ -395,7 +371,6 @@ const EditarEventoPage = () => {
         open={isRelatorioModalOpen}
         onOpenChange={setIsRelatorioModalOpen}
       />
-
     </div>
   );
 };

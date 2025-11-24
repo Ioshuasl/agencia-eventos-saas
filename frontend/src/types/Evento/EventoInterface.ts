@@ -129,10 +129,7 @@ export interface EventoInterface {
   tipo_evento?: TipoEventoInterface;
 
   valor: number;
-  valor_recebido: number | null;
   previsao_recebimento: string | null; 
-  valor_promotoras: number | null;
-  previsao_pagamento: string | null; 
   lucro: number | null;
 
   cliente?: ClienteInterface;

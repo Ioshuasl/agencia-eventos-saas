@@ -52,6 +52,7 @@ type DadosItemEntrega = {
 
 type AssociacaoPromotora = {
   promotora_id: number;
+  data_pagamento?: Date | null;
   diarias: DadosDiaria[];
 };
 
@@ -211,7 +212,8 @@ class EventoController {
         for (const p of promotoras) {
           const alocacao = await EventoPromotora.create({
             evento_id: novoEvento.id,
-            promotora_id: p.promotora_id
+            promotora_id: p.promotora_id,
+            data_pagamento: p.data_pagamento || null
           }, { transaction: t });
 
           if (p.diarias && p.diarias.length > 0) {
@@ -596,7 +598,7 @@ class EventoController {
             entidade_id: alocacao.promotora_id,
             descricao: `Pagamento de cachê e extras - Evento ${evento.codigo}`,
             valor: valorAPagar,
-            data_vencimento: evento.previsao_pagamento, // Reutiliza a previsão de pagamento do evento
+            data_vencimento: alocacao.data_pagamento,
             usuario_lancamento: usuarioId,
             evento_id: evento.id,
             evento_promotora_id: alocacao.id, // Referência à tabela de junção
@@ -616,7 +618,7 @@ class EventoController {
             entidade_id: associacao.fornecedor_id,
             descricao: `Pagamento por serviço - Evento ${evento.codigo}`,
             valor: valor,
-            data_vencimento: associacao.data_previsao_pagamento || evento.previsao_pagamento, 
+            data_vencimento: associacao.data_previsao_pagamento, 
             usuario_lancamento: usuarioId,
             evento_id: evento.id,
             evento_fornecedor_id: associacao.id, // Referência à tabela de junção
@@ -632,7 +634,6 @@ class EventoController {
       // 5. Atualização do Status do Evento e Custos Totais
       await evento.update({
         status: EventoStatusEnum.Finalizado,
-        valor_promotoras: totalPromotoras, // Atualiza o custo real das promotoras
       }, { transaction: t });
 
       await t.commit();
@@ -705,7 +706,6 @@ class EventoController {
    * (Mantido)
    */
   private async sincronizarPromotoras(evento_id: number, novasPromotoras: AssociacaoPromotora[], t: Transaction) {
-    // ... (Toda a lógica deste método permanece a mesma)
     const alocacoesAtuais = await EventoPromotora.findAll({
       where: { evento_id },
       include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }],
@@ -728,7 +728,11 @@ class EventoController {
 
     // 3. CRIAR
     for (const p of novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id))) {
-      const novaAlocacao = await EventoPromotora.create({ evento_id, promotora_id: p.promotora_id }, { transaction: t });
+      const novaAlocacao = await EventoPromotora.create({ 
+        evento_id, 
+        promotora_id: p.promotora_id,
+        data_pagamento: p.data_pagamento || null 
+      }, { transaction: t });
       if (p.diarias && p.diarias.length > 0) {
         const diariasParaCriar = p.diarias.map(dia => ({
           data_trabalho: normalizeDateKey(dia.data_trabalho) as unknown as Date,
@@ -745,6 +749,13 @@ class EventoController {
     // 4. ATUALIZAR
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
+
+      if (alocacaoExistente.data_pagamento !== p.data_pagamento) {
+        await alocacaoExistente.update({
+          data_pagamento: p.data_pagamento || null
+        }, { transaction: t });
+      }
+      
       const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [
         normalizeDateKey(d.data_trabalho),
         d
@@ -787,16 +798,6 @@ class EventoController {
     }
   }
 
-  /**
-   * Método auxiliar para sincronizar formulários.
-   * (MÉTODO REMOVIDO)
-   */
-  // private async sincronizarFormularios(...) { ... } //
-
-  /**
-   * Método auxiliar para sincronizar fornecedores.
-   * (Mantido)
-   */
   private async sincronizarFornecedores(
     evento_id: number,
     novosFornecedores: AssociacaoFornecedor[],

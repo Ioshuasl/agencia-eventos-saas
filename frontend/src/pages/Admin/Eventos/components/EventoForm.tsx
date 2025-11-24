@@ -75,10 +75,7 @@ const formDefaultValues: EventoFormData = {
   fornecedores: [],
   codigo: null,
   data_fim: null,
-  valor_recebido: null,
   previsao_recebimento: null,
-  valor_promotoras: null,
-  previsao_pagamento: null,
   lucro: null,
 };
 
@@ -138,10 +135,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
       fornecedores: [],
       codigo: null,
       data_fim: null,
-      valor_recebido: null,
       previsao_recebimento: null,
-      valor_promotoras: null,
-      previsao_pagamento: null,
       lucro: null,
     }
   });
@@ -184,14 +178,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         ...eventoData, // O eventoData já tem 'tipo_evento_id'
         // Conversões de tipo/formato
         valor: parseApiNumber(eventoData.valor, undefined), //
-        valor_recebido: parseApiNumberToNull(eventoData.valor_recebido), //
-        valor_promotoras: parseApiNumberToNull(eventoData.valor_promotoras), //
         lucro: parseApiNumberToNull(eventoData.lucro), //
         data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'), //
         data_inicio: dateToDateTimeLocalString(eventoData.data_inicio), //
         data_fim: dateToDateTimeLocalString(eventoData.data_fim) || null, //
         previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null, //
-        previsao_pagamento: dateToDateTimeLocalString(eventoData.previsao_pagamento) || null, //
         // Mapeamento de arrays aninhados
         itens: eventoData.itens?.map(item => ({
           descricao: item.descricao,
@@ -201,7 +192,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         })) || [], //
         promotoras: eventoData.detalhesPromotoras?.map(p => ({
           promotora_id: p.promotora_id,
-          // Mapeia diárias para o formato do formulário
+          data_pagamento: p.data_pagamento ? String(p.data_pagamento).split('T')[0] : null,
           diarias: p.diarias.map(d => ({
             data_trabalho: d.data_trabalho ? d.data_trabalho.substring(0, 10) : '',
             cache_dia: parseApiNumberToNull(d.cache_dia)
@@ -261,24 +252,18 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         data_inicio: dataInicioUtc,
         data_fim: toUtcIsoString(data.data_fim),
         
-        // --- ALTERADO ---
         tipo_evento_id: data.tipo_evento_id, //
-        // tipo_evento: data.tipo_evento, // <-- REMOVIDO
 
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
-        previsao_pagamento: toUtcIsoString(data.previsao_pagamento),
-        // Conversão para números (backend espera number)
         valor: data.valor!,
-        valor_recebido: data.valor_recebido ?? null,
-        valor_promotoras: data.valor_promotoras ?? null,
         lucro: data.lucro ?? null,
-        // Mapeamento de arrays aninhados
         itens: data.itens?.map(item => ({
           ...item,
           valor_unitario: item.valor_unitario!,
         })),
         promotoras: data.promotoras?.map(p => ({
           promotora_id: p.promotora_id,
+          data_pagamento: toUtcIsoString(p.data_pagamento),
           diarias: p.diarias.map(d => ({
             data_trabalho: toUtcIsoString(d.data_trabalho)!,
             cache_dia: Number(d.cache_dia) || 0

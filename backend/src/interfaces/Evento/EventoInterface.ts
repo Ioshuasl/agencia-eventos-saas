@@ -18,10 +18,7 @@ export interface EventoInterface {
   data_fim: Date | null;
   tipo_evento_id: number;
   valor: number;
-  valor_recebido: number | null;
   previsao_recebimento: Date | null;
-  valor_promotoras: number | null;
-  previsao_pagamento: Date | null;
   lucro: number | null;
 }
 
@@ -30,4 +27,4 @@ export interface EventoInterface {
  * (O 'Optional' pega a alteração de tipo_evento_id automaticamente)
  */
 export interface EventoCreationInterface 
-  extends Optional<EventoInterface, 'id' | 'codigo' | 'status' | 'data_fim' | 'valor_recebido' | 'previsao_recebimento' | 'valor_promotoras' | 'previsao_pagamento' | 'lucro'> {}
+  extends Optional<EventoInterface, 'id' | 'codigo' | 'status' | 'data_fim' | 'previsao_recebimento' | 'lucro'> {}

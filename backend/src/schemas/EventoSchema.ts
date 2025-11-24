@@ -1,12 +1,7 @@
-// schemas/EventoSchema.ts
-
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
-// Importação de TipoCampoEnum e schemas de formulário removidos (não são mais necessários aqui)
 
-// Schema para os itens de um evento (Mantido)
 const itemEventoSchema = z.object({
-  // ... (conteúdo igual)
   id: z.number().optional(), 
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
@@ -18,7 +13,6 @@ const itemEventoSchema = z.object({
 
 // Schema para a diária de uma promotora (Mantido)
 const diariaSchema = z.object({
-  // ... (conteúdo igual)
   id: z.number().optional(), 
   data_trabalho: z.coerce.date({ message: 'A data de trabalho é obrigatória ou está em formato inválido.' }),
   cache_dia: z.number({ message: 'O cachê do dia deve ser um número.' })
@@ -37,7 +31,6 @@ const diariaSchema = z.object({
 
 // Schema para a promotora e suas diárias (Mantido)
 const promotoraSchema = z.object({
-  // ... (conteúdo igual)
   promotora_id: z.number({ message: 'O ID da promotora deve ser um número.' })
     .positive({ message: 'O ID da promotora é obrigatório.' }),
   diarias: z.array(diariaSchema)
@@ -60,9 +53,7 @@ const fornecedorEventoSchema = z.object({
     .nonnegative({ message: 'O valor não pode ser negativo.' }),
   data_previsao_pagamento: z.coerce.date().nullable().optional(),
 
-  // --- ADICIONE ESTE CAMPO ---
   itens_entrega: z.array(itemEntregaFornecedorSchema).optional(),
-  // -------------------------
 });
 
 // Schema principal para o CORPO (body) da criação de um Evento
@@ -76,10 +67,8 @@ const createEventoBodySchema = z.object({
   data_inicio: z.coerce.date({ message: 'A data de início é obrigatória ou está em formato inválido.' }),
   data_fim: z.coerce.date().optional().nullable(),
   
-  // --- CAMPO ATUALIZADO ---
-  tipo_evento_id: z.number({ message: 'O ID do tipo de evento deve ser um número.' }) // <-- ALTERADO
-    .positive({ message: 'O ID do tipo de evento é obrigatório.' }), // <-- ALTERADO
-  // -------------------------
+  tipo_evento_id: z.number({ message: 'O ID do tipo de evento deve ser um número.' })
+    .positive({ message: 'O ID do tipo de evento é obrigatório.' }),
 
   valor: z.number({ message: 'O valor total deve ser um número.' })
     .nonnegative({ message: 'O valor total não pode ser negativo.' }),
@@ -87,18 +76,9 @@ const createEventoBodySchema = z.object({
   itens: z.array(itemEventoSchema).optional(),
   promotoras: z.array(promotoraSchema).optional(),
   fornecedores: z.array(fornecedorEventoSchema).optional(),
-  
-  // --- CAMPO REMOVIDO ---
-  // formularios: z.array(formularioSchema).optional(), // <-- REMOVIDO
-  // ------------------------
 
   codigo: z.string().optional().nullable(),
-  valor_recebido: z.number({ message: 'O valor recebido deve ser um número.' })
-    .nonnegative({ message: 'O valor recebido não pode ser negativo.' }).optional().nullable(),
   previsao_recebimento: z.coerce.date().optional().nullable(),
-  valor_promotoras: z.number({ message: 'O valor das promotoras deve ser um número.' })
-    .nonnegative({ message: 'O valor das promotoras não pode ser negativo.' }).optional().nullable(),
-  previsao_pagamento: z.coerce.date().optional().nullable(),
   lucro: z.number().optional().nullable(),
 });
 

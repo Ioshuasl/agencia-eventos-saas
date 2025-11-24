@@ -8,11 +8,11 @@ import { type EventoInterface } from '../../../types/Evento/EventoInterface';
 import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
 import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
 
-import { getClientesList } from '../../../api/Cliente/ClienteService'; // Assumindo este caminho
-import { getTiposEvento } from '../../../api/Evento/tipoEventoService'; // Usando a função do seu service
+import { getClientesList } from '../../../api/Cliente/ClienteService'; 
+import { getTiposEvento } from '../../../api/Evento/tipoEventoService'; 
 import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
 import { type TipoEventoInterface } from '../../../types/Evento/TipoEventoInterface';
-import EventoFilters, { type EventoFilterState } from './components/EventoFilters'; // Importa o novo filtro
+import EventoFilters, { type EventoFilterState } from './components/EventoFilters';
 
 import EventoList from './components/EventoList';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -25,7 +25,6 @@ type TipoEventoListItem = Pick<TipoEventoInterface, 'id' | 'nome'>;
 const EventosPage = () => {
   const navigate = useNavigate();
 
-  // --- Estados ---
   const [eventos, setEventos] = useState<EventoInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

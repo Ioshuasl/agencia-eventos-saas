@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
-// (Helpers mantidos)
 const stringToNull = z.preprocess((val) => (val === "" ? null : val), z.string().nullable());
 const numberToNull = z.preprocess(
   (val) => (val === "" || val === null || (typeof val === 'number' && isNaN(val)) ? null : Number(val)),
@@ -46,13 +45,11 @@ const diariaSchema = z.object({
 
 const promotoraSchema = z.object({
   promotora_id: z.number().positive({ message: "Selecione uma promotora." }),
+  data_pagamento: stringToNull.optional(),
   diarias: z.array(diariaSchema)
     .min(1, { message: "A promotora deve ter pelo menos uma diária." }),
 });
 
-// =======================================================
-// Schema Principal (Atualizado)
-// =======================================================
 
 export const eventoSchema = z.object({
   codigo: stringToNull.optional(),
@@ -65,15 +62,8 @@ export const eventoSchema = z.object({
   data: z.string().min(1, { message: 'A data principal do evento é obrigatória.' }),
   data_inicio: z.string().min(1, { message: 'A data de início é obrigatória.' }),
   data_fim: stringToNull.optional(),
-
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  // O campo 'tipo_evento' (string) foi substituído por 'tipo_evento_id' (number)
-  // para alinhar com o EventoModels.ts e EventoController.ts do backend.
   tipo_evento_id: z.number({ message: 'Selecione um tipo de evento.' })
     .positive({ message: 'Selecione um tipo de evento.' }),
-  // tipo_evento: z.string().min(1, { message: 'O tipo de evento é obrigatório.' }), // <-- REMOVIDO
-  // --- (FIM DA REFATORAÇÃO) ---
-  
   valor: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
     z.number({ message: "O valor total é obrigatório."})
@@ -82,20 +72,12 @@ export const eventoSchema = z.object({
   
   itens: z.array(itemEventoSchema).optional(),
 
-  // (Campos de Valores e Arrays de Promotoras/Fornecedores mantidos)
-  valor_recebido: numberToNull.optional(),
   previsao_recebimento: stringToNull.optional(),
-  valor_promotoras: numberToNull.optional(),
-  previsao_pagamento: stringToNull.optional(),
   lucro: numberToNull.optional(),
   promotoras: z.array(promotoraSchema).optional(),
   fornecedores: z.array(fornecedorSchema).optional(),
 });
 
-// =======================================================
-// Types (Atualizados)
-// =======================================================
-// (Nenhuma mudança aqui, o 'infer' pega as alterações automaticamente)
 export type EventoFormData = z.infer<typeof eventoSchema>;
 export type ItemEventoFormData = z.infer<typeof itemEventoSchema>;
 export type PromotoraFormData = z.infer<typeof promotoraSchema>;

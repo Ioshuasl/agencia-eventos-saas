@@ -1,4 +1,5 @@
 import { Optional } from 'sequelize';
+import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
 
 /**
  * Interface para os atributos da relação Evento-Promotora (Alocação).
@@ -10,7 +11,7 @@ export interface EventoPromotoraInterface {
   evento_id: number;
   promotora_id: number;
   data_pagamento: Date | null; // Data do pagamento consolidado (soma de todas as diárias)
-  status_alocacao: string; // Ex: 'Confirmada', 'Pendente', 'Cancelada'
+  status_alocacao: PromotoraStatusAlocacaoEnum;
 }
 
 /**

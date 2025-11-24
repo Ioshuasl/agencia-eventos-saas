@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import {
-  Controller, 
-  type Control, 
-  type UseFormRegister, 
-  type FieldErrors, 
+  Controller,
+  type Control,
+  type UseFormRegister,
+  type FieldErrors,
   type UseFormWatch,
   type FieldArrayWithId,
   type UseFieldArrayAppend,
@@ -36,12 +36,12 @@ import {
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
 import { type ModalState } from '../EventoForm';
-import { 
-  type EventoPromotoraDetalheInterface, 
+import {
+  type EventoPromotoraDetalheInterface,
   type DiariaPromotoraInterface,
   type AjusteDiariaInterface,
   type RespostaFormularioInterface
-} from '@/types/Evento/EventoInterface'; 
+} from '@/types/Evento/EventoInterface';
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
@@ -70,7 +70,36 @@ import {
 import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
 import PromotoraDiariasForm from '@/pages/Admin/Promotoras/components/PromotoraDiariasForm';
 
-// --- Funções Helper (Mantidas) ---
+interface StatusBadge {
+  text: string;
+  className: string;
+}
+
+const getStatusBadge = (status: string): StatusBadge => {
+  switch (status) {
+    case 'confirmado':
+      return {
+        text: 'Confirmado',
+        className: 'bg-green-100 text-green-800 border-green-200',
+      };
+    case 'confirmacao pendente':
+      return {
+        text: 'Confirmação Pendente',
+        className: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      };
+    case 'não confirmado':
+      return {
+        text: 'Não Confirmado',
+        className: 'bg-red-100 text-red-800 border-red-200',
+      };
+    default:
+      return {
+        text: status, // Exibe o status como fallback
+        className: 'bg-gray-100 text-gray-800 border-gray-200',
+      };
+  }
+};
+
 const formatCurrency = (value: string | number | null | undefined) => {
   const numericValue = typeof value === 'string' ? parseFloat(value) : value;
   if (numericValue === null || numericValue === undefined || isNaN(numericValue)) {
@@ -122,7 +151,7 @@ const calcularFechamento = (detalhe?: EventoPromotoraDetalheInterface): CalculoM
 
   detalhe.diarias.forEach(diaria => {
     totalCache += Number(diaria.cache_dia) || 0;
-    
+
     diaria.ajustes.forEach(ajuste => {
       const valor = Number(ajuste.valor) || 0;
       if (ajuste.tipo === 'gasto_extra') {
@@ -186,9 +215,9 @@ const PromotorasTab = ({
   const [calculoModal, setCalculoModal] = useState<CalculoModalState | null>(null);
 
   // ✅ Hook 'useState' chamado no nível superior (Correto)
-  const [respostasModal, setRespostasModal] = useState<{ 
-    isOpen: boolean; 
-    data: RespostaFormularioInterface[] 
+  const [respostasModal, setRespostasModal] = useState<{
+    isOpen: boolean;
+    data: RespostaFormularioInterface[]
   }>({ isOpen: false, data: [] }); //
 
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
@@ -211,7 +240,7 @@ const PromotorasTab = ({
     // Itera por cada diária da promotora
     detalhe.diarias.forEach(diaria => {
       totalCache += Number(diaria.cache_dia) || 0;
-      
+
       // Calcula o total de ajustes
       diaria.ajustes.forEach(ajuste => {
         const valor = Number(ajuste.valor) || 0;
@@ -248,6 +277,7 @@ const PromotorasTab = ({
             );
 
             const calculo = calcularFechamento(detalhePromotora);
+            const statusBadgeData = detalhePromotora ? getStatusBadge(detalhePromotora.status_alocacao) : null;
 
             return (
               <AccordionItem value={`item-${index}`} key={field.id}>
@@ -265,15 +295,15 @@ const PromotorasTab = ({
                         </h4>
                         <ChevronDownIcon className="h-4 w-4 shrink-0 text-gray-500 transition-transform duration-300 group-data-[state=open]:rotate-180" />
                       </div>
-                      
+
                       {/* Badge e Telefone */}
-                      {detalhePromotora && !calculo && ( // Mostra se tiver detalhe mas não tiver cálculo (ex: 0 diárias)
+                      {detalhePromotora && statusBadgeData && ( // Mostra se tiver detalhe mas não tiver cálculo (ex: 0 diárias)
                         <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
-                          <Badge 
-                            variant="outline" 
-                            className="bg-green-100 text-green-800 border-green-200"
+                          <Badge
+                            variant="outline"
+                            className={statusBadgeData.className} // Classe da Badge dinâmica
                           >
-                            {detalhePromotora.status_alocacao}
+                            {statusBadgeData.text}
                           </Badge>
                           <span>
                             Tel: {detalhePromotora.promotora.telefone}
@@ -291,7 +321,7 @@ const PromotorasTab = ({
                             setCalculoModal(calculo);
                           }}
                         >
-                          Fechamento: 
+                          Fechamento:
                           <span className="font-bold text-[#e30613] ml-1 group-hover/valor:underline">
                             {formatCurrency(calculo.totalFinal)}
                           </span>
@@ -299,7 +329,7 @@ const PromotorasTab = ({
                       )}
                     </div>
                   </AccordionTrigger>
-                  
+
                   {/* Botões de Ação (Editar/Remover Promotora) */}
                   <div className="flex items-center space-x-2 pl-4" onClick={(e) => e.stopPropagation()}>
                     <Button
@@ -348,12 +378,12 @@ const PromotorasTab = ({
                   "data-[state=closed]:animate-accordion-up",
                   "data-[state=open]:animate-accordion-down"
                 )}>
-                  
+
                   {/* --- 1. SEÇÃO DO FORMULÁRIO (EDITÁVEL) --- */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-                    
+
                     {/* Combobox de seleção de Promotora */}
-                    <div className="md:col-span-3"> 
+                    <div className="md:col-span-2">
                       <label className="block text-sm font-medium text-gray-700 mb-1">Promotora (Campo do Form) *</label>
                       <Controller
                         control={control}
@@ -376,9 +406,9 @@ const PromotorasTab = ({
                                   <CommandEmpty>Nenhuma promotora encontrada.</CommandEmpty>
                                   <CommandGroup>
                                     {allPromotoras.map(promotora => (
-                                      <CommandItem 
-                                        key={promotora.id} 
-                                        value={promotora.nome} 
+                                      <CommandItem
+                                        key={promotora.id}
+                                        value={promotora.nome}
                                         onSelect={() => {
                                           controllerField.onChange(promotora.id);
                                           setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: false }));
@@ -399,6 +429,41 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
+                    <div className="md:col-span-1">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Previsão de Pagamento</label>
+                      <Controller
+                        control={control}
+                        name={`promotoras.${index}.data_pagamento`}
+                        render={({ field: controllerField }) => {
+                          const rawValue = controllerField.value;
+                          const displayValue = rawValue ? String(rawValue).split('T')[0] : '';
+
+                          return (
+                            <input
+                              type="date"
+                              className={cn(
+                                "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm",
+                                "placeholder:text-gray-500",
+                                "disabled:cursor-not-allowed disabled:opacity-50",
+                                focusStyle
+                              )}
+                              value={displayValue}
+                              onChange={(e) => {
+                                const newValue = e.target.value; // Isso vem sempre YYYY-MM-DD do input
+                                if (!newValue) {
+                                  controllerField.onChange(null);
+                                } else {
+                                  controllerField.onChange(`${newValue}T00:00:00.000Z`);
+                                }
+                              }}
+                            />
+                          );
+                        }}
+                      />
+                      {/* Tratamento de erro assumido: */}
+                      {errors.promotoras?.[index]?.data_pagamento && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.data_pagamento?.message}</p>}
+                    </div>
+
                     <PromotoraDiariasForm
                       parentIndex={index}
                       control={control}
@@ -414,10 +479,10 @@ const PromotorasTab = ({
                       Salve o evento para ver mais detalhes ou adicione diárias para esta promotora.
                     </p>
                   )}
-                  
+
                   {detalhePromotora && (
                     <div className="space-y-6">
-                      
+
                       <div className="pt-4">
                         <h5 className="text-base font-semibold text-[#2d2d2d] mb-3">Dados da Promotora</h5>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-2 text-sm">
@@ -438,7 +503,7 @@ const PromotorasTab = ({
                             </span>
                           </div>
                           <div className="flex items-center md:col-span-2">
-                            Pagamento: 
+                            Pagamento:
                             <span className="ml-1 font-medium text-gray-700">
                               {renderFormatted(formatDate(detalhePromotora.data_pagamento))}
                             </span>
@@ -451,7 +516,7 @@ const PromotorasTab = ({
                         {detalhePromotora.diarias.length > 0 ? (
                           <ul className="space-y-3 max-h-80 overflow-y-auto pr-2 bg-slate-50">
                             {detalhePromotora.diarias.map((diaria: DiariaPromotoraInterface) => {
-                              
+
                               // --- ALTERAÇÃO: CÁLCULO DO TOTAL DA DIÁRIA ---
                               const cacheBase = Number(diaria.cache_dia) || 0;
                               const totalAjustes = diaria.ajustes.reduce((acc, ajuste) => {
@@ -466,7 +531,7 @@ const PromotorasTab = ({
 
                               return (
                                 <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border border-gray-300 shadow-sm divide-y divide-gray-100">
-                                  
+
                                   <div className="flex justify-between items-center font-semibold pb-2">
                                     <span className="text-[#2d2d2d]-700">
                                       Data: {renderFormatted(formatDate(diaria.data_trabalho))}
@@ -487,7 +552,7 @@ const PromotorasTab = ({
                                       <span className="font-medium text-gray-800">{renderFormatted(formatHours(diaria.horas_trabalhadas))}</span>
                                     </div>
                                   </div>
-                                  
+
                                   <div className="pt-2 text-xs space-y-1">
                                     <div className="flex justify-between">
                                       <span className="text-gray-600">Cachê Base:</span>
@@ -495,8 +560,8 @@ const PromotorasTab = ({
                                     </div>
 
                                     {diaria.ajustes.map((ajuste: AjusteDiariaInterface) => (
-                                      <div 
-                                        key={ajuste.id} 
+                                      <div
+                                        key={ajuste.id}
                                         className={cn(
                                           "flex justify-between",
                                           ajuste.tipo === 'gasto_extra' && "text-blue-600",
@@ -525,9 +590,9 @@ const PromotorasTab = ({
                                         type="button"
                                         variant="link"
                                         className={cn("p-0 h-auto text-xs text-[#e30613] hover:text-[#e30613]/90", focusStyle)}
-                                        onClick={() => setRespostasModal({ 
-                                          isOpen: true, 
-                                          data: diaria.respostas_formulario 
+                                        onClick={() => setRespostasModal({
+                                          isOpen: true,
+                                          data: diaria.respostas_formulario
                                         })}
                                       >
                                         <FileTextIcon className="w-3 h-3 mr-1" />
@@ -604,12 +669,12 @@ const PromotorasTab = ({
                 Promotora: <span className="font-semibold text-[#e30613]">{calculoModal.nome}</span>
               </DialogDescription>
             </DialogHeader>
-            
+
             <div className="py-4 space-y-3">
               <p className="text-sm text-gray-600">
                 O valor do fechamento é calculado com base na soma de todas as diárias, mais gastos extras e menos descontos:
               </p>
-              
+
               <div className="space-y-2 text-sm p-4 bg-gray-50 rounded-lg border">
                 <div className="flex justify-between items-center">
                   <span className="text-gray-700">(+) Total Cachês (Diárias)</span>

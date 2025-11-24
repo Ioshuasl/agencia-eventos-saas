@@ -425,7 +425,7 @@ const PromotoraAutoCadastroPage = () => {
                           label="CEP *"
                           mask="00000-000"
                           unmask={true} // Salva só os números
-                          value={value}
+                          value={value || ''}
                           onAccept={(val) => {
                             onChange(val); // Atualiza o form
                             // Dispara a busca de CEP quando o campo está completo (8 dígitos)

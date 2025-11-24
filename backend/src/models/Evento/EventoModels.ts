@@ -17,10 +17,7 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public data_fim!: Date | null;
   public tipo_evento_id!: number;
   public valor!: number;
-  public valor_recebido!: number | null;
   public previsao_recebimento!: Date | null;
-  public valor_promotoras!: number | null;
-  public previsao_pagamento!: Date | null;
   public lucro!: number | null;
 }
 
@@ -82,19 +79,7 @@ Evento.init(
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
     },
-    valor_recebido: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true,
-    },
     previsao_recebimento: {
-      type: DataTypes.DATE,
-      allowNull: true,
-    },
-    valor_promotoras: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true,
-    },
-    previsao_pagamento: {
       type: DataTypes.DATE,
       allowNull: true,
     },
