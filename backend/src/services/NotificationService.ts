@@ -7,12 +7,13 @@ import path from 'path';
 
 class NotificationService {
     private whatsapp: EvolutionService;
+    private baseUrlFrontend: string;
 
     constructor() {
         this.whatsapp = new EvolutionService();
+        this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
     }
 
-    // ... (método getNumerosEquipe e outros mantidos) ...
 
     async notificarOrcamentoAprovado(eventoId: number) {
         let pdfPath = '';
@@ -186,6 +187,94 @@ ${linkConfirmacao}`;
       // Se não (apenas loga e continua): não dê throw.
       // Baseado no seu pedido anterior ("desfazer tudo"), vou dar throw.
       throw new Error(`Falha ao enviar WhatsApp para promotora: ${error.message}`);
+    }
+  }
+
+  async notificarResumoAmanhaEquipe(eventos: Evento[]) {
+    if (eventos.length === 0) return;
+
+    try {
+      const listaEventos = eventos.map(ev => {
+        const hora = new Date(ev.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+        return `• [${ev.codigo}] – ${ev.tipo_evento?.nome} – ${hora}`;
+      }).join('\n');
+
+      const mensagem = 
+`*3. Eventos de Amanhã* 📅
+Equipe, segue o resumo:
+
+${listaEventos}`;
+
+      const destinatarios = ["5562984883324"]; 
+
+      if (destinatarios.length > 0) {
+        console.log(`[Notification] Enviando resumo de amanhã para equipe.`);
+        await this.whatsapp.sendText(destinatarios, mensagem);
+      }
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao enviar resumo equipe: ${error.message}`);
+    }
+  }
+
+  /**
+   * 3b. Lembrete Individual Promotora (Mantido igual, não tinha erro aqui)
+   */
+  async notificarLembretePromotoraAmanha(evento: Evento, promotora: Promotora) {
+    try {
+      const linkConfirmacao = `${this.baseUrlFrontend}/confirmar-evento/${evento.codigo}`;
+      const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+      const mensagem =
+`*Lembrete de Evento* ⏰
+Olá ${promotora.nome}, lembrete:
+
+Evento: *${evento.codigo}* – ${evento.tipo_evento?.nome}
+Começa amanhã às *${hora}*.
+
+Você confirma sua presença? 👇
+${linkConfirmacao}`;
+
+      await this.whatsapp.sendText(promotora.telefone, mensagem);
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao lembrar promotora ${promotora.nome}: ${error.message}`);
+    }
+  }
+
+  /**
+   * 3c. Lembretes de Contagem Regressiva (6h, 1h, Agora)
+   */
+  async notificarContagemRegressiva(evento: Evento, tipo: '6h' | '1h' | 'agora') {
+    try {
+      const destinatariosEquipe = ["5562984883324"];
+      
+      let mensagemEquipe = "";
+      const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+      if (tipo === '6h') {
+        mensagemEquipe = `⏰ *Lembrete 6h*: O evento [${evento.codigo}] começa em 6 horas (às ${hora}).`;
+        
+        // Notificar Promotoras (Agora o TS reconhece detalhesPromotoras por causa da correção no Model)
+        if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
+          for (const alocacao of evento.detalhesPromotoras) {
+            if (alocacao.promotora) {
+              const msgPromotora = `⏰ Olá ${alocacao.promotora.nome}, faltam 6 horas para o evento *${evento.codigo}*. Prepare-se!`;
+              await this.whatsapp.sendText(alocacao.promotora.telefone, msgPromotora);
+            }
+          }
+        }
+
+      } else if (tipo === '1h') {
+        mensagemEquipe = `⚠️ *Lembrete 1h*: O evento [${evento.codigo}] começa em 1 hora!`;
+      } else if (tipo === 'agora') {
+        mensagemEquipe = `🔴 *AGORA*: O evento [${evento.codigo}] está começando. Bom trabalho a todos!`;
+      }
+
+      if (mensagemEquipe && destinatariosEquipe.length > 0) {
+        await this.whatsapp.sendText(destinatariosEquipe, mensagemEquipe);
+      }
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro no lembrete ${tipo} do evento ${evento.codigo}: ${error.message}`);
     }
   }
 }

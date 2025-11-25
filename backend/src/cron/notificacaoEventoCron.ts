@@ -1,0 +1,127 @@
+import cron from 'node-cron';
+import { Op } from 'sequelize';
+import { Evento, Promotora, TipoEvento, EventoPromotora } from '../models'; // Ajuste seus imports
+import notificationService from '../services/NotificationService';
+import { EventoStatusEnum } from '../enum/EventoStatusEnum';
+
+export const initNotificacaoEventoCron = () => {
+  console.log('⏰ Inicializando CRON de notificações de eventos...');
+
+  // ===========================================================================
+  // JOB 1: Diariamente às 18:00 - Resumo do dia seguinte
+  // ===========================================================================
+  cron.schedule('0 18 * * *', async () => {
+    console.log('[CRON 18h] Verificando eventos de amanhã...');
+    
+    try {
+      // Calcula o range do dia de AMANHÃ
+      const hoje = new Date();
+      const amanha = new Date(hoje);
+      amanha.setDate(hoje.getDate() + 1);
+      
+      // Zera horas para pegar o dia inteiro (00:00:00 até 23:59:59)
+      const inicioDia = new Date(amanha.setHours(0,0,0,0));
+      const fimDia = new Date(amanha.setHours(23,59,59,999));
+
+      const eventosAmanha = await Evento.findAll({
+        where: {
+          data_inicio: { [Op.between]: [inicioDia, fimDia] },
+          status: EventoStatusEnum.Aprovado // Só notifica eventos confirmados
+        },
+        include: [
+          { model: TipoEvento, as: 'tipo_evento' },
+          { 
+            model: EventoPromotora, 
+            as: 'detalhesPromotoras',
+            include: [{ model: Promotora, as: 'promotora' }]
+          }
+        ]
+      });
+
+      if (eventosAmanha.length > 0) {
+        // 1. Notifica Equipe (Lista geral)
+        await notificationService.notificarResumoAmanhaEquipe(eventosAmanha);
+
+        // 2. Notifica cada Promotora Individualmente
+        for (const evento of eventosAmanha) {
+          if (evento.detalhesPromotoras) {
+            for (const alocacao of evento.detalhesPromotoras) {
+              if (alocacao.promotora) {
+                await notificationService.notificarLembretePromotoraAmanha(evento, alocacao.promotora);
+              }
+            }
+          }
+        }
+      } else {
+        console.log('[CRON 18h] Nenhum evento encontrado para amanhã.');
+      }
+
+    } catch (error) {
+      console.error('[CRON 18h] Erro:', error);
+    }
+  }, {
+    timezone: "America/Sao_Paulo" // Importante definir o timezone
+  });
+
+
+  // ===========================================================================
+  // JOB 2: A cada minuto - Checagem de 6h, 1h e Agora
+  // ===========================================================================
+  cron.schedule('* * * * *', async () => {
+    // Para não sobrecarregar o banco, buscamos eventos que começam num futuro próximo (até 7h)
+    // E filtramos na memória ou fazemos queries específicas. 
+    // Aqui farei queries específicas por janela de tempo para ser preciso.
+    
+    const now = new Date();
+    
+    // Função auxiliar para calcular janela de 1 minuto (para bater com o cron)
+    // Ex: Se agora é 14:00, evento deve ser 20:00 (6h depois).
+    // Buscamos eventos entre 20:00:00 e 20:00:59
+    const getWindow = (hoursToAdd: number) => {
+      const start = new Date(now.getTime() + (hoursToAdd * 60 * 60 * 1000));
+      start.setSeconds(0, 0); // Zera segundos
+      const end = new Date(start);
+      end.setSeconds(59, 999);
+      return { start, end };
+    };
+
+    try {
+      // JANELA 6 HORAS
+      const win6h = getWindow(6);
+      const eventos6h = await buscarEventosNaJanela(win6h.start, win6h.end);
+      for (const ev of eventos6h) await notificationService.notificarContagemRegressiva(ev, '6h');
+
+      // JANELA 1 HORA
+      const win1h = getWindow(1);
+      const eventos1h = await buscarEventosNaJanela(win1h.start, win1h.end);
+      for (const ev of eventos1h) await notificationService.notificarContagemRegressiva(ev, '1h');
+
+      // JANELA AGORA (0 HORAS)
+      const winAgora = getWindow(0);
+      const eventosAgora = await buscarEventosNaJanela(winAgora.start, winAgora.end);
+      for (const ev of eventosAgora) await notificationService.notificarContagemRegressiva(ev, 'agora');
+
+    } catch (error) {
+      console.error('[CRON Minuto] Erro:', error);
+    }
+  });
+};
+
+// Função auxiliar para buscar eventos (evita repetição de código)
+async function buscarEventosNaJanela(start: Date, end: Date) {
+  return await Evento.findAll({
+    where: {
+      data_inicio: { [Op.between]: [start, end] },
+      status: EventoStatusEnum.Aprovado
+    },
+    include: [
+      { model: TipoEvento, as: 'tipo_evento' },
+      // Precisamos das promotoras para o aviso de 6h
+      { 
+        model: EventoPromotora, 
+        as: 'detalhesPromotoras',
+        include: [{ model: Promotora, as: 'promotora' }]
+      }
+    ]
+  });
+}

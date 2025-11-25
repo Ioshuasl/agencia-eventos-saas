@@ -6,6 +6,7 @@ import Cliente from '../Cliente/ClienteModels';
 import Usuario from '../Usuario/UsuarioModels';
 import TipoEvento from './TipoEventoModels';
 import ItemEvento from './ItemEventoModels';
+import EventoPromotora from './EventoPromotoraModels';
 
 class Evento extends Model<EventoInterface, EventoCreationInterface> implements EventoInterface {
   public id!: number;
@@ -24,6 +25,7 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   declare usuario?: Usuario;
   declare tipo_evento?: TipoEvento;
   declare itens?: ItemEvento[];
+  declare detalhesPromotoras?: EventoPromotora[];
 }
 
 Evento.init(
