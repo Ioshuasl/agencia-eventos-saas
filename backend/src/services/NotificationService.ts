@@ -1,4 +1,5 @@
-import { Evento, Cliente, TipoEvento, ItemEvento, Endereco } from '../models';
+import { Transaction } from 'sequelize';
+import { Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, EventoPromotora, DiaTrabalhoPromotora } from '../models';
 import { EvolutionService } from './EvolutionService';
 import pdfService from './PdfService';
 import fs from 'fs/promises';
@@ -100,6 +101,93 @@ ${listaItens}
             }
         }
     }
+
+    async notificarPromotoraPreSelecionada(
+    eventoId: number, 
+    promotoraId: number, 
+    options?: { transaction?: Transaction }
+  ) {
+    try {
+      // 1. Busca Dados do Evento e da Promotora
+      // Precisamos buscar a alocação para pegar as diárias cadastradas
+      const alocacao = await EventoPromotora.findOne({
+        where: { evento_id: eventoId, promotora_id: promotoraId },
+        include: [
+          { 
+            model: Evento, 
+            as: 'evento', 
+            attributes: ['codigo', 'data_inicio'],
+            include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
+          },
+          { 
+            model: Promotora, 
+            as: 'promotora', 
+            attributes: ['nome', 'telefone'] 
+          },
+          {
+            model: DiaTrabalhoPromotora,
+            as: 'diarias',
+            attributes: ['data_trabalho', 'cache_dia'],
+            order: [['data_trabalho', 'ASC']]
+          }
+        ],
+        transaction: options?.transaction // CRUCIAL: Usa a transação para ver dados recém-criados
+      });
+
+      if (!alocacao || !alocacao.evento || !alocacao.promotora) {
+        throw new Error("Dados da alocação não encontrados para notificação.");
+      }
+
+      const { evento, promotora, diarias } = alocacao;
+
+      // 2. Formatar Lista de Diárias
+      // Ex: "10/11 - R$ 150,00"
+      let listaDatas = "Datas a definir";
+      if (diarias && diarias.length > 0) {
+        listaDatas = diarias.map(dia => {
+          // data_trabalho vem como string YYYY-MM-DD (DATEONLY) ou Date
+          const dataObj = new Date(dia.data_trabalho);
+          // Ajuste de fuso simples para garantir dia correto se vier UTC
+          const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+          
+          const valorFormatado = new Intl.NumberFormat('pt-BR', {
+            style: 'currency', 
+            currency: 'BRL'
+          }).format(Number(dia.cache_dia));
+
+          return `• ${diaFormatado}: ${valorFormatado}`;
+        }).join('\n');
+      }
+
+      // 3. Montar Mensagem
+      // Link fictício para confirmação
+      const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login`;
+
+      const mensagem = 
+`*2. Promotora pré-selecionada* 🎉
+Olá ${promotora.nome}, você foi pré-selecionada!
+
+🎭 *Evento:* ${evento.codigo} – ${evento.tipo_evento?.nome || 'Evento'}
+📅 *Cronograma:*
+${listaDatas}
+
+👇 *Acesse o link para confirmar sua presença:*
+${linkConfirmacao}`;
+
+      // 4. Enviar WhatsApp
+      console.log(`[Notification] Enviando convite para Promotora ${promotora.nome} (${promotora.telefone})`);
+      
+      await this.whatsapp.sendText(promotora.telefone, mensagem);
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao notificar promotora ${promotoraId}:`, error.message);
+      // Aqui decidimos: Se o WhatsApp falhar, cancela a inserção da promotora no banco?
+      // Se sim: throw error.
+      // Se não (apenas loga e continua): não dê throw.
+      // Baseado no seu pedido anterior ("desfazer tudo"), vou dar throw.
+      throw new Error(`Falha ao enviar WhatsApp para promotora: ${error.message}`);
+    }
+  }
 }
 
 export default new NotificationService();

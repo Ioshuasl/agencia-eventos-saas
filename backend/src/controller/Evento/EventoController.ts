@@ -792,6 +792,12 @@ class EventoController {
         }));
         await DiaTrabalhoPromotora.bulkCreate(diariasParaCriar, { transaction: t });
       }
+
+      await notificationService.notificarPromotoraPreSelecionada(
+        evento_id, 
+        p.promotora_id, 
+        { transaction: t }
+      );
     }
 
     // 4. ATUALIZAR
