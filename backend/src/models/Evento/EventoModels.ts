@@ -5,6 +5,7 @@ import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 import Cliente from '../Cliente/ClienteModels';
 import Usuario from '../Usuario/UsuarioModels';
 import TipoEvento from './TipoEventoModels';
+import ItemEvento from './ItemEventoModels';
 
 class Evento extends Model<EventoInterface, EventoCreationInterface> implements EventoInterface {
   public id!: number;
@@ -19,6 +20,10 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public valor!: number;
   public previsao_recebimento!: Date | null;
   public lucro!: number | null;
+  declare cliente?: Cliente;
+  declare usuario?: Usuario;
+  declare tipo_evento?: TipoEvento;
+  declare itens?: ItemEvento[];
 }
 
 Evento.init(

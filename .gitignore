@@ -35,3 +35,7 @@ yarn-debug.log*
 # Arquivos de metadados gerados pelo macOS e Windows.
 .DS_Store
 Thumbs.db
+
+# Ignorar arquivos temporários e logs
+temp/*
+!temp/.gitkeep

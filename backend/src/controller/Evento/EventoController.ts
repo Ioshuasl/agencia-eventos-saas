@@ -28,6 +28,7 @@ import { Op } from 'sequelize';
 import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
 import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
+import notificationService from '../../services/NotificationService';
 
 type PaginationInfo = {
   totalItems: number;
@@ -526,6 +527,12 @@ class EventoController {
         evento_id: evento.id,
       }, { transaction: t });
 
+      console.log("Iniciando envio de notificação (transação aberta)...");
+      
+      // Se isso falhar, vai pro CATCH lá embaixo e dá ROLLBACK em tudo
+      await notificationService.notificarOrcamentoAprovado(evento.id);
+
+      // Se chegou aqui, o WhatsApp foi enviado. Pode salvar no banco.
       await t.commit();
       
       // Retorno de sucesso
