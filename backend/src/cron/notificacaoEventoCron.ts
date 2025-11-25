@@ -142,6 +142,49 @@ export const initNotificacaoEventoCron = () => {
   }, {
     timezone: "America/Sao_Paulo"
   });
+
+  // ===========================================================================
+  // JOB 4: Domingo às 19:00 - Relatório Semanal (Próxima Semana)
+  // ===========================================================================
+  cron.schedule('0 19 * * 0', async () => {
+    console.log('[CRON Domingo 19h] Gerando previsão semanal...');
+
+    try {
+      const hoje = new Date();
+      
+      // Calcular Segunda-feira (Amanhã) 00:00:00
+      const inicioSemana = new Date(hoje);
+      inicioSemana.setDate(hoje.getDate() + 1); // Domingo + 1 = Segunda
+      inicioSemana.setHours(0, 0, 0, 0);
+
+      // Calcular Domingo da próxima semana 23:59:59
+      const fimSemana = new Date(inicioSemana);
+      fimSemana.setDate(inicioSemana.getDate() + 6); // Segunda + 6 = Domingo
+      fimSemana.setHours(23, 59, 59, 999);
+
+      // Busca lançamentos da semana
+      const contasDaSemana = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: {
+            [Op.between]: [inicioSemana, fimSemana]
+          },
+          status: LancamentoStatusEnum.Pendente 
+        },
+        order: [['data_vencimento', 'ASC']] // Ordena por data (cronológico)
+      });
+
+      if (contasDaSemana.length > 0) {
+        await notificationService.notificarRelatorioSemanalFinanceiro(contasDaSemana, inicioSemana, fimSemana);
+      } else {
+        console.log('[CRON Domingo 19h] Nenhuma conta prevista para a próxima semana.');
+      }
+
+    } catch (error) {
+      console.error('[CRON Domingo 19h] Erro ao buscar financeiro semanal:', error);
+    }
+  }, {
+    timezone: "America/Sao_Paulo"
+  });
 };
 
 // Função auxiliar para buscar eventos (evita repetição de código)

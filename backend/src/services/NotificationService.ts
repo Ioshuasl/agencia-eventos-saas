@@ -9,45 +9,45 @@ import { FornecedorInterface } from '../interfaces/Fornecedor/FornecedorInterfac
 import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
 
 class NotificationService {
-    private whatsapp: EvolutionService;
-    private baseUrlFrontend: string;
+  private whatsapp: EvolutionService;
+  private baseUrlFrontend: string;
 
-    constructor() {
-        this.whatsapp = new EvolutionService();
-        this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
-    }
+  constructor() {
+    this.whatsapp = new EvolutionService();
+    this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
+  }
 
 
-    async notificarOrcamentoAprovado(eventoId: number) {
-        let pdfPath = '';
+  async notificarOrcamentoAprovado(eventoId: number) {
+    let pdfPath = '';
 
-        try {
-            const evento = await Evento.findByPk(eventoId, {
-                include: [
-                    {
-                        model: Cliente,
-                        as: 'cliente',
-                        attributes: ['nome_fantasia', 'cnpj', 'telefone_empresa'],
-                        include: [{ model: Endereco, as: 'endereco' }]
-                    },
-                    { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] },
-                    { model: ItemEvento, as: 'itens' }
-                ]
-            });
+    try {
+      const evento = await Evento.findByPk(eventoId, {
+        include: [
+          {
+            model: Cliente,
+            as: 'cliente',
+            attributes: ['nome_fantasia', 'cnpj', 'telefone_empresa'],
+            include: [{ model: Endereco, as: 'endereco' }]
+          },
+          { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] },
+          { model: ItemEvento, as: 'itens' }
+        ]
+      });
 
-            if (!evento) return;
+      if (!evento) return;
 
-            const dataFormatada = new Date(evento.data_inicio).toLocaleDateString('pt-BR');
+      const dataFormatada = new Date(evento.data_inicio).toLocaleDateString('pt-BR');
 
-            let listaItens = "Nenhum item cadastrado.";
-            if (evento.itens && evento.itens.length > 0) {
-                listaItens = evento.itens
-                    .map(item => `- ${item.quantidade} ${item.tipo_unidade} ${item.descricao}`)
-                    .join('\n');
-            }
+      let listaItens = "Nenhum item cadastrado.";
+      if (evento.itens && evento.itens.length > 0) {
+        listaItens = evento.itens
+          .map(item => `- ${item.quantidade} ${item.tipo_unidade} ${item.descricao}`)
+          .join('\n');
+      }
 
-            const mensagem =
-                `*Orçamento aprovado*
+      const mensagem =
+        `*Orçamento aprovado*
 Cliente: ${evento.cliente?.nome_fantasia || 'N/A'}
 Evento: ${evento.codigo} – ${evento.tipo_evento?.nome || 'Geral'}
 Datas: ${dataFormatada}
@@ -56,59 +56,59 @@ ${listaItens}
 
 📄 *Segue em anexo o PDF oficial do orçamento.*`;
 
-            // --- CORREÇÃO DO CAMINHO TEMP ---
-            const fileName = `orcamento_${evento.codigo}_${Date.now()}.pdf`;
+      // --- CORREÇÃO DO CAMINHO TEMP ---
+      const fileName = `orcamento_${evento.codigo}_${Date.now()}.pdf`;
 
-            // Usa process.cwd() para garantir que pega a raiz do projeto (backend/)
-            const tempDir = path.resolve(process.cwd(), 'temp');
+      // Usa process.cwd() para garantir que pega a raiz do projeto (backend/)
+      const tempDir = path.resolve(process.cwd(), 'temp');
 
-            // Garante que a pasta existe antes de tentar salvar
-            try {
-                await fs.access(tempDir);
-            } catch {
-                await fs.mkdir(tempDir, { recursive: true });
-            }
+      // Garante que a pasta existe antes de tentar salvar
+      try {
+        await fs.access(tempDir);
+      } catch {
+        await fs.mkdir(tempDir, { recursive: true });
+      }
 
-            pdfPath = path.join(tempDir, fileName);
-            // --------------------------------
+      pdfPath = path.join(tempDir, fileName);
+      // --------------------------------
 
-            console.log(`[Notification] Gerando PDF em: ${pdfPath}`);
-            await pdfService.gerarPdfOrcamento(evento.toJSON(), pdfPath);
+      console.log(`[Notification] Gerando PDF em: ${pdfPath}`);
+      await pdfService.gerarPdfOrcamento(evento.toJSON(), pdfPath);
 
-            // Envio (Hardcoded por enquanto)
-            const destinatarios = ["5562984883324"];
+      // Envio (Hardcoded por enquanto)
+      const destinatarios = ["5562984883324"];
 
-            await this.whatsapp.sendText(destinatarios, mensagem);
+      await this.whatsapp.sendText(destinatarios, mensagem);
 
-            await this.whatsapp.sendLocalFile(
-                destinatarios,
-                pdfPath,
-                "application/pdf",
-                fileName,
-                mensagem
-            );
+      await this.whatsapp.sendLocalFile(
+        destinatarios,
+        pdfPath,
+        "application/pdf",
+        fileName,
+        mensagem
+      );
 
-            console.log(`[Notification] Notificação enviada.`);
+      console.log(`[Notification] Notificação enviada.`);
 
-        } catch (error: any) {
-            console.error("[Notification] Erro no fluxo de notificação:", error);
-            throw new Error(`Falha no envio do WhatsApp: ${error.message || 'Erro desconhecido'}`);
-        } finally {
-            if (pdfPath) {
-                try {
-                    // Verifica se o arquivo existe antes de tentar deletar
-                    await fs.unlink(pdfPath);
-                    console.log(`[Notification] Arquivo temporário removido.`);
-                } catch (unlinkError) {
-                    // Ignora erro se o arquivo nem chegou a ser criado
-                }
-            }
+    } catch (error: any) {
+      console.error("[Notification] Erro no fluxo de notificação:", error);
+      throw new Error(`Falha no envio do WhatsApp: ${error.message || 'Erro desconhecido'}`);
+    } finally {
+      if (pdfPath) {
+        try {
+          // Verifica se o arquivo existe antes de tentar deletar
+          await fs.unlink(pdfPath);
+          console.log(`[Notification] Arquivo temporário removido.`);
+        } catch (unlinkError) {
+          // Ignora erro se o arquivo nem chegou a ser criado
         }
+      }
     }
+  }
 
-    async notificarPromotoraPreSelecionada(
-    eventoId: number, 
-    promotoraId: number, 
+  async notificarPromotoraPreSelecionada(
+    eventoId: number,
+    promotoraId: number,
     options?: { transaction?: Transaction }
   ) {
     try {
@@ -117,16 +117,16 @@ ${listaItens}
       const alocacao = await EventoPromotora.findOne({
         where: { evento_id: eventoId, promotora_id: promotoraId },
         include: [
-          { 
-            model: Evento, 
-            as: 'evento', 
+          {
+            model: Evento,
+            as: 'evento',
             attributes: ['codigo', 'data_inicio'],
             include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
           },
-          { 
-            model: Promotora, 
-            as: 'promotora', 
-            attributes: ['nome', 'telefone'] 
+          {
+            model: Promotora,
+            as: 'promotora',
+            attributes: ['nome', 'telefone']
           },
           {
             model: DiaTrabalhoPromotora,
@@ -153,9 +153,9 @@ ${listaItens}
           const dataObj = new Date(dia.data_trabalho);
           // Ajuste de fuso simples para garantir dia correto se vier UTC
           const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-          
+
           const valorFormatado = new Intl.NumberFormat('pt-BR', {
-            style: 'currency', 
+            style: 'currency',
             currency: 'BRL'
           }).format(Number(dia.cache_dia));
 
@@ -167,8 +167,8 @@ ${listaItens}
       // Link fictício para confirmação
       const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login`;
 
-      const mensagem = 
-`Olá ${promotora.nome}, você foi pré-selecionada!
+      const mensagem =
+        `Olá ${promotora.nome}, você foi pré-selecionada!
 
 🎭 *Evento:* ${evento.codigo} – ${evento.tipo_evento?.nome || 'Evento'}
 📅 *Cronograma:*
@@ -179,7 +179,7 @@ ${linkConfirmacao}`;
 
       // 4. Enviar WhatsApp
       console.log(`[Notification] Enviando convite para Promotora ${promotora.nome} (${promotora.telefone})`);
-      
+
       await this.whatsapp.sendText(promotora.telefone, mensagem);
 
     } catch (error: any) {
@@ -201,13 +201,13 @@ ${linkConfirmacao}`;
         return `• [${ev.codigo}] – ${ev.tipo_evento?.nome} – ${hora}`;
       }).join('\n');
 
-      const mensagem = 
-`*3. Eventos de Amanhã* 📅
+      const mensagem =
+        `*3. Eventos de Amanhã* 📅
 Equipe, segue o resumo:
 
 ${listaEventos}`;
 
-      const destinatarios = ["5562984883324"]; 
+      const destinatarios = ["5562984883324"];
 
       if (destinatarios.length > 0) {
         console.log(`[Notification] Enviando resumo de amanhã para equipe.`);
@@ -227,7 +227,7 @@ ${listaEventos}`;
       const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
       const mensagem =
-`*Lembrete de Evento* ⏰
+        `*Lembrete de Evento* ⏰
 Olá ${promotora.nome}, lembrete:
 
 Evento: *${evento.codigo}* – ${evento.tipo_evento?.nome}
@@ -248,13 +248,13 @@ ${linkConfirmacao}`;
   async notificarContagemRegressiva(evento: Evento, tipo: '6h' | '1h' | 'agora') {
     try {
       const destinatariosEquipe = ["5562984883324"];
-      
+
       let mensagemEquipe = "";
       const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
       if (tipo === '6h') {
         mensagemEquipe = `⏰ *Lembrete 6h*: O evento [${evento.codigo}] começa em 6 horas (às ${hora}).`;
-        
+
         // Notificar Promotoras (Agora o TS reconhece detalhesPromotoras por causa da correção no Model)
         if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
           for (const alocacao of evento.detalhesPromotoras) {
@@ -300,8 +300,8 @@ ${linkConfirmacao}`;
       }
 
       // 2. Formata a Hora
-      const hora = new Date(registro.hora_registro).toLocaleTimeString('pt-BR', { 
-        hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' 
+      const hora = new Date(registro.hora_registro).toLocaleTimeString('pt-BR', {
+        hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'
       });
 
       // 3. Define o texto da ação baseado no tipo
@@ -334,8 +334,8 @@ ${linkConfirmacao}`;
       // Padrão solicitado:
       // Promotora [nome] iniciou o evento [código].
       // Check-in realizado às [hora].
-      const mensagem = 
-`*${titulo}*
+      const mensagem =
+        `*${titulo}*
 Promotora *${registro.promotora.nome}* ${acaoDescricao} *${registro.evento.codigo}*.
 Registro realizado às *${hora}*.`;
 
@@ -354,111 +354,111 @@ Registro realizado às *${hora}*.`;
   }
 
   async notificarRelatorioFinalizacao(eventoId: number, options?: { transaction?: Transaction }) {
-        try {
-            // 1. Busca Profunda para montar o relatório
-            const evento = await Evento.findByPk(eventoId, {
-                include: [
-                    { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
-                    { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] },
-                    {
-                        model: EventoPromotora,
-                        as: 'detalhesPromotoras',
-                        include: [
-                            { model: Promotora, as: 'promotora', attributes: ['nome'] },
-                            {
-                                model: DiaTrabalhoPromotora,
-                                as: 'diarias',
-                                include: [{ model: AjusteDiaria, as: 'ajustes' }]
-                            }
-                        ]
-                    },
-                    {
-                        model: EventoFornecedor,
-                        as: 'detalhesFornecedores',
-                        include: [{ model: Fornecedor, as: 'fornecedor' }] 
-                    }
-                ],
-                transaction: options?.transaction
+    try {
+      // 1. Busca Profunda para montar o relatório
+      const evento = await Evento.findByPk(eventoId, {
+        include: [
+          { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+          { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] },
+          {
+            model: EventoPromotora,
+            as: 'detalhesPromotoras',
+            include: [
+              { model: Promotora, as: 'promotora', attributes: ['nome'] },
+              {
+                model: DiaTrabalhoPromotora,
+                as: 'diarias',
+                include: [{ model: AjusteDiaria, as: 'ajustes' }]
+              }
+            ]
+          },
+          {
+            model: EventoFornecedor,
+            as: 'detalhesFornecedores',
+            include: [{ model: Fornecedor, as: 'fornecedor' }]
+          }
+        ],
+        transaction: options?.transaction
+      });
+
+      if (!evento) throw new Error("Evento não encontrado para relatório.");
+
+      // 2. Cálculos para exibição no texto
+
+      // --- Promotoras ---
+      let textoPromotoras = "";
+      let totalPagoPromotoras = 0;
+
+      if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
+        textoPromotoras = evento.detalhesPromotoras.map(alocacao => {
+          let totalDestaPromotora = 0;
+          const datasTrabalhadas: string[] = [];
+
+          if (alocacao.diarias) {
+            alocacao.diarias.forEach(dia => {
+              totalDestaPromotora += Number(dia.cache_dia || 0);
+              if (dia.ajustes) {
+                dia.ajustes.forEach((aj: { tipo: string; valor: any; }) => {
+                  if (aj.tipo === 'gasto_extra') totalDestaPromotora += Number(aj.valor);
+                  else if (aj.tipo === 'desconto') totalDestaPromotora -= Number(aj.valor);
+                });
+              }
+              const diaStr = new Date(dia.data_trabalho).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+              datasTrabalhadas.push(diaStr);
             });
+          }
 
-            if (!evento) throw new Error("Evento não encontrado para relatório.");
+          totalPagoPromotoras += totalDestaPromotora;
+          const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalDestaPromotora);
 
-            // 2. Cálculos para exibição no texto
+          return `- ${alocacao.promotora?.nome || 'Promotora'}: ${valorFormatado} (${datasTrabalhadas.join(', ')})`;
+        }).join('\n');
+      } else {
+        textoPromotoras = "- Nenhuma promotora alocada.";
+      }
 
-            // --- Promotoras ---
-            let textoPromotoras = "";
-            let totalPagoPromotoras = 0;
+      // --- Fornecedores ---
+      let textoFornecedores = "";
+      let totalPagoFornecedores = 0;
 
-            if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
-                textoPromotoras = evento.detalhesPromotoras.map(alocacao => {
-                    let totalDestaPromotora = 0;
-                    const datasTrabalhadas: string[] = [];
+      if (evento.detalhesFornecedores && evento.detalhesFornecedores.length > 0) {
+        // CORREÇÃO 2: Tipagem e Fallback de nomes
+        textoFornecedores = evento.detalhesFornecedores.map((assoc: EventoFornecedor) => {
+          const valor = Number(assoc.valor || 0);
+          totalPagoFornecedores += valor;
 
-                    if (alocacao.diarias) {
-                        alocacao.diarias.forEach(dia => {
-                            totalDestaPromotora += Number(dia.cache_dia || 0);
-                            if (dia.ajustes) {
-                                dia.ajustes.forEach((aj: { tipo: string; valor: any; }) => {
-                                    if (aj.tipo === 'gasto_extra') totalDestaPromotora += Number(aj.valor);
-                                    else if (aj.tipo === 'desconto') totalDestaPromotora -= Number(aj.valor);
-                                });
-                            }
-                            const diaStr = new Date(dia.data_trabalho).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
-                            datasTrabalhadas.push(diaStr);
-                        });
-                    }
+          const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+          const dataRef = assoc.data_previsao_pagamento
+            ? new Date(assoc.data_previsao_pagamento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
+            : 'S/D';
 
-                    totalPagoPromotoras += totalDestaPromotora;
-                    const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalDestaPromotora);
+          // Tenta pegar nome_fantasia, se não existir, pega nome, se não, razao_social
+          const f = assoc.fornecedor as FornecedorInterface;
+          const nomeFornecedor = f?.nome;
 
-                    return `- ${alocacao.promotora?.nome || 'Promotora'}: ${valorFormatado} (${datasTrabalhadas.join(', ')})`;
-                }).join('\n');
-            } else {
-                textoPromotoras = "- Nenhuma promotora alocada.";
-            }
+          return `- ${nomeFornecedor}: ${valorFormatado} (Pag: ${dataRef})`;
+        }).join('\n');
+      } else {
+        textoFornecedores = "- Nenhum fornecedor vinculado.";
+      }
 
-            // --- Fornecedores ---
-            let textoFornecedores = "";
-            let totalPagoFornecedores = 0;
+      // --- Totais ---
+      const valorRecebido = Number(evento.valor || 0);
+      const custosTotais = totalPagoPromotoras + totalPagoFornecedores;
+      const lucroBruto = valorRecebido - custosTotais;
 
-            if (evento.detalhesFornecedores && evento.detalhesFornecedores.length > 0) {
-                // CORREÇÃO 2: Tipagem e Fallback de nomes
-                textoFornecedores = evento.detalhesFornecedores.map((assoc: EventoFornecedor) => {
-                    const valor = Number(assoc.valor || 0);
-                    totalPagoFornecedores += valor;
+      // Taxa de 15% (apenas se houver lucro)
+      const impostos = lucroBruto > 0 ? lucroBruto * 0.15 : 0;
+      const lucroLiquido = lucroBruto - impostos;
 
-                    const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
-                    const dataRef = assoc.data_previsao_pagamento
-                        ? new Date(assoc.data_previsao_pagamento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
-                        : 'S/D';
+      // Formatador de Moeda
+      const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
-                    // Tenta pegar nome_fantasia, se não existir, pega nome, se não, razao_social
-                    const f = assoc.fornecedor as FornecedorInterface; 
-                    const nomeFornecedor = f?.nome;
+      const diasCount = 1;
 
-                    return `- ${nomeFornecedor}: ${valorFormatado} (Pag: ${dataRef})`;
-                }).join('\n');
-            } else {
-                textoFornecedores = "- Nenhum fornecedor vinculado.";
-            }
-
-            // --- Totais ---
-            const valorRecebido = Number(evento.valor || 0);
-            const custosTotais = totalPagoPromotoras + totalPagoFornecedores;
-            const lucroBruto = valorRecebido - custosTotais;
-            
-            // Taxa de 15% (apenas se houver lucro)
-            const impostos = lucroBruto > 0 ? lucroBruto * 0.15 : 0;
-            const lucroLiquido = lucroBruto - impostos;
-
-            // Formatador de Moeda
-            const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
-
-            const diasCount = 1;
-
-            // 3. Montar Mensagem
-            const mensagem =
-`*Evento ${evento.codigo} Finalizado - Relatório de Fechamento* 📊
+      // 3. Montar Mensagem
+      const mensagem =
+        `*Evento ${evento.codigo} Finalizado - Relatório de Fechamento* 📊
 Relatório do evento *${evento.codigo}* disponível.
 
 📌 *Resumo:*
@@ -477,19 +477,19 @@ ${textoFornecedores}
 🏛️ *IMPOSTOS/NF (15%):* -${fmt(impostos)}
 ✅ *LUCRO LÍQUIDO:* ${fmt(lucroLiquido)}`;
 
-            // 4. Enviar
-            const destinatarios = ["5562984883324"];
+      // 4. Enviar
+      const destinatarios = ["5562984883324"];
 
-            console.log(`[Notification] Enviando Relatório de Fechamento do evento ${evento.codigo}`);
-            await this.whatsapp.sendText(destinatarios, mensagem);
+      console.log(`[Notification] Enviando Relatório de Fechamento do evento ${evento.codigo}`);
+      await this.whatsapp.sendText(destinatarios, mensagem);
 
-        } catch (error: any) {
-            console.error(`[Notification] Erro relatório fechamento: ${error.message}`);
-            throw new Error(`Falha ao enviar relatório: ${error.message}`);
-        }
+    } catch (error: any) {
+      console.error(`[Notification] Erro relatório fechamento: ${error.message}`);
+      throw new Error(`Falha ao enviar relatório: ${error.message}`);
     }
+  }
 
-    async notificarRelatorioDiarioFinanceiro(lancamentos: LancamentoFinanceiro[]) {
+  async notificarRelatorioDiarioFinanceiro(lancamentos: LancamentoFinanceiro[]) {
     try {
       if (lancamentos.length === 0) {
         const msgVazia = "*Relatório Diário* ☀️\nBom dia! Nenhuma conta vence hoje.";
@@ -526,17 +526,17 @@ ${textoFornecedores}
 
       // Monta a mensagem final
       let corpoMensagem = "";
-      
+
       if (textoReceber) {
         corpoMensagem += `\n💰 *A RECEBER: ${fmt(totalReceber)}*\n${textoReceber}\n`;
       }
-      
+
       if (textoPagar) {
         corpoMensagem += `\n💸 *A PAGAR: ${fmt(totalPagar)}*\n${textoPagar}\n`;
       }
 
-      const mensagem = 
-`*6. Relatório Diário* ☀️
+      const mensagem =
+        `*Relatório Diário* ☀️
 Contas do dia: ${hoje}
 ${corpoMensagem}
 Acesse o sistema para dar baixa.`;
@@ -549,6 +549,75 @@ Acesse o sistema para dar baixa.`;
 
     } catch (error: any) {
       console.error(`[Notification] Erro relatório financeiro diário: ${error.message}`);
+    }
+  }
+
+  async notificarRelatorioSemanalFinanceiro(lancamentos: LancamentoFinanceiro[], inicio: Date, fim: Date) {
+    try {
+      if (lancamentos.length === 0) {
+        const msgVazia = "*Previsão Semanal* 🗓️\nBoa noite! Nenhuma conta prevista para esta semana.";
+        await this.whatsapp.sendText(["5562984883324"], msgVazia);
+        return;
+      }
+
+      // Formata range de datas para o título (ex: 25/11 a 01/12)
+      const fmtData = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+      const periodo = `${fmtData(inicio)} a ${fmtData(fim)}`;
+
+      const fmtValor = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+
+      // Separar Receitas de Despesas
+      const aReceber = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Receber);
+      const aPagar = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
+
+      let textoReceber = "";
+      let totalReceber = 0;
+      if (aReceber.length > 0) {
+        textoReceber = aReceber.map(l => {
+          totalReceber += Number(l.valor);
+          const dataVenc = l.data_vencimento ? fmtData(new Date(l.data_vencimento)) : 'S/D';
+          // Formato: 🟢 R$ 100,00 - Descrição - 25/11
+          return `🟢 ${fmtValor(Number(l.valor))} - ${l.descricao} - ${dataVenc}`;
+        }).join('\n');
+      }
+
+      let textoPagar = "";
+      let totalPagar = 0;
+      if (aPagar.length > 0) {
+        textoPagar = aPagar.map(l => {
+          totalPagar += Number(l.valor);
+          const dataVenc = l.data_vencimento ? fmtData(new Date(l.data_vencimento)) : 'S/D';
+          // Formato: 🔴 R$ 100,00 - Descrição - 25/11
+          return `🔴 ${fmtValor(Number(l.valor))} - ${l.descricao} - ${dataVenc}`;
+        }).join('\n');
+      }
+
+      // Monta a mensagem
+      let corpoMensagem = "";
+
+      if (textoReceber) {
+        corpoMensagem += `\n💰 *A RECEBER: ${fmtValor(totalReceber)}*\n${textoReceber}\n`;
+      }
+
+      if (textoPagar) {
+        corpoMensagem += `\n💸 *A PAGAR: ${fmtValor(totalPagar)}*\n${textoPagar}\n`;
+      }
+
+      const mensagem =
+        `*Previsão Semanal* 🗓️
+Previsão da semana (${periodo}):
+
+${corpoMensagem}
+Acesse o sistema para detalhes.`;
+
+      // Envio para Equipe
+      const destinatarios = ["5562984883324"];
+
+      console.log(`[Notification] Enviando Relatório Semanal (${lancamentos.length} itens)`);
+      await this.whatsapp.sendText(destinatarios, mensagem);
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro relatório semanal: ${error.message}`);
     }
   }
 }
