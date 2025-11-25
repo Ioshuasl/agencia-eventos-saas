@@ -149,7 +149,7 @@ export function AvaliacaoForm({
           )}
         />
 
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting} className='border border-gray-300 shadow-ml'>
           {isSubmitting ? 'Enviando...' : 'Enviar Avaliação'}
         </Button>
       </form>

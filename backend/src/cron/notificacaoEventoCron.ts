@@ -1,8 +1,9 @@
 import cron from 'node-cron';
 import { Op } from 'sequelize';
-import { Evento, Promotora, TipoEvento, EventoPromotora } from '../models'; // Ajuste seus imports
+import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro } from '../models'; // Ajuste seus imports
 import notificationService from '../services/NotificationService';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
+import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 
 export const initNotificacaoEventoCron = () => {
   console.log('⏰ Inicializando CRON de notificações de eventos...');
@@ -104,6 +105,42 @@ export const initNotificacaoEventoCron = () => {
     } catch (error) {
       console.error('[CRON Minuto] Erro:', error);
     }
+  });
+
+  // ===========================================================================
+  // JOB 3: Diariamente às 06:00 - Relatório Financeiro (Contas do Dia)
+  // ===========================================================================
+  cron.schedule('0 6 * * *', async () => {
+    console.log('[CRON 06h] Verificando contas do dia...');
+
+    try {
+      // Define o range do dia de HOJE (00:00:00 até 23:59:59)
+      const hoje = new Date();
+      const inicioDia = new Date(hoje.setHours(0, 0, 0, 0));
+      const fimDia = new Date(hoje.setHours(23, 59, 59, 999));
+
+      // Busca lançamentos
+      const contasDoDia = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: {
+            [Op.between]: [inicioDia, fimDia]
+          },
+          status: LancamentoStatusEnum.Pendente // Apenas o que ainda não foi pago/recebido
+        },
+        order: [['valor', 'DESC']] // Ordena do maior valor para o menor
+      });
+
+      if (contasDoDia.length > 0) {
+        await notificationService.notificarRelatorioDiarioFinanceiro(contasDoDia);
+      } else {
+        console.log('[CRON 06h] Nenhuma conta pendente para hoje.');
+      }
+
+    } catch (error) {
+      console.error('[CRON 06h] Erro ao buscar financeiro:', error);
+    }
+  }, {
+    timezone: "America/Sao_Paulo"
   });
 };
 

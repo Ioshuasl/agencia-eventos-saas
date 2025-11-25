@@ -106,7 +106,7 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
     }) || [];
 
     const promotorasTotal = promotorasCalculado.reduce((acc, p) => acc + p.valorAPagar, 0);
-    const valorRecebido = parseFloat(evento.valor_recebido as any || '0');
+    const valorRecebido = parseFloat(evento.valor as any);
     const lucro = valorRecebido - fornecedoresTotal - promotorasTotal;
 
     const porcentagemLucro = valorRecebido > 0 ? (lucro / valorRecebido) * 100 : 0;
@@ -153,7 +153,7 @@ export const RelatorioEventoModal = ({ evento, open, onOpenChange }: RelatorioEv
                   <span className="text-sm font-medium text-gray-700">Valor Recebido</span>
                 </div>
                 <span className="text-lg font-bold text-green-700">
-                  {formatCurrency(evento.valor_recebido)}
+                  {formatCurrency(evento.valor)}
                 </span>
               </div>
 

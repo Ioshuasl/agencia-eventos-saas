@@ -106,13 +106,11 @@ interface AlocacaoComDetalhes extends EventoPromotora {
 const calcularPagamentoPromotoraController = (alocacao: AlocacaoComDetalhes): number => {
     let total = 0;
 
-    // 1. Itera sobre as Diárias (usando || [] para segurança)
     (alocacao.diarias || []).forEach(diaria => {
-        // cache_dia é um campo DECIMAL, usando parseFloat para garantir que seja um número.
         total += parseFloat(diaria.cache_dia as any || '0'); 
         
-        // 2. Itera sobre os Ajustes de cada diária (gastos extras ou descontos)
-        (diaria.ajustes || []).forEach(ajuste => {
+        // CORREÇÃO AQUI: Tipagem explícita (ajuste: AjusteDiaria)
+        (diaria.ajustes || []).forEach((ajuste: AjusteDiaria) => {
             const valorAjuste = parseFloat(ajuste.valor as any || '0');
 
             if (ajuste.tipo === 'gasto_extra') {
@@ -123,8 +121,6 @@ const calcularPagamentoPromotoraController = (alocacao: AlocacaoComDetalhes): nu
         });
     });
     
-    // CRÍTICO: Arredonda o resultado para duas casas decimais
-    // para evitar erros de ponto flutuante, mantendo a precisão DECIMAL(12, 2).
     return Math.round(total * 100) / 100;
 };
 
@@ -596,6 +592,7 @@ class EventoController {
 
       // 2. Geração dos Lançamentos para PROMOTORAS
       for (const alocacao of evento.detalhesPromotoras) {
+        // Reutiliza a função existente para calcular o pagamento correto com ajustes
         const valorAPagar = calcularPagamentoPromotoraController(alocacao);
         totalPromotoras += valorAPagar;
 
@@ -609,7 +606,7 @@ class EventoController {
             data_vencimento: alocacao.data_pagamento,
             usuario_lancamento: usuarioId,
             evento_id: evento.id,
-            evento_promotora_id: alocacao.id, // Referência à tabela de junção
+            evento_promotora_id: alocacao.id, 
           });
         }
       }
@@ -629,7 +626,7 @@ class EventoController {
             data_vencimento: associacao.data_previsao_pagamento, 
             usuario_lancamento: usuarioId,
             evento_id: evento.id,
-            evento_fornecedor_id: associacao.id, // Referência à tabela de junção
+            evento_fornecedor_id: associacao.id, 
           });
         }
       }
@@ -638,11 +635,28 @@ class EventoController {
       if (lancamentosParaCriar.length > 0) {
         await LancamentoFinanceiro.bulkCreate(lancamentosParaCriar, { transaction: t });
       }
+
+      const receitaTotal = parseFloat(evento.valor as any || '0');
+      const custoTotal = totalPromotoras + totalFornecedores;
       
-      // 5. Atualização do Status do Evento e Custos Totais
+      const lucroBruto = receitaTotal - custoTotal;
+      
+      // Calcula 15% apenas se houver lucro positivo
+      const impostos = lucroBruto > 0 ? lucroBruto * 0.15 : 0;
+      
+      const lucroLiquido = lucroBruto - impostos;
+
+      // 5. Atualização do Status E DO LUCRO LÍQUIDO
       await evento.update({
         status: EventoStatusEnum.Finalizado,
+        lucro: lucroLiquido // Salvamos o que sobra de verdade no caixa
       }, { transaction: t });
+
+      console.log("Gerando e enviando relatório de fechamento...");
+      
+      // Passamos a transação 't' para que o serviço leia o status 'Finalizado'
+      // e os dados financeiros consistentes.
+      await notificationService.notificarRelatorioFinalizacao(evento.id, { transaction: t });
 
       await t.commit();
       
@@ -650,6 +664,9 @@ class EventoController {
         message: `Evento finalizado e ${lancamentosParaCriar.length} lançamentos a pagar criados com sucesso.`,
         totalPromotoras,
         totalFornecedores,
+        lucroBruto,
+        impostos,
+        lucroLiquido
       };
 
     } catch (error: any) {

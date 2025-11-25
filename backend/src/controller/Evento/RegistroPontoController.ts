@@ -7,6 +7,7 @@ import {
 } from '../../models';
 import { TipoRegistroEnum } from '../../enum/TipoRegistroEnum';
 import { RegistroPontoCreationInterface } from '../../interfaces/Evento/RegistroPontoInterface';
+import notificationService from '../../services/NotificationService';
 
 // Tipo para o payload de entrada (o que o app da promotora envia)
 type RegistroPontoPayload = {
@@ -137,6 +138,8 @@ class RegistroPontoController {
         default:
           throw new Error('Tipo de registro desconhecido.');
       }
+
+      await notificationService.notificarRegistroPonto(novoRegistro.id, { transaction: t });
       
       // 4. Commita a transação
       await t.commit();

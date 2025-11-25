@@ -12,6 +12,7 @@ class EventoFornecedor extends Model<EventoFornecedorInterface, EventoFornecedor
   public valor!: number;
   // public data_pagamento!: Date | null; // <-- REMOVIDO
   public data_previsao_pagamento!: Date | null; // <-- ADICIONADO
+    fornecedor: any;
 }
 
 EventoFornecedor.init(

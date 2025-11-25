@@ -1,9 +1,12 @@
 import { Transaction } from 'sequelize';
-import { Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, EventoPromotora, DiaTrabalhoPromotora } from '../models';
+import { Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria, EventoFornecedor, Fornecedor, LancamentoFinanceiro } from '../models';
 import { EvolutionService } from './EvolutionService';
 import pdfService from './PdfService';
 import fs from 'fs/promises';
 import path from 'path';
+import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
+import { FornecedorInterface } from '../interfaces/Fornecedor/FornecedorInterface';
+import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
 
 class NotificationService {
     private whatsapp: EvolutionService;
@@ -44,7 +47,7 @@ class NotificationService {
             }
 
             const mensagem =
-                `*1. Orçamento aprovado*
+                `*Orçamento aprovado*
 Cliente: ${evento.cliente?.nome_fantasia || 'N/A'}
 Evento: ${evento.codigo} – ${evento.tipo_evento?.nome || 'Geral'}
 Datas: ${dataFormatada}
@@ -165,8 +168,7 @@ ${listaItens}
       const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login`;
 
       const mensagem = 
-`*2. Promotora pré-selecionada* 🎉
-Olá ${promotora.nome}, você foi pré-selecionada!
+`Olá ${promotora.nome}, você foi pré-selecionada!
 
 🎭 *Evento:* ${evento.codigo} – ${evento.tipo_evento?.nome || 'Evento'}
 📅 *Cronograma:*
@@ -275,6 +277,278 @@ ${linkConfirmacao}`;
 
     } catch (error: any) {
       console.error(`[Notification] Erro no lembrete ${tipo} do evento ${evento.codigo}: ${error.message}`);
+    }
+  }
+
+  /**
+   * Tópico 4: Check-in da Promotora (e outros registros de ponto)
+   * Notifica Júlia e Ceci (Equipe)
+   */
+  async notificarRegistroPonto(registroId: number, options?: { transaction?: Transaction }) {
+    try {
+      // 1. Busca o registro com os dados da Promotora e do Evento
+      const registro = await RegistroPonto.findByPk(registroId, {
+        include: [
+          { model: Promotora, as: 'promotora', attributes: ['nome'] },
+          { model: Evento, as: 'evento', attributes: ['codigo'] }
+        ],
+        transaction: options?.transaction
+      });
+
+      if (!registro || !registro.promotora || !registro.evento) {
+        throw new Error("Registro de ponto incompleto para notificação.");
+      }
+
+      // 2. Formata a Hora
+      const hora = new Date(registro.hora_registro).toLocaleTimeString('pt-BR', { 
+        hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' 
+      });
+
+      // 3. Define o texto da ação baseado no tipo
+      let acaoDescricao = "";
+      let titulo = "";
+
+      switch (registro.tipo_registro) {
+        case TipoRegistroEnum.Entrada:
+          titulo = "Check-in Realizado ✅";
+          acaoDescricao = "iniciou o evento";
+          break;
+        case TipoRegistroEnum.Saida:
+          titulo = "Check-out Realizado 🏁";
+          acaoDescricao = "finalizou o evento";
+          break;
+        case TipoRegistroEnum.InicioIntervalo:
+          titulo = "Pausa Iniciada ⏸️";
+          acaoDescricao = "saiu para intervalo no evento";
+          break;
+        case TipoRegistroEnum.FimIntervalo:
+          titulo = "Retorno de Pausa ▶️";
+          acaoDescricao = "retornou do intervalo no evento";
+          break;
+        default:
+          titulo = "Registro de Ponto 📍";
+          acaoDescricao = "registrou ponto no evento";
+      }
+
+      // 4. Monta a Mensagem
+      // Padrão solicitado:
+      // Promotora [nome] iniciou o evento [código].
+      // Check-in realizado às [hora].
+      const mensagem = 
+`*${titulo}*
+Promotora *${registro.promotora.nome}* ${acaoDescricao} *${registro.evento.codigo}*.
+Registro realizado às *${hora}*.`;
+
+      // 5. Envia para a Equipe
+      // (Usando o array hardcoded conforme solicitado)
+      const destinatarios = ["5562984883324"];
+
+      console.log(`[Notification] Enviando alerta de ponto (${registro.tipo_registro}) da promotora ${registro.promotora.nome}`);
+      await this.whatsapp.sendText(destinatarios, mensagem);
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao notificar ponto: ${error.message}`);
+      // Lança erro para fazer Rollback se o WhatsApp falhar (conforme regra de negócio estrita)
+      throw new Error(`Falha ao enviar notificação de ponto: ${error.message}`);
+    }
+  }
+
+  async notificarRelatorioFinalizacao(eventoId: number, options?: { transaction?: Transaction }) {
+        try {
+            // 1. Busca Profunda para montar o relatório
+            const evento = await Evento.findByPk(eventoId, {
+                include: [
+                    { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+                    { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] },
+                    {
+                        model: EventoPromotora,
+                        as: 'detalhesPromotoras',
+                        include: [
+                            { model: Promotora, as: 'promotora', attributes: ['nome'] },
+                            {
+                                model: DiaTrabalhoPromotora,
+                                as: 'diarias',
+                                include: [{ model: AjusteDiaria, as: 'ajustes' }]
+                            }
+                        ]
+                    },
+                    {
+                        model: EventoFornecedor,
+                        as: 'detalhesFornecedores',
+                        include: [{ model: Fornecedor, as: 'fornecedor' }] 
+                    }
+                ],
+                transaction: options?.transaction
+            });
+
+            if (!evento) throw new Error("Evento não encontrado para relatório.");
+
+            // 2. Cálculos para exibição no texto
+
+            // --- Promotoras ---
+            let textoPromotoras = "";
+            let totalPagoPromotoras = 0;
+
+            if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
+                textoPromotoras = evento.detalhesPromotoras.map(alocacao => {
+                    let totalDestaPromotora = 0;
+                    const datasTrabalhadas: string[] = [];
+
+                    if (alocacao.diarias) {
+                        alocacao.diarias.forEach(dia => {
+                            totalDestaPromotora += Number(dia.cache_dia || 0);
+                            if (dia.ajustes) {
+                                dia.ajustes.forEach((aj: { tipo: string; valor: any; }) => {
+                                    if (aj.tipo === 'gasto_extra') totalDestaPromotora += Number(aj.valor);
+                                    else if (aj.tipo === 'desconto') totalDestaPromotora -= Number(aj.valor);
+                                });
+                            }
+                            const diaStr = new Date(dia.data_trabalho).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+                            datasTrabalhadas.push(diaStr);
+                        });
+                    }
+
+                    totalPagoPromotoras += totalDestaPromotora;
+                    const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalDestaPromotora);
+
+                    return `- ${alocacao.promotora?.nome || 'Promotora'}: ${valorFormatado} (${datasTrabalhadas.join(', ')})`;
+                }).join('\n');
+            } else {
+                textoPromotoras = "- Nenhuma promotora alocada.";
+            }
+
+            // --- Fornecedores ---
+            let textoFornecedores = "";
+            let totalPagoFornecedores = 0;
+
+            if (evento.detalhesFornecedores && evento.detalhesFornecedores.length > 0) {
+                // CORREÇÃO 2: Tipagem e Fallback de nomes
+                textoFornecedores = evento.detalhesFornecedores.map((assoc: EventoFornecedor) => {
+                    const valor = Number(assoc.valor || 0);
+                    totalPagoFornecedores += valor;
+
+                    const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+                    const dataRef = assoc.data_previsao_pagamento
+                        ? new Date(assoc.data_previsao_pagamento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
+                        : 'S/D';
+
+                    // Tenta pegar nome_fantasia, se não existir, pega nome, se não, razao_social
+                    const f = assoc.fornecedor as FornecedorInterface; 
+                    const nomeFornecedor = f?.nome;
+
+                    return `- ${nomeFornecedor}: ${valorFormatado} (Pag: ${dataRef})`;
+                }).join('\n');
+            } else {
+                textoFornecedores = "- Nenhum fornecedor vinculado.";
+            }
+
+            // --- Totais ---
+            const valorRecebido = Number(evento.valor || 0);
+            const custosTotais = totalPagoPromotoras + totalPagoFornecedores;
+            const lucroBruto = valorRecebido - custosTotais;
+            
+            // Taxa de 15% (apenas se houver lucro)
+            const impostos = lucroBruto > 0 ? lucroBruto * 0.15 : 0;
+            const lucroLiquido = lucroBruto - impostos;
+
+            // Formatador de Moeda
+            const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+
+            const diasCount = 1;
+
+            // 3. Montar Mensagem
+            const mensagem =
+`*Evento ${evento.codigo} Finalizado - Relatório de Fechamento* 📊
+Relatório do evento *${evento.codigo}* disponível.
+
+📌 *Resumo:*
+- Código: ${evento.codigo}
+- Dias de evento: ${diasCount > 0 ? diasCount : 1}
+- Valor Recebido: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valorRecebido)}
+
+👷‍♀️ *Promotoras:*
+${textoPromotoras}
+
+🚚 *Fornecedores:*
+${textoFornecedores}
+
+📉 *Fechamento:*
+💰 *LUCRO BRUTO:* ${fmt(lucroBruto)}
+🏛️ *IMPOSTOS/NF (15%):* -${fmt(impostos)}
+✅ *LUCRO LÍQUIDO:* ${fmt(lucroLiquido)}`;
+
+            // 4. Enviar
+            const destinatarios = ["5562984883324"];
+
+            console.log(`[Notification] Enviando Relatório de Fechamento do evento ${evento.codigo}`);
+            await this.whatsapp.sendText(destinatarios, mensagem);
+
+        } catch (error: any) {
+            console.error(`[Notification] Erro relatório fechamento: ${error.message}`);
+            throw new Error(`Falha ao enviar relatório: ${error.message}`);
+        }
+    }
+
+    async notificarRelatorioDiarioFinanceiro(lancamentos: LancamentoFinanceiro[]) {
+    try {
+      if (lancamentos.length === 0) {
+        const msgVazia = "*Relatório Diário* ☀️\nBom dia! Nenhuma conta vence hoje.";
+        await this.whatsapp.sendText(["5562984883324"], msgVazia);
+        return;
+      }
+
+      const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+
+      // Separar Receitas de Despesas para organizar a mensagem
+      const aReceber = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Receber);
+      const aPagar = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
+
+      let textoReceber = "";
+      let totalReceber = 0;
+      if (aReceber.length > 0) {
+        textoReceber = aReceber.map(l => {
+          totalReceber += Number(l.valor);
+          // Formato: 🟢 Receber - R$ 100,00 - Descrição
+          return `🟢 Rec. - ${fmt(Number(l.valor))} - ${l.descricao}`;
+        }).join('\n');
+      }
+
+      let textoPagar = "";
+      let totalPagar = 0;
+      if (aPagar.length > 0) {
+        textoPagar = aPagar.map(l => {
+          totalPagar += Number(l.valor);
+          // Formato: 🔴 Pagar - R$ 100,00 - Descrição
+          return `🔴 Pag. - ${fmt(Number(l.valor))} - ${l.descricao}`;
+        }).join('\n');
+      }
+
+      // Monta a mensagem final
+      let corpoMensagem = "";
+      
+      if (textoReceber) {
+        corpoMensagem += `\n💰 *A RECEBER: ${fmt(totalReceber)}*\n${textoReceber}\n`;
+      }
+      
+      if (textoPagar) {
+        corpoMensagem += `\n💸 *A PAGAR: ${fmt(totalPagar)}*\n${textoPagar}\n`;
+      }
+
+      const mensagem = 
+`*6. Relatório Diário* ☀️
+Contas do dia: ${hoje}
+${corpoMensagem}
+Acesse o sistema para dar baixa.`;
+
+      // Envio para Equipe (Pri e Júlia)
+      const destinatarios = ["5562984883324"]; // Ajuste para a lista real
+
+      console.log(`[Notification] Enviando Relatório Financeiro Diário (${lancamentos.length} itens)`);
+      await this.whatsapp.sendText(destinatarios, mensagem);
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro relatório financeiro diário: ${error.message}`);
     }
   }
 }

@@ -2,8 +2,8 @@ import { DataTypes, Model } from 'sequelize';
 import sequelize from '../../config/database';
 import { RegistroPontoInterface, RegistroPontoCreationInterface } from '../../interfaces/Evento/RegistroPontoInterface';
 import { TipoRegistroEnum } from '../../enum/TipoRegistroEnum';
-import Promotora from '../Promotora/PromotoraModels';
-import Evento from './EventoModels';
+import Promotora from '../Promotora/PromotoraModels'; // Certifique-se que o import está aqui
+import Evento from './EventoModels';                 // Certifique-se que o import está aqui
 
 class RegistroPonto extends Model<RegistroPontoInterface, RegistroPontoCreationInterface> implements RegistroPontoInterface {
   public id!: number;
@@ -13,6 +13,11 @@ class RegistroPonto extends Model<RegistroPontoInterface, RegistroPontoCreationI
   public tipo_registro!: TipoRegistroEnum;
   public localizacao!: string;
   public readonly data_criacao!: Date;
+
+  // --- ADICIONE ESTAS DUAS LINHAS ABAIXO ---
+  // Elas avisam ao TypeScript que essas propriedades virão via 'include'
+  declare promotora?: Promotora;
+  declare evento?: Evento;
 }
 
 RegistroPonto.init(
