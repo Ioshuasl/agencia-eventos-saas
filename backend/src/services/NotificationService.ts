@@ -2,7 +2,8 @@ import { Transaction } from 'sequelize';
 import { Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria, EventoFornecedor, Fornecedor, LancamentoFinanceiro, Usuario } from '../models';
 import { EvolutionService } from './EvolutionService';
 import pdfService from './PdfService';
-import fs from 'fs/promises';
+import fs from 'fs'; 
+import fsPromises from 'fs/promises'; 
 import path from 'path';
 import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 import { FornecedorInterface } from '../interfaces/Fornecedor/FornecedorInterface';
@@ -13,10 +14,27 @@ import { Op } from 'sequelize';
 class NotificationService {
   private whatsapp: EvolutionService;
   private baseUrlFrontend: string;
+  private tempDir: string;
 
   constructor() {
     this.whatsapp = new EvolutionService();
     this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
+    this.tempDir = path.resolve(__dirname, '..', '..', 'temp');
+
+    // Garante que a pasta exista
+    this.tempDir = path.resolve(process.cwd(), 'temp');
+
+    // Verifica e Cria a pasta de forma SÍNCRONA ao iniciar a aplicação
+    // Isso garante que a pasta exista antes de qualquer método ser chamado
+    try {
+      if (!fs.existsSync(this.tempDir)) {
+        console.log(`[NotificationService] Pasta 'temp' não encontrada. Criando em: ${this.tempDir}`);
+        fs.mkdirSync(this.tempDir, { recursive: true });
+      }
+    } catch (error) {
+      console.error(`[NotificationService] ERRO CRÍTICO ao criar pasta temp:`, error);
+      // Opcional: dependendo da severidade, você poderia dar um throw aqui para impedir o app de subir sem permissão de escrita
+    }
   }
 
   private async buscarDestinatarios(tipo: TipoNotificacaoEnum): Promise<string[]> {
@@ -90,17 +108,10 @@ ${listaItens}
       // Usa process.cwd() para garantir que pega a raiz do projeto (backend/)
       const tempDir = path.resolve(process.cwd(), 'temp');
 
-      // Garante que a pasta existe antes de tentar salvar
-      try {
-        await fs.access(tempDir);
-      } catch {
-        await fs.mkdir(tempDir, { recursive: true });
-      }
-
-      pdfPath = path.join(tempDir, fileName);
-      // --------------------------------
+      pdfPath = path.join(this.tempDir, fileName);
 
       console.log(`[Notification] Gerando PDF em: ${pdfPath}`);
+
       await pdfService.gerarPdfOrcamento(evento.toJSON(), pdfPath);
 
       // Envio (Hardcoded por enquanto)
@@ -126,11 +137,11 @@ ${listaItens}
     } finally {
       if (pdfPath) {
         try {
-          // Verifica se o arquivo existe antes de tentar deletar
-          await fs.unlink(pdfPath);
+          // MUDANÇA 5: Usa fsPromises (o alias que criamos) para deletar de forma assíncrona
+          await fsPromises.unlink(pdfPath);
           console.log(`[Notification] Arquivo temporário removido.`);
         } catch (unlinkError) {
-          // Ignora erro se o arquivo nem chegou a ser criado
+          // Ignora erro se arquivo não existir
         }
       }
     }
