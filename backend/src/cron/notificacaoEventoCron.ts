@@ -1,6 +1,6 @@
 import cron from 'node-cron';
 import { Op } from 'sequelize';
-import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro } from '../models'; // Ajuste seus imports
+import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro, Cliente, Fornecedor } from '../models'; // Ajuste seus imports
 import notificationService from '../services/NotificationService';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
@@ -181,6 +181,43 @@ export const initNotificacaoEventoCron = () => {
 
     } catch (error) {
       console.error('[CRON Domingo 19h] Erro ao buscar financeiro semanal:', error);
+    }
+  }, {
+    timezone: "America/Sao_Paulo"
+  });
+
+  cron.schedule('0 8 * * *', async () => {
+    console.log('[CRON 08h] Verificando contas vencidas...');
+
+    try {
+      // Define "Hoje 00:00:00". Tudo que venceu ANTES disso está atrasado.
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      const contasVencidas = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: {
+            [Op.lt]: hoje // lt = Less Than (Menor que hoje)
+          },
+          status: LancamentoStatusEnum.Pendente 
+        },
+        include: [
+          // Trazemos os dados das entidades para mostrar o nome na mensagem
+          { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+          { model: Fornecedor, as: 'fornecedor', attributes: ['nome_fantasia', 'razao_social'] },
+          { model: Promotora, as: 'promotora', attributes: ['nome'] }
+        ],
+        order: [['data_vencimento', 'ASC']] // As mais antigas primeiro (prioridade)
+      });
+
+      if (contasVencidas.length > 0) {
+        await notificationService.notificarContasVencidas(contasVencidas);
+      } else {
+        console.log('[CRON 09h] Nenhuma conta vencida encontrada.');
+      }
+
+    } catch (error) {
+      console.error('[CRON 09h] Erro ao buscar contas vencidas:', error);
     }
   }, {
     timezone: "America/Sao_Paulo"

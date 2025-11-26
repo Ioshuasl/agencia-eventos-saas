@@ -620,6 +620,55 @@ Acesse o sistema para detalhes.`;
       console.error(`[Notification] Erro relatório semanal: ${error.message}`);
     }
   }
+
+  async notificarContasVencidas(lancamentos: LancamentoFinanceiro[]) {
+        try {
+            if (lancamentos.length === 0) return;
+
+            const fmtValor = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+            const fmtData = (d: string | Date) => {
+                if (!d) return 'S/D';
+                // Ajuste de fuso para exibir a data correta
+                return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+            };
+
+            // Mapeia os lançamentos para o formato solicitado
+            const listaVencidos = lancamentos.map(l => {
+                // Define o Tipo (Rec/Pag)
+                const tipo = l.tipo === LancamentoTipoEnum.Receber ? 'Receber' : 'Pagar';
+                const icone = l.tipo === LancamentoTipoEnum.Receber ? '🔵' : '🔴';
+                
+                // Descobre o nome da entidade (Polimorfismo manual)
+                let nomeEntidade = 'Outros';
+                
+                // O Sequelize traz os objetos populados se fizermos o include correto
+                if (l.cliente) nomeEntidade = l.cliente.nome_fantasia;
+                else if (l.fornecedor) nomeEntidade = l.fornecedor.nome;
+                else if (l.promotora) nomeEntidade = l.promotora.nome;
+                else if (l.descricao) nomeEntidade = l.descricao; // Fallback se não tiver entidade vinculada
+
+                // Formato: [Tipo] – R$ [valor] – [Cliente/Fornecedor] – [data]
+                return `${icone} [${tipo}] – ${fmtValor(Number(l.valor))} – ${nomeEntidade} – ${fmtData(l.data_vencimento!)}`;
+            }).join('\n');
+
+            const mensagem = 
+`*8. Contas Vencidas* ⚠️
+Atenção: existem contas vencidas!
+
+${listaVencidos}
+
+Acesse o sistema para regularizar.`;
+
+            // Envio para Equipe
+            const destinatarios = ["5562984883324"];
+
+            console.log(`[Notification] Enviando alerta de ${lancamentos.length} contas vencidas.`);
+            await this.whatsapp.sendText(destinatarios, mensagem);
+
+        } catch (error: any) {
+            console.error(`[Notification] Erro contas vencidas: ${error.message}`);
+        }
+    }
 }
 
 export default new NotificationService();

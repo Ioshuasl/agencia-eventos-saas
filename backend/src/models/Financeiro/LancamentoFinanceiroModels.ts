@@ -12,6 +12,9 @@ import Usuario from '../Usuario/UsuarioModels';
 import Evento from '../Evento/EventoModels';
 import EventoPromotora from '../Evento/EventoPromotoraModels';
 import EventoFornecedor from '../Evento/EventoFornecedorModels';
+import Cliente from '../Cliente/ClienteModels';
+import Promotora from '../Promotora/PromotoraModels';
+import Fornecedor from '../Fornecedor/FornecedorModels';
 
 class LancamentoFinanceiro extends Model<LancamentoFinanceiroInterface, LancamentoFinanceiroCreationInterface> implements LancamentoFinanceiroInterface {
   public id!: number;
@@ -29,6 +32,9 @@ class LancamentoFinanceiro extends Model<LancamentoFinanceiroInterface, Lancamen
   public evento_id!: number | null;
   public evento_promotora_id!: number | null;
   public evento_fornecedor_id!: number | null;
+  declare cliente?: Cliente;
+  declare promotora?: Promotora;
+  declare fornecedor?: Fornecedor;
 }
 
 LancamentoFinanceiro.init(
