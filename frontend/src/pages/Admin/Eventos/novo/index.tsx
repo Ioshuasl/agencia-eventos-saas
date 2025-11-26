@@ -28,9 +28,6 @@ const NovoEventoPage = () => {
         ...formData,
         data_fim: formData.data_fim ?? null,
         previsao_recebimento: formData.previsao_recebimento ?? null,
-        previsao_pagamento: formData.previsao_pagamento ?? null,
-        valor_recebido: formData.valor_recebido ?? null, //
-        valor_promotoras: formData.valor_promotoras ?? null,
         lucro: formData.lucro ?? null,
       };
 

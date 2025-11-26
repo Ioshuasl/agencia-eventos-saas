@@ -3,6 +3,7 @@ import sequelize from '../../config/database';
 import { PromotoraInterface, PromotoraCreationInterface } from '../../interfaces/Promotora/PromotoraInterface';
 import { TipoChavePixEnum } from '../../enum/TipoChavePixEnum';
 import Endereco from '../Endereco/EnderecoModels';
+import EventoPromotora from '../Evento/EventoPromotoraModels';
 
 class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> implements PromotoraInterface {
   public id!: number;
@@ -19,6 +20,7 @@ class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> im
   public endereco_id!: number;
   public data_nascimento!: Date;
   public foto_url!: string | null;
+  declare participacoes?: EventoPromotora[];
 }
 
 Promotora.init(

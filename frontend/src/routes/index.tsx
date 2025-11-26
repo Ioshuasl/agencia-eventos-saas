@@ -24,8 +24,9 @@ import LancamentosFinanceirosPage from '@/pages/Admin/Financeiro';
 import SequenciaPage from '@/pages/Admin/Sequencias';
 import ClienteAutoCadastroPage from '@/pages/Cliente/AutoCadastro/ClienteAutoCadastroPage';
 import FornecedorAutoCadastroPage from '@/pages/Fornecedor/AutoCadastro/FornecedorAutoCadastroPage';
+import { DashboardPage } from '@/pages/Admin/DashBoard';
 
-const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
+//const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
 
 
@@ -85,7 +86,7 @@ const AppRoutes = () => {
         {/* Rotas Protegidas para Administradores (Sem alteração) */}
         <Route element={<ProtectedRoute allowedUserType="admin" />}>
           <Route element={<AdminLayout />}>
-            <Route path="/dashboard" element={<EmDesenvolvimentoPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/orcamentos" element={<OrcamentosPage />} />
             <Route path="/eventos" element={<EventosPage />} />
             <Route path="/eventos/novo" element={<NovoEventoPage />} />
