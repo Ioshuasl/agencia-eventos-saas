@@ -8,7 +8,7 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
-  CommandList, // Importante para limitar altura
+  CommandList,
 } from "@/components/ui/command";
 import {
   Popover,
@@ -105,10 +105,7 @@ export function UserMultiSelect({
                       <Check className={cn("h-4 w-4")} />
                     </div>
                     <div className="flex flex-col">
-                      <span>{user.nome}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {user.username}
-                      </span>
+                      <span>{user.nome} - {user.numero_telefone}</span>
                     </div>
                   </CommandItem>
                 );

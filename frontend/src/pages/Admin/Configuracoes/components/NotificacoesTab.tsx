@@ -39,7 +39,7 @@ const getBgForType = (key: string) => {
 };
 
 const NotificacoesTab = () => {
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list'); // Default para list para ver a mudança
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Default para list para ver a mudança
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
