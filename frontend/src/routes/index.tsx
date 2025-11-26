@@ -97,7 +97,7 @@ const AppRoutes = () => {
             <Route path="/financeiro" element={<LancamentosFinanceirosPage />} />
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/formularios" element={<FormularioPage />} />
-            <Route path="/params" element={<ConfiguracoesPage />} />
+            <Route path="/config" element={<ConfiguracoesPage />} />
           </Route>
         </Route>
 
