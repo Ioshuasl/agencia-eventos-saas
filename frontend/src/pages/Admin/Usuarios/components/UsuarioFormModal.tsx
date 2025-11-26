@@ -1,5 +1,3 @@
-// src/pages/Admin/Usuarios/components/UsuarioFormModal.tsx (Refatorado)
-
 import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,7 +15,7 @@ import { getPermissoes } from '../../../../api/Permissao/PermissaoService';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { MaskedInput } from '@/components/ui/MaskedInput'; // <-- 1. Importa a máscara
+import { MaskedInput } from '@/components/ui/MaskedInput';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
   Dialog, 
@@ -37,6 +35,19 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from '@/lib/utils';
 
+// --- Mapeamento das chaves do Backend para Labels Legíveis ---
+const NOTIFICACAO_OPCOES: Record<string, string> = {
+  orcamento_aprovado: 'Orçamento Aprovado (PDF)',
+  promotora_pre_selecionada: 'Convite de Promotora (Pré-Seleção)',
+  resumo_amanha_equipe: 'Resumo Diário da Equipe (Amanhã)',
+  lembrete_contagem_regressiva: 'Contagem Regressiva de Evento (6h, 1h)',
+  registro_ponto: 'Notificação de Ponto (Entrada/Saída)',
+  relatorio_fechamento: 'Relatório Financeiro de Fechamento de Evento',
+  financeiro_diario: 'Relatório Financeiro Diário (Contas do Dia)',
+  financeiro_semanal: 'Relatório Financeiro Semanal (Previsão)',
+  contas_vencidas: 'Alerta de Contas Vencidas'
+};
+
 interface UsuarioFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -55,7 +66,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control } = useForm<UsuarioFormData>({
     resolver: zodResolver(usuarioSchema),
-    mode: 'onBlur', // <-- 2. Adiciona validação no 'blur'
+    mode: 'onBlur',
     defaultValues: {
       nome: '',
       email: '',
@@ -64,10 +75,11 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
       numero_telefone: '',
       senha: '',
       permissoes: [],
+      configuracao_notificacoes: {}, 
     }
   });
 
-  // ... (useEffect de 'fetchPermissoes' mantido) ...
+  // Carrega Permissões
   useEffect(() => {
     if (isOpen) {
       const fetchPermissoes = async () => {
@@ -83,12 +95,13 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
     }
   }, [isOpen]);
 
-  // ... (useEffect de 'reset' mantido) ...
+  // Reseta Formulário e Carrega Dados do Usuário
   useEffect(() => {
     if (!isOpen) {
       setTimeout(() => reset(), 300);
       return;
     }
+    
     if (isEditing && usuarioToEdit) {
       // --- MODO EDIÇÃO ---
       const fetchUsuarioDetails = async () => {
@@ -97,10 +110,13 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
         try {
           const fullData = await getUsuarioById(usuarioToEdit.id); 
           const permissoesIds = fullData.permissoes.map((p: PermissaoInterface) => p.id); 
+          
           reset({
             ...fullData,
             permissoes: permissoesIds,
             senha: '',
+            // Garante que venha um objeto, mesmo que vazio
+            configuracao_notificacoes: fullData.configuracao_notificacoes || {} 
           });
         } catch (err) {
           setApiError("Erro ao carregar os dados do usuário para edição.");
@@ -113,14 +129,20 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
       fetchUsuarioDetails();
     } else {
       // --- MODO CRIAÇÃO ---
+      // Preenche todos como TRUE por padrão para novos usuários (UX melhor)
+      const defaultNotificacoes: Record<string, boolean> = {};
+      Object.keys(NOTIFICACAO_OPCOES).forEach(key => {
+        defaultNotificacoes[key] = true;
+      });
+
       reset({
         nome: '', email: '', username: '', cpf: '',
         numero_telefone: '', senha: '', permissoes: [],
+        configuracao_notificacoes: defaultNotificacoes
       });
     }
   }, [isOpen, isEditing, usuarioToEdit, reset, onClose]);
 
-  // ... (onSubmit mantido) ...
   const onSubmit = async (data: UsuarioFormData) => {
     setApiError(null);
     try {
@@ -151,27 +173,24 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
         
-        {/* ... (Loading overlay mantido) ... */}
         {isFetchingDetails && (
           <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
             <p className="text-lg font-semibold text-gray-700">Carregando dados...</p>
           </div>
         )}
 
-        {/* ... (Header mantido) ... */}
         <DialogHeader className="p-6 pb-4">
           <DialogTitle className="text-2xl text-[#2d2d2d]">
             {isEditing ? 'Editar Usuário' : 'Novo Usuário'}
           </DialogTitle>
           <DialogDescription>
-            {isEditing ? 'Altere os dados e permissões do usuário.' : 'Preencha os dados para criar um novo usuário.'}
+            {isEditing ? 'Altere os dados, permissões e notificações do usuário.' : 'Preencha os dados para criar um novo usuário.'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-y-hidden">
           
           <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-y-hidden">
-            {/* ... (Abas mantidas) ... */}
             <TabsList className="mx-6 flex-shrink-0 bg-gray-100 p-1 rounded-lg">
               <TabsTrigger 
                 value="dados" 
@@ -185,10 +204,17 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
               >
                 Permissões
               </TabsTrigger>
+              {/* --- 1. NOVA ABA WHATSAPP --- */}
+              <TabsTrigger 
+                value="whatsapp"
+                className={cn("flex-1 data-[state=active]:bg-[#25D366] data-[state=active]:text-white data-[state=active]:shadow-md rounded-md flex items-center justify-center gap-2", focusStyle)}
+              >
+                WhatsApp
+              </TabsTrigger>
             </TabsList>
 
 
-            {/* Conteúdo da Aba 1 (Dados) */}
+            {/* --- ABA 1: DADOS --- */}
             <TabsContent value="dados" className="flex-1 overflow-y-auto p-6">
               <div className="space-y-6">
                 <section>
@@ -196,7 +222,6 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                     <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
                     <Input id="email" label="Email *" type="email" {...register('email')} error={errors.email?.message} className={cn(focusStyle)} />
                     
-                    {/* --- 3. CAMPO CPF COM MÁSCARA --- */}
                     <Controller
                       name="cpf"
                       control={control}
@@ -205,7 +230,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                           id="cpf"
                           label="CPF"
                           mask="000.000.000-00"
-                          unmask={true} // Salva só os números
+                          unmask={true} 
                           value={value || ''}
                           onAccept={(val) => onChange(val)}
                           onBlur={onBlur}
@@ -216,7 +241,6 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                       )}
                     />
                     
-                    {/* --- 4. CAMPO TELEFONE COM MÁSCARA --- */}
                     <Controller
                       name="numero_telefone"
                       control={control}
@@ -225,7 +249,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                           id="numero_telefone"
                           label="Telefone (WhatsApp)"
                           mask="(00) 00000-0000"
-                          unmask={true} // Salva só os números
+                          unmask={true}
                           value={value || ''}
                           onAccept={(val) => onChange(val)}
                           onBlur={onBlur}
@@ -247,7 +271,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
               </div>
             </TabsContent>
 
-            {/* ... (Aba de Permissões mantida) ... */}
+            {/* --- ABA 2: PERMISSÕES --- */}
             <TabsContent value="permissoes" className="flex-1 overflow-y-auto p-6">
               <section>
                 <Controller
@@ -291,12 +315,50 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
               </section>
             </TabsContent>
 
+            {/* --- 2. NOVA ABA: WHATSAPP --- */}
+            <TabsContent value="whatsapp" className="flex-1 overflow-y-auto p-6">
+              <section className="space-y-4">
+                 <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-md text-sm mb-4">
+                   Selecione quais notificações este usuário deve receber via WhatsApp.
+                   Certifique-se de que o telefone esteja cadastrado corretamente.
+                 </div>
+
+                 <div className="grid grid-cols-1 gap-3">
+                   {Object.entries(NOTIFICACAO_OPCOES).map(([key, label]) => (
+                     <Controller
+                       key={key}
+                       control={control}
+                       // Mapeia para configuracao_notificacoes.key
+                       name={`configuracao_notificacoes.${key}` as any} 
+                       render={({ field }) => (
+                         <div className="flex items-center space-x-3 p-3 rounded-md border border-gray-200 hover:bg-gray-50 transition-colors">
+                           <Checkbox
+                             id={`notif-${key}`}
+                             // Garante que é booleano
+                             checked={field.value === true} 
+                             onCheckedChange={field.onChange}
+                             // Estilo verde WhatsApp
+                             className={cn("data-[state=checked]:bg-[#25D366] data-[state=checked]:border-[#25D366]", focusStyle)}
+                           />
+                           <Label
+                             htmlFor={`notif-${key}`}
+                             className="font-medium text-gray-700 cursor-pointer select-none flex-1"
+                           >
+                             {label}
+                           </Label>
+                         </div>
+                       )}
+                     />
+                   ))}
+                 </div>
+              </section>
+            </TabsContent>
+
             {apiError && (
               <p className="text-sm text-red-600 text-center px-6 pb-4">{apiError}</p>
             )}
           </Tabs>
 
-          {/* ... (Footer mantido) ... */}
           <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50 flex-shrink-0">
             <Button type="button" variant="outline" onClick={onClose} disabled={isFetchingDetails || isSubmitting} className={cn(focusStyle)}>
               Cancelar

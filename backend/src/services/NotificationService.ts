@@ -1,5 +1,5 @@
 import { Transaction } from 'sequelize';
-import { Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria, EventoFornecedor, Fornecedor, LancamentoFinanceiro } from '../models';
+import { Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria, EventoFornecedor, Fornecedor, LancamentoFinanceiro, Usuario } from '../models';
 import { EvolutionService } from './EvolutionService';
 import pdfService from './PdfService';
 import fs from 'fs/promises';
@@ -7,6 +7,8 @@ import path from 'path';
 import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 import { FornecedorInterface } from '../interfaces/Fornecedor/FornecedorInterface';
 import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
+import { TipoNotificacaoEnum } from '../enum/TipoNotificacaoEnum';
+import { Op } from 'sequelize';
 
 class NotificationService {
   private whatsapp: EvolutionService;
@@ -15,6 +17,32 @@ class NotificationService {
   constructor() {
     this.whatsapp = new EvolutionService();
     this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
+  }
+
+  private async buscarDestinatarios(tipo: TipoNotificacaoEnum): Promise<string[]> {
+    try {
+      // Busca usuários onde o JSON contém a chave do tipo como true
+      // No Postgres/Sequelize a sintaxe para JSONB pode variar levemente, mas o padrão é:
+      const usuarios = await Usuario.findAll({
+        where: {
+          // Opção 1 (Sintaxe de caminho JSON do Sequelize):
+          [`configuracao_notificacoes.${tipo}`]: true,
+          
+          // Garante que tem telefone cadastrado
+          numero_telefone: { [Op.ne]: null } 
+        },
+        attributes: ['numero_telefone']
+      });
+
+      // Retorna array limpo de strings: ["5562...", "5562..."]
+      return usuarios
+        .map(u => u.numero_telefone)
+        .filter((t): t is string => !!t); // Remove nulos/undefined se passar
+
+    } catch (error) {
+      console.error(`[Notification] Erro ao buscar destinatários para ${tipo}:`, error);
+      return []; // Falha segura: retorna vazio para não quebrar o fluxo
+    }
   }
 
 
@@ -76,7 +104,9 @@ ${listaItens}
       await pdfService.gerarPdfOrcamento(evento.toJSON(), pdfPath);
 
       // Envio (Hardcoded por enquanto)
-      const destinatarios = ["5562984883324"];
+      //const destinatarios = ["5562984883324"];
+
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
 
       await this.whatsapp.sendText(destinatarios, mensagem);
 
@@ -207,7 +237,8 @@ Equipe, segue o resumo:
 
 ${listaEventos}`;
 
-      const destinatarios = ["5562984883324"];
+      //const destinatarios = ["5562984883324"];
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
 
       if (destinatarios.length > 0) {
         console.log(`[Notification] Enviando resumo de amanhã para equipe.`);
@@ -341,7 +372,8 @@ Registro realizado às *${hora}*.`;
 
       // 5. Envia para a Equipe
       // (Usando o array hardcoded conforme solicitado)
-      const destinatarios = ["5562984883324"];
+      //const destinatarios = ["5562984883324"];
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
 
       console.log(`[Notification] Enviando alerta de ponto (${registro.tipo_registro}) da promotora ${registro.promotora.nome}`);
       await this.whatsapp.sendText(destinatarios, mensagem);
@@ -478,7 +510,8 @@ ${textoFornecedores}
 ✅ *LUCRO LÍQUIDO:* ${fmt(lucroLiquido)}`;
 
       // 4. Enviar
-      const destinatarios = ["5562984883324"];
+      //const destinatarios = ["5562984883324"];
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.RELATORIO_FECHAMENTO);
 
       console.log(`[Notification] Enviando Relatório de Fechamento do evento ${evento.codigo}`);
       await this.whatsapp.sendText(destinatarios, mensagem);
@@ -542,7 +575,8 @@ ${corpoMensagem}
 Acesse o sistema para dar baixa.`;
 
       // Envio para Equipe (Pri e Júlia)
-      const destinatarios = ["5562984883324"]; // Ajuste para a lista real
+      //const destinatarios = ["5562984883324"]; // Ajuste para a lista real
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
 
       console.log(`[Notification] Enviando Relatório Financeiro Diário (${lancamentos.length} itens)`);
       await this.whatsapp.sendText(destinatarios, mensagem);
@@ -611,7 +645,8 @@ ${corpoMensagem}
 Acesse o sistema para detalhes.`;
 
       // Envio para Equipe
-      const destinatarios = ["5562984883324"];
+      //const destinatarios = ["5562984883324"];
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
 
       console.log(`[Notification] Enviando Relatório Semanal (${lancamentos.length} itens)`);
       await this.whatsapp.sendText(destinatarios, mensagem);
@@ -660,7 +695,8 @@ ${listaVencidos}
 Acesse o sistema para regularizar.`;
 
             // Envio para Equipe
-            const destinatarios = ["5562984883324"];
+            //const destinatarios = ["5562984883324"];
+            const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.CONTAS_VENCIDAS);
 
             console.log(`[Notification] Enviando alerta de ${lancamentos.length} contas vencidas.`);
             await this.whatsapp.sendText(destinatarios, mensagem);

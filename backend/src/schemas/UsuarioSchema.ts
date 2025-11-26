@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const phoneRegex = /^\d{2}9\d{8}$/;
 
+const configNotificacoesSchema = z.record(z.string(), z.boolean());
+
 // Schema para a criação de um novo usuário
 export const createUserSchema = z.object({
   body: z.object({
@@ -15,6 +17,7 @@ export const createUserSchema = z.object({
       .optional()
       .nullable(),
     permissoes: z.array(z.number().int().positive()).optional(),
+    configuracao_notificacoes: configNotificacoesSchema.optional(),
   }),
 });
 
@@ -54,5 +57,12 @@ export const removeUserPermissionSchema = z.object({
   params: z.object({
     id: z.string().regex(/^\d+$/, { message: "O ID do usuário deve ser um número." }).transform(Number),
     permissaoId: z.string().regex(/^\d+$/, { message: "O ID da permissão deve ser um número." }).transform(Number),
+  }),
+});
+
+export const updateNotificationDistributionSchema = z.object({
+  body: z.object({
+    tipoNotificacao: z.string().min(1, { message: 'O tipo de notificação é obrigatório.' }),
+    usuariosIds: z.array(z.number().int()).min(0, { message: 'A lista de IDs deve ser um array de números.' }),
   }),
 });

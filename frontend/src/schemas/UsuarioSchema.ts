@@ -11,7 +11,7 @@ export const usuarioSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal(''))
-    .refine(val => !val || validarCPF(val), { // Valida apenas se preenchido
+    .refine(val => !val || validarCPF(val), { 
       message: "O CPF informado é inválido."
     }),
 
@@ -22,7 +22,9 @@ export const usuarioSchema = z.object({
     .or(z.literal('')),
 
   senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }).optional().or(z.literal('')),
-  permissoes: z.array(z.number().int().positive()).optional()
+  
+  permissoes: z.array(z.number().int().positive()).optional(),
+  configuracao_notificacoes: z.record(z.string(), z.boolean()).optional()
 });
 
 export type UsuarioFormData = z.infer<typeof usuarioSchema>;

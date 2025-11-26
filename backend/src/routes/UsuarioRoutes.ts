@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import UsuarioController from '../controller/Usuario/UsuarioController';
-import { createUserSchema, loginSchema, updateUserSchema } from '../schemas/UsuarioSchema';
+import { createUserSchema, loginSchema, updateNotificationDistributionSchema, updateUserSchema } from '../schemas/UsuarioSchema';
 import { validate } from '../middlewares/validationMiddleware';
 
 const usuarioRoutes = Router();
@@ -67,6 +67,17 @@ usuarioRoutes.put('/usuarios/:id', validate(updateUserSchema), async (req, res) 
 
   if (resultado && 'error' in resultado) {
     return res.status(404).json(resultado);
+  }
+  return res.status(200).json(resultado);
+});
+
+usuarioRoutes.patch('/usuarios/distribuicao-notificacoes', validate(updateNotificationDistributionSchema), async (req, res) => {
+  const { tipoNotificacao, usuariosIds } = req.body;
+  
+  const resultado = await UsuarioController.atualizarDistribuicaoNotificacao(tipoNotificacao, usuariosIds);
+
+  if (resultado && 'error' in resultado) {
+    return res.status(500).json(resultado);
   }
   return res.status(200).json(resultado);
 });

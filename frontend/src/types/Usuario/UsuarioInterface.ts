@@ -6,7 +6,9 @@ export interface UsuarioInterface {
   cpf: string | null;
   email: string;
   username: string;
-  password: string;
+  password?: string; 
   numero_telefone: string | null;
   permissoes: PermissaoInterface[];
+  
+  configuracao_notificacoes?: Record<string, boolean>;
 }

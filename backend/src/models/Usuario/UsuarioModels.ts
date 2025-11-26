@@ -10,11 +10,25 @@ class Usuario extends Model<UsuarioInterface, UsuarioInterfaceCreationAttributes
   public username!: string;
   public senha!: string;
   public numero_telefone!: string | null;
+  public configuracao_notificacoes!: Record<string, boolean>;
+  
 
   // Timestamps
   public readonly created_at!: Date;
   public readonly updated_at!: Date;
 }
+
+const configuracaoPadrao = {
+  orcamento_aprovado: true,
+  promotora_pre_selecionada: true,
+  resumo_amanha_equipe: true,
+  lembrete_contagem_regressiva: true,
+  registro_ponto: true,
+  relatorio_fechamento: true,
+  financeiro_diario: true,
+  financeiro_semanal: true,
+  contas_vencidas: true
+};
 
 Usuario.init(
   {
@@ -50,6 +64,11 @@ Usuario.init(
         type: new DataTypes.STRING(11),
         allowNull: true,
         unique: false,
+    },
+    configuracao_notificacoes: {
+        type: DataTypes.JSONB,
+        allowNull: false,
+        defaultValue: configuracaoPadrao,
     },
     created_at: {
         type: DataTypes.DATE,

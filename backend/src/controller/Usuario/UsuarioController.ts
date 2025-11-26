@@ -163,6 +163,47 @@ class UsuarioController {
   }
 
   /**
+   * Atualiza em massa quem recebe um tipo específico de notificação.
+   * Usado pelo Painel de Configuração do WhatsApp.
+   */
+  async atualizarDistribuicaoNotificacao(tipoNotificacao: string, usuariosIds: number[]) {
+    const t = await sequelize.transaction();
+    try {
+      // 1. Busca todos os usuários para iterar e atualizar o JSON
+      // Nota: Poderíamos fazer um update direto via SQL com JSONB_SET, 
+      // mas via código fica mais seguro e fácil de manter a lógica.
+      const todosUsuarios = await Usuario.findAll({ transaction: t });
+
+      for (const usuario of todosUsuarios) {
+        // Pega a config atual ou cria objeto vazio
+        const configAtual = usuario.configuracao_notificacoes || {};
+        
+        // Verifica se este usuário está na lista dos que devem receber
+        const deveReceber = usuariosIds.includes(usuario.id);
+
+        // Cria a nova config atualizando apenas a chave específica
+        const novaConfig = {
+            ...configAtual,
+            [tipoNotificacao]: deveReceber
+        };
+
+        // Atualiza no banco
+        // Importante: O Sequelize detecta mudança em JSON, mas às vezes precisa forçar
+        usuario.set('configuracao_notificacoes', novaConfig); 
+        await usuario.save({ transaction: t });
+      }
+
+      await t.commit();
+      return { message: 'Distribuição de notificações atualizada com sucesso.' };
+
+    } catch (error: any) {
+      await t.rollback();
+      console.error("Erro na distribuição de notificações:", error);
+      return { error: true, message: error.message };
+    }
+  }
+
+  /**
    * Deleta um usuário.
    * @param id O ID do usuário a ser deletado.
    * @returns Uma mensagem de sucesso.

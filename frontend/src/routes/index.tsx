@@ -21,10 +21,10 @@ import PromotoraDashboardPage from '@/pages/Promotora/DashBoard';
 import PromotoraEventoPage from '@/pages/Promotora/Evento/PromotoraEventoPage';
 import PromotoraDiariaDetalhePage from '@/pages/Promotora/Diaria/PromotoraDiariaDetalhePage';
 import LancamentosFinanceirosPage from '@/pages/Admin/Financeiro';
-import SequenciaPage from '@/pages/Admin/Sequencias';
 import ClienteAutoCadastroPage from '@/pages/Cliente/AutoCadastro/ClienteAutoCadastroPage';
 import FornecedorAutoCadastroPage from '@/pages/Fornecedor/AutoCadastro/FornecedorAutoCadastroPage';
 import { DashboardPage } from '@/pages/Admin/DashBoard';
+import ConfiguracoesPage from '@/pages/Admin/Configuracoes';
 
 //const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
@@ -97,7 +97,7 @@ const AppRoutes = () => {
             <Route path="/financeiro" element={<LancamentosFinanceirosPage />} />
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/formularios" element={<FormularioPage />} />
-            <Route path="/params" element={<SequenciaPage />} />
+            <Route path="/params" element={<ConfiguracoesPage />} />
           </Route>
         </Route>
 
