@@ -1,7 +1,7 @@
 import React from 'react';
 import { type EscalaDoDiaItem } from '@/types/Dashboard/DashboardInterface';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DollarSign, Building, Phone, Clock } from 'lucide-react';
+import { DollarSign, Building, Phone, Clock, MapPin, ExternalLink } from 'lucide-react';
 
 interface DetalheDiariaModalProps {
   isOpen: boolean;
@@ -15,6 +15,13 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
   
   const formatMoney = (val: string | number) => Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const formatTime = (iso: string | null) => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+
+  // Função auxiliar para gerar o link do mapa
+  const getMapLink = (coords: string) => {
+    // Remove espaços em branco caso venha "-16.77, -49.27"
+    const cleanCoords = coords.replace(/\s/g, '');
+    return `https://www.google.com/maps?q=${cleanCoords}`;
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -66,11 +73,33 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
                <div className="pt-2">
                  <p className="text-xs font-bold text-gray-400 uppercase mb-2">Histórico de Registros</p>
                  {execucao_ponto.length > 0 ? (
-                    <div className="space-y-2 relative border-l border-gray-200 ml-1 pl-3 py-1">
+                    <div className="space-y-3 relative border-l border-gray-200 ml-1 pl-3 py-1">
                       {execucao_ponto.map((p, i) => (
-                        <div key={i} className="text-sm">
-                          <p className="font-medium text-gray-800">{p.tipo} <span className="text-gray-400 font-normal">às {formatTime(p.hora)}</span></p>
-                          <p className="text-xs text-gray-400 truncate">{p.localizacao}</p>
+                        <div key={i} className="text-sm group">
+                          <p className="font-medium text-gray-800 flex items-center justify-between">
+                            <span>{p.tipo} <span className="text-gray-400 font-normal">às {formatTime(p.hora)}</span></span>
+                          </p>
+                          
+                          {/* Área da Localização com Botão */}
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <p className="text-xs text-gray-400 truncate font-mono max-w-[140px]" title={p.localizacao}>
+                              {p.localizacao}
+                            </p>
+                            
+                            {/* Botão de Ver Mapa */}
+                            {p.localizacao && (
+                              <a 
+                                href={getMapLink(p.localizacao)}
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 px-2 py-1 rounded bg-red-50 text-[#e30613] text-[10px] font-bold uppercase tracking-wide hover:bg-[#e30613] hover:text-white transition-colors"
+                              >
+                                <MapPin size={10} /> 
+                                Ver local
+                                <ExternalLink size={8} />
+                              </a>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
