@@ -34,8 +34,8 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
         <Select onValueChange={field.onChange} defaultValue={field.value}>
           <SelectTrigger><SelectValue placeholder="Tipo de ajuste" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value={AjusteDiariaTipoEnum.GASTO_EXTRA}>Gasto Extra (Ex: Uber, Almoço)</SelectItem>
-            <SelectItem value={AjusteDiariaTipoEnum.DESCONTO}>Desconto (Ex: Atraso)</SelectItem>
+            <SelectItem value={AjusteDiariaTipoEnum.GASTO_EXTRA}>Gasto Extra (Ex: Compra Extra de material - copos, insumos, etc)</SelectItem>
+            <SelectItem value={AjusteDiariaTipoEnum.DESCONTO}>Desconto (Ex: Adiantamento)</SelectItem>
           </SelectContent>
         </Select>
       )} />

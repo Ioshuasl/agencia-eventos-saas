@@ -9,13 +9,14 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
 import { RefreshCcw, Loader2, LayoutGrid, List, Calendar as CalendarIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+
 
 type ViewMode = 'cards' | 'table';
 
 export const DashboardPage: React.FC = () => {
-    const [date, setDate] = useState<Date | undefined>(new Date());
+    const [date, setDate] = useState<Date | undefined>(startOfDay(new Date()));
     const [escala, setEscala] = useState<EscalaDoDiaItem[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [viewMode, setViewMode] = useState<ViewMode>('table');
@@ -50,6 +51,10 @@ export const DashboardPage: React.FC = () => {
         setTimeout(() => setSelectedItem(null), 300);
     };
 
+    const handleDateSelect = (newDate: Date | undefined) => {
+        setDate(newDate ? startOfDay(newDate) : undefined);
+    };
+
     return (
         <div className="p-4 space-y-8 max-w-[1600px] mx-auto bg-white min-h-screen">
 
@@ -77,14 +82,15 @@ export const DashboardPage: React.FC = () => {
                         <Calendar
                             mode="single"
                             selected={date}
-                            onSelect={setDate}
+                            onSelect={handleDateSelect} // Lembre de usar o handler do passo 1
                             locale={ptBR}
                             className="p-0"
                             classNames={{
                                 head_cell: "text-gray-400 font-medium text-[0.8rem] w-9",
                                 cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-transparent",
                                 day: "h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-gray-50 rounded-full transition-colors",
-                                day_selected: "bg-[#e30613] text-white hover:bg-[#e30613] hover:text-white focus:bg-[#e30613] focus:text-white font-bold shadow-md shadow-red-200",
+                                day_selected: "!bg-[#e30613] !text-white hover:!bg-[#e30613] focus:!bg-[#e30613]",
+                                selected: "!bg-[#e30613] !text-white",
                                 day_today: "text-[#e30613] font-bold ring-1 ring-[#e30613] ring-inset",
                             }}
                         />
