@@ -32,7 +32,7 @@ export const EscalaTable: React.FC<EscalaTableProps> = ({ items, onRowClick }) =
           {items.map((item, index) => (
             <TableRow 
                 key={`${item.promotora.id}-${index}`} 
-                className="cursor-pointer hover:bg-gray-50/80 border-gray-50 transition-colors group"
+                className="cursor-pointer hover:bg-gray-50/80 border-gray-300 transition-colors group border-b"
                 onClick={() => onRowClick(item)}
             >
               <TableCell className="pl-6 py-4">

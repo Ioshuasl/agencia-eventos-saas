@@ -22,29 +22,25 @@ export interface ICreateInstanceOptions {
   readMessages?: boolean;
   readStatus?: boolean;
   syncFullHistory?: boolean;
-  [key: string]: any; 
+  [key: string]: any;
 }
 
 export class EvolutionService {
-  private baseUrl: string;
-  private apiKey: string;
-  private instanceName: string;
   private http: AxiosInstance;
 
-  constructor() {
-    this.baseUrl = process.env.EVOLUTION_API_URL || "";
-    this.apiKey = process.env.EVOLUTION_API_KEY || "";
-    this.instanceName = process.env.EVOLUTION_INSTANCE_NAME || "default";
+  constructor(baseUrl?: string, apiKey?: string) {
+    const url = baseUrl || process.env.EVOLUTION_API_URL || "";
+    const key = apiKey || process.env.EVOLUTION_API_KEY || "";
 
-    if (!this.baseUrl || !this.apiKey) {
-      console.warn("⚠️ [EvolutionService] Variáveis de ambiente não definidas.");
+    if (!url || !key) {
+      console.warn("⚠️ [EvolutionService] URL ou API Key não definidas.");
     }
 
     this.http = axios.create({
-      baseURL: this.baseUrl,
+      baseURL: url,
       headers: {
         "Content-Type": "application/json",
-        apikey: this.apiKey,
+        apikey: key,
       },
     });
   }
@@ -66,7 +62,7 @@ export class EvolutionService {
 
     // 3. Se já tiver 12 ou 13 dígitos (já tem DDI), mantém.
     // Ex: 5562988888888 -> Mantém
-    
+
     // 4. Retorna com o sufixo do whatsapp se necessário (algumas APIs pedem @s.whatsapp.net, 
     // mas a Evolution geralmente aceita só o numero no body. Vamos mandar só o numero limpo).
     return limpo;
@@ -83,18 +79,19 @@ export class EvolutionService {
   }
 
   async sendText(
+    instanceName: string,
     numeros: string | string[],
     mensagens: string | string[],
     delay: number = 1000
   ): Promise<void> {
     const listaNumeros = Array.isArray(numeros) ? numeros : [numeros];
     const listaMensagens = Array.isArray(mensagens) ? mensagens : [mensagens];
-    const endpoint = `/message/sendText/${this.instanceName}`;
+    const endpoint = `/message/sendText/${instanceName}`;
 
     for (const rawNumber of listaNumeros) {
       // APLICA A FORMATAÇÃO AQUI
-      const numeroFormatado = this.formatNumber(rawNumber); 
-      
+      const numeroFormatado = this.formatNumber(rawNumber);
+
       console.log(`\n📨 [EvolutionService] Enviando texto para: ${numeroFormatado} (Original: ${rawNumber})`);
 
       for (let i = 0; i < listaMensagens.length; i++) {
@@ -105,7 +102,7 @@ export class EvolutionService {
             text: text,
             delay: delay,
           });
-          
+
           console.log(`   ✔️ Msg enviada (${i + 1}/${listaMensagens.length}) ID: ${response.data?.messageId}`);
 
           if (i < listaMensagens.length - 1 && delay > 0) {
@@ -120,12 +117,13 @@ export class EvolutionService {
   }
 
   async sendMedia(
+    instanceName: string,
     numeros: string | string[],
     midia: IMediaOptions,
     delay: number = 0
   ): Promise<void> {
     const listaNumeros = Array.isArray(numeros) ? numeros : [numeros];
-    const endpoint = `/message/sendMedia/${this.instanceName}`;
+    const endpoint = `/message/sendMedia/${instanceName}`;
 
     for (const rawNumber of listaNumeros) {
       // APLICA A FORMATAÇÃO AQUI TAMBÉM
@@ -135,14 +133,14 @@ export class EvolutionService {
 
       try {
         const payload = {
-            number: numeroFormatado, // Usa o número corrigido
-            mediatype: midia.mediatype,
-            mimetype: midia.mimetype,
-            caption: midia.caption || "",
-            media: midia.media,
-            fileName: midia.fileName,
-            delay: delay,
-            linkPreview: midia.linkPreview ?? false
+          number: numeroFormatado, // Usa o número corrigido
+          mediatype: midia.mediatype,
+          mimetype: midia.mimetype,
+          caption: midia.caption || "",
+          media: midia.media,
+          fileName: midia.fileName,
+          delay: delay,
+          linkPreview: midia.linkPreview ?? false
         };
 
         const response = await this.http.post(endpoint, payload);
@@ -152,12 +150,13 @@ export class EvolutionService {
 
       } catch (error: any) {
         console.error(`   ❌ Erro ao enviar mídia para ${numeroFormatado}:`, error.response?.data || error.message);
-        throw error; 
+        throw error;
       }
     }
   }
 
   async sendLocalFile(
+    instanceName: string,
     numeros: string | string[],
     caminhoArquivo: string,
     mimetype: string = "application/pdf",
@@ -165,9 +164,9 @@ export class EvolutionService {
     caption: string = "",
     delay: number = 0
   ): Promise<void> {
-    
+
     const base64 = await this.fileToBase64(caminhoArquivo);
-    
+
     let mediaType: IMediaOptions['mediatype'] = "document";
     if (mimetype.startsWith("image/")) mediaType = "image";
     else if (mimetype.startsWith("video/")) mediaType = "video";
@@ -182,54 +181,54 @@ export class EvolutionService {
     };
 
     // sendMedia já aplica a formatação, então só repassamos
-    await this.sendMedia(numeros, mediaObject, delay);
+    await this.sendMedia(instanceName, numeros, mediaObject, delay);
   }
 
   // ... (createInstance, connectInstance e fetchInstances mantidos iguais) ...
   async createInstance(options: ICreateInstanceOptions): Promise<any> {
-      const endpoint = `/instance/create`;
-      const payload = {
-        qrcode: true,
-        integration: "WHATSAPP-BAILEYS",
-        rejectCall: false,
-        groupsIgnore: false,
-        alwaysOnline: true,
-        readMessages: true,
-        readStatus: true,
-        syncFullHistory: false,
-        ...options 
-      };
-      try {
-        console.log(`📦 [EvolutionService] Criando instância "${options.instanceName}"...`);
-        const response = await this.http.post(endpoint, payload);
-        console.log("✅ Instância criada com sucesso!");
-        return response.data;
-      } catch (error: any) {
-        console.error("❌ Erro ao criar instância:", error.response?.data || error.message);
-        throw error;
-      }
+    const endpoint = `/instance/create`;
+    const payload = {
+      qrcode: true,
+      integration: "WHATSAPP-BAILEYS",
+      rejectCall: false,
+      groupsIgnore: false,
+      alwaysOnline: true,
+      readMessages: true,
+      readStatus: true,
+      syncFullHistory: false,
+      ...options
+    };
+    try {
+      console.log(`📦 [EvolutionService] Criando instância "${options.instanceName}"...`);
+      const response = await this.http.post(endpoint, payload);
+      console.log("✅ Instância criada com sucesso!");
+      return response.data;
+    } catch (error: any) {
+      console.error("❌ Erro ao criar instância:", error.response?.data || error.message);
+      throw error;
     }
-  
-    async connectInstance(instanceName: string = this.instanceName): Promise<any> {
-      const endpoint = `/instance/connect/${instanceName}`;
-      try {
-        const response = await this.http.get(endpoint);
-        console.log(`✅ [EvolutionService] Conectado à instância: ${instanceName}`);
-        return response.data;
-      } catch (error: any) {
-        console.error("❌ Erro ao conectar instância:", error.response?.data || error.message);
-        throw error;
-      }
+  }
+
+  async connectInstance(instanceName: string): Promise<any> {
+    const endpoint = `/instance/connect/${instanceName}`;
+    try {
+      const response = await this.http.get(endpoint);
+      console.log(`✅ [EvolutionService] Conectado à instância: ${instanceName}`);
+      return response.data;
+    } catch (error: any) {
+      console.error("❌ Erro ao conectar instância:", error.response?.data || error.message);
+      throw error;
     }
-  
-    async fetchInstances(): Promise<any> {
-      const endpoint = `/instance/fetchInstances`;
-      try {
-        const response = await this.http.get(endpoint);
-        return response.data;
-      } catch (error: any) {
-        console.error("❌ Erro ao buscar instâncias:", error.response?.data || error.message);
-        throw error;
-      }
+  }
+
+  async fetchInstances(): Promise<any> {
+    const endpoint = `/instance/fetchInstances`;
+    try {
+      const response = await this.http.get(endpoint);
+      return response.data;
+    } catch (error: any) {
+      console.error("❌ Erro ao buscar instâncias:", error.response?.data || error.message);
+      throw error;
     }
+  }
 }

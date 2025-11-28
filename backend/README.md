@@ -44,6 +44,8 @@ npx sequelize-cli migration:generate --name "nome do arquivo"
 comando para rodar todos os arquivos de migração
 
 npx sequelize-cli db:migrate
+npx sequelize-cli db:migrate --env development
+npx sequelize-cli db:migrate --env production
 
 comando para gerar arquivo de seed
 
