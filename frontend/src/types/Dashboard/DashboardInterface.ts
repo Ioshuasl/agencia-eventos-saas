@@ -1,18 +1,18 @@
 export type PontoExecucao = {
   id: number;
-  tipo: string; // 'ENTRADA', 'SAIDA', etc.
-  hora: string; // ISO String
+  tipo: string;
+  hora: string;
   localizacao: string;
 };
 
 export type DetalheAjuste = {
   tipo: 'gasto_extra' | 'desconto';
-  valor: number; // Vem como number do backend, mas cuidado se vier string '10.00'
+  valor: number;
   descricao: string;
 };
 
 export type FinanceiroEstimado = {
-  cache_base: string; // O toFixed(2) no backend retorna string
+  cache_base: string;
   extras: string;
   descontos: string;
   total_dia: string;
@@ -42,11 +42,26 @@ export type PromotoraResumo = {
   instagram: string;
 };
 
-// Interface Principal (o item da lista)
 export interface EscalaDoDiaItem {
   promotora: PromotoraResumo;
   evento_contexto: EventoContexto;
   escala_planejada: EscalaPlanejada;
   financeiro_estimado: FinanceiroEstimado;
   execucao_ponto: PontoExecucao[];
+}
+
+// --- NOVOS TIPOS (FINANCEIRO) ---
+
+export interface LancamentoFuturoItem {
+  id: number;
+  descricao: string;
+  valor: string; // O backend envia decimal como string
+  vencimento: string; // ISO Date
+  tipo: 'receber' | 'pagar' | 'outros';
+  status: 'pendente' | 'pago' | 'recebido' | 'cancelado';
+  evento: string | null; // Código do evento
+  entidade: {
+    tipo: 'cliente' | 'promotora' | 'fornecedor' | 'outros_lancamentos';
+    nome: string;
+  };
 }

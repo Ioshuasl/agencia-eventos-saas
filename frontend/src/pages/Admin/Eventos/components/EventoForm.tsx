@@ -79,6 +79,16 @@ const formDefaultValues: EventoFormData = {
   lucro: null,
 };
 
+const toLocalIsoString = (localDateTime: string | null | undefined): string | null => {
+  if (!localDateTime) return null;
+  try {
+    // Formata para "2025-11-29T14:30:00" (mantém os números que o usuário digitou)
+    return format(new Date(localDateTime), "yyyy-MM-dd'T'HH:mm:ss"); 
+  } catch (e) { 
+    return null; 
+  }
+};
+
 const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
 
@@ -243,14 +253,20 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
       const dataInicioUtc = toUtcIsoString(data.data_inicio);
       if (!dataInicioUtc) throw new Error("Data de Início inválida.");
 
+      const dataFormatada = toLocalIsoString(data.data); // data principal (YYYY-MM-DD)
+      if (!dataFormatada) throw new Error("Data principal inválida.");
+      
+      const dataInicioFormatada = toLocalIsoString(data.data_inicio);
+      if (!dataInicioFormatada) throw new Error("Data de Início inválida.");
+
       // Monta o payload para a API (atualizado)
       const apiPayload: EventoApiPayload = {
         status: data.status,
         cliente_id: data.cliente_id,
         usuario_id: data.usuario_id,
         data: dataUtc,
-        data_inicio: dataInicioUtc,
-        data_fim: toUtcIsoString(data.data_fim),
+        data_inicio: dataInicioFormatada,
+        data_fim: toLocalIsoString(data.data_fim),
         
         tipo_evento_id: data.tipo_evento_id, //
 

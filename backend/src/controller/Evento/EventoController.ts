@@ -102,6 +102,21 @@ interface AlocacaoComDetalhes extends EventoPromotora {
   })[]; // Alocação tem muitas Diárias
 }
 
+const forceUTC = (val: any): any => {
+  // Se não existir valor, retorna null/undefined
+  if (!val) return val;
+  
+  // Se for string, não estiver vazia e parecer uma data ISO sem fuso (sem Z, + ou - no fim)
+  if (typeof val === 'string' && val.length > 10) {
+    if (!val.endsWith('Z') && !val.includes('+') && !val.match(/-\d{2}:\d{2}$/)) {
+        // Log para confirmar que interceptamos
+        // console.log(`[FIX UTC] Convertendo ${val} para ${val}Z`);
+        return `${val}Z`; // Retorna string com Z. O Sequelize converte para Date depois.
+    }
+  }
+  return val;
+};
+
 // --- FUNÇÃO CORRIGIDA DE CÁLCULO DE PAGAMENTO DA PROMOTORA ---
 const calcularPagamentoPromotoraController = (alocacao: AlocacaoComDetalhes): number => {
     let total = 0;
@@ -131,6 +146,9 @@ class EventoController {
    */
   async createEvento(data: EventoCompletoCreation) {
     const { itens, promotoras, fornecedores, ...dadosEvento } = data;
+
+    if (dadosEvento.data_inicio) dadosEvento.data_inicio = forceUTC(dadosEvento.data_inicio);
+    if (dadosEvento.data_fim) dadosEvento.data_fim = forceUTC(dadosEvento.data_fim);
 
     // 1. Inicia a transação
     const t = await sequelize.transaction();
@@ -729,12 +747,14 @@ class EventoController {
       // Destruturação atualizada (sem 'formularios')
       const { itens, promotoras, fornecedores, ...dadosEvento } = data;
 
+      if (dadosEvento.data_inicio) dadosEvento.data_inicio = forceUTC(dadosEvento.data_inicio);
+      if (dadosEvento.data_fim) dadosEvento.data_fim = forceUTC(dadosEvento.data_fim);
+
       // 1. Atualiza dados do Evento
       await evento.update(dadosEvento, { transaction: t });
 
       // 2. Sincroniza Itens (Mantido)
       if (itens) {
-        // ... (lógica mantida)
         await ItemEvento.destroy({ where: { evento_id: id }, transaction: t });
         if (itens.length > 0) {
           const itensParaCriar = itens.map(item => ({ ...item, id: undefined, evento_id: id }));

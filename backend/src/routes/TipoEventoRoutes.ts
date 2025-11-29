@@ -43,12 +43,17 @@ tipoEventoRoutes.get(
   authenticateToken,
   validate(findAllTipoEventoSchema),
   async (req: Request, res: Response) => {
-    // O middleware 'validate' já processou e padronizou o req.query
-    const { incluirInativos } = req.query as any; 
-    const resultado = await TipoEventoController.findAll(incluirInativos);
+    try {
+        const { incluirInativos } = req.query as any;
 
-    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
-    return res.status(200).json(resultado);
+        const resultado = await TipoEventoController.findAll(incluirInativos);
+
+        if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+        return res.status(200).json(resultado);
+    } catch (e) {
+        console.error("❌ [DEBUG ROTA GET] Erro fatal na rota:", e);
+        return res.status(500).json({ message: "Erro interno debug" });
+    }
   }
 );
 

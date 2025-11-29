@@ -11,9 +11,24 @@ dashboardRoutes.get(
   '/dashboard/escala-do-dia',
   authenticateToken,
   async (req, res) => {
-    // Como o método getEscalaDoDia que criamos recebe (req, res) e retorna a resposta,
-    // apenas repassamos a execução para ele.
     return DashboardController.getEscalaDoDia(req, res);
+  }
+);
+
+// Exemplo de uso: GET /dashboard/financeiro-futuro?data=2023-11-29
+dashboardRoutes.get(
+  '/dashboard/financeiro-futuro',
+  authenticateToken,
+  async (req, res) => {
+    return DashboardController.getLancamentosPorVencimento(req, res);
+  }
+);
+
+dashboardRoutes.get(
+  '/dashboard/financeiro-dia',
+  authenticateToken,
+  async (req, res) => {
+    return DashboardController.getLancamentosDoDia(req, res);
   }
 );
 

@@ -35,6 +35,7 @@ class LancamentoFinanceiro extends Model<LancamentoFinanceiroInterface, Lancamen
   declare cliente?: Cliente;
   declare promotora?: Promotora;
   declare fornecedor?: Fornecedor;
+  declare evento?: Evento
 }
 
 LancamentoFinanceiro.init(

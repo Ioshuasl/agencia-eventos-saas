@@ -1,24 +1,27 @@
+// api/Dashboard/DashboardService.ts
 import api from '../api';
-import type { EscalaDoDiaItem } from '../../types/Dashboard/DashboardInterface';
+import type { EscalaDoDiaItem, LancamentoFuturoItem } from '../../types/Dashboard/DashboardInterface';
 
 /**
- * Payload para filtros do dashboard, caso queira expandir no futuro.
- * Por enquanto só usamos 'data'.
- */
-export type DashboardFilter = {
-  data: string; // Formato YYYY-MM-DD
-};
-
-/**
- * Busca a escala detalhada do dia (Promotoras, Eventos, Financeiro e Ponto).
- * Rota: GET /dashboard/escala-do-dia?data=YYYY-MM-DD
+ * Busca a escala detalhada do dia.
  */
 export const getEscalaDoDia = async (data: string): Promise<EscalaDoDiaItem[]> => {
   const params = { data };
-  
-  // A rota no backend foi definida como /dashboard/escala-do-dia
-  // Se o seu api.ts já tiver base URL, ele vai concatenar.
   const response = await api.get('/dashboard/escala-do-dia', { params });
-  
+  return response.data;
+};
+
+/**
+ * Busca os lançamentos financeiros a vencer a partir da data informada.
+ */
+export const getFinanceiroFuturo = async (data: string): Promise<LancamentoFuturoItem[]> => {
+  const params = { data };
+  const response = await api.get('/dashboard/financeiro-futuro', { params });
+  return response.data;
+};
+
+export const getFinanceiroDia = async (data: string): Promise<LancamentoFuturoItem[]> => {
+  const params = { data };
+  const response = await api.get('/dashboard/financeiro-dia', { params });
   return response.data;
 };

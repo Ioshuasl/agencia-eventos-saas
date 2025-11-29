@@ -1,37 +1,59 @@
 import React, { useEffect, useState } from 'react';
-import { type EscalaDoDiaItem } from '@/types/Dashboard/DashboardInterface';
-import { getEscalaDoDia } from '@/api/Dashboard/DashboardService';
+import { type EscalaDoDiaItem, type LancamentoFuturoItem } from '@/types/Dashboard/DashboardInterface';
+import { getEscalaDoDia, getFinanceiroFuturo, getFinanceiroDia } from '@/api/Dashboard/DashboardService';
 import { EscalaCard } from './components/EscalaCard';
 import { EscalaTable } from './components/EscalaTable';
+import { FinanceiroTable } from './components/FinanceiroTable';
 import { DetalheDiariaModal } from './components/DetalheDiariaModal';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
-import { RefreshCcw, Loader2, LayoutGrid, List, Calendar as CalendarIcon } from 'lucide-react';
+import { RefreshCcw, Loader2, LayoutGrid, List, Calendar as CalendarIcon, Wallet, TrendingUp, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-
+// 1. Definição das 3 Abas
+type TabMode = 'escala' | 'financeiro_previsao' | 'financeiro_hoje';
 type ViewMode = 'cards' | 'table';
 
 export const DashboardPage: React.FC = () => {
+    // --- ESTADOS ---
     const [date, setDate] = useState<Date | undefined>(startOfDay(new Date()));
+    
+    // Dados da API
     const [escala, setEscala] = useState<EscalaDoDiaItem[]>([]);
+    const [lancamentosDia, setLancamentosDia] = useState<LancamentoFuturoItem[]>([]);
+    const [lancamentosFuturo, setLancamentosFuturo] = useState<LancamentoFuturoItem[]>([]);
+    
     const [loading, setLoading] = useState<boolean>(false);
+    
+    // Controle de UI
+    const [activeTab, setActiveTab] = useState<TabMode>('escala');
     const [viewMode, setViewMode] = useState<ViewMode>('table');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedItem, setSelectedItem] = useState<EscalaDoDiaItem | null>(null);
 
+    // --- BUSCA DE DADOS ---
     const fetchData = async (dateToFetch: Date) => {
         setLoading(true);
         try {
             const dateString = format(dateToFetch, 'yyyy-MM-dd');
-            const data = await getEscalaDoDia(dateString);
-            setEscala(data);
+            
+            // Carrega as 3 fontes de dados simultaneamente
+            const [escalaData, financeiroDiaData, financeiroFuturoData] = await Promise.all([
+                getEscalaDoDia(dateString),
+                getFinanceiroDia(dateString),
+                getFinanceiroFuturo(dateString)
+            ]);
+
+            setEscala(escalaData);
+            setLancamentosDia(financeiroDiaData);
+            setLancamentosFuturo(financeiroFuturoData);
+
         } catch (error) {
             console.error(error);
-            toast.error("Erro ao carregar escala.");
+            toast.error("Erro ao carregar dados do dashboard.");
         } finally {
             setLoading(false);
         }
@@ -41,6 +63,7 @@ export const DashboardPage: React.FC = () => {
         if (date) fetchData(date);
     }, [date]);
 
+    // --- HANDLERS ---
     const handleItemClick = (item: EscalaDoDiaItem) => {
         setSelectedItem(item);
         setIsModalOpen(true);
@@ -55,10 +78,18 @@ export const DashboardPage: React.FC = () => {
         setDate(newDate ? startOfDay(newDate) : undefined);
     };
 
+    // Função auxiliar para somar valores financeiros
+    const calcularTotal = (items: LancamentoFuturoItem[], tipo: 'receber' | 'pagar') => {
+        return items
+            .filter(l => l.tipo === tipo)
+            .reduce((acc, curr) => acc + parseFloat(curr.valor), 0);
+    };
+
+    // --- RENDER ---
     return (
         <div className="p-4 space-y-8 max-w-[1600px] mx-auto bg-white min-h-screen">
 
-            {/* Header */}
+            {/* HEADER */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-gray-100 pb-6">
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Dashboard</h1>
@@ -75,14 +106,15 @@ export const DashboardPage: React.FC = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-10 items-start">
 
-                {/* SIDEBAR: Navegação */}
+                {/* SIDEBAR ESQUERDA (Calendário + Resumos) */}
                 <div className="space-y-6">
+                    {/* Calendário */}
                     <div className="border border-gray-100 rounded-2xl p-4 shadow-sm bg-white">
                         <h2 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4 pl-2">Calendário</h2>
                         <Calendar
                             mode="single"
                             selected={date}
-                            onSelect={handleDateSelect} // Lembre de usar o handler do passo 1
+                            onSelect={handleDateSelect}
                             locale={ptBR}
                             className="p-0"
                             classNames={{
@@ -96,88 +128,210 @@ export const DashboardPage: React.FC = () => {
                         />
                     </div>
 
-                    {/* Card Resumo Financeiro Minimalista */}
-                    {date && escala.length > 0 && (
-                        <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-gray-50/50 relative overflow-hidden group">
-                            <div className="absolute top-0 left-0 w-1 h-full bg-[#e30613]" />
-                            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Total do Dia</p>
-                            <div className="text-2xl font-bold text-gray-900">
-                                {escala.reduce((acc, curr) => acc + parseFloat(curr.financeiro_estimado.total_dia), 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                            </div>
-                            <p className="text-sm text-gray-500 mt-2 flex items-center gap-1">
-                                <span className="font-bold text-gray-800">{escala.length}</span> promotoras ativas
-                            </p>
+                    {/* Cards de Resumo Inteligentes (Mudam conforme a Aba) */}
+                    {date && (
+                        <div className="space-y-4 animate-in fade-in duration-500">
+                            
+                            {/* Card: Escala */}
+                            {activeTab === 'escala' && (
+                                <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-gray-50/50 relative overflow-hidden">
+                                    <div className="absolute top-0 left-0 w-1 h-full bg-[#e30613]" />
+                                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Custo Operacional</p>
+                                    <div className="text-2xl font-bold text-gray-900">
+                                        {escala
+                                            .reduce((acc, curr) => acc + parseFloat(curr.financeiro_estimado.total_dia), 0)
+                                            .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                                        }
+                                    </div>
+                                    <p className="text-sm text-gray-500 mt-2 flex items-center gap-1">
+                                        <span className="font-bold text-gray-800">{escala.length}</span> promotoras
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Card: Previsão Financeira */}
+                            {activeTab === 'financeiro_previsao' && (
+                                <>
+                                    <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-white relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500" />
+                                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Total a Receber (Futuro)</p>
+                                        <div className="text-2xl font-bold text-indigo-600">
+                                            {calcularTotal(lancamentosFuturo, 'receber').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        </div>
+                                    </div>
+                                    <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-white relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-1 h-full bg-red-400" />
+                                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Total a Pagar (Futuro)</p>
+                                        <div className="text-2xl font-bold text-red-500">
+                                            {calcularTotal(lancamentosFuturo, 'pagar').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Card: Contas de Hoje */}
+                            {activeTab === 'financeiro_hoje' && (
+                                <>
+                                    <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-white relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500" />
+                                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Recebimentos Hoje</p>
+                                        <div className="text-2xl font-bold text-emerald-600">
+                                            {calcularTotal(lancamentosDia, 'receber').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        </div>
+                                    </div>
+                                    <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-white relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-1 h-full bg-red-600" />
+                                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Pagamentos Hoje</p>
+                                        <div className="text-2xl font-bold text-red-600">
+                                            {calcularTotal(lancamentosDia, 'pagar').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     )}
                 </div>
 
-                {/* CONTENT: Lista */}
+                {/* ÁREA DE CONTEÚDO PRINCIPAL */}
                 <div className="space-y-6">
-                    {/* Toolbar */}
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-xl bg-[#e30613]/10 flex items-center justify-center text-[#e30613]">
-                                <CalendarIcon size={20} />
-                            </div>
-                            <h2 className="text-xl font-bold text-gray-800">Escala de Trabalho</h2>
+                    
+                    {/* Toolbar de Navegação (3 Abas) */}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div className="flex p-1 bg-gray-100 rounded-lg overflow-x-auto max-w-full">
+                            
+                            {/* Aba 1: Escala */}
+                            <button
+                                onClick={() => setActiveTab('escala')}
+                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === 'escala' 
+                                    ? 'bg-white text-[#e30613] shadow-sm' 
+                                    : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                <CalendarIcon size={16} />
+                                Escala Operacional
+                            </button>
+
+                            {/* Aba 2: Previsão Financeira */}
+                            <button
+                                onClick={() => setActiveTab('financeiro_previsao')}
+                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === 'financeiro_previsao' 
+                                    ? 'bg-white text-[#e30613] shadow-sm' 
+                                    : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                <TrendingUp size={16} />
+                                Previsão Financeira
+                            </button>
+
+                            {/* Aba 3: Contas do Dia */}
+                            <button
+                                onClick={() => setActiveTab('financeiro_hoje')}
+                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${
+                                    activeTab === 'financeiro_hoje' 
+                                    ? 'bg-white text-[#e30613] shadow-sm' 
+                                    : 'text-gray-500 hover:text-gray-900'
+                                }`}
+                            >
+                                <Wallet size={16} />
+                                Contas a vencer hoje
+                            </button>
                         </div>
 
+                        {/* Controles da Direita */}
                         <div className="flex items-center gap-3">
-                            <div className="bg-gray-100 p-1 rounded-lg flex items-center">
-                                <button
-                                    onClick={() => setViewMode('table')}
-                                    className={`p-2 rounded-md transition-all ${viewMode === 'table' ? 'bg-white shadow-sm text-[#e30613]' : 'text-gray-400 hover:text-gray-600'}`}
-                                >
-                                    <List size={18} />
-                                </button>
-                                <button
-                                    onClick={() => setViewMode('cards')}
-                                    className={`p-2 rounded-md transition-all ${viewMode === 'cards' ? 'bg-white shadow-sm text-[#e30613]' : 'text-gray-400 hover:text-gray-600'}`}
-                                >
-                                    <LayoutGrid size={18} />
-                                </button>
-                            </div>
-                            <Button variant="outline" size="icon" onClick={() => date && fetchData(date)} className="border-gray-200 text-gray-500 hover:text-[#e30613] hover:border-[#e30613]">
+                            {/* Botões de Visualização (Apenas na Escala) */}
+                            {activeTab === 'escala' && (
+                                <div className="bg-gray-100 p-1 rounded-lg flex items-center">
+                                    <button
+                                        onClick={() => setViewMode('table')}
+                                        className={`p-2 rounded-md transition-all ${viewMode === 'table' ? 'bg-white shadow-sm text-[#e30613]' : 'text-gray-400 hover:text-gray-600'}`}
+                                    >
+                                        <List size={18} />
+                                    </button>
+                                    <button
+                                        onClick={() => setViewMode('cards')}
+                                        className={`p-2 rounded-md transition-all ${viewMode === 'cards' ? 'bg-white shadow-sm text-[#e30613]' : 'text-gray-400 hover:text-gray-600'}`}
+                                    >
+                                        <LayoutGrid size={18} />
+                                    </button>
+                                </div>
+                            )}
+                            
+                            <Button 
+                                variant="outline" 
+                                size="icon" 
+                                onClick={() => date && fetchData(date)} 
+                                className="border-gray-200 text-gray-500 hover:text-[#e30613] hover:border-[#e30613]"
+                            >
                                 <RefreshCcw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                             </Button>
                         </div>
                     </div>
 
-                    {/* Conteúdo */}
+                    {/* CONTEÚDO DINÂMICO */}
                     <div className="min-h-[400px]">
                         {loading ? (
                             <div className="flex flex-col items-center justify-center h-64 text-gray-300">
                                 <Loader2 className="h-8 w-8 animate-spin mb-3 text-[#e30613]" />
-                                <p className="text-sm font-medium">Carregando dados...</p>
-                            </div>
-                        ) : escala.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center h-80 rounded-2xl bg-gray-50 border border-dashed border-gray-200">
-                                <div className="h-12 w-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
-                                    <CalendarIcon className="text-gray-300" />
-                                </div>
-                                <h3 className="text-gray-900 font-medium">Agenda Livre</h3>
-                                <p className="text-gray-400 text-sm mt-1">Nenhum evento agendado para esta data.</p>
+                                <p className="text-sm font-medium">Sincronizando dados...</p>
                             </div>
                         ) : (
-                            viewMode === 'table' ? (
-                                <EscalaTable items={escala} onRowClick={handleItemClick} />
-                            ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                                    {escala.map((item, index) => (
-                                        <EscalaCard
-                                            key={`${item.promotora.id}-${index}`}
-                                            item={item}
-                                            onClick={() => handleItemClick(item)}
-                                        />
-                                    ))}
-                                </div>
-                            )
+                            <>
+                                {/* CONTEÚDO 1: ESCALA */}
+                                {activeTab === 'escala' && (
+                                    escala.length === 0 ? (
+                                        <EmptyState icon={CalendarIcon} title="Agenda Livre" desc="Nenhum evento agendado para esta data." />
+                                    ) : (
+                                        viewMode === 'table' ? (
+                                            <EscalaTable items={escala} onRowClick={handleItemClick} />
+                                        ) : (
+                                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                                                {escala.map((item, index) => (
+                                                    <EscalaCard key={`${item.promotora.id}-${index}`} item={item} onClick={() => handleItemClick(item)} />
+                                                ))}
+                                            </div>
+                                        )
+                                    )
+                                )}
+
+                                {/* CONTEÚDO 2: PREVISÃO FINANCEIRA (FUTURO) */}
+                                {activeTab === 'financeiro_previsao' && (
+                                    lancamentosFuturo.length === 0 ? (
+                                        <EmptyState icon={TrendingUp} title="Sem previsão futura" desc="Não há lançamentos previstos a partir desta data." />
+                                    ) : (
+                                        <FinanceiroTable items={lancamentosFuturo} />
+                                    )
+                                )}
+
+                                {/* CONTEÚDO 3: CONTAS DO DIA */}
+                                {activeTab === 'financeiro_hoje' && (
+                                    lancamentosDia.length === 0 ? (
+                                        <EmptyState icon={AlertCircle} title="Dia sem contas" desc="Nada a pagar ou receber na data de hoje." />
+                                    ) : (
+                                        <FinanceiroTable items={lancamentosDia} />
+                                    )
+                                )}
+                            </>
                         )}
                     </div>
                 </div>
             </div>
 
+            {/* MODAL DETALHES DA ESCALA */}
             <DetalheDiariaModal isOpen={isModalOpen} onClose={handleCloseModal} data={selectedItem} />
         </div>
     );
 };
+
+// Componente simples para estado vazio para evitar repetição de código
+const EmptyState = ({ icon: Icon, title, desc }: { icon: any, title: string, desc: string }) => (
+    <div className="flex flex-col items-center justify-center h-80 rounded-2xl bg-gray-50 border border-dashed border-gray-200">
+        <div className="h-12 w-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
+            <Icon className="text-gray-300" />
+        </div>
+        <h3 className="text-gray-900 font-medium">{title}</h3>
+        <p className="text-gray-400 text-sm mt-1">{desc}</p>
+    </div>
+);

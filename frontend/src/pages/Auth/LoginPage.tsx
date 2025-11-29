@@ -1,3 +1,5 @@
+import { useEffect } from 'react'; // <--- IMPORTANTE
+import { useLocation, useNavigate } from 'react-router-dom'; // <--- IMPORTANTE
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../hooks/Auth/useAuth';
 import { Input } from '../../components/ui/Input';
@@ -13,10 +15,25 @@ import OppusLogo from '../../assets/logo-oppus.jpeg'
 
 const LoginPage = () => {
   const { login } = useAuth();
+  
+  // Hooks de navegação
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
+
+  // EFEITO PARA EXIBIR TOAST DE SESSÃO EXPIRADA
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('expired') === 'true') {
+      toast.error('Sua sessão expirou. Por favor, faça login novamente.');
+      
+      // Remove o parâmetro da URL para que o toast não apareça num F5 manual
+      navigate(location.pathname, { replace: true });
+    }
+  }, [location, navigate]);
 
   const onSubmit = async (data: LoginFormData) => {
     try {
@@ -41,11 +58,6 @@ const LoginPage = () => {
         transition={{ duration: 0.5, ease: "easeInOut" }}
       >
         <div className="text-center">
-          {/*
-          <div className="mb-8">
-            <img src={OppusLogo} alt="Logo da Oppus" className="mx-auto h-20 sm:h-24 object-contain" />
-          </div>
-          */}
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">
             Bem-vindo(a) à Oppus
           </h1>

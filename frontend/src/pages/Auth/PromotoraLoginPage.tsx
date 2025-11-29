@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react'; // <--- IMPORTANTE
+import { Link, useLocation, useNavigate } from 'react-router-dom'; // <--- IMPORTANTE
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../../hooks/Auth/useAuth';
 import { Input } from '../../components/ui/Input';
@@ -13,10 +14,25 @@ import { Button } from '@/components/ui/Button';
 
 const PromotoraLoginPage = () => {
   const { login } = useAuth(); 
+  
+  // Hooks de navegação
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema), 
   });
+
+  // EFEITO PARA EXIBIR TOAST DE SESSÃO EXPIRADA
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('expired') === 'true') {
+      toast.error('Sua sessão expirou. Por favor, faça login novamente.');
+      
+      // Remove o parâmetro da URL silenciosamente
+      navigate(location.pathname, { replace: true });
+    }
+  }, [location, navigate]);
 
   const onSubmit = async (data: LoginFormData) => {
     try {
@@ -78,7 +94,6 @@ const PromotoraLoginPage = () => {
             </LoadingButton>
           </form>
 
-          {/* Divisor */}
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t" />

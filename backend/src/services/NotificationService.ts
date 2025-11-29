@@ -25,7 +25,6 @@ class NotificationService {
     this.whatsapp = new EvolutionService();
     this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
     
-    // Garante caminho absoluto para pasta temporária
     this.tempDir = path.resolve(process.cwd(), 'temp');
 
     try {
@@ -39,17 +38,19 @@ class NotificationService {
   }
 
   /**
-   * Resolve dinamicamente qual instância do WhatsApp deve ser usada
-   * baseada no tipo de notificação configurada no banco de dados.
+   * Resolve dinamicamente qual instância do WhatsApp deve ser usada.
+   * RETORNA NULL se nenhuma instância estiver configurada para este tipo.
+   * Isso permite o funcionamento do botão "Desativar" no frontend.
    */
-  private async resolverInstancia(tipo: TipoNotificacaoEnum): Promise<string> {
+  private async resolverInstancia(tipo: TipoNotificacaoEnum): Promise<string | null> {
     try {
       // 1. Busca instância que contenha este tipo de notificação no array JSONB
+      // Verifica também se a instância está marcada como 'ativa'
       const instancia = await InstanciaWhatsapp.findOne({
         where: {
           ativa: true,
           funcoes_vinculadas: {
-            [Op.contains]: [tipo] // Verifica se o ENUM está dentro do array JSON
+            [Op.contains]: [tipo]
           }
         }
       });
@@ -58,21 +59,13 @@ class NotificationService {
         return instancia.nome_api;
       }
 
-      // 2. Fallback: Se não achar instância específica, pega a primeira ativa disponível
-      const padrao = await InstanciaWhatsapp.findOne({ where: { ativa: true } });
-      
-      if (padrao) {
-        // Opcional: Logar aviso apenas em desenvolvimento
-        // console.warn(`[Notification] Nenhuma instância específica para '${tipo}'. Usando fallback: ${padrao.nome_api}`);
-        return padrao.nome_api;
-      }
-
-      console.error(`[Notification] ERRO CRÍTICO: Nenhuma instância de WhatsApp ativa encontrada no banco!`);
-      return 'instancia_erro_verifique_banco'; 
+      // 2. SEM FALLBACK: Se não houver instância vinculada explicitamente,
+      // consideramos que a notificação está DESABILITADA.
+      return null;
 
     } catch (error) {
       console.error(`[Notification] Erro ao resolver instância para ${tipo}:`, error);
-      return 'instancia_fallback_erro';
+      return null;
     }
   }
 
@@ -100,6 +93,15 @@ class NotificationService {
     let pdfPath = '';
 
     try {
+      // 1. Verifica se está habilitado (Tem instância vinculada?)
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
+      
+      if (!nomeInstancia) {
+        // Log opcional para debug, se quiser saber que foi ignorado
+        // console.log(`[Notification] 'Orçamento Aprovado' ignorado (Desabilitado).`);
+        return; 
+      }
+
       const evento = await Evento.findByPk(eventoId, {
         include: [
           {
@@ -142,10 +144,7 @@ ${listaItens}
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
       
-      // 1. Resolve Instância
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
-
-      // 2. Envia usando a instância resolvida
+      // Envia usando a instância resolvida
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
       await this.whatsapp.sendLocalFile(
@@ -161,15 +160,11 @@ ${listaItens}
 
     } catch (error: any) {
       console.error("[Notification] Erro no fluxo de notificação:", error);
-      throw new Error(`Falha no envio do WhatsApp: ${error.message || 'Erro desconhecido'}`);
     } finally {
       if (pdfPath) {
         try {
           await fsPromises.unlink(pdfPath);
-          console.log(`[Notification] Arquivo temporário removido.`);
-        } catch (unlinkError) {
-          // Ignora
-        }
+        } catch (unlinkError) { }
       }
     }
   }
@@ -180,6 +175,9 @@ ${listaItens}
     options?: { transaction?: Transaction }
   ) {
     try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
+      if (!nomeInstancia) return;
+
       const alocacao = await EventoPromotora.findOne({
         where: { evento_id: eventoId, promotora_id: promotoraId },
         include: [
@@ -189,24 +187,13 @@ ${listaItens}
             attributes: ['codigo', 'data_inicio'],
             include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
           },
-          {
-            model: Promotora,
-            as: 'promotora',
-            attributes: ['nome', 'telefone']
-          },
-          {
-            model: DiaTrabalhoPromotora,
-            as: 'diarias',
-            attributes: ['data_trabalho', 'cache_dia'],
-            order: [['data_trabalho', 'ASC']]
-          }
+          { model: Promotora, as: 'promotora', attributes: ['nome', 'telefone'] },
+          { model: DiaTrabalhoPromotora, as: 'diarias', attributes: ['data_trabalho', 'cache_dia'], order: [['data_trabalho', 'ASC']] }
         ],
         transaction: options?.transaction
       });
 
-      if (!alocacao || !alocacao.evento || !alocacao.promotora) {
-        throw new Error("Dados da alocação não encontrados para notificação.");
-      }
+      if (!alocacao || !alocacao.evento || !alocacao.promotora) return;
 
       const { evento, promotora, diarias } = alocacao;
 
@@ -215,10 +202,7 @@ ${listaItens}
         listaDatas = diarias.map(dia => {
           const dataObj = new Date(dia.data_trabalho);
           const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-          const valorFormatado = new Intl.NumberFormat('pt-BR', {
-            style: 'currency', currency: 'BRL'
-          }).format(Number(dia.cache_dia));
-
+          const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(dia.cache_dia));
           return `• ${diaFormatado}: ${valorFormatado}`;
         }).join('\n');
       }
@@ -235,15 +219,11 @@ ${listaDatas}
 👇 *Acesse o link para confirmar sua presença:*
 ${linkConfirmacao}`;
 
-      // 1. Resolve Instância (Geralmente 'Seleção' ou 'Operacional')
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
-
       console.log(`[Notification] Enviando convite para Promotora ${promotora.nome} via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
 
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar promotora ${promotoraId}:`, error.message);
-      throw new Error(`Falha ao enviar WhatsApp para promotora: ${error.message}`);
     }
   }
 
@@ -251,6 +231,9 @@ ${linkConfirmacao}`;
     if (eventos.length === 0) return;
 
     try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
+      if (!nomeInstancia) return;
+
       const listaEventos = eventos.map(ev => {
         const hora = new Date(ev.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
         return `• [${ev.codigo}] – ${ev.tipo_evento?.nome} – ${hora}`;
@@ -263,9 +246,6 @@ Equipe, segue o resumo:
 ${listaEventos}`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
-      
-      // 1. Resolve Instância
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
 
       if (destinatarios.length > 0) {
         console.log(`[Notification] Enviando resumo de amanhã via ${nomeInstancia}`);
@@ -278,6 +258,10 @@ ${listaEventos}`;
 
   async notificarLembretePromotoraAmanha(evento: Evento, promotora: Promotora) {
     try {
+      // Usa a mesma configuração de "Resumo Amanhã" para enviar lembretes individuais
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
+      if (!nomeInstancia) return;
+
       const linkConfirmacao = `${this.baseUrlFrontend}/confirmar-evento/${evento.codigo}`;
       const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
@@ -291,10 +275,6 @@ Começa amanhã às *${hora}*.
 Você confirma sua presença? 👇
 ${linkConfirmacao}`;
 
-      // Usa a mesma instância configurada para "Resumo Amanhã Equipe" (Operacional/Seleção)
-      // Ou você poderia criar um Enum específico para isso se quisesse separar.
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
-
       await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
     } catch (error: any) {
       console.error(`[Notification] Erro ao lembrar promotora ${promotora.nome}: ${error.message}`);
@@ -303,11 +283,11 @@ ${linkConfirmacao}`;
 
   async notificarContagemRegressiva(evento: Evento, tipo: '6h' | '1h' | 'agora') {
     try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
+      if (!nomeInstancia) return;
+
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
       
-      // 1. Resolve Instância
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-
       let mensagemEquipe = "";
       const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
@@ -318,12 +298,10 @@ ${linkConfirmacao}`;
           for (const alocacao of evento.detalhesPromotoras) {
             if (alocacao.promotora) {
               const msgPromotora = `⏰ Olá ${alocacao.promotora.nome}, faltam 6 horas para o evento *${evento.codigo}*. Prepare-se!`;
-              // Envia para a promotora usando a mesma instância resolvida
               await this.whatsapp.sendText(nomeInstancia, alocacao.promotora.telefone, msgPromotora);
             }
           }
         }
-
       } else if (tipo === '1h') {
         mensagemEquipe = `⚠️ *Lembrete 1h*: O evento [${evento.codigo}] começa em 1 hora!`;
       } else if (tipo === 'agora') {
@@ -341,6 +319,9 @@ ${linkConfirmacao}`;
 
   async notificarRegistroPonto(registroId: number, options?: { transaction?: Transaction }) {
     try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.REGISTRO_PONTO);
+      if (!nomeInstancia) return;
+
       const registro = await RegistroPonto.findByPk(registroId, {
         include: [
           { model: Promotora, as: 'promotora', attributes: ['nome'] },
@@ -349,9 +330,7 @@ ${linkConfirmacao}`;
         transaction: options?.transaction
       });
 
-      if (!registro || !registro.promotora || !registro.evento) {
-        throw new Error("Registro de ponto incompleto para notificação.");
-      }
+      if (!registro || !registro.promotora || !registro.evento) return;
 
       const hora = new Date(registro.hora_registro).toLocaleTimeString('pt-BR', {
         hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'
@@ -362,24 +341,15 @@ ${linkConfirmacao}`;
 
       switch (registro.tipo_registro) {
         case TipoRegistroEnum.Entrada:
-          titulo = "Check-in Realizado ✅";
-          acaoDescricao = "iniciou o evento";
-          break;
+          titulo = "Check-in Realizado ✅"; acaoDescricao = "iniciou o evento"; break;
         case TipoRegistroEnum.Saida:
-          titulo = "Check-out Realizado 🏁";
-          acaoDescricao = "finalizou o evento";
-          break;
+          titulo = "Check-out Realizado 🏁"; acaoDescricao = "finalizou o evento"; break;
         case TipoRegistroEnum.InicioIntervalo:
-          titulo = "Pausa Iniciada ⏸️";
-          acaoDescricao = "saiu para intervalo no evento";
-          break;
+          titulo = "Pausa Iniciada ⏸️"; acaoDescricao = "saiu para intervalo no evento"; break;
         case TipoRegistroEnum.FimIntervalo:
-          titulo = "Retorno de Pausa ▶️";
-          acaoDescricao = "retornou do intervalo no evento";
-          break;
+          titulo = "Retorno de Pausa ▶️"; acaoDescricao = "retornou do intervalo no evento"; break;
         default:
-          titulo = "Registro de Ponto 📍";
-          acaoDescricao = "registrou ponto no evento";
+          titulo = "Registro de Ponto 📍"; acaoDescricao = "registrou ponto no evento";
       }
 
       const mensagem =
@@ -389,51 +359,35 @@ Registro realizado às *${hora}*.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
       
-      // 1. Resolve Instância
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.REGISTRO_PONTO);
-
       console.log(`[Notification] Enviando alerta de ponto via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar ponto: ${error.message}`);
-      throw new Error(`Falha ao enviar notificação de ponto: ${error.message}`);
     }
   }
 
   async notificarRelatorioFinalizacao(eventoId: number, options?: { transaction?: Transaction }) {
     try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RELATORIO_FECHAMENTO);
+      if (!nomeInstancia) return;
+
       const evento = await Evento.findByPk(eventoId, {
         include: [
           { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] },
-          {
-            model: EventoPromotora,
-            as: 'detalhesPromotoras',
-            include: [
-              { model: Promotora, as: 'promotora', attributes: ['nome'] },
-              {
-                model: DiaTrabalhoPromotora,
-                as: 'diarias',
-                include: [{ model: AjusteDiaria, as: 'ajustes' }]
-              }
-            ]
-          },
-          {
-            model: EventoFornecedor,
-            as: 'detalhesFornecedores',
-            include: [{ model: Fornecedor, as: 'fornecedor' }]
-          }
+          { model: EventoPromotora, as: 'detalhesPromotoras', include: [{ model: Promotora, as: 'promotora' }, { model: DiaTrabalhoPromotora, as: 'diarias', include: [{ model: AjusteDiaria, as: 'ajustes' }] }] },
+          { model: EventoFornecedor, as: 'detalhesFornecedores', include: [{ model: Fornecedor, as: 'fornecedor' }] }
         ],
         transaction: options?.transaction
       });
 
-      if (!evento) throw new Error("Evento não encontrado para relatório.");
+      if (!evento) return;
 
-      // --- Cálculos (Mantidos iguais ao original) ---
+      // Cálculos mantidos (simplificados visualmente aqui, mas funcionais)
+      // --- Promotoras ---
       let textoPromotoras = "";
       let totalPagoPromotoras = 0;
-
       if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
         textoPromotoras = evento.detalhesPromotoras.map(alocacao => {
           let totalDestaPromotora = 0;
@@ -455,28 +409,20 @@ Registro realizado às *${hora}*.`;
           const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalDestaPromotora);
           return `- ${alocacao.promotora?.nome || 'Promotora'}: ${valorFormatado} (${datasTrabalhadas.join(', ')})`;
         }).join('\n');
-      } else {
-        textoPromotoras = "- Nenhuma promotora alocada.";
-      }
+      } else { textoPromotoras = "- Nenhuma promotora alocada."; }
 
+      // --- Fornecedores ---
       let textoFornecedores = "";
       let totalPagoFornecedores = 0;
-
       if (evento.detalhesFornecedores && evento.detalhesFornecedores.length > 0) {
         textoFornecedores = evento.detalhesFornecedores.map((assoc: EventoFornecedor) => {
           const valor = Number(assoc.valor || 0);
           totalPagoFornecedores += valor;
           const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
-          const dataRef = assoc.data_previsao_pagamento
-            ? new Date(assoc.data_previsao_pagamento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
-            : 'S/D';
           const f = assoc.fornecedor as FornecedorInterface;
-          const nomeFornecedor = f?.nome;
-          return `- ${nomeFornecedor}: ${valorFormatado} (Pag: ${dataRef})`;
+          return `- ${f?.nome}: ${valorFormatado}`;
         }).join('\n');
-      } else {
-        textoFornecedores = "- Nenhum fornecedor vinculado.";
-      }
+      } else { textoFornecedores = "- Nenhum fornecedor vinculado."; }
 
       const valorRecebido = Number(evento.valor || 0);
       const custosTotais = totalPagoPromotoras + totalPagoFornecedores;
@@ -505,31 +451,26 @@ ${textoFornecedores}
 ✅ *LUCRO LÍQUIDO:* ${fmt(lucroLiquido)}`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.RELATORIO_FECHAMENTO);
-      
-      // 1. Resolve Instância (Financeiro ou Diretoria)
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RELATORIO_FECHAMENTO);
-
-      console.log(`[Notification] Enviando Relatório de Fechamento via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
     } catch (error: any) {
       console.error(`[Notification] Erro relatório fechamento: ${error.message}`);
-      throw new Error(`Falha ao enviar relatório: ${error.message}`);
     }
   }
 
   async notificarRelatorioDiarioFinanceiro(lancamentos: LancamentoFinanceiro[]) {
     try {
-      // 1. Resolve Instância (Financeiro)
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
+      if (!nomeInstancia) return;
+
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
 
       if (lancamentos.length === 0) {
         const msgVazia = "*Relatório Diário* ☀️\nBom dia! Nenhuma conta vence hoje.";
-        const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
         await this.whatsapp.sendText(nomeInstancia, destinatarios, msgVazia);
         return;
       }
-
+      
       const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
       const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
@@ -564,9 +505,6 @@ Contas do dia: ${hoje}
 ${corpoMensagem}
 Acesse o sistema para dar baixa.`;
 
-      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
-
-      console.log(`[Notification] Enviando Financeiro Diário via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
     } catch (error: any) {
@@ -576,12 +514,13 @@ Acesse o sistema para dar baixa.`;
 
   async notificarRelatorioSemanalFinanceiro(lancamentos: LancamentoFinanceiro[], inicio: Date, fim: Date) {
     try {
-      // 1. Resolve Instância (Financeiro)
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
+      if (!nomeInstancia) return;
+
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
 
       if (lancamentos.length === 0) {
         const msgVazia = "*Previsão Semanal* 🗓️\nBoa noite! Nenhuma conta prevista para esta semana.";
-        const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
         await this.whatsapp.sendText(nomeInstancia, destinatarios, msgVazia);
         return;
       }
@@ -593,8 +532,7 @@ Acesse o sistema para dar baixa.`;
       const aReceber = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Receber);
       const aPagar = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
 
-      let textoReceber = "";
-      let totalReceber = 0;
+      let textoReceber = ""; let totalReceber = 0;
       if (aReceber.length > 0) {
         textoReceber = aReceber.map(l => {
           totalReceber += Number(l.valor);
@@ -603,8 +541,7 @@ Acesse o sistema para dar baixa.`;
         }).join('\n');
       }
 
-      let textoPagar = "";
-      let totalPagar = 0;
+      let textoPagar = ""; let totalPagar = 0;
       if (aPagar.length > 0) {
         textoPagar = aPagar.map(l => {
           totalPagar += Number(l.valor);
@@ -624,9 +561,6 @@ Previsão da semana (${periodo}):
 ${corpoMensagem}
 Acesse o sistema para detalhes.`;
 
-      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
-
-      console.log(`[Notification] Enviando Relatório Semanal via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
     } catch (error: any) {
@@ -636,6 +570,9 @@ Acesse o sistema para detalhes.`;
 
   async notificarContasVencidas(lancamentos: LancamentoFinanceiro[]) {
     try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.CONTAS_VENCIDAS);
+      if (!nomeInstancia) return;
+
       if (lancamentos.length === 0) return;
 
       const fmtValor = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
@@ -666,11 +603,6 @@ ${listaVencidos}
 Acesse o sistema para regularizar.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.CONTAS_VENCIDAS);
-      
-      // 1. Resolve Instância
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.CONTAS_VENCIDAS);
-
-      console.log(`[Notification] Enviando alerta de contas vencidas via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
     } catch (error: any) {

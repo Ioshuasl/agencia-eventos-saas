@@ -7,7 +7,9 @@ import {
   Cliente,
   AjusteDiaria,     // Novo Import
   TipoEvento,       // Novo Import
-  RegistroPonto     // Novo Import
+  RegistroPonto,     // Novo Import
+  LancamentoFinanceiro,
+  Fornecedor
 } from '../../models';
 import { Op } from 'sequelize';
 
@@ -175,6 +177,166 @@ class DashboardController {
 
     } catch (error: any) {
       console.error("Erro ao buscar escala detalhada do dia:", error);
+      return res.status(500).json({ error: true, message: error.message });
+    }
+  }
+
+  /**
+   * Retorna todos os lançamentos financeiros com vencimento a partir de uma data específica.
+   * Útil para previsão de fluxo de caixa (Contas a Pagar/Receber futuras).
+   * Rota Sugerida: GET /dashboard/financeiro-futuro?data=YYYY-MM-DD
+   */
+  async getLancamentosPorVencimento(req: Request, res: Response) {
+    try {
+      const { data } = req.query;
+
+      if (!data) {
+        return res.status(400).json({ error: true, message: "A data de início é obrigatória." });
+      }
+
+      const dataInicio = String(data); // YYYY-MM-DD
+
+      const lancamentos = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: {
+            [Op.gte]: new Date(dataInicio) // "Greater Than or Equal" (Maior ou igual)
+          }
+        },
+        attributes: [
+          'id', 
+          'descricao', 
+          'valor', 
+          'data_vencimento', 
+          'tipo',             // Pagar ou Receber
+          'status',           // Pendente, Pago, etc.
+          'categoria_entidade' // Cliente, Promotora, Fornecedor
+        ],
+        include: [
+          // Traz dados do Evento se houver vínculo
+          {
+            model: Evento,
+            as: 'evento',
+            attributes: ['id', 'codigo']
+          },
+          // Traz dados da entidade vinculada (Polimorfismo)
+          // O Sequelize preencherá apenas o campo que tiver match com o ID
+          {
+            model: Cliente,
+            as: 'cliente',
+            attributes: ['id', 'nome_fantasia', 'razao_social']
+          },
+          {
+            model: Promotora,
+            as: 'promotora',
+            attributes: ['id', 'nome'] // Ajuste conforme colunas reais de Promotora
+          },
+          {
+            model: Fornecedor,
+            as: 'fornecedor',
+            attributes: ['id', 'nome']
+          }
+        ],
+        order: [
+          ['data_vencimento', 'ASC'] // Ordena do vencimento mais próximo para o mais distante
+        ]
+      });
+
+      // Opcional: Formatando o retorno para facilitar o frontend
+      // Isso unifica o "quem" do lançamento em um único objeto "entidade_detalhe"
+      const resultadoFormatado = lancamentos.map(lanc => {
+        let nomeEntidade = 'N/A';
+        
+        // Verifica qual entidade veio preenchida do banco
+        if (lanc.cliente) nomeEntidade = lanc.cliente.nome_fantasia || 'Cliente';
+        else if (lanc.promotora) nomeEntidade = lanc.promotora.nome || 'Promotora';
+        else if (lanc.fornecedor) nomeEntidade = lanc.fornecedor.nome || 'Fornecedor';
+
+        return {
+          id: lanc.id,
+          descricao: lanc.descricao,
+          valor: lanc.valor,
+          vencimento: lanc.data_vencimento,
+          tipo: lanc.tipo,
+          status: lanc.status,
+          evento: lanc.evento ? lanc.evento.codigo : null,
+          entidade: {
+            tipo: lanc.categoria_entidade,
+            nome: nomeEntidade
+          }
+        };
+      });
+
+      return res.json(resultadoFormatado);
+
+    } catch (error: any) {
+      console.error("Erro ao buscar lançamentos financeiros:", error);
+      return res.status(500).json({ error: true, message: error.message });
+    }
+  }
+
+  /**
+   * Retorna APENAS os lançamentos que vencem na data exata informada.
+   * Rota: GET /dashboard/financeiro-dia?data=YYYY-MM-DD
+   */
+  async getLancamentosDoDia(req: Request, res: Response) {
+    try {
+      const { data } = req.query;
+
+      if (!data) {
+        return res.status(400).json({ error: true, message: "A data é obrigatória." });
+      }
+
+      const dataString = String(data);
+      // Cria o intervalo do dia inteiro
+      const inicioDia = new Date(`${dataString}T00:00:00.000`);
+      const fimDia = new Date(`${dataString}T23:59:59.999`);
+
+      const lancamentos = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: {
+            [Op.between]: [inicioDia, fimDia] // <--- AQUI ESTÁ A MÁGICA (Somente este dia)
+          }
+        },
+        attributes: [
+          'id', 'descricao', 'valor', 'data_vencimento', 'tipo', 'status', 'categoria_entidade'
+        ],
+        include: [
+          { model: Evento, as: 'evento', attributes: ['id', 'codigo'] },
+          { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia', 'razao_social'] },
+          { model: Promotora, as: 'promotora', attributes: ['id', 'nome'] },
+          { model: Fornecedor, as: 'fornecedor', attributes: ['id', 'nome'] }
+        ],
+        order: [['valor', 'DESC']] // Ordena por maior valor
+      });
+
+      // Formatação igual à anterior
+      const resultadoFormatado = lancamentos.map(lanc => {
+        let nomeEntidade = 'N/A';
+        const item = lanc as any;
+        const c = item.cliente;
+        const p = item.promotora;
+        const f = item.fornecedor;
+
+        if (c) nomeEntidade = c.nome_fantasia || c.razao_social;
+        else if (p) nomeEntidade = p.nome;
+        else if (f) nomeEntidade = f.nome_fantasia;
+
+        return {
+          id: lanc.id,
+          descricao: lanc.descricao,
+          valor: lanc.valor,
+          vencimento: lanc.data_vencimento,
+          tipo: lanc.tipo,
+          status: lanc.status,
+          evento: item.evento ? item.evento.codigo : null,
+          entidade: { tipo: lanc.categoria_entidade, nome: nomeEntidade }
+        };
+      });
+
+      return res.json(resultadoFormatado);
+
+    } catch (error: any) {
+      console.error("Erro ao buscar financeiro do dia:", error);
       return res.status(500).json({ error: true, message: error.message });
     }
   }

@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
+const zodDateUTC = z.preprocess((val) => {
+  if (typeof val === 'string' && val.trim().length > 0) {
+    // Se não tem 'Z' e não tem indicação de fuso (+ ou -), adiciona Z
+    if (!val.includes('Z') && !val.includes('+') && !val.match(/-\d{2}:\d{2}$/)) {
+      return new Date(`${val}Z`); 
+    }
+  }
+  // Se já for data ou tiver fuso, deixa o padrão agir
+  return val;
+}, z.coerce.date());
+
 const itemEventoSchema = z.object({
   id: z.number().optional(), 
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
@@ -64,8 +75,9 @@ const createEventoBodySchema = z.object({
     .positive({ message: 'O ID do usuário é obrigatório.' }),
   status: z.nativeEnum(EventoStatusEnum, { message: 'O status fornecido é inválido.' }).optional(),
   data: z.coerce.date({ message: 'A data do evento é obrigatória ou está em formato inválido.' }),
-  data_inicio: z.coerce.date({ message: 'A data de início é obrigatória ou está em formato inválido.' }),
-  data_fim: z.coerce.date().optional().nullable(),
+
+  data_inicio: zodDateUTC,
+  data_fim: zodDateUTC.optional().nullable(),
   
   tipo_evento_id: z.number({ message: 'O ID do tipo de evento deve ser um número.' })
     .positive({ message: 'O ID do tipo de evento é obrigatório.' }),
