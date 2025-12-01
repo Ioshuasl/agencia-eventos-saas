@@ -464,16 +464,21 @@ const OrcamentoTab = ({
                   <MaskedInput
                     id={`itens.${index}.valor_unitario`}
                     label="Valor Unitário *"
+                    
                     mask={Number}
                     thousandsSeparator="."
                     radix=","
+
                     scale={2}
                     padFractionalZeros={true}
                     prefix="R$ "
-                    unmask={true}
 
+                    unmask={true}
                     value={String(value ?? '')}
-                    onAccept={(val) => onChange(val)}
+
+                    onAccept={(val) => {
+                      onChange(val);
+                    }}
                     onBlur={onBlur}
                     ref={ref}
 
@@ -503,7 +508,7 @@ const OrcamentoTab = ({
           <Button
             type="button"
             variant="outline"
-            onClick={() => appendItem({ descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: 0 })}
+            onClick={() => appendItem({ descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: null })}
             className={cn("mt-4 border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
             disabled={isDisabled}
           >

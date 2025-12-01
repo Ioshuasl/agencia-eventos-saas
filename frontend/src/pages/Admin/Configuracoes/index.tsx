@@ -7,6 +7,9 @@ import IntegracaoEvolutionApiTab from "./components/IntegracaoEvolutionApiTab"; 
 const ConfiguracoesPage = () => {
   return (
     <div className="container mx-auto p-6 max-w-7xl">
+      
+      <title>Configurações</title>
+
       <header className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
           <Settings className="w-8 h-8 text-[#e30613]" />

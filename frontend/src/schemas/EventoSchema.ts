@@ -19,10 +19,14 @@ const itemEventoSchema = z.object({
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number({ message: "A quantidade deve ser um número."})
     .positive({ message: 'A quantidade deve ser maior que zero.' }),
+  
+  // --- ALTERADO AQUI ---
   valor_unitario: z.preprocess(
-    (val) => (val === "" || val === null ? null : Number(val)), // Converte string para Number ou para null
-    z.number({ message: "O valor unitário é obrigatório."})
+    (val) => (val === "" || val === null ? null : Number(val)),
+    z.number({ message: "O valor unitário deve ser um número." })
       .positive({ message: 'O valor unitário deve ser maior que zero.' })
+      .nullable() // Permite null na tipagem
+      .refine((val) => val !== null, { message: "O valor unitário é obrigatório." }) // Bloqueia null na validação
   ),
 });
 
@@ -50,7 +54,6 @@ const promotoraSchema = z.object({
     .min(1, { message: "A promotora deve ter pelo menos uma diária." }),
 });
 
-
 export const eventoSchema = z.object({
   codigo: stringToNull.optional(),
   cliente_id: z.number({ message: "Selecione um cliente." })
@@ -64,10 +67,14 @@ export const eventoSchema = z.object({
   data_fim: stringToNull.optional(),
   tipo_evento_id: z.number({ message: 'Selecione um tipo de evento.' })
     .positive({ message: 'Selecione um tipo de evento.' }),
+  
+  // --- ALTERADO AQUI ---
   valor: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
-    z.number({ message: "O valor total é obrigatório."})
+    z.number({ message: "O valor total deve ser um número."})
       .positive({ message: 'O valor total deve ser maior que zero.' })
+      .nullable() // Permite null na tipagem
+      .refine((val) => val !== null, { message: "O valor total é obrigatório." }) // Bloqueia null na validação
   ),
   
   itens: z.array(itemEventoSchema).optional(),

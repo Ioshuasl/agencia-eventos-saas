@@ -1,5 +1,5 @@
 // Imports existentes
-import { LancamentoFinanceiro, Cliente, Promotora, Fornecedor } from '../../models';
+import { LancamentoFinanceiro, Cliente, Promotora, Fornecedor, Evento } from '../../models';
 import { LancamentoFinanceiroCreationInterface } from '../../interfaces/Financeiro/LancamentoFinanceiroInterface';
 import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
 import { Op, Transaction } from 'sequelize';
@@ -9,6 +9,31 @@ import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
 import { LancamentoStatusEnum } from '../../enum/LancamentoStatusEnum';
 
 class LancamentoFinanceiroController {
+
+  private getStandardIncludes() {
+    return [
+      {
+        model: Evento,
+        as: 'evento',
+        attributes: ['id', 'codigo']
+      },
+      {
+        model: Cliente,
+        as: 'cliente',
+        attributes: ['id', 'nome_fantasia', 'razao_social']
+      },
+      {
+        model: Promotora,
+        as: 'promotora',
+        attributes: ['id', 'nome']
+      },
+      {
+        model: Fornecedor,
+        as: 'fornecedor',
+        attributes: ['id', 'nome']
+      }
+    ];
+  }
 
   /**
    * Cria um novo lançamento financeiro.
@@ -27,7 +52,7 @@ class LancamentoFinanceiroController {
         } else if (categoria_entidade === CategoriaEntidadeEnum.Fornecedor) { //
           entidadeExiste = await Fornecedor.findByPk(entidade_id);
         }
-        
+
         if (!entidadeExiste && categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos) { //
           throw new Error(`A entidade do tipo '${categoria_entidade}' com ID ${entidade_id} não foi encontrada.`);
         }
@@ -50,7 +75,7 @@ class LancamentoFinanceiroController {
    */
   async findAllLancamentos(filtros: any = {}) {
     try {
-      // 1. Constrói a cláusula 'where' principal a partir dos filtros da requisição
+      // 1. Constrói a cláusula 'where'
       const where: any = {};
       if (filtros.status) where.status = filtros.status;
       if (filtros.tipo) where.tipo = filtros.tipo;
@@ -59,44 +84,41 @@ class LancamentoFinanceiroController {
           [Op.between]: [filtros.data_vencimento_inicio, filtros.data_vencimento_fim]
         };
       }
-      // (Você pode adicionar outros filtros aqui, ex: categoria_entidade)
 
-      // 2. Define as 'where' clauses específicas para as somas
-      // Elas REUTILIZAM os filtros principais (como data) e adicionam as condições fixas.
+      // 2. Define filtros para as somas
       const whereReceberPendente = {
         ...where,
-        tipo: LancamentoTipoEnum.Receber, //
-        status: LancamentoStatusEnum.Pendente //
+        tipo: LancamentoTipoEnum.Receber,
+        status: LancamentoStatusEnum.Pendente
       };
 
       const wherePagarPendente = {
         ...where,
-        tipo: LancamentoTipoEnum.Pagar, //
-        status: LancamentoStatusEnum.Pendente //
+        tipo: LancamentoTipoEnum.Pagar,
+        status: LancamentoStatusEnum.Pendente
       };
 
-      // 3. Executa todas as consultas em paralelo para máxima eficiência
+      // 3. Executa consultas em paralelo
       const [
         lancamentos,
         total_receber_pendente,
         total_pagar_pendente
       ] = await Promise.all([
-        // Consulta 1: A lista de lançamentos
+        // Consulta 1: Lista detalhada (AGORA COM INCLUDE)
         LancamentoFinanceiro.findAll({
           where,
+          include: this.getStandardIncludes(), // <--- ADICIONADO AQUI
           order: [['data_vencimento', 'DESC']],
         }),
-        // Consulta 2: Soma de 'receber' pendente
+        // Consultas de soma (não precisam de include, apenas valor)
         LancamentoFinanceiro.sum('valor', { where: whereReceberPendente }),
-        // Consulta 3: Soma de 'pagar' pendente
         LancamentoFinanceiro.sum('valor', { where: wherePagarPendente })
       ]);
 
-      // 4. Retorna um objeto estruturado com os resultados
+      // 4. Retorno
       return {
         lancamentos,
         somas: {
-          // O '.sum()' retorna null se não houver resultados, então usamos '|| 0'
           total_receber_pendente: total_receber_pendente || 0,
           total_pagar_pendente: total_pagar_pendente || 0
         }
@@ -112,7 +134,9 @@ class LancamentoFinanceiroController {
    */
   async findLancamentoById(id: number) {
     try {
-      const lancamento = await LancamentoFinanceiro.findByPk(id);
+      const lancamento = await LancamentoFinanceiro.findByPk(id, {
+        include: this.getStandardIncludes() // <--- ADICIONADO AQUI
+      });
       return lancamento;
     } catch (error: any) {
       console.error(`Erro ao buscar lançamento com ID ${id}:`, error);

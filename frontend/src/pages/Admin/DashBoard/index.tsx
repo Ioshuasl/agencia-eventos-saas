@@ -8,38 +8,91 @@ import { DetalheDiariaModal } from './components/DetalheDiariaModal';
 import { Calendar } from '@/components/ui/calendar';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
-import { RefreshCcw, Loader2, LayoutGrid, List, Calendar as CalendarIcon, Wallet, TrendingUp, AlertCircle } from 'lucide-react';
+import { RefreshCcw, Loader2, LayoutGrid, List, Calendar as CalendarIcon, Wallet, TrendingUp, AlertCircle, FileText } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, startOfDay } from 'date-fns';
+import { format, startOfDay, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { getLancamentoById } from '@/api/Financeiro/lancamentoFinanceiroService';
+import type { LancamentoFinanceiroInterface } from '@/types/Financeiro/LancamentoFinanceiroInterface';
+import LancamentosFormModal from '../Financeiro/components/LancamentosFormModal';
+import { getClientesList } from '@/api/Cliente/ClienteService';
+import { getPromotorasList } from '@/api/Promotora/promotoraService';
+import { getFornecedoresList } from '@/api/Fornecedor/FornecedorService';
+import { getEventosList } from '@/api/Evento/eventoService';
 
-// 1. Definição das 3 Abas
+type ListaEntidade = { id: number; nome: string; };
+
+// Definição das 3 Abas
 type TabMode = 'escala' | 'financeiro_previsao' | 'financeiro_hoje';
 type ViewMode = 'cards' | 'table';
 
 export const DashboardPage: React.FC = () => {
     // --- ESTADOS ---
     const [date, setDate] = useState<Date | undefined>(startOfDay(new Date()));
-    
+
     // Dados da API
     const [escala, setEscala] = useState<EscalaDoDiaItem[]>([]);
     const [lancamentosDia, setLancamentosDia] = useState<LancamentoFuturoItem[]>([]);
     const [lancamentosFuturo, setLancamentosFuturo] = useState<LancamentoFuturoItem[]>([]);
-    
+
+    const [editingLancamento, setEditingLancamento] = useState<LancamentoFinanceiroInterface | null>(null);
+
     const [loading, setLoading] = useState<boolean>(false);
-    
+
     // Controle de UI
     const [activeTab, setActiveTab] = useState<TabMode>('escala');
     const [viewMode, setViewMode] = useState<ViewMode>('table');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedItem, setSelectedItem] = useState<EscalaDoDiaItem | null>(null);
 
+    const [listasEntidades, setListasEntidades] = useState({
+        clientesList: [] as ListaEntidade[],
+        promotorasList: [] as ListaEntidade[],
+        fornecedoresList: [] as ListaEntidade[],
+        eventosList: [] as ListaEntidade[],
+    });
+
+    const fetchEntidadesParaModal = async () => {
+        try {
+            const [
+                clientesData,
+                promotorasData,
+                fornecedoresData,
+                eventosData
+            ] = await Promise.all([
+                getClientesList(),
+                getPromotorasList(),
+                getFornecedoresList(),
+                getEventosList(),
+            ]);
+            const clientes = clientesData.map(cliente => ({
+                id: cliente.id,
+                nome: cliente.nome_fantasia,
+            }));
+            const promotoras = promotorasData;
+            const fornecedores = fornecedoresData;
+            const eventos = eventosData.map(evento => ({
+                id: evento.id,
+                nome: `${evento.codigo || `ID ${evento.id}`} - ${evento.cliente.nome_fantasia}`,
+            }));
+            setListasEntidades({
+                clientesList: clientes,
+                promotorasList: promotoras,
+                fornecedoresList: fornecedores,
+                eventosList: eventos,
+            });
+        } catch (err) {
+            console.error("Erro ao carregar listas de apoio:", err);
+            toast.error("Erro ao carregar listas de apoio para o formulário.");
+        }
+    };
+
     // --- BUSCA DE DADOS ---
     const fetchData = async (dateToFetch: Date) => {
         setLoading(true);
         try {
             const dateString = format(dateToFetch, 'yyyy-MM-dd');
-            
+
             // Carrega as 3 fontes de dados simultaneamente
             const [escalaData, financeiroDiaData, financeiroFuturoData] = await Promise.all([
                 getEscalaDoDia(dateString),
@@ -63,10 +116,61 @@ export const DashboardPage: React.FC = () => {
         if (date) fetchData(date);
     }, [date]);
 
+    // --- 2. NOVO EFFECT: NOTIFICAÇÃO DO SONNER ---
+    useEffect(() => {
+        // Verifica se a data selecionada no calendário é HOJE
+        const isHoje = date && isSameDay(date, new Date());
+
+        // Verifica se terminou de carregar e se tem contas pendentes
+        if (!loading && isHoje && lancamentosDia.length > 0) {
+
+            // Pequeno delay para a animação ficar suave ao entrar na tela
+            const timer = setTimeout(() => {
+                toast(`Você possui ${lancamentosDia.length} de contas a vencer hoje`, {
+                    description: "Não esqueça de verificar o financeiro do dia.",
+                    action: {
+                        label: "Olhar",
+                        onClick: () => setActiveTab('financeiro_hoje'), // Troca a aba automaticamente
+                    },
+                    duration: 2000, // Fica visível por 8 segundos
+                    id: 'alerta-contas-hoje', // ID impede que o toast apareça duplicado se o componente renderizar de novo
+                    icon: <AlertCircle className="text-amber-500" size={20} />
+                });
+            }, 500);
+
+            return () => clearTimeout(timer);
+        }
+    }, [lancamentosDia, loading, date]);
+
+    useEffect(() => {
+        fetchEntidadesParaModal();
+    }, []);
+
+
     // --- HANDLERS ---
     const handleItemClick = (item: EscalaDoDiaItem) => {
         setSelectedItem(item);
         setIsModalOpen(true);
+    };
+
+    const handleOpenEditFinanceiroModal = async (id: number) => {
+        try {
+            // Realiza a chamada individual para obter os dados mais recentes
+            const data = await getLancamentoById(id) as LancamentoFinanceiroInterface;
+
+            // Define os dados e abre o modal
+            setEditingLancamento(data);
+            setIsModalOpen(true);
+        } catch (error) {
+            toast.error('Erro ao carregar os detalhes do fornecedor.');
+        } finally {
+        }
+    }
+
+    const handleCloseFinanceiroModal = () => { setIsModalOpen(false); setEditingLancamento(null); };
+
+    const handleSuccess = () => {
+        if (date) fetchData(date);
     };
 
     const handleCloseModal = () => {
@@ -85,9 +189,16 @@ export const DashboardPage: React.FC = () => {
             .reduce((acc, curr) => acc + parseFloat(curr.valor), 0);
     };
 
+    // Função auxiliar para contar itens
+    const contarItens = (items: LancamentoFuturoItem[], tipo: 'receber' | 'pagar') => {
+        return items.filter(l => l.tipo === tipo).length;
+    };
+
     // --- RENDER ---
     return (
         <div className="p-4 space-y-8 max-w-[1600px] mx-auto bg-white min-h-screen">
+
+            <title>Dashboard</title>
 
             {/* HEADER */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-gray-100 pb-6">
@@ -131,7 +242,7 @@ export const DashboardPage: React.FC = () => {
                     {/* Cards de Resumo Inteligentes (Mudam conforme a Aba) */}
                     {date && (
                         <div className="space-y-4 animate-in fade-in duration-500">
-                            
+
                             {/* Card: Escala */}
                             {activeTab === 'escala' && (
                                 <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-gray-50/50 relative overflow-hidden">
@@ -158,6 +269,9 @@ export const DashboardPage: React.FC = () => {
                                         <div className="text-2xl font-bold text-indigo-600">
                                             {calcularTotal(lancamentosFuturo, 'receber').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                         </div>
+                                        <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                                            <FileText size={12} /> {contarItens(lancamentosFuturo, 'receber')} lançamentos
+                                        </p>
                                     </div>
                                     <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-white relative overflow-hidden">
                                         <div className="absolute top-0 left-0 w-1 h-full bg-red-400" />
@@ -165,6 +279,9 @@ export const DashboardPage: React.FC = () => {
                                         <div className="text-2xl font-bold text-red-500">
                                             {calcularTotal(lancamentosFuturo, 'pagar').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                         </div>
+                                        <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                                            <FileText size={12} /> {contarItens(lancamentosFuturo, 'pagar')} lançamentos
+                                        </p>
                                     </div>
                                 </>
                             )}
@@ -178,6 +295,9 @@ export const DashboardPage: React.FC = () => {
                                         <div className="text-2xl font-bold text-emerald-600">
                                             {calcularTotal(lancamentosDia, 'receber').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                         </div>
+                                        <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                                            <FileText size={12} /> {contarItens(lancamentosDia, 'receber')} conta(s)
+                                        </p>
                                     </div>
                                     <div className="border border-gray-100 rounded-2xl p-6 shadow-sm bg-white relative overflow-hidden">
                                         <div className="absolute top-0 left-0 w-1 h-full bg-red-600" />
@@ -185,6 +305,9 @@ export const DashboardPage: React.FC = () => {
                                         <div className="text-2xl font-bold text-red-600">
                                             {calcularTotal(lancamentosDia, 'pagar').toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                         </div>
+                                        <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                                            <FileText size={12} /> {contarItens(lancamentosDia, 'pagar')} conta(s)
+                                        </p>
                                     </div>
                                 </>
                             )}
@@ -194,19 +317,18 @@ export const DashboardPage: React.FC = () => {
 
                 {/* ÁREA DE CONTEÚDO PRINCIPAL */}
                 <div className="space-y-6">
-                    
+
                     {/* Toolbar de Navegação (3 Abas) */}
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                         <div className="flex p-1 bg-gray-100 rounded-lg overflow-x-auto max-w-full">
-                            
+
                             {/* Aba 1: Escala */}
                             <button
                                 onClick={() => setActiveTab('escala')}
-                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${
-                                    activeTab === 'escala' 
-                                    ? 'bg-white text-[#e30613] shadow-sm' 
+                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${activeTab === 'escala'
+                                    ? 'bg-white text-[#e30613] shadow-sm'
                                     : 'text-gray-500 hover:text-gray-900'
-                                }`}
+                                    }`}
                             >
                                 <CalendarIcon size={16} />
                                 Escala Operacional
@@ -215,11 +337,10 @@ export const DashboardPage: React.FC = () => {
                             {/* Aba 2: Previsão Financeira */}
                             <button
                                 onClick={() => setActiveTab('financeiro_previsao')}
-                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${
-                                    activeTab === 'financeiro_previsao' 
-                                    ? 'bg-white text-[#e30613] shadow-sm' 
+                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${activeTab === 'financeiro_previsao'
+                                    ? 'bg-white text-[#e30613] shadow-sm'
                                     : 'text-gray-500 hover:text-gray-900'
-                                }`}
+                                    }`}
                             >
                                 <TrendingUp size={16} />
                                 Previsão Financeira
@@ -228,14 +349,21 @@ export const DashboardPage: React.FC = () => {
                             {/* Aba 3: Contas do Dia */}
                             <button
                                 onClick={() => setActiveTab('financeiro_hoje')}
-                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${
-                                    activeTab === 'financeiro_hoje' 
-                                    ? 'bg-white text-[#e30613] shadow-sm' 
+                                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${activeTab === 'financeiro_hoje'
+                                    ? 'bg-white text-[#e30613] shadow-sm'
                                     : 'text-gray-500 hover:text-gray-900'
-                                }`}
+                                    }`}
                             >
                                 <Wallet size={16} />
                                 Contas a vencer hoje
+                                {lancamentosDia.length > 0 && (
+                                    <span className={`ml-1.5 flex items-center justify-center text-[10px] font-bold h-5 min-w-[20px] px-1 rounded-full ${activeTab === 'financeiro_hoje'
+                                        ? 'bg-[#e30613] text-white'
+                                        : 'bg-red-100 text-[#e30613]'
+                                        }`}>
+                                        {lancamentosDia.length}
+                                    </span>
+                                )}
                             </button>
                         </div>
 
@@ -258,11 +386,11 @@ export const DashboardPage: React.FC = () => {
                                     </button>
                                 </div>
                             )}
-                            
-                            <Button 
-                                variant="outline" 
-                                size="icon" 
-                                onClick={() => date && fetchData(date)} 
+
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => date && fetchData(date)}
                                 className="border-gray-200 text-gray-500 hover:text-[#e30613] hover:border-[#e30613]"
                             >
                                 <RefreshCcw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -301,7 +429,7 @@ export const DashboardPage: React.FC = () => {
                                     lancamentosFuturo.length === 0 ? (
                                         <EmptyState icon={TrendingUp} title="Sem previsão futura" desc="Não há lançamentos previstos a partir desta data." />
                                     ) : (
-                                        <FinanceiroTable items={lancamentosFuturo} />
+                                        <FinanceiroTable items={lancamentosFuturo} onEdit={handleOpenEditFinanceiroModal} />
                                     )
                                 )}
 
@@ -310,7 +438,7 @@ export const DashboardPage: React.FC = () => {
                                     lancamentosDia.length === 0 ? (
                                         <EmptyState icon={AlertCircle} title="Dia sem contas" desc="Nada a pagar ou receber na data de hoje." />
                                     ) : (
-                                        <FinanceiroTable items={lancamentosDia} />
+                                        <FinanceiroTable items={lancamentosDia} onEdit={handleOpenEditFinanceiroModal} />
                                     )
                                 )}
                             </>
@@ -321,11 +449,19 @@ export const DashboardPage: React.FC = () => {
 
             {/* MODAL DETALHES DA ESCALA */}
             <DetalheDiariaModal isOpen={isModalOpen} onClose={handleCloseModal} data={selectedItem} />
+
+            <LancamentosFormModal
+                isOpen={isModalOpen}
+                onClose={handleCloseFinanceiroModal}
+                onSuccess={handleSuccess}
+                lancamentoToEdit={editingLancamento}
+                {...listasEntidades}
+            />
         </div>
     );
 };
 
-// Componente simples para estado vazio para evitar repetição de código
+// Componente simples para estado vazio
 const EmptyState = ({ icon: Icon, title, desc }: { icon: any, title: string, desc: string }) => (
     <div className="flex flex-col items-center justify-center h-80 rounded-2xl bg-gray-50 border border-dashed border-gray-200">
         <div className="h-12 w-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">

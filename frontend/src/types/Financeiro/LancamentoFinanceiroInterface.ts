@@ -15,7 +15,29 @@ export interface LancamentoFinanceiroInterface {
   status: LancamentoStatusEnum;
   forma_pagamento: string | null;
   usuario_lancamento: number | null;
+
   evento_id: number | null;
   evento_promotora_id: number | null;
   evento_fornecedor_id: number | null;
+
+  evento?: {
+    id: number;
+    codigo: string;
+  } | null;
+
+  cliente?: {
+    id: number;
+    nome_fantasia: string;
+    razao_social: string | null;
+  } | null;
+
+  promotora?: {
+    id: number;
+    nome: string;
+  } | null;
+
+  fornecedor?: {
+    id: number;
+    nome: string;
+  } | null;
 }

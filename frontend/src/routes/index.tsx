@@ -23,7 +23,7 @@ import PromotoraDiariaDetalhePage from '@/pages/Promotora/Diaria/PromotoraDiaria
 import LancamentosFinanceirosPage from '@/pages/Admin/Financeiro';
 import ClienteAutoCadastroPage from '@/pages/Cliente/AutoCadastro/ClienteAutoCadastroPage';
 import FornecedorAutoCadastroPage from '@/pages/Fornecedor/AutoCadastro/FornecedorAutoCadastroPage';
-import { DashboardPage } from '@/pages/Admin/DashBoard';
+import { DashboardPage } from '@/pages/Admin/Dashboard';
 import ConfiguracoesPage from '@/pages/Admin/Configuracoes';
 
 //const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>

@@ -2,24 +2,25 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
-import { type LancamentoFinanceiroInterface } from '../../../types/Financeiro/LancamentoFinanceiroInterface'; 
-import { 
-  getLancamentos, 
+import { type LancamentoFinanceiroInterface } from '../../../types/Financeiro/LancamentoFinanceiroInterface';
+import {
+  getLancamentos,
+  getLancamentoById,
   deleteLancamento,
   updateLancamento,
-  type LancamentosResponse, 
-  type LancamentoFiltros 
-} from '../../../api/Financeiro/lancamentoFinanceiroService'; 
-import { getClientesList } from '@/api/Cliente/ClienteService'; 
-import { getPromotorasList } from '@/api/Promotora/promotoraService'; 
-import { getFornecedoresList } from '@/api/Fornecedor/FornecedorService'; 
-import { getEventosList } from '@/api/Evento/eventoService'; 
+  type LancamentosResponse,
+  type LancamentoFiltros
+} from '../../../api/Financeiro/lancamentoFinanceiroService';
+import { getClientesList } from '@/api/Cliente/ClienteService';
+import { getPromotorasList } from '@/api/Promotora/promotoraService';
+import { getFornecedoresList } from '@/api/Fornecedor/FornecedorService';
+import { getEventosList } from '@/api/Evento/eventoService';
 import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
 import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
 
 // Componentes da UI
-import LancamentosList from './components/LancamentosList'; 
-import LancamentosFormModal from './components/LancamentosFormModal'; 
+import LancamentosList from './components/LancamentosList';
+import LancamentosFormModal from './components/LancamentosFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Button } from '../../../components/ui/Button';
 // Removido o 'Input' genérico, usaremos inputs padrão estilizados
@@ -56,7 +57,7 @@ const LancamentosFinanceirosPage = () => {
   const [editingLancamento, setEditingLancamento] = useState<LancamentoFinanceiroInterface | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [lancamentoToDeleteId, setLancamentoToDeleteId] = useState<number | null>(null);
-  
+
   const [listasEntidades, setListasEntidades] = useState({
     clientesList: [] as ListaEntidade[],
     promotorasList: [] as ListaEntidade[],
@@ -75,8 +76,8 @@ const LancamentosFinanceirosPage = () => {
           filtrosAtivos[key as keyof LancamentoFiltros] = value;
         }
       });
-      
-      const data: LancamentosResponse = await getLancamentos(filtrosAtivos); 
+
+      const data: LancamentosResponse = await getLancamentos(filtrosAtivos);
       setLancamentos(data.lancamentos);
       setSomas(data.somas);
     } catch (err) {
@@ -87,24 +88,23 @@ const LancamentosFinanceirosPage = () => {
       setIsLoading(false);
     }
   }, [filtros]);
-  
+
   const fetchEntidadesParaModal = async () => {
-    // ... (lógica inalterada) ...
     try {
       const [
-        clientesData, 
-        promotorasData, 
-        fornecedoresData, 
+        clientesData,
+        promotorasData,
+        fornecedoresData,
         eventosData
       ] = await Promise.all([
-        getClientesList(), 
-        getPromotorasList(), 
-        getFornecedoresList(), 
-        getEventosList(), 
+        getClientesList(),
+        getPromotorasList(),
+        getFornecedoresList(),
+        getEventosList(),
       ]);
       const clientes = clientesData.map(cliente => ({
         id: cliente.id,
-        nome: cliente.nome_fantasia, 
+        nome: cliente.nome_fantasia,
       }));
       const promotoras = promotorasData;
       const fornecedores = fornecedoresData;
@@ -128,10 +128,10 @@ const LancamentosFinanceirosPage = () => {
   useEffect(() => {
     fetchLancamentos();
   }, [fetchLancamentos]);
-  
+
   // Efeito para buscar dados do modal (apenas 1 vez)
   useEffect(() => {
-    fetchEntidadesParaModal(); 
+    fetchEntidadesParaModal();
   }, []);
 
   // Handlers
@@ -146,27 +146,43 @@ const LancamentosFinanceirosPage = () => {
   };
 
   const handleOpenCreateModal = () => { setEditingLancamento(null); setIsModalOpen(true); };
-  const handleOpenEditModal = (lancamento: LancamentoFinanceiroInterface) => { setEditingLancamento(lancamento); setIsModalOpen(true); };
+
+  const handleOpenEditModal = async (id: number) => {
+    setIsLoading(true); // Opcional: mostrar loading no modal ou na tela principal
+    try {
+      // Realiza a chamada individual para obter os dados mais recentes
+      const data = await getLancamentoById(id) as LancamentoFinanceiroInterface;
+
+      // Define os dados e abre o modal
+      setEditingLancamento(data);
+      setIsModalOpen(true);
+    } catch (error) {
+      toast.error('Erro ao carregar os detalhes do fornecedor.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   const handleCloseModal = () => { setIsModalOpen(false); setEditingLancamento(null); };
   const confirmDelete = (id: number) => { setLancamentoToDeleteId(id); setIsConfirmModalOpen(true); };
   const handleCancelDelete = () => { setIsConfirmModalOpen(false); setLancamentoToDeleteId(null); };
 
   const handleUpdateStatus = async (id: number, status: LancamentoStatusEnum) => {
-  try {
-    await updateLancamento(id, { status: status });
+    try {
+      await updateLancamento(id, { status: status });
 
-    toast.success('Status atualizado com sucesso!');
-    fetchLancamentos(); // Re-busca os dados para atualizar a lista e os totais
-  } catch (err) {
-    toast.error('Erro ao atualizar o status do lançamento.');
-    console.error("Erro ao atualizar status:", err);
-  }
-};
-  
+      toast.success('Status atualizado com sucesso!');
+      fetchLancamentos(); // Re-busca os dados para atualizar a lista e os totais
+    } catch (err) {
+      toast.error('Erro ao atualizar o status do lançamento.');
+      console.error("Erro ao atualizar status:", err);
+    }
+  };
+
   const handleDelete = async () => {
     if (!lancamentoToDeleteId) return;
     try {
-      await deleteLancamento(lancamentoToDeleteId); 
+      await deleteLancamento(lancamentoToDeleteId);
       toast.success('Lançamento excluído com sucesso!');
       fetchLancamentos(); // Re-busca
     } catch (err) {
@@ -185,13 +201,13 @@ const LancamentosFinanceirosPage = () => {
   return (
     <div className="container mx-auto p-4">
       <header className="flex justify-between items-center mb-6">
-        <title>Lançamentos Financeiros</title>
+        <title>Financeiro</title>
         <h1 className="text-3xl font-bold text-gray-800">Lançamentos Financeiros</h1>
         <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">
           Novo Lançamento
         </Button>
       </header>
-      
+
       {/* --- 1. CARDS DE SOMAS (Refatorado) --- */}
       <div className="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Card A Receber */}
@@ -241,7 +257,7 @@ const LancamentosFinanceirosPage = () => {
             className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
           />
         </div>
-        
+
         {/* Filtro Tipo */}
         <div className='flex-1'>
           <label htmlFor="tipo" className="block text-xs font-medium text-gray-500">Tipo</label>
@@ -275,10 +291,10 @@ const LancamentosFinanceirosPage = () => {
             ))}
           </select>
         </div>
-        
+
         {/* Botões do Filtro (alinhados à direita) */}
         <div className="flex items-center gap-2 ml-auto">
-           <Button type="button" variant="outline" size="sm" onClick={() => setFiltros(initialStateFiltros)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setFiltros(initialStateFiltros)}>
             Limpar
           </Button>
           {/* O 'fetchLancamentos' já lê o estado 'filtros', 
@@ -293,7 +309,7 @@ const LancamentosFinanceirosPage = () => {
       <main>
         {isLoading && <p className="text-center text-gray-500">Carregando lançamentos...</p>}
         {error && <p className="text-center text-red-500">{error}</p>}
-        
+
         {!isLoading && !error && (
           <LancamentosList
             lancamentos={lancamentos}

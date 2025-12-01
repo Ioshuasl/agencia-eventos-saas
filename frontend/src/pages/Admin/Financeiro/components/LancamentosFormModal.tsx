@@ -1,8 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useForm, Controller } from 'react-hook-form'; // (1) IMPORTAR 'Controller'
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { Check, ChevronsUpDown } from 'lucide-react'; // (1) IMPORTAR ÍCONES
+import { Check, ChevronsUpDown } from 'lucide-react';
 
 // Tipos, Schemas e Serviços
 import { type LancamentoFinanceiroInterface } from '../../../../types/Financeiro/LancamentoFinanceiroInterface';
@@ -28,7 +28,7 @@ import {
     DialogFooter
 } from "@/components/ui/dialog";
 
-// (1) IMPORTAR COMPONENTES DO COMBOBOX
+// Componentes do Combobox
 import {
     Command,
     CommandEmpty,
@@ -60,7 +60,7 @@ interface LancamentosFormModalProps {
     eventosList?: ListaEntidade[];
 }
 
-// Função auxiliar
+// Função auxiliar para datas
 const formatarDataParaInput = (dateString: string | null | undefined): string => {
     if (!dateString) return '';
     try {
@@ -70,7 +70,7 @@ const formatarDataParaInput = (dateString: string | null | undefined): string =>
     }
 };
 
-// Valores Padrão (alinhados com o schema)
+// Valores Padrão
 const defaultFormValues: CreateLancamentoFormData = {
     descricao: '',
     valor: 0,
@@ -83,7 +83,6 @@ const defaultFormValues: CreateLancamentoFormData = {
     evento_id: null,
 };
 
-// --- Componente ---
 const LancamentosFormModal = ({
     isOpen,
     onClose,
@@ -105,89 +104,89 @@ const LancamentosFormModal = ({
         formState: { errors, isSubmitting },
         reset,
         watch,
-        control, // <--- Adicionado
-        setValue, // <--- Adicionado
+        control,
+        setValue,
     } = useForm<CreateLancamentoFormData>({
         resolver: zodResolver(createLancamentoSchema),
         defaultValues: defaultFormValues,
     });
 
+    // Observa a categoria para filtrar a lista correta
     const watchedCategoria = watch('categoria_entidade');
-
     const [entidadePopoverOpen, setEntidadePopoverOpen] = useState(false);
 
+    // Efeito para popular o formulário ao abrir (Criação ou Edição)
     useEffect(() => {
         if (isOpen) {
             if (isEditing && lancamentoToEdit) {
-                // Garantir que os valores numéricos são NÚMEROS, não strings
+                // Conversão dos dados vindos do Backend (JSON novo) para o formato do Formulário
                 const formData: CreateLancamentoFormData = {
                     descricao: lancamentoToEdit.descricao,
-                    // Garante que o valor é um número para o formulário
-                    valor: Number(lancamentoToEdit.valor) || 0, //
+                    // Converte string "5400.00" para number 5400.00
+                    valor: Number(lancamentoToEdit.valor) || 0, 
                     tipo: lancamentoToEdit.tipo,
                     status: lancamentoToEdit.status,
                     data_vencimento: formatarDataParaInput(lancamentoToEdit.data_vencimento),
                     data_liquidacao: formatarDataParaInput(lancamentoToEdit.data_liquidacao),
                     categoria_entidade: lancamentoToEdit.categoria_entidade,
-                    // Garante que é número ou null
-                    entidade_id: lancamentoToEdit.entidade_id ? Number(lancamentoToEdit.entidade_id) : null, //
-                    evento_id: lancamentoToEdit.evento_id ? Number(lancamentoToEdit.evento_id) : null, //
+                    // Pega o ID da raiz. Se vier null, mantém null.
+                    entidade_id: lancamentoToEdit.entidade_id ? Number(lancamentoToEdit.entidade_id) : null,
+                    // Tenta pegar o ID direto ou do objeto aninhado, se houver
+                    evento_id: lancamentoToEdit.evento_id 
+                        ? Number(lancamentoToEdit.evento_id) 
+                        : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
                 };
+                
+                // Reseta o form com os dados processados. 
+                // IMPORTANTE: Isso não dispara o onChange do register, evitando limpar o entidade_id acidentalmente.
                 reset(formData);
 
             } else {
-                // Modo Criação
+                // Modo Criação: limpa tudo
                 reset(defaultFormValues);
             }
         }
     }, [isOpen, isEditing, lancamentoToEdit, reset]);
 
-    useEffect(() => {
-        // Isso garante que se o usuário mudar a categoria,
-        // o campo de entidade é limpo, evitando dados inválidos.
-        setValue('entidade_id', null);
-    }, [watchedCategoria, setValue]);
-
+    // Lógica da lista do Combobox baseada na categoria selecionada
     const entidadeOptions = useMemo(() => {
         let list: ListaEntidade[] = [];
-        if (watchedCategoria === CategoriaEntidadeEnum.Cliente) {
-            list = clientesList;
-        } else if (watchedCategoria === CategoriaEntidadeEnum.Fornecedor) {
-            list = fornecedoresList;
-        } else if (watchedCategoria === CategoriaEntidadeEnum.Promotora) {
-            list = promotorasList;
+        
+        // Garante a tipagem correta na comparação
+        switch (watchedCategoria) {
+            case CategoriaEntidadeEnum.Cliente:
+                list = clientesList;
+                break;
+            case CategoriaEntidadeEnum.Fornecedor:
+                list = fornecedoresList;
+                break;
+            case CategoriaEntidadeEnum.Promotora:
+                list = promotorasList;
+                break;
+            default:
+                list = [];
         }
 
-        // Formata para o padrão { value, label } que o Combobox usa
         return list.map(item => ({
-            value: item.id.toString(), // O Command usa 'string' como valor
+            value: item.id.toString(), // O Command value deve ser string
             label: item.nome,
         }));
 
     }, [watchedCategoria, clientesList, fornecedoresList, promotorasList]);
 
     const isEntidadeDisabled =
-        watchedCategoria === CategoriaEntidadeEnum.OutrosLancamentos ||
+        (watchedCategoria as CategoriaEntidadeEnum) === CategoriaEntidadeEnum.OutrosLancamentos ||
         !watchedCategoria ||
-        entidadeOptions.length === 0;
+        ((watchedCategoria as CategoriaEntidadeEnum) !== CategoriaEntidadeEnum.OutrosLancamentos && entidadeOptions.length === 0);
 
     const onSubmit = async (data: CreateLancamentoFormData) => {
         setApiError(null);
         try {
-
-            // O 'data' aqui é do tipo CreateLancamentoFormData.
-            // O serviço 'createLancamento' espera LancamentoCreationData.
-            // Felizmente, 'CreateLancamentoFormData' é um *subconjunto*
-            // de 'LancamentoCreationData', então podemos passá-lo diretamente
-            // (assumindo que o backend lida com os campos ausentes).
-
             if (isEditing) {
                 await updateLancamento(lancamentoToEdit!.id, data);
                 toast.success('Lançamento atualizado com sucesso!');
             } else {
-                // @ts-ignore
-                // Se o 'createLancamento' for muito estrito sobre os tipos,
-                // pode ser necessário um type assertion (mas geralmente não é)
+                // Type assertion seguro aqui, pois o FormData é compatível com o esperado pela API
                 await createLancamento(data as any);
                 toast.success('Lançamento criado com sucesso!');
             }
@@ -200,11 +199,8 @@ const LancamentosFormModal = ({
         }
     };
 
-    if (!isOpen) {
-        return null;
-    }
+    if (!isOpen) return null;
 
-    // --- O JSX permanece o mesmo da última versão ---
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
@@ -218,27 +214,37 @@ const LancamentosFormModal = ({
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-
                     <div className="flex-1 overflow-y-auto p-4 pt-0 space-y-4">
 
-                        <Input id="descricao" label="Descrição *" {...register('descricao')} error={errors.descricao?.message} className={cn(focusStyle)} />
+                        {/* DESCRIÇÃO */}
+                        <Input 
+                            id="descricao" 
+                            label="Descrição *" 
+                            {...register('descricao')} 
+                            error={errors.descricao?.message} 
+                            className={cn(focusStyle)} 
+                        />
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* VALOR */}
                             <Input
                                 id="valor"
                                 label="Valor (R$) *"
                                 type="number"
                                 step="0.01"
-                                // Usamos 'register' mas com 'valueAsNumber: true'
-                                // Isso diz ao react-hook-form para converter para número
-                                {...register('valor', { valueAsNumber: true })} //
+                                {...register('valor', { valueAsNumber: true })}
                                 error={errors.valor?.message}
                                 className={cn(focusStyle)}
                             />
 
+                            {/* TIPO */}
                             <div>
                                 <label htmlFor="tipo" className="block text-sm font-medium text-gray-700">Tipo *</label>
-                                <select id="tipo" {...register('tipo')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}>
+                                <select 
+                                    id="tipo" 
+                                    {...register('tipo')} 
+                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
+                                >
                                     {Object.values(LancamentoTipoEnum).map(tipo => (
                                         <option key={tipo} value={tipo}>{tipo}</option>
                                     ))}
@@ -246,9 +252,14 @@ const LancamentosFormModal = ({
                                 {errors.tipo && <p className="mt-1 text-sm text-red-600">{errors.tipo.message}</p>}
                             </div>
 
+                            {/* STATUS */}
                             <div>
                                 <label htmlFor="status" className="block text-sm font-medium text-gray-700">Status *</label>
-                                <select id="status" {...register('status')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}>
+                                <select 
+                                    id="status" 
+                                    {...register('status')} 
+                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
+                                >
                                     {Object.values(LancamentoStatusEnum).map(status => (
                                         <option key={status} value={status}>{status}</option>
                                     ))}
@@ -258,24 +269,24 @@ const LancamentosFormModal = ({
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* VENCIMENTO */}
                             <Input
                                 id="data_vencimento"
                                 label="Data Vencimento *"
                                 type="date"
                                 {...register('data_vencimento', {
-                                    // Converte a string vazia '' do input para null
                                     setValueAs: (value) => (value === '' ? null : value)
                                 })}
                                 error={errors.data_vencimento?.message}
                                 className={cn(focusStyle)}
                             />
 
+                            {/* DATA PAGAMENTO */}
                             <Input
                                 id="data_liquidacao"
                                 label="Data Pagamento (Opcional)"
                                 type="date"
                                 {...register('data_liquidacao', {
-                                    // Converte a string vazia '' do input para null
                                     setValueAs: (value) => (value === '' ? null : value)
                                 })}
                                 error={errors.data_liquidacao?.message}
@@ -283,12 +294,20 @@ const LancamentosFormModal = ({
                             />
                         </div>
 
-                        <h3 className="text-lg font-medium text-[#2d2d2d]">Associação</h3>
+                        <h3 className="text-lg font-medium text-[#2d2d2d] mt-2">Associação</h3>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* CATEGORIA DA ENTIDADE */}
                             <div>
-                                <label htmlFor="categoria_entidade" className="block text-sm font-medium text-gray-700">Categoria da Entidade *</label>
-                                <select id="categoria_entidade" {...register('categoria_entidade')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}>
+                                <label htmlFor="categoria_entidade" className="block text-sm font-medium text-gray-700">Categoria *</label>
+                                <select 
+                                    id="categoria_entidade" 
+                                    {...register('categoria_entidade', {
+                                        // IMPORTANTE: Limpa a entidade APENAS quando o usuário muda a categoria manualmente.
+                                        onChange: () => setValue('entidade_id', null) 
+                                    })} 
+                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
+                                >
                                     {Object.values(CategoriaEntidadeEnum).map(cat => (
                                         <option key={cat} value={cat}>{cat}</option>
                                     ))}
@@ -296,9 +315,9 @@ const LancamentosFormModal = ({
                                 {errors.categoria_entidade && <p className="mt-1 text-sm text-red-600">{errors.categoria_entidade.message}</p>}
                             </div>
 
+                            {/* ENTIDADE (Combobox) */}
                             <div>
-                                <label htmlFor="entidade_id" className="block text-sm font-medium text-gray-700">Entidade</label>
-
+                                <label htmlFor="entidade_id" className="block text-sm font-medium text-gray-700">Nome</label>
                                 <Controller
                                     control={control}
                                     name="entidade_id"
@@ -313,7 +332,7 @@ const LancamentosFormModal = ({
                                                     disabled={isEntidadeDisabled}
                                                 >
                                                     {field.value
-                                                        ? entidadeOptions.find(option => option.value === field.value?.toString())?.label
+                                                        ? entidadeOptions.find(option => option.value === field.value?.toString())?.label || "(ID desconhecido)"
                                                         : (isEntidadeDisabled ? '(N/A)' : 'Selecione a entidade...')}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -327,9 +346,8 @@ const LancamentosFormModal = ({
                                                             {entidadeOptions.map((option) => (
                                                                 <CommandItem
                                                                     key={option.value}
-                                                                    value={option.label} // Busca pelo 'label'
+                                                                    value={option.label} // Filtra pelo Label (Nome)
                                                                     onSelect={() => {
-                                                                        // Converte de volta para número ao salvar no form
                                                                         field.onChange(Number(option.value));
                                                                         setEntidadePopoverOpen(false);
                                                                     }}
@@ -354,13 +372,12 @@ const LancamentosFormModal = ({
                             </div>
                         </div>
 
+                        {/* EVENTO */}
                         <div>
                             <label htmlFor="evento_id" className="block text-sm font-medium text-gray-700">Evento (Opcional)</label>
                             <select
                                 id="evento_id"
-                                // Usamos 'register' mas com 'setValueAs'
-                                // Isso converte a string vazia "" para null e outras strings para número
-                                {...register('evento_id', { //
+                                {...register('evento_id', {
                                     setValueAs: (value) => (value ? Number(value) : null)
                                 })}
                                 className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}

@@ -69,7 +69,7 @@ const formDefaultValues: EventoFormData = {
   data: format(new Date(), 'yyyy-MM-dd'),
   data_inicio: dateToDateTimeLocalString(new Date()),
   tipo_evento_id: 0,
-  valor: 0,
+  valor: null,
   itens: [],
   promotoras: [],
   fornecedores: [],
@@ -138,8 +138,8 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
       status: EventoStatusEnum.Orcamento,
       data: format(new Date(), 'yyyy-MM-dd'),
       data_inicio: dateToDateTimeLocalString(new Date()),
-      tipo_evento_id: undefined, // <-- ALTERADO (era tipo_evento: '')
-      valor: undefined,
+      tipo_evento_id: undefined,
+      valor: null,
       itens: [],
       promotoras: [],
       fornecedores: [],
@@ -167,7 +167,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const fetchUsuarios = () => getUsuarios().then(setUsuarios);
   const fetchPromotoras = () => getPromotoras().then(setAllPromotoras);
   const fetchFornecedores = () => getFornecedores().then(setAllFornecedores);
-  const fetchTiposEvento = () => getTiposEvento().then(setTiposEvento); // <-- Função reutilizável
+  const fetchTiposEvento = () => getTiposEvento().then(setTiposEvento);
 
   // Carregamento inicial de dados
   useEffect(() => {
@@ -175,7 +175,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     fetchUsuarios();
     fetchPromotoras();
     fetchFornecedores();
-    fetchTiposEvento(); // <-- Chama a função
+    fetchTiposEvento();
   }, []);
 
   // Hidratação do formulário a partir de initialData
