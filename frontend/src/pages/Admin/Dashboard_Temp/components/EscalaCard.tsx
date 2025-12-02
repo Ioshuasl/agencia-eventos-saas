@@ -2,7 +2,7 @@ import React from 'react';
 import { type EscalaDoDiaItem } from '@/types/Dashboard/DashboardInterface';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { MapPin, Clock, User, Phone, ArrowRight } from 'lucide-react';
+import { MapPin, User, Phone, ArrowRight, CalendarClock } from 'lucide-react';
 
 interface EscalaCardProps {
   item: EscalaDoDiaItem;
@@ -12,9 +12,17 @@ interface EscalaCardProps {
 export const EscalaCard: React.FC<EscalaCardProps> = ({ item, onClick }) => {
   const { promotora, evento_contexto, escala_planejada, financeiro_estimado, execucao_ponto } = item;
 
-  const formatTime = (isoString: string | null) => {
-    if (!isoString) return '--:--';
-    return new Date(isoString).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  // Refatorado: Formata strings "HH:mm:ss" ou ISO para "HH:mm"
+  const formatTime = (timeStr: string | null) => {
+    if (!timeStr) return '--:--';
+    
+    // Se vier ISO (ex: registro de ponto ou created_at), converte data completa
+    if (timeStr.includes('T')) {
+        return new Date(timeStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    
+    // Se vier Time String do banco (ex: "08:00:00"), apenas corta os segundos
+    return timeStr.substring(0, 5);
   };
 
   return (
@@ -62,16 +70,17 @@ export const EscalaCard: React.FC<EscalaCardProps> = ({ item, onClick }) => {
         <div className="flex justify-between items-end border-t border-gray-50 pt-3">
             <div>
                 <div className="flex items-center gap-1 text-xs text-gray-400 mb-1">
-                    <Clock size={12} /> <span className="uppercase font-semibold">Horário</span>
+                    <CalendarClock size={12} /> <span className="uppercase font-semibold">Agenda</span>
                 </div>
                 <div className="flex items-center text-sm font-medium text-gray-700 bg-gray-50 px-2 py-1 rounded-md">
+                    {/* Exibe o horário planejado (Início -> Fim) */}
                     <span>{formatTime(escala_planejada.entrada_prevista || '')}</span>
                     <ArrowRight size={12} className="mx-1 text-gray-300" />
                     <span>{formatTime(escala_planejada.saida_prevista || '')}</span>
                 </div>
             </div>
 
-            {/* Indicador de Status do Ponto (Minimalista) */}
+            {/* Indicador de Status do Ponto */}
             <div className="text-right">
                  <div className="flex items-center justify-end gap-1 text-xs text-gray-400 mb-1">
                     <MapPin size={12} /> <span className="uppercase font-semibold">Ponto</span>

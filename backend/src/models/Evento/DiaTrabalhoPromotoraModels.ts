@@ -9,6 +9,12 @@ class DiaTrabalhoPromotora extends Model<DiaTrabalhoPromotoraInterface, DiaTraba
   public id!: number;
   public evento_promotora_id!: number;
   public data_trabalho!: Date;
+
+  public horario_inicio_previsto!: string; // ou Date, dependendo de como preferir tratar
+  public horario_fim_previsto!: string;
+
+  public permite_intervalo!: boolean;    // Define SE pode ter intervalo
+  public tempo_intervalo_minutos!: number | null;
   
   public horario_entrada!: Date | null;
   public horario_saida!: Date | null;
@@ -39,6 +45,26 @@ DiaTrabalhoPromotora.init(
     data_trabalho: {
       type: DataTypes.DATEONLY,
       allowNull: false,
+    },
+    horario_inicio_previsto: {
+      type: DataTypes.TIME, 
+      allowNull: false, // Obrigatório saber a hora que começa
+    },
+    horario_fim_previsto: {
+      type: DataTypes.TIME,
+      allowNull: false, // Obrigatório saber a hora que termina
+    },
+    permite_intervalo: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true // Ou false, dependendo da política da empresa
+    },
+
+    // Duração prevista: Útil para o App mostrar "Você tem 1h de intervalo"
+    tempo_intervalo_minutos: {
+      type: DataTypes.INTEGER,
+      allowNull: true, 
+      defaultValue: 60 // Padrão de 1 hora, se não especificado
     },
     horario_entrada: {
       type: DataTypes.DATE,

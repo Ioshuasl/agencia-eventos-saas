@@ -19,7 +19,7 @@ import { getClientes } from '../../../../api/Cliente/ClienteService';
 import { getUsuarios } from '../../../../api/Usuario/usuarioService';
 import { getPromotoras } from '../../../../api/Promotora/promotoraService';
 import { getFornecedores } from '../../../../api/Fornecedor/FornecedorService';
-import { type EventoApiPayload, type GetEventoByIdResponse } from '../../../../api/Evento/eventoService'; // Payload para salvar
+import { type EventoApiPayload, type GetEventoByIdResponse } from '../../../../api/Evento/eventoService'; 
 
 import { getTiposEvento } from '@/api/Evento/tipoEventoService';
 
@@ -46,17 +46,13 @@ import PromotorasTab from './EventoForm/PromotorasTab';
 import FotosTab from './EventoForm/FotosTab';
 import TipoEventoQuickModal from '../../TipoEvento/components/TipoEventoQuickModal';
 
-// Interface de Props Atualizada
 interface EventoFormProps {
   isEditing: boolean;
-  // Agora espera a resposta completa da API
   initialData?: GetEventoByIdResponse;
   onSave: (data: EventoApiPayload) => Promise<EventoInterface>;
-  // onRefresh agora pode receber o número da página desejada
   onRefresh: (page?: number) => void;
 }
 
-// Tipo para estado dos modais
 export type ModalState<T> = {
   isOpen: boolean;
   data: T | null;
@@ -82,36 +78,33 @@ const formDefaultValues: EventoFormData = {
 const toLocalIsoString = (localDateTime: string | null | undefined): string | null => {
   if (!localDateTime) return null;
   try {
-    // Formata para "2025-11-29T14:30:00" (mantém os números que o usuário digitou)
     return format(new Date(localDateTime), "yyyy-MM-dd'T'HH:mm:ss"); 
   } catch (e) { 
     return null; 
   }
 };
 
+// Helper para extrair apenas HH:mm de uma string HH:mm:ss (vindo do banco)
+const formatTimeForInput = (timeString: string | null | undefined): string => {
+  if (!timeString) return '';
+  return timeString.substring(0, 5); // "08:00:00" -> "08:00"
+};
+
 const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
-
-  // Estado para página atual das fotos
   const [currentFotoPage, setCurrentFotoPage] = useState(initialData?.fotoPagination?.currentPage || 1);
 
-  // Extrai o evento e a paginação dos dados iniciais
   const eventoData = initialData?.evento;
   const fotoPaginationData = initialData?.fotoPagination;
 
-  // Listas de dados para comboboxes
   const [clientes, setClientes] = useState<ClienteInterface[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioInterface[]>([]);
   const [allPromotoras, setAllPromotoras] = useState<PromotoraInterface[]>([]);
   const [allFornecedores, setAllFornecedores] = useState<FornecedorInterface[]>([]);
-  
-  // ADICIONADO: Estado para Tipos de Evento
   const [tiposEvento, setTiposEvento] = useState<TipoEventoInterface[]>([]);
 
-  // Estados dos Comboboxes e Modais
   const [clienteComboboxOpen, setClienteComboboxOpen] = useState(false);
   const [usuarioComboboxOpen, setUsuarioComboboxOpen] = useState(false);
-  // ADICIONADO: Estado para Combobox de Tipo de Evento
   const [tipoEventoComboboxOpen, setTipoEventoComboboxOpen] = useState(false);
   const [openPromotoraPickers, setOpenPromotoraPickers] = useState<Record<string, boolean>>({});
   const [openFornecedorPickers, setOpenFornecedorPickers] = useState<Record<string, boolean>>({});
@@ -120,7 +113,6 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const [promotoraModal, setPromotoraModal] = useState<ModalState<PromotoraInterface>>({ isOpen: false, data: null });
   const [isTipoEventoModalOpen, setIsTipoEventoModalOpen] = useState(false);
 
-  // Hook principal do formulário
   const {
     register,
     handleSubmit,
@@ -131,36 +123,17 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     setValue
   } = useForm<EventoFormData>({
     resolver: zodResolver(eventoSchema) as Resolver<EventoFormData>,
-    // Default values atualizados para o schema refatorado
-    defaultValues: {
-      cliente_id: undefined,
-      usuario_id: undefined,
-      status: EventoStatusEnum.Orcamento,
-      data: format(new Date(), 'yyyy-MM-dd'),
-      data_inicio: dateToDateTimeLocalString(new Date()),
-      tipo_evento_id: undefined,
-      valor: null,
-      itens: [],
-      promotoras: [],
-      fornecedores: [],
-      codigo: null,
-      data_fim: null,
-      previsao_recebimento: null,
-      lucro: null,
-    }
+    defaultValues: { ...formDefaultValues }
   });
 
-  // Field Arrays
   const { fields: itemFields, append: appendItem, remove: removeItem } = useFieldArray({ control, name: "itens" });
   const { fields: promotoraFields, append: appendPromotora, remove: removePromotora } = useFieldArray({ control, name: "promotoras" });
   const { fields: fornecedorFields, append: appendFornecedor, remove: removeFornecedor } = useFieldArray({ control, name: "fornecedores" });
 
-  // Estados derivados
   const currentStatus = watch("status");
   const showManagementTabs = isEditing && currentStatus !== EventoStatusEnum.Orcamento;
   const showValoresSection = isEditing && currentStatus !== EventoStatusEnum.Orcamento;
   const watchedClienteId = watch('cliente_id');
-
   const isOrcamentoLocked = currentStatus === EventoStatusEnum.Aprovado;
 
   const fetchClientes = () => getClientes().then(setClientes);
@@ -169,7 +142,6 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const fetchFornecedores = () => getFornecedores().then(setAllFornecedores);
   const fetchTiposEvento = () => getTiposEvento().then(setTiposEvento);
 
-  // Carregamento inicial de dados
   useEffect(() => {
     fetchClientes();
     fetchUsuarios();
@@ -178,36 +150,44 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     fetchTiposEvento();
   }, []);
 
-  // Hidratação do formulário a partir de initialData
+  // --- HIDRATAÇÃO DO FORMULÁRIO (ATUALIZADA) ---
   useEffect(() => {
-    // Atualiza a página atual localmente quando os dados mudam
     setCurrentFotoPage(initialData?.fotoPagination?.currentPage || 1);
 
     if (isEditing && eventoData) {
       const formData = {
-        ...eventoData, // O eventoData já tem 'tipo_evento_id'
-        // Conversões de tipo/formato
-        valor: parseApiNumber(eventoData.valor, undefined), //
-        lucro: parseApiNumberToNull(eventoData.lucro), //
-        data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'), //
-        data_inicio: dateToDateTimeLocalString(eventoData.data_inicio), //
-        data_fim: dateToDateTimeLocalString(eventoData.data_fim) || null, //
-        previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null, //
-        // Mapeamento de arrays aninhados
+        ...eventoData, 
+        valor: parseApiNumber(eventoData.valor, undefined),
+        lucro: parseApiNumberToNull(eventoData.lucro),
+        data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'),
+        data_inicio: dateToDateTimeLocalString(eventoData.data_inicio),
+        data_fim: dateToDateTimeLocalString(eventoData.data_fim) || null,
+        previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null,
+        
         itens: eventoData.itens?.map(item => ({
           descricao: item.descricao,
           tipo_unidade: item.tipo_unidade,
           quantidade: item.quantidade,
           valor_unitario: parseApiNumber(item.valor_unitario),
-        })) || [], //
+        })) || [],
+        
+        // Mapeamento das Promotoras e Diárias (COM NOVOS CAMPOS)
         promotoras: eventoData.detalhesPromotoras?.map(p => ({
           promotora_id: p.promotora_id,
           data_pagamento: p.data_pagamento ? String(p.data_pagamento).split('T')[0] : null,
           diarias: p.diarias.map(d => ({
             data_trabalho: d.data_trabalho ? d.data_trabalho.substring(0, 10) : '',
-            cache_dia: parseApiNumberToNull(d.cache_dia)
+            cache_dia: parseApiNumberToNull(d.cache_dia),
+            
+            // Novos Campos de Planejamento:
+            // Usamos formatTimeForInput para garantir que "08:00:00" vire "08:00" pro input type="time"
+            horario_inicio_previsto: formatTimeForInput(d.horario_inicio_previsto) || '08:00',
+            horario_fim_previsto: formatTimeForInput(d.horario_fim_previsto) || '18:00',
+            permite_intervalo: d.permite_intervalo ?? true, // Default true se vier undefined
+            tempo_intervalo_minutos: d.tempo_intervalo_minutos || 60,
           })) || []
-        })) || [], //
+        })) || [],
+
         fornecedores: eventoData.detalhesFornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: parseApiNumberToNull(f.valor),
@@ -218,27 +198,20 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             data_hora_entrega: dateToDateTimeLocalString(item.data_hora_entrega) || '', 
             entregue: item.entregue,
           })) || []
-
         })) || [],
       };
-      // O 'reset' vai mapear 'tipo_evento_id' do formData para o schema
-      reset(formData as any); //
+      
+      reset(formData as any);
     } else if (!isEditing) {
-      // Reset para modo de criação
-      reset(formDefaultValues); //
+      reset(formDefaultValues);
     }
-  }, [isEditing, initialData, reset]); // Depende de initialData para re-hidratar
+  }, [isEditing, initialData, reset]);
 
-  // Handlers dos Modais
   const handleClienteSuccess = () => { getClientes().then(setClientes); setClienteModal({ isOpen: false, data: null }); };
   const handleFornecedorSuccess = () => { getFornecedores().then(setAllFornecedores); setFornecedorModal({ isOpen: false, data: null }); };
   const handlePromotoraSuccess = () => { getPromotoras().then(setAllPromotoras); setPromotoraModal({ isOpen: false, data: null }); };
-  const handleTipoEventoSuccess = () => { // <-- ADICIONAR HANDLER
-    fetchTiposEvento(); // Recarrega a lista
-    setIsTipoEventoModalOpen(false); // Fecha o modal
-  };
+  const handleTipoEventoSuccess = () => { fetchTiposEvento(); setIsTipoEventoModalOpen(false); };
 
-  // Função de Submit do Formulário
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
     setApiError(null);
     const toUtcIsoString = (localDateTime: string | null | undefined): string | null => {
@@ -247,19 +220,12 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     };
 
     try {
-      // Validações de data
       const dataUtc = toUtcIsoString(data.data);
       if (!dataUtc) throw new Error("Data principal inválida.");
-      const dataInicioUtc = toUtcIsoString(data.data_inicio);
-      if (!dataInicioUtc) throw new Error("Data de Início inválida.");
-
-      const dataFormatada = toLocalIsoString(data.data); // data principal (YYYY-MM-DD)
-      if (!dataFormatada) throw new Error("Data principal inválida.");
-      
       const dataInicioFormatada = toLocalIsoString(data.data_inicio);
       if (!dataInicioFormatada) throw new Error("Data de Início inválida.");
 
-      // Monta o payload para a API (atualizado)
+      // Monta o payload para a API
       const apiPayload: EventoApiPayload = {
         status: data.status,
         cliente_id: data.cliente_id,
@@ -267,24 +233,30 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         data: dataUtc,
         data_inicio: dataInicioFormatada,
         data_fim: toLocalIsoString(data.data_fim),
-        
-        tipo_evento_id: data.tipo_evento_id, //
-
+        tipo_evento_id: data.tipo_evento_id,
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
         valor: data.valor!,
         lucro: data.lucro ?? null,
-        itens: data.itens?.map(item => ({
-          ...item,
-          valor_unitario: item.valor_unitario!,
-        })),
+        itens: data.itens?.map(item => ({ ...item, valor_unitario: item.valor_unitario! })),
+        
+        // --- PAYLOAD ATUALIZADO DAS PROMOTORAS ---
         promotoras: data.promotoras?.map(p => ({
           promotora_id: p.promotora_id,
           data_pagamento: toUtcIsoString(p.data_pagamento),
           diarias: p.diarias.map(d => ({
             data_trabalho: toUtcIsoString(d.data_trabalho)!,
-            cache_dia: Number(d.cache_dia) || 0
+            cache_dia: Number(d.cache_dia) || 0,
+            
+            // Enviando os novos campos
+            horario_inicio_previsto: d.horario_inicio_previsto, // "HH:mm"
+            horario_fim_previsto: d.horario_fim_previsto,       // "HH:mm"
+            permite_intervalo: d.permite_intervalo,
+            tempo_intervalo_minutos: d.permite_intervalo ? (d.tempo_intervalo_minutos || 60) : null
+            
           })).filter(d => d.data_trabalho !== null)
         })),
+        // -----------------------------------------
+
         fornecedores: data.fornecedores?.map(f => ({
           fornecedor_id: f.fornecedor_id,
           valor: f.valor ?? null,
@@ -295,12 +267,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             data_hora_entrega: toUtcIsoString(item.data_hora_entrega)!, 
             entregue: item.entregue,
           })).filter(item => item.data_hora_entrega !== null)
-
         })),
       };
 
-      console.log("Payload enviado para API:", apiPayload);
-      await onSave(apiPayload); // Chama a função onSave passada pelo pai
+      console.log("Payload enviado:", apiPayload);
+      await onSave(apiPayload);
 
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || error.message || 'Erro ao salvar o evento.';
@@ -310,17 +281,14 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     }
   };
 
-  // Handler para erros de validação do Zod
   const onValidationErrors = (errors: any) => {
     console.error("Erros de Validação:", errors);
-    setApiError("Por favor, corrija os erros no formulário.");
-    toast.error("Existem erros no formulário.");
+    toast.error("Existem erros no formulário. Verifique os campos.");
   };
 
-  // Função chamada pela FotosTab para mudar de página
   const handleFotoPageChange = (newPage: number) => {
-    setCurrentFotoPage(newPage); // Atualiza estado local
-    onRefresh(newPage); // Chama onRefresh do pai com a nova página
+    setCurrentFotoPage(newPage);
+    onRefresh(newPage);
   };
 
   const tabTriggerClasses = cn(
@@ -334,26 +302,14 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit, onValidationErrors)} className="space-y-6">
 
       <Tabs defaultValue="orcamento" className="w-full">
-
         <TabsList className="grid w-full grid-cols-1 md:grid-cols-4 p-1 rounded-lg">
-          <TabsTrigger value="orcamento" className={tabTriggerClasses}>
-            Orçamento
-          </TabsTrigger>
-          <TabsTrigger value="fornecedores" disabled={!showManagementTabs} className={tabTriggerClasses}>
-            Fornecedores
-          </TabsTrigger>
-          <TabsTrigger value="promotoras" disabled={!showManagementTabs} className={tabTriggerClasses}>
-            Promotoras
-          </TabsTrigger>
-          <TabsTrigger value="fotos" disabled={!showManagementTabs} className={tabTriggerClasses}>
-            Fotos
-          </TabsTrigger>
+          <TabsTrigger value="orcamento" className={tabTriggerClasses}>Orçamento</TabsTrigger>
+          <TabsTrigger value="fornecedores" disabled={!showManagementTabs} className={tabTriggerClasses}>Fornecedores</TabsTrigger>
+          <TabsTrigger value="promotoras" disabled={!showManagementTabs} className={tabTriggerClasses}>Promotoras</TabsTrigger>
+          <TabsTrigger value="fotos" disabled={!showManagementTabs} className={tabTriggerClasses}>Fotos</TabsTrigger>
         </TabsList>
 
-        {/* --- Conteúdo das Abas --- */}
-
         <TabsContent value="orcamento">
-          {/* Passando os novos props para o OrcamentoTab */}
           <OrcamentoTab
             control={control} register={register} errors={errors} watch={watch} setValue={setValue}
             itemFields={itemFields} appendItem={appendItem} removeItem={removeItem}
@@ -384,24 +340,21 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             promotoraFields={promotoraFields} appendPromotora={appendPromotora} removePromotora={removePromotora}
             allPromotoras={allPromotoras} openPromotoraPickers={openPromotoraPickers} setOpenPromotoraPickers={setOpenPromotoraPickers}
             setPromotoraModal={setPromotoraModal}
-            detalhesPromotoras={eventoData?.detalhesPromotoras} // Passa dados do eventoData
+            detalhesPromotoras={eventoData?.detalhesPromotoras}
           />
         </TabsContent>
         
         <TabsContent value="fotos">
           <FotosTab
-            fotos={eventoData?.fotos} // Passa a página atual de fotos
+            fotos={eventoData?.fotos}
             eventoId={eventoData?.id ?? 0}
-            pagination={fotoPaginationData} // Passa dados da paginação
-            onPageChange={handleFotoPageChange} // Passa handler para mudança de página
-            onRefresh={() => onRefresh(currentFotoPage)} // Refresh (upload/delete) mantém a página atual
+            pagination={fotoPaginationData}
+            onPageChange={handleFotoPageChange}
+            onRefresh={() => onRefresh(currentFotoPage)}
           />
         </TabsContent>
-        
-
       </Tabs>
 
-      {/* --- Modais --- */}
       {clienteModal.isOpen && ( <ClienteFormModal isOpen={clienteModal.isOpen} onClose={() => setClienteModal({isOpen: false, data: null})} onSuccess={handleClienteSuccess} clienteToEdit={clienteModal.data} /> )}
       {fornecedorModal.isOpen && ( <FornecedorFormModal isOpen={fornecedorModal.isOpen} onClose={() => setFornecedorModal({isOpen: false, data: null})} onSuccess={handleFornecedorSuccess} fornecedorToEdit={fornecedorModal.data} /> )}
       {promotoraModal.isOpen && ( <PromotoraFormModal isOpen={promotoraModal.isOpen} onClose={() => setPromotoraModal({isOpen: false, data: null})} onSuccess={handlePromotoraSuccess} promotoraToEdit={promotoraModal.data} /> )}

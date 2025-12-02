@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
+// Utilitários de preprocessamento
 const stringToNull = z.preprocess((val) => (val === "" ? null : val), z.string().nullable());
 const numberToNull = z.preprocess(
   (val) => (val === "" || val === null || (typeof val === 'number' && isNaN(val)) ? null : Number(val)),
   z.number().nullable()
 );
+
+// Regex para validar horário (HH:mm) - O mesmo usado no backend
+const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
 
 const itemEntregaFornecedorSchema = z.object({
   id: z.number().optional(), 
@@ -19,14 +23,12 @@ const itemEventoSchema = z.object({
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number({ message: "A quantidade deve ser um número."})
     .positive({ message: 'A quantidade deve ser maior que zero.' }),
-  
-  // --- ALTERADO AQUI ---
   valor_unitario: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
     z.number({ message: "O valor unitário deve ser um número." })
       .positive({ message: 'O valor unitário deve ser maior que zero.' })
-      .nullable() // Permite null na tipagem
-      .refine((val) => val !== null, { message: "O valor unitário é obrigatório." }) // Bloqueia null na validação
+      .nullable()
+      .refine((val) => val !== null, { message: "O valor unitário é obrigatório." })
   ),
 });
 
@@ -37,15 +39,32 @@ const fornecedorSchema = z.object({
   itens_entrega: z.array(itemEntregaFornecedorSchema).optional(),
 });
 
+// --- REFATORADO: DIARIA SCHEMA ---
 const diariaSchema = z.object({
   data_trabalho: z.string().min(1, { message: "A data da diária é obrigatória." }), 
+  
   cache_dia: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
     z.number({ message: "O cachê deve ser um número." })
       .nonnegative({ message: "O cachê não pode ser negativo." })
       .nullable()
   ),
+
+  // Novos Campos de Planejamento
+  horario_inicio_previsto: z.string({ message: "Horário de início obrigatório." })
+    .regex(timeRegex, { message: "Use o formato HH:mm" }),
+    
+  horario_fim_previsto: z.string({ message: "Horário de fim obrigatório." })
+    .regex(timeRegex, { message: "Use o formato HH:mm" }),
+
+  permite_intervalo: z.boolean().default(true),
+
+  tempo_intervalo_minutos: z.preprocess(
+    (val) => (val === "" || val === null ? null : Number(val)),
+    z.number().nonnegative().nullable().optional()
+  ),
 });
+// --------------------------------
 
 const promotoraSchema = z.object({
   promotora_id: z.number().positive({ message: "Selecione uma promotora." }),
@@ -68,13 +87,12 @@ export const eventoSchema = z.object({
   tipo_evento_id: z.number({ message: 'Selecione um tipo de evento.' })
     .positive({ message: 'Selecione um tipo de evento.' }),
   
-  // --- ALTERADO AQUI ---
   valor: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
     z.number({ message: "O valor total deve ser um número."})
       .positive({ message: 'O valor total deve ser maior que zero.' })
-      .nullable() // Permite null na tipagem
-      .refine((val) => val !== null, { message: "O valor total é obrigatório." }) // Bloqueia null na validação
+      .nullable()
+      .refine((val) => val !== null, { message: "O valor total é obrigatório." })
   ),
   
   itens: z.array(itemEventoSchema).optional(),

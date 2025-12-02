@@ -14,7 +14,15 @@ interface EscalaTableProps {
 
 export const EscalaTable: React.FC<EscalaTableProps> = ({ items, onRowClick }) => {
   const formatMoney = (val: string) => Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const formatTime = (iso: string | null) => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+  
+  // Função atualizada para suportar Time String e ISO Date
+  const formatTime = (timeStr: string | null) => {
+    if (!timeStr) return '--:--';
+    if (timeStr.includes('T')) {
+        return new Date(timeStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    return timeStr.substring(0, 5);
+  };
 
   return (
     <div className="rounded-xl border border-gray-100 bg-white shadow-sm overflow-hidden">
@@ -24,7 +32,7 @@ export const EscalaTable: React.FC<EscalaTableProps> = ({ items, onRowClick }) =
             <TableHead className="w-[300px] text-xs font-bold text-gray-400 uppercase tracking-wider pl-6">Promotora</TableHead>
             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Cliente / Evento</TableHead>
             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Tipo</TableHead>
-            <TableHead className="text-center text-xs font-bold text-gray-400 uppercase tracking-wider">Horário</TableHead>
+            <TableHead className="text-center text-xs font-bold text-gray-400 uppercase tracking-wider">Horário Previsto</TableHead>
             <TableHead className="text-right text-xs font-bold text-gray-400 uppercase tracking-wider pr-6">Valor</TableHead>
           </TableRow>
         </TableHeader>

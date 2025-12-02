@@ -6,10 +6,9 @@ import {
   EventoPromotora
 } from '../../models';
 import { TipoRegistroEnum } from '../../enum/TipoRegistroEnum';
-import { RegistroPontoCreationInterface } from '../../interfaces/Evento/RegistroPontoInterface';
 import notificationService from '../../services/NotificationService';
 
-// Tipo para o payload de entrada (o que o app da promotora envia)
+// Tipo para o payload de entrada
 type RegistroPontoPayload = {
   evento_id: number;
   tipo_registro: TipoRegistroEnum;
@@ -20,10 +19,6 @@ class RegistroPontoController {
 
   /**
    * Registra um ponto (Entrada/Saída) para a promotora logada.
-   * Esta é a função principal do workflow.
-   * 1. Cria o log de auditoria (RegistroPonto).
-   * 2. Atualiza a diária de trabalho oficial (DiaTrabalhoPromotora) com os horários.
-   * 3. Calcula as horas trabalhadas na Saída.
    */
   async registrarPonto(
     data: RegistroPontoPayload, 
@@ -33,19 +28,17 @@ class RegistroPontoController {
     try {
       const { evento_id, tipo_registro, localizacao } = data;
       const agora = new Date();
-      const dataHoje = new Date().toISOString().split('T')[0];
+      // Ajuste para garantir que pegamos a data correta (YYYY-MM-DD)
+      const dataHoje = agora.toISOString().substring(0, 10);
 
-      // 1. Encontrar a Diária de Trabalho (lógica mantida)
+      // 1. Encontrar a Diária de Trabalho
       const diaTrabalho = await this.findDiaTrabalhoDeHoje(
         promotora_id_logada, 
         evento_id, 
         dataHoje
       );
 
-      // --- LÓGICA DE VALIDAÇÃO E ATUALIZAÇÃO (REFATORADA) ---
-
-      // 2. Cria o log de auditoria (RegistroPonto)
-      // (Movido para cima, pois sempre criamos o log)
+      // 2. Cria o log de auditoria (RegistroPonto) sempre
       const novoRegistro = await RegistroPonto.create({
         promotora_id: promotora_id_logada,
         evento_id: evento_id,
@@ -64,25 +57,34 @@ class RegistroPontoController {
           await diaTrabalho.update({ horario_entrada: agora }, { transaction: t });
           break;
 
-        // --- NOVO CASO: INÍCIO DO INTERVALO ---
+        // --- MUDANÇA PRINCIPAL AQUI ---
         case TipoRegistroEnum.InicioIntervalo:
+          // A. Validação de segurança básica
           if (!diaTrabalho.horario_entrada) {
             throw new Error('Você precisa registrar a Entrada antes de sair para o intervalo.');
           }
+          
+          // B. VALIDAÇÃO DA REGRA DE NEGÓCIO (NOVO)
+          // Se a coordenadora definiu que NÃO tem intervalo, bloqueia a ação.
+          if (diaTrabalho.permite_intervalo === false) {
+             throw new Error('Esta diária não permite intervalo. Por favor, siga a orientação da sua coordenação.');
+          }
+
+          // C. Validações de estado
           if (diaTrabalho.horario_inicio_intervalo) {
             throw new Error('Você já registrou uma saída para intervalo.');
           }
           if (diaTrabalho.horario_saida) {
             throw new Error('Você não pode sair para intervalo após registrar a Saída.');
           }
-          // Atualiza o horário e o "checkbox"
+
+          // Atualiza o horário e marca que teve intervalo
           await diaTrabalho.update({ 
             horario_inicio_intervalo: agora,
-            teve_intervalo: true // Seta o "checkbox" automaticamente
+            teve_intervalo: true 
           }, { transaction: t });
           break;
 
-        // --- NOVO CASO: FIM DO INTERVALO ---
         case TipoRegistroEnum.FimIntervalo:
           if (!diaTrabalho.horario_inicio_intervalo) {
             throw new Error('Você precisa registrar o Início do Intervalo antes de voltar.');
@@ -100,21 +102,20 @@ class RegistroPontoController {
           if (diaTrabalho.horario_saida) {
             throw new Error('Você já registrou a saída hoje.');
           }
-
-          // --- LÓGICA DE CÁLCULO DE HORAS (REFATORADA) ---
           
-          // 1. Valida se o intervalo foi fechado (se foi aberto)
+          // Valida intervalo aberto
           if (diaTrabalho.horario_inicio_intervalo && !diaTrabalho.horario_fim_intervalo) {
             throw new Error('Você registrou o início do intervalo, mas não o fim. Por favor, registre o fim do intervalo antes da Saída.');
           }
 
+          // --- CÁLCULO DE HORAS ---
           const entradaTime = new Date(diaTrabalho.horario_entrada).getTime();
           const saidaTime = agora.getTime();
 
-          // 2. Calcula o tempo total de trabalho (bruto)
+          // Tempo total bruto
           const diffTotalMs = saidaTime - entradaTime;
           
-          // 3. Calcula o tempo de intervalo
+          // Tempo de intervalo descontado
           let diffIntervaloMs = 0;
           if (diaTrabalho.horario_inicio_intervalo && diaTrabalho.horario_fim_intervalo) {
             const inicioIntervaloTime = new Date(diaTrabalho.horario_inicio_intervalo).getTime();
@@ -122,10 +123,7 @@ class RegistroPontoController {
             diffIntervaloMs = fimIntervaloTime - inicioIntervaloTime;
           }
 
-          // 4. Calcula o tempo líquido (Total - Intervalo)
           const diffLiquidaMs = diffTotalMs - diffIntervaloMs;
-          
-          // 5. Converte para horas
           const horas_trabalhadas = parseFloat((diffLiquidaMs / (1000 * 60 * 60)).toFixed(2));
 
           await diaTrabalho.update({ 
@@ -144,7 +142,7 @@ class RegistroPontoController {
       // 4. Commita a transação
       await t.commit();
       
-      await diaTrabalho.reload(); // Recarrega para retornar os dados atualizados
+      await diaTrabalho.reload(); 
       
       return { 
         mensagem: `Registro de ${tipo_registro} realizado com sucesso.`,
@@ -168,7 +166,7 @@ class RegistroPontoController {
     dataHoje: string
   ): Promise<DiaTrabalhoPromotora> {
     
-    // 1. Encontra a alocação (vínculo) da promotora no evento
+    // 1. Encontra a alocação
     const alocacao = await EventoPromotora.findOne({
       where: {
         promotora_id: promotora_id,
@@ -180,7 +178,7 @@ class RegistroPontoController {
       throw new Error('Promotora não está alocada neste evento.');
     }
 
-    // 2. Encontra a diária de trabalho para a data de HOJE
+    // 2. Encontra a diária de trabalho
     const diaTrabalho = await DiaTrabalhoPromotora.findOne({
       where: {
         evento_promotora_id: alocacao.id,
@@ -196,8 +194,7 @@ class RegistroPontoController {
   }
 
   /**
-   * Busca os registros de ponto (logs) da promotora logada para um evento específico.
-   * Útil para o app da promotora mostrar seu histórico.
+   * Busca histórico de registros
    */
   async findMeusRegistrosNoEvento(
     promotora_id_logada: number, 

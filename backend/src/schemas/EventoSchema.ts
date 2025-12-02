@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 
+// Regex para validar formato de hora (HH:mm ou HH:mm:ss)
+const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/;
+
 const zodDateUTC = z.preprocess((val) => {
   if (typeof val === 'string' && val.trim().length > 0) {
     // Se não tem 'Z' e não tem indicação de fuso (+ ou -), adiciona Z
     if (!val.includes('Z') && !val.includes('+') && !val.match(/-\d{2}:\d{2}$/)) {
-      return new Date(`${val}Z`); 
+      return new Date(`${val}Z`);
     }
   }
   // Se já for data ou tiver fuso, deixa o padrão agir
@@ -13,7 +16,7 @@ const zodDateUTC = z.preprocess((val) => {
 }, z.coerce.date());
 
 const itemEventoSchema = z.object({
-  id: z.number().optional(), 
+  id: z.number().optional(),
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number({ message: 'A quantidade deve ser um número.' })
@@ -24,11 +27,24 @@ const itemEventoSchema = z.object({
 
 // Schema para a diária de uma promotora (Mantido)
 const diariaSchema = z.object({
-  id: z.number().optional(), 
+  id: z.number().optional(),
   data_trabalho: z.coerce.date({ message: 'A data de trabalho é obrigatória ou está em formato inválido.' }),
   cache_dia: z.number({ message: 'O cachê do dia deve ser um número.' })
     .nonnegative({ message: 'O cachê do dia não pode ser negativo.' }),
-  
+
+  horario_inicio_previsto: z.string({ message: 'O horário de início previsto é obrigatório.' })
+    .regex(timeRegex, { message: 'Formato de hora inválido (Use HH:mm).' }),
+
+  horario_fim_previsto: z.string({ message: 'O horário de fim previsto é obrigatório.' })
+    .regex(timeRegex, { message: 'Formato de hora inválido (Use HH:mm).' }),
+
+  permite_intervalo: z.boolean().optional().default(true), // Padrão true se não vier
+
+  tempo_intervalo_minutos: z.number()
+    .nonnegative({ message: 'O tempo de intervalo não pode ser negativo.' })
+    .nullable()
+    .optional(),
+
   horario_entrada: z.coerce.date().nullable().optional(),
   horario_saida: z.coerce.date().nullable().optional(),
   horas_trabalhadas: z.number().nullable().optional(),
@@ -78,13 +94,13 @@ const createEventoBodySchema = z.object({
 
   data_inicio: zodDateUTC,
   data_fim: zodDateUTC.optional().nullable(),
-  
+
   tipo_evento_id: z.number({ message: 'O ID do tipo de evento deve ser um número.' })
     .positive({ message: 'O ID do tipo de evento é obrigatório.' }),
 
   valor: z.number({ message: 'O valor total deve ser um número.' })
     .nonnegative({ message: 'O valor total não pode ser negativo.' }),
-  
+
   itens: z.array(itemEventoSchema).optional(),
   promotoras: z.array(promotoraSchema).optional(),
   fornecedores: z.array(fornecedorEventoSchema).optional(),
@@ -102,7 +118,7 @@ export const createEventoSchema = z.object({
 // Schema para a rota de ATUALIZAÇÃO (PUT /eventos/:id)
 export const updateEventoSchema = z.object({
   params: z.object({
-    id: z.string() 
+    id: z.string()
       .regex(/^\d+$/, { message: "O ID do evento na URL deve ser um número." })
       .transform(Number),
   }),

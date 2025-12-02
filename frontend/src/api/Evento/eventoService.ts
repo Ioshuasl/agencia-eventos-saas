@@ -1,8 +1,11 @@
+// services/Evento/eventoService.ts
+
 import api from '../api';
 import { type EventoInterface } from '../../types/Evento/EventoInterface'; 
 import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
-import { type EventoFilterState } from '@/pages/Admin/Eventos/components/EventoFilters'; // Ajuste o caminho se necessário
+import { type EventoFilterState } from '@/pages/Admin/Eventos/components/EventoFilters';
 
+// ... (Tipos de Paginação mantidos) ...
 
 export type PaginationInfo = {
   totalItems: number;
@@ -20,20 +23,30 @@ type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 
     valor_unitario: number; 
 };
 
+// --- REFATORADO: PAYLOAD DA DIÁRIA ---
 type EventoDiariaPayload = {
   data_trabalho: string;
   cache_dia: number;
+  
+  // Novos campos adicionados
+  horario_inicio_previsto: string;
+  horario_fim_previsto: string;
+  permite_intervalo: boolean;
+  tempo_intervalo_minutos?: number | null;
 };
+// -------------------------------------
 
 type EventoPromotoraPayload = {
   promotora_id: number;
   diarias: EventoDiariaPayload[]; 
 };
 
+// ... (Restante do arquivo permanece igual) ...
+
 type ItemEntregaPayload = {
   id?: number;
   nome_produto: string;
-  data_hora_entrega: string; // Será uma string ISO UTC
+  data_hora_entrega: string;
   entregue?: boolean;
 };
 
@@ -51,14 +64,14 @@ export type EventoApiPayload = Omit<EventoInterface,
   'tipo_evento' |
   'codigo'
 > & {
-
   valor: number; 
   lucro?: number | null; 
   itens?: ItemEventoCreationPayload[];
   promotoras?: EventoPromotoraPayload[]; 
   fornecedores?: EventoFornecedorPayload[];
-  
 };
+
+// ... (Tipos de Listagem e Funções API mantidos) ...
 
 type EventoListCliente = { id: number; nome_fantasia: string; };
 type EventoListTipo = { id: number; nome: string; };
@@ -75,12 +88,7 @@ export type EventoListItem = {
   detalhesFornecedores: EventoListFornecedor[];
 };
 
-/**
- * Busca a lista de eventos com base em filtros.
- * @param filters Objeto contendo os filtros (status, clienteId, tipoEventoId, datas)
- */
 export const getEventos = async (filters: EventoFilterState): Promise<EventoInterface[]> => {
-  // Constrói os parâmetros de consulta apenas com os filtros preenchidos
   const params: Record<string, any> = {};
 
   if (filters.status && filters.status !== 'all') {
@@ -100,20 +108,14 @@ export const getEventos = async (filters: EventoFilterState): Promise<EventoInte
   }
 
   const response = await api.get('/eventos', { params });
-  console.log(response.data);
   return response.data;
 };
 
 export const getOrcamentos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/orcamentos');
-  console.log(response.data);
   return response.data;
 };
 
-/**
- * Busca a lista otimizada de eventos com nomes aninhados (Cliente, Promotoras, Fornecedores).
- * Rota: GET /api/eventos/list
- */
 export const getEventosList = async (): Promise<EventoListItem[]> => {
   const response = await api.get('/eventos/list');
   return response.data;
@@ -129,10 +131,8 @@ export const getEventoById = async (
   if (pageSize) params.pageSize = pageSize;
 
   const response = await api.get(`/eventos/${id}`, { params: params }); 
-  console.log("Resposta getEventoById:", response.data); 
   return response.data; 
 };
-
 
 export const createEvento = async (data: EventoApiPayload): Promise<EventoInterface> => {
   const response = await api.post('/eventos', data);
@@ -144,20 +144,11 @@ export const updateEvento = async (id: number, data: Partial<EventoApiPayload>):
   return response.data; 
 };
 
-/**
- * Rota: PUT /api/eventos/:id/aprovar
- * Aprova o evento (muda status) e gera o lançamento financeiro 'a receber'.
- */
 export const aprovarEvento = async (id: number): Promise<{ message: string }> => {
   const response = await api.put(`/eventos/${id}/aprovar`, {}); 
   return response.data;
 };
 
-/**
- * Finaliza o evento (muda status) e gera os lançamentos financeiros 'a pagar' para 
- * promotoras e fornecedores.
- * Rota: PUT /api/eventos/:id/finalizar
- */
 export const finalizarEvento = async (id: number): Promise<{ message: string }> => {
   const response = await api.put(`/eventos/${id}/finalizar`, {}); 
   return response.data;
