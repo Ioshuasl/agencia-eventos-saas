@@ -1,6 +1,7 @@
 export interface ItemEventoInterface {
   id: number;
   evento_id: number;
+  data: string | null;
   descricao: string;
   tipo_unidade: string;
   quantidade: number; 
