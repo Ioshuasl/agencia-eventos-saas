@@ -32,9 +32,8 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
   const {
     register,
     handleSubmit,
-    formState: { errors }, // <--- Erros do FRONTEND
+    formState: { errors },
     reset,
-    watch // <--- Para monitorar os dados em tempo real
   } = useForm<CategoriaFinanceiraFormData>({
     resolver: zodResolver(categoriaFinanceiraSchema),
     defaultValues: {
@@ -44,47 +43,26 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
     }
   });
 
-  // LOG DE DEBUG 1: Ver se há erros impedindo o envio no Frontend
-  console.log("⚠️ ERROS DE VALIDAÇÃO (FRONT):", errors);
-
   const onSubmit: SubmitHandler<CategoriaFinanceiraFormData> = async (data) => {
     setIsSubmitting(true);
-    
-    // LOG DE DEBUG 2: O que o React Hook Form entregou?
-    console.log("📦 DADOS BRUTOS DO FORM:", data);
 
     try {
-      // Montagem manual do payload para garantir que nada falte
+      // Garante higienização dos dados (string vazia vira null)
       const payload = {
         nome: data.nome,
-        // Converte string vazia para null (backend prefere null ou undefined)
-        descricao: data.descricao ? data.descricao : null, 
-        // Força o envio de ativa: true caso o form tenha ignorado
+        descricao: data.descricao || null, 
         ativa: true 
       };
 
-      // LOG DE DEBUG 3: O que estamos enviando para a API?
-      console.log("🚀 PAYLOAD ENVIADO PARA API:", payload);
-
       const novaCat = await createCategoriaFinanceira(payload); 
       
-      console.log("✅ SUCESSO:", novaCat);
-      toast.success(`Categoria "${novaCat.nome}" criada!`);
+      toast.success('Categoria criada com sucesso!');
       reset();
       onSuccess(novaCat); 
     } catch (error: any) {
-      // LOG DE DEBUG 4: O que o servidor respondeu?
-      console.error("❌ ERRO DA API (COMPLETO):", error);
-      
-      if (error.response) {
-        console.error("❌ STATUS:", error.response.status);
-        console.error("❌ DADOS DO ERRO (BODY):", error.response.data);
-        
-        // Exibe o erro exato na tela
-        toast.error(`Erro ${error.response.status}: ${JSON.stringify(error.response.data)}`);
-      } else {
-        toast.error("Erro de conexão ou erro desconhecido.");
-      }
+      // Mensagem de erro amigável para o usuário
+      const errorMessage = error.response?.data?.message || 'Ocorreu um erro ao criar a categoria.';
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -96,10 +74,10 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-[#2d2d2d]">
             <Tag className="w-5 h-5 text-[#e30613]" />
-            Nova Categoria (Modo Debug)
+            Nova Categoria Financeira
           </DialogTitle>
           <DialogDescription>
-            Verifique o console (F12) ao clicar em salvar.
+            Crie uma nova categoria para classificar seus lançamentos.
           </DialogDescription>
         </DialogHeader>
 
@@ -121,7 +99,7 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
             error={errors.descricao?.message}
           />
 
-          {/* Campo oculto apenas para garantir que o register pegue, se necessário */}
+          {/* Campo oculto para manter a estrutura do schema */}
           <input type="hidden" {...register('ativa')} />
 
           <DialogFooter className="mt-4">
@@ -133,7 +111,7 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
               isLoading={isSubmitting}
               className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
             >
-              Salvar
+              Salvar Categoria
             </LoadingButton>
           </DialogFooter>
         </form>

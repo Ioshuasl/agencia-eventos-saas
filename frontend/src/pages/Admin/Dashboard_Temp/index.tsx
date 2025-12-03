@@ -42,7 +42,11 @@ export const DashboardPage: React.FC = () => {
     // Controle de UI
     const [activeTab, setActiveTab] = useState<TabMode>('escala');
     const [viewMode, setViewMode] = useState<ViewMode>('table');
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    
+    // --- CORREÇÃO: Estados separados para os modais ---
+    const [isEscalaModalOpen, setIsEscalaModalOpen] = useState(false);
+    const [isFinanceiroModalOpen, setIsFinanceiroModalOpen] = useState(false);
+    
     const [selectedItem, setSelectedItem] = useState<EscalaDoDiaItem | null>(null);
 
     const [listasEntidades, setListasEntidades] = useState({
@@ -116,24 +120,20 @@ export const DashboardPage: React.FC = () => {
         if (date) fetchData(date);
     }, [date]);
 
-    // --- 2. NOVO EFFECT: NOTIFICAÇÃO DO SONNER ---
+    // --- NOTIFICAÇÃO DO SONNER ---
     useEffect(() => {
-        // Verifica se a data selecionada no calendário é HOJE
         const isHoje = date && isSameDay(date, new Date());
 
-        // Verifica se terminou de carregar e se tem contas pendentes
         if (!loading && isHoje && lancamentosDia.length > 0) {
-
-            // Pequeno delay para a animação ficar suave ao entrar na tela
             const timer = setTimeout(() => {
                 toast(`Você possui ${lancamentosDia.length} de contas a vencer hoje`, {
                     description: "Não esqueça de verificar o financeiro do dia.",
                     action: {
                         label: "Olhar",
-                        onClick: () => setActiveTab('financeiro_hoje'), // Troca a aba automaticamente
+                        onClick: () => setActiveTab('financeiro_hoje'),
                     },
-                    duration: 2000, // Fica visível por 8 segundos
-                    id: 'alerta-contas-hoje', // ID impede que o toast apareça duplicado se o componente renderizar de novo
+                    duration: 2000,
+                    id: 'alerta-contas-hoje',
                     icon: <AlertCircle className="text-amber-500" size={20} />
                 });
             }, 500);
@@ -147,35 +147,37 @@ export const DashboardPage: React.FC = () => {
     }, []);
 
 
-    // --- HANDLERS ---
+    // --- HANDLERS (ESCALA) ---
     const handleItemClick = (item: EscalaDoDiaItem) => {
         setSelectedItem(item);
-        setIsModalOpen(true);
+        setIsEscalaModalOpen(true); // Abre apenas o modal de escala
     };
 
+    const handleCloseEscalaModal = () => {
+        setIsEscalaModalOpen(false);
+        setTimeout(() => setSelectedItem(null), 300);
+    };
+
+    // --- HANDLERS (FINANCEIRO) ---
     const handleOpenEditFinanceiroModal = async (id: number) => {
         try {
-            // Realiza a chamada individual para obter os dados mais recentes
             const data = await getLancamentoById(id) as LancamentoFinanceiroInterface;
-
-            // Define os dados e abre o modal
             setEditingLancamento(data);
-            setIsModalOpen(true);
+            setIsFinanceiroModalOpen(true); // Abre apenas o modal financeiro
         } catch (error) {
             toast.error('Erro ao carregar os detalhes do fornecedor.');
-        } finally {
         }
     }
 
-    const handleCloseFinanceiroModal = () => { setIsModalOpen(false); setEditingLancamento(null); };
-
-    const handleSuccess = () => {
-        if (date) fetchData(date);
+    const handleCloseFinanceiroModal = () => { 
+        setIsFinanceiroModalOpen(false); 
+        setEditingLancamento(null); 
     };
 
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
-        setTimeout(() => setSelectedItem(null), 300);
+    const handleSuccessFinanceiro = () => {
+        if (date) fetchData(date);
+        // O modal financeiro pode fechar automaticamente aqui se desejar, ou manter aberto
+        // handleCloseFinanceiroModal(); 
     };
 
     const handleDateSelect = (newDate: Date | undefined) => {
@@ -239,7 +241,7 @@ export const DashboardPage: React.FC = () => {
                         />
                     </div>
 
-                    {/* Cards de Resumo Inteligentes (Mudam conforme a Aba) */}
+                    {/* Cards de Resumo Inteligentes */}
                     {date && (
                         <div className="space-y-4 animate-in fade-in duration-500">
 
@@ -321,8 +323,7 @@ export const DashboardPage: React.FC = () => {
                     {/* Toolbar de Navegação (3 Abas) */}
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                         <div className="flex p-1 bg-gray-100 rounded-lg overflow-x-auto max-w-full">
-
-                            {/* Aba 1: Escala */}
+                            {/* Botões das abas (MANTIDOS IGUAIS) */}
                             <button
                                 onClick={() => setActiveTab('escala')}
                                 className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${activeTab === 'escala'
@@ -334,7 +335,6 @@ export const DashboardPage: React.FC = () => {
                                 Escala Operacional
                             </button>
 
-                            {/* Aba 2: Previsão Financeira */}
                             <button
                                 onClick={() => setActiveTab('financeiro_previsao')}
                                 className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${activeTab === 'financeiro_previsao'
@@ -346,7 +346,6 @@ export const DashboardPage: React.FC = () => {
                                 Previsão Financeira
                             </button>
 
-                            {/* Aba 3: Contas do Dia */}
                             <button
                                 onClick={() => setActiveTab('financeiro_hoje')}
                                 className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap ${activeTab === 'financeiro_hoje'
@@ -369,7 +368,6 @@ export const DashboardPage: React.FC = () => {
 
                         {/* Controles da Direita */}
                         <div className="flex items-center gap-3">
-                            {/* Botões de Visualização (Apenas na Escala) */}
                             {activeTab === 'escala' && (
                                 <div className="bg-gray-100 p-1 rounded-lg flex items-center">
                                     <button
@@ -448,12 +446,19 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {/* MODAL DETALHES DA ESCALA */}
-            <DetalheDiariaModal isOpen={isModalOpen} onClose={handleCloseModal} data={selectedItem} />
+            {/* Agora usa isEscalaModalOpen */}
+            <DetalheDiariaModal 
+                isOpen={isEscalaModalOpen} 
+                onClose={handleCloseEscalaModal} 
+                data={selectedItem} 
+            />
 
+            {/* MODAL FINANCEIRO */}
+            {/* Agora usa isFinanceiroModalOpen */}
             <LancamentosFormModal
-                isOpen={isModalOpen}
+                isOpen={isFinanceiroModalOpen}
                 onClose={handleCloseFinanceiroModal}
-                onSuccess={handleSuccess}
+                onSuccess={handleSuccessFinanceiro}
                 lancamentoToEdit={editingLancamento}
                 {...listasEntidades}
             />

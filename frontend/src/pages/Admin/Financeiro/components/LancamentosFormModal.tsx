@@ -2,7 +2,11 @@ import { useEffect, useState, useMemo } from 'react';
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { Check, ChevronsUpDown, Loader2, Plus } from 'lucide-react'; // <--- Import Plus
+import { 
+    Check, ChevronsUpDown, Plus, 
+    User, Building2, Briefcase, Tag, ArrowRight, 
+    ArrowDownCircle, ArrowUpCircle 
+} from 'lucide-react';
 
 // Tipos, Schemas e Serviços
 import { type LancamentoFinanceiroInterface } from '../../../../types/Financeiro/LancamentoFinanceiroInterface';
@@ -20,16 +24,15 @@ import { LancamentoStatusEnum } from '../../../../enum/LancamentoStatusEnum';
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { MaskedInput } from '@/components/ui/MaskedInput'; // <--- IMPORTADO AQUI
 import { cn } from "@/lib/utils";
 import {
     Dialog,
     DialogContent,
-    DialogHeader,
     DialogTitle,
     DialogDescription,
     DialogFooter
 } from "@/components/ui/dialog";
-
 import {
     Command,
     CommandEmpty,
@@ -37,15 +40,19 @@ import {
     CommandInput,
     CommandItem,
     CommandList,
+    CommandSeparator
 } from "@/components/ui/command";
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
-
-// --- NOVO IMPORT ---
+import { Badge } from '@/components/ui/badge';
 import CategoriaFinanceiraQuickModal from './CategoriaFinanceiraQuickModal';
+
+// --- CONFIGURAÇÃO DE UX ---
+const UX_MODE = 'HYBRID' as string; 
+// --------------------------
 
 interface ListaEntidade {
     id: number;
@@ -63,14 +70,26 @@ interface LancamentosFormModalProps {
     eventosList?: ListaEntidade[];
 }
 
+interface UnifiedOption {
+    value: string;
+    label: string;
+    originalId: number;
+    type: 'CATEGORIA' | 'CLIENTE' | 'FORNECEDOR' | 'PROMOTORA';
+}
+
+interface ClassificacaoOption {
+    value: string;
+    label: string;
+    type: 'TIPO_ENTIDADE' | 'CATEGORIA_FINANCEIRA';
+    originalValue: CategoriaEntidadeEnum | number;
+}
+
 const formatarDataParaInput = (dateString: string | null | undefined): string => {
     if (!dateString) return '';
     try {
         const iso = new Date(dateString).toISOString(); 
         return iso.split('T')[0];
-    } catch (e) {
-        return '';
-    }
+    } catch (e) { return ''; }
 };
 
 const defaultFormValues: CreateLancamentoFormData = {
@@ -101,8 +120,10 @@ const LancamentosFormModal = ({
     const [categoriasFinanceiras, setCategoriasFinanceiras] = useState<CategoriaFinanceiraInterface[]>([]);
     const [isLoadingCategorias, setIsLoadingCategorias] = useState(false);
     
-    // Estado para o Modal de Cadastro Rápido
+    // Estados de UI
     const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
+    const [comboboxOpen, setComboboxOpen] = useState(false);
+    const [entidadePopoverOpen, setEntidadePopoverOpen] = useState(false);
 
     const isEditing = !!lancamentoToEdit;
     const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
@@ -113,41 +134,114 @@ const LancamentosFormModal = ({
         formState: { errors, isSubmitting },
         reset,
         watch,
-        control,
+        control, // Necessário para o MaskedInput
         setValue,
+        trigger
     } = useForm<CreateLancamentoFormData>({
         resolver: zodResolver(createLancamentoSchema),
         defaultValues: defaultFormValues,
     });
 
-    const watchedCategoria = watch('categoria_entidade');
-    const [entidadePopoverOpen, setEntidadePopoverOpen] = useState(false);
+    const watchedCatEntidade = watch('categoria_entidade');
+    const watchedEntidadeId = watch('entidade_id');
+    const watchedCatFinanceiraId = watch('categoria_financeira_id');
+    const watchedTipo = watch('tipo');
 
-    // Função para recarregar categorias (usada na abertura e após criar nova)
+    // --- Lógica Unificada e Híbrida ---
+    const unifiedOptions = useMemo(() => {
+        if (UX_MODE !== 'UNIFIED') return [];
+        const options: UnifiedOption[] = [];
+        categoriasFinanceiras.forEach(c => options.push({ value: `CAT-${c.id}`, label: c.nome, originalId: c.id, type: 'CATEGORIA' }));
+        clientesList.forEach(c => options.push({ value: `CLI-${c.id}`, label: c.nome, originalId: c.id, type: 'CLIENTE' }));
+        fornecedoresList.forEach(f => options.push({ value: `FOR-${f.id}`, label: f.nome, originalId: f.id, type: 'FORNECEDOR' }));
+        promotorasList.forEach(p => options.push({ value: `PRO-${p.id}`, label: p.nome, originalId: p.id, type: 'PROMOTORA' }));
+        return options;
+    }, [categoriasFinanceiras, clientesList, fornecedoresList, promotorasList]);
+
+    const currentUnifiedValue = useMemo(() => {
+        if (watchedCatEntidade === CategoriaEntidadeEnum.OutrosLancamentos && watchedCatFinanceiraId) return `CAT-${watchedCatFinanceiraId}`;
+        if (watchedCatEntidade === CategoriaEntidadeEnum.Cliente && watchedEntidadeId) return `CLI-${watchedEntidadeId}`;
+        if (watchedCatEntidade === CategoriaEntidadeEnum.Fornecedor && watchedEntidadeId) return `FOR-${watchedEntidadeId}`;
+        if (watchedCatEntidade === CategoriaEntidadeEnum.Promotora && watchedEntidadeId) return `PRO-${watchedEntidadeId}`;
+        return null;
+    }, [watchedCatEntidade, watchedEntidadeId, watchedCatFinanceiraId]);
+
+    const handleUnifiedSelect = (selectedValue: string) => {
+        const opt = unifiedOptions.find(o => o.value === selectedValue);
+        if (!opt) return;
+        setValue('entidade_id', null);
+        setValue('categoria_financeira_id', null);
+        if (opt.type === 'CATEGORIA') {
+            setValue('categoria_entidade', CategoriaEntidadeEnum.OutrosLancamentos);
+            setValue('categoria_financeira_id', opt.originalId);
+        } else {
+            const mapEnum = { 'CLIENTE': CategoriaEntidadeEnum.Cliente, 'FORNECEDOR': CategoriaEntidadeEnum.Fornecedor, 'PROMOTORA': CategoriaEntidadeEnum.Promotora };
+            setValue('categoria_entidade', mapEnum[opt.type]);
+            setValue('entidade_id', opt.originalId);
+        }
+        trigger(['categoria_entidade', 'entidade_id', 'categoria_financeira_id']);
+        setComboboxOpen(false);
+    };
+
+    const classificacaoOptions = useMemo(() => {
+        if (UX_MODE !== 'HYBRID') return [];
+        const options: ClassificacaoOption[] = [];
+        options.push({ value: CategoriaEntidadeEnum.Cliente, label: 'Vincular a um Cliente', type: 'TIPO_ENTIDADE', originalValue: CategoriaEntidadeEnum.Cliente });
+        options.push({ value: CategoriaEntidadeEnum.Fornecedor, label: 'Vincular a um Fornecedor', type: 'TIPO_ENTIDADE', originalValue: CategoriaEntidadeEnum.Fornecedor });
+        options.push({ value: CategoriaEntidadeEnum.Promotora, label: 'Vincular a uma Promotora', type: 'TIPO_ENTIDADE', originalValue: CategoriaEntidadeEnum.Promotora });
+        categoriasFinanceiras.forEach(cat => {
+            options.push({ value: `CAT-${cat.id}`, label: cat.nome, type: 'CATEGORIA_FINANCEIRA', originalValue: cat.id });
+        });
+        return options;
+    }, [categoriasFinanceiras]);
+
+    const currentHybridValue = useMemo(() => {
+        if (watchedCatEntidade === CategoriaEntidadeEnum.OutrosLancamentos && watchedCatFinanceiraId) return `CAT-${watchedCatFinanceiraId}`;
+        if (watchedCatEntidade !== CategoriaEntidadeEnum.OutrosLancamentos) return watchedCatEntidade;
+        return null;
+    }, [watchedCatEntidade, watchedCatFinanceiraId]);
+
+    const hybridEntidadeOptions = useMemo(() => {
+        let list: ListaEntidade[] = [];
+        switch (watchedCatEntidade) {
+            case CategoriaEntidadeEnum.Cliente: list = clientesList; break;
+            case CategoriaEntidadeEnum.Fornecedor: list = fornecedoresList; break;
+            case CategoriaEntidadeEnum.Promotora: list = promotorasList; break;
+        }
+        return list.map(item => ({ value: item.id.toString(), label: item.nome }));
+    }, [watchedCatEntidade, clientesList, fornecedoresList, promotorasList]);
+
+    const handleHybridSelect = (option: ClassificacaoOption) => {
+        if (option.type === 'TIPO_ENTIDADE') {
+            setValue('categoria_entidade', option.originalValue as CategoriaEntidadeEnum);
+            setValue('categoria_financeira_id', null);
+            setValue('entidade_id', null);
+            setTimeout(() => setEntidadePopoverOpen(true), 150);
+        } else {
+            setValue('categoria_entidade', CategoriaEntidadeEnum.OutrosLancamentos);
+            setValue('categoria_financeira_id', option.originalValue as number);
+            setValue('entidade_id', null);
+        }
+        setComboboxOpen(false);
+        trigger(['categoria_entidade', 'categoria_financeira_id']);
+    };
+
     const fetchCategorias = async () => {
         setIsLoadingCategorias(true);
         try {
             const data = await getCategoriasFinanceiras(true);
             setCategoriasFinanceiras(data);
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setIsLoadingCategorias(false);
-        }
+        } catch (error) { console.error(error); } 
+        finally { setIsLoadingCategorias(false); }
     };
 
-    useEffect(() => {
-        if (isOpen) {
-            fetchCategorias();
-        }
-    }, [isOpen]);
+    useEffect(() => { if (isOpen) fetchCategorias(); }, [isOpen]);
 
-    // Callback quando cria uma nova categoria
     const handleCategoriaCreated = (novaCategoria: { id: number, nome: string }) => {
-        // Recarrega a lista para incluir a nova
         fetchCategorias().then(() => {
-            // Seleciona automaticamente a nova categoria criada
+            setValue('categoria_entidade', CategoriaEntidadeEnum.OutrosLancamentos);
             setValue('categoria_financeira_id', novaCategoria.id);
+            setValue('entidade_id', null);
         });
         setIsQuickModalOpen(false);
     };
@@ -170,42 +264,23 @@ const LancamentosFormModal = ({
                         : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
                 };
                 reset(formData);
-            } else {
-                reset(defaultFormValues);
-            }
+            } else { reset(defaultFormValues); }
         }
     }, [isOpen, isEditing, lancamentoToEdit, reset]);
-
-    const entidadeOptions = useMemo(() => {
-        let list: ListaEntidade[] = [];
-        switch (watchedCategoria) {
-            case CategoriaEntidadeEnum.Cliente: list = clientesList; break;
-            case CategoriaEntidadeEnum.Fornecedor: list = fornecedoresList; break;
-            case CategoriaEntidadeEnum.Promotora: list = promotorasList; break;
-            default: list = [];
-        }
-        return list.map(item => ({ value: item.id.toString(), label: item.nome }));
-    }, [watchedCategoria, clientesList, fornecedoresList, promotorasList]);
-
-    const isOutrosLancamentos = watchedCategoria === CategoriaEntidadeEnum.OutrosLancamentos;
-    const isEntidadeDisabled = !isOutrosLancamentos && entidadeOptions.length === 0;
 
     const onSubmit: SubmitHandler<CreateLancamentoFormData> = async (data) => {
         setApiError(null);
         try {
-            const payload = {
-                ...data,
-                // Garante que string vazia vire null
-                data_liquidacao: data.data_liquidacao || null, 
-                evento_id: data.evento_id || null,
-                entidade_id: data.entidade_id || null
-            } as any;
-            
-            if (payload.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos) {
-                payload.entidade_id = null;
-            } else {
-                payload.categoria_financeira_id = null;
+            if (data.categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos && !data.entidade_id) {
+                toast.error(`Selecione um ${data.categoria_entidade} válido.`); return;
             }
+            if (data.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos && !data.categoria_financeira_id) {
+                toast.error("Selecione uma categoria financeira."); return;
+            }
+
+            const payload = { ...data, data_liquidacao: data.data_liquidacao || null, evento_id: data.evento_id || null } as any;
+            if (payload.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos) payload.entidade_id = null;
+            else payload.categoria_financeira_id = null;
 
             if (isEditing && lancamentoToEdit) {
                 await updateLancamento(lancamentoToEdit.id, payload);
@@ -214,12 +289,20 @@ const LancamentosFormModal = ({
                 await createLancamento(payload);
                 toast.success('Lançamento criado!');
             }
-            onSuccess();
-            onClose();
+            onSuccess(); onClose();
         } catch (error: any) {
-            const errorMessage = error.response?.data?.message || 'Erro ao salvar o lançamento.';
-            setApiError(errorMessage);
-            toast.error(errorMessage);
+            setApiError(error.response?.data?.message || 'Erro ao salvar o lançamento.');
+            toast.error(error.response?.data?.message || 'Erro ao salvar.');
+        }
+    };
+
+    const getTypeIcon = (type: string) => {
+        switch(type) {
+            case 'CATEGORIA': return <Tag className="mr-2 h-3 w-3 text-orange-500" />;
+            case 'CLIENTE': return <User className="mr-2 h-3 w-3 text-blue-500" />;
+            case 'FORNECEDOR': return <Briefcase className="mr-2 h-3 w-3 text-purple-500" />;
+            case 'PROMOTORA': return <Building2 className="mr-2 h-3 w-3 text-green-500" />;
+            default: return null;
         }
     };
 
@@ -228,132 +311,197 @@ const LancamentosFormModal = ({
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
-                <DialogHeader className="p-6 pb-2">
-                    <DialogTitle className="text-2xl text-[#2d2d2d]">
+                
+                {/* --- HEADER: TOGGLE PAGAR/RECEBER --- */}
+                <div className="flex w-full bg-gray-100 p-1">
+                    <button
+                        type="button"
+                        onClick={() => setValue('tipo', LancamentoTipoEnum.Pagar)}
+                        className={cn(
+                            "flex-1 flex items-center justify-center gap-2 py-3 rounded-md text-sm font-semibold transition-all duration-200",
+                            watchedTipo === LancamentoTipoEnum.Pagar 
+                                ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5" 
+                                : "text-gray-500 hover:bg-gray-200/50"
+                        )}
+                    >
+                        <ArrowDownCircle size={18} />
+                        A PAGAR
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setValue('tipo', LancamentoTipoEnum.Receber)}
+                        className={cn(
+                            "flex-1 flex items-center justify-center gap-2 py-3 rounded-md text-sm font-semibold transition-all duration-200",
+                            watchedTipo === LancamentoTipoEnum.Receber
+                                ? "bg-white text-emerald-600 shadow-sm ring-1 ring-black/5" 
+                                : "text-gray-500 hover:bg-gray-200/50"
+                        )}
+                    >
+                        <ArrowUpCircle size={18} />
+                        A RECEBER
+                    </button>
+                </div>
+
+                <div className="px-6 pt-4 pb-2">
+                    <DialogTitle className="text-xl text-[#2d2d2d]">
                         {isEditing ? 'Editar Lançamento' : 'Novo Lançamento'}
                     </DialogTitle>
                     <DialogDescription>
-                        {isEditing ? 'Altere os dados.' : 'Preencha os dados.'}
+                        Preencha os dados do lançamento financeiro.
                     </DialogDescription>
-                </DialogHeader>
+                </div>
 
                 <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-                    <div className="flex-1 overflow-y-auto p-4 pt-0 space-y-4">
+                    <div className="flex-1 overflow-y-auto p-6 pt-2 space-y-6">
 
-                        <Input id="descricao" label="Descrição *" {...register('descricao')} error={errors.descricao?.message} className={cn(focusStyle)} />
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <Input id="valor" label="Valor (R$) *" type="number" step="0.01" {...register('valor', { valueAsNumber: true })} error={errors.valor?.message} className={cn(focusStyle)} />
+                        {/* --- PARTE 1: PRINCIPAL (DESCRIÇÃO E VALOR COM MÁSCARA) --- */}
+                        <div className="grid grid-cols-1 md:grid-cols-[1fr_200px] gap-4">
+                            <Input 
+                                id="descricao" 
+                                label="Descrição *" 
+                                placeholder="Ex: Conta de Luz, Recebimento Cliente X"
+                                {...register('descricao')} 
+                                error={errors.descricao?.message} 
+                                className={cn(focusStyle)} 
+                            />
                             
+                            {/* --- MASKED INPUT PARA VALOR --- */}
+                            <Controller
+                                control={control}
+                                name="valor"
+                                render={({ field: { onChange, onBlur, value, ref } }) => (
+                                    <MaskedInput
+                                        label="Valor (R$) *"
+                                        mask={Number}
+                                        thousandsSeparator="."
+                                        radix=","    
+                                        scale={2}
+                                        padFractionalZeros={true}
+                                        prefix="R$ "
+                                        unmask={true}
+                                        // O MaskedInput com unmask=true retorna o valor numérico bruto no mask.unmaskedValue
+                                        onAccept={(_, mask: any) => {
+                                            onChange(Number(mask.unmaskedValue));
+                                        }}
+                                        value={String(value || '')}
+                                        onBlur={onBlur}
+                                        ref={ref}
+                                        error={errors.valor?.message}
+                                        className={cn("text-right font-medium", focusStyle)}
+                                    />
+                                )}
+                            />
+                        </div>
+
+                        {/* --- PARTE 2: AGRUPAMENTO DE METADADOS (Datas e Status) --- */}
+                        <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* Vencimento */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">Tipo *</label>
-                                <select {...register('tipo')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}>
-                                    {Object.values(LancamentoTipoEnum).map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Data Vencimento *</label>
+                                <div className="relative">
+                                    <input 
+                                        type="date" 
+                                        {...register('data_vencimento')}
+                                        className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10 text-sm focus:ring-0", focusStyle)}
+                                    />
+                                    {errors.data_vencimento && <span className="text-xs text-red-500 mt-1">{errors.data_vencimento.message}</span>}
+                                </div>
                             </div>
 
+                            {/* Status */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">Status *</label>
-                                <select {...register('status')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
+                                <select 
+                                    {...register('status')} 
+                                    className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10 text-sm focus:ring-0", focusStyle)}
+                                >
                                     {Object.values(LancamentoStatusEnum).map(status => <option key={status} value={status}>{status}</option>)}
                                 </select>
                             </div>
-                        </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input id="data_vencimento" label="Data Vencimento *" type="date" {...register('data_vencimento')} error={errors.data_vencimento?.message} className={cn(focusStyle)} />
-                            <Input id="data_liquidacao" label="Data Pagamento" type="date" {...register('data_liquidacao', { setValueAs: v => v || null })} className={cn(focusStyle)} />
-                        </div>
-
-                        <h3 className="text-lg font-medium text-[#2d2d2d] mt-2 border-b pb-1">Classificação</h3>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Liquidação */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">Vincular a *</label>
-                                <select 
-                                    {...register('categoria_entidade', {
-                                        onChange: () => {
-                                            setValue('entidade_id', null);
-                                            setValue('categoria_financeira_id', null);
-                                        }
-                                    })} 
-                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
-                                >
-                                    {Object.values(CategoriaEntidadeEnum).map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                                </select>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Data Pagamento</label>
+                                <input 
+                                    type="date" 
+                                    {...register('data_liquidacao', { setValueAs: v => v || null })}
+                                    className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10 text-sm focus:ring-0", focusStyle)}
+                                />
                             </div>
+                        </div>
 
-                            {/* SELECT DINÂMICO OU COMBOBOX */}
-                            {isOutrosLancamentos ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        Categoria da Conta
-                                        {isLoadingCategorias && <Loader2 className="inline ml-2 h-3 w-3 animate-spin" />}
-                                    </label>
-                                    
-                                    {/* FLEX PARA UNIR SELECT + BOTÃO ADICIONAR */}
-                                    <div className="flex gap-2">
-                                        <select
-                                            {...register('categoria_financeira_id', { setValueAs: v => v ? Number(v) : null })}
-                                            className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
-                                        >
-                                            <option value="">Selecione...</option>
-                                            {categoriasFinanceiras.map(cat => (
-                                                <option key={cat.id} value={cat.id}>{cat.nome}</option>
-                                            ))}
-                                        </select>
-                                        
-                                        <Button 
-                                            type="button" 
-                                            variant="outline"
-                                            size="icon"
-                                            onClick={() => setIsQuickModalOpen(true)}
-                                            title="Criar nova categoria"
-                                            className="border-gray-300 shadow-sm h-10 w-10 flex-shrink-0"
-                                        >
+                        {/* --- PARTE 3: CLASSIFICAÇÃO (HÍBRIDA/UNIFICADA) --- */}
+                        <div className="flex flex-col gap-3">
+                            <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wide border-b pb-1">Classificação</h3>
+                            
+                            {UX_MODE === 'UNIFIED' ? (
+                                <div className="flex flex-col gap-1">
+                                    <label className="block text-sm font-medium text-gray-700">Beneficiário ou Categoria *</label>
+                                    <div className="flex w-full gap-2">
+                                        <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
+                                            <PopoverTrigger asChild>
+                                                <Button variant="outline" role="combobox" aria-expanded={comboboxOpen} className={cn("flex-1 justify-between h-10 font-normal truncate", focusStyle, !currentUnifiedValue && "text-muted-foreground")}>
+                                                    <span className="truncate">{currentUnifiedValue ? unifiedOptions.find(o => o.value === currentUnifiedValue)?.label : "Buscar Cliente, Fornecedor ou Categoria..."}</span>
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 flex-shrink-0" />
+                                                </Button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-white" align="start">
+                                                <Command>
+                                                    <CommandInput placeholder="Digite para buscar..." />
+                                                    <CommandEmpty className="py-4 text-center text-sm text-gray-500">Nenhum resultado.</CommandEmpty>
+                                                    <CommandList className="max-h-[300px]">
+                                                        <CommandGroup>
+                                                            {unifiedOptions.map((option) => (
+                                                                <CommandItem key={option.value} value={option.label} onSelect={() => handleUnifiedSelect(option.value)} className="cursor-pointer">
+                                                                    <Check className={cn("mr-2 h-4 w-4", currentUnifiedValue === option.value ? "opacity-100" : "opacity-0")} />
+                                                                    <div className="flex items-center justify-between w-full">
+                                                                        <span className="flex items-center">{getTypeIcon(option.type)} {option.label}</span>
+                                                                        <Badge variant="secondary" className="text-[10px] h-5 px-1.5 font-normal text-gray-500">{option.type}</Badge>
+                                                                    </div>
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <Button type="button" variant="outline" size="icon" onClick={() => setIsQuickModalOpen(true)} className="border-gray-300 shadow-sm h-10 w-10 flex-shrink-0" title="Nova Categoria">
                                             <Plus className="h-4 w-4 text-gray-600" />
                                         </Button>
                                     </div>
-                                    {errors.categoria_financeira_id && <p className="mt-1 text-sm text-red-600">{errors.categoria_financeira_id.message}</p>}
+                                    {(!watchedCatFinanceiraId && !watchedEntidadeId && errors.categoria_entidade) && <p className="text-sm text-red-600">Selecione uma opção.</p>}
                                 </div>
                             ) : (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Nome da Entidade</label>
-                                    <Controller
-                                        control={control}
-                                        name="entidade_id"
-                                        render={({ field }) => (
-                                            <Popover open={entidadePopoverOpen} onOpenChange={setEntidadePopoverOpen}>
+                                <div className="grid grid-cols-1 gap-4">
+                                    <div className="flex flex-col gap-1">
+                                        <label className="block text-sm font-medium text-gray-700">Categoria ou Tipo de Vínculo *</label>
+                                        <div className="flex w-full gap-2">
+                                            <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
                                                 <PopoverTrigger asChild>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between h-10 font-normal", focusStyle, !field.value && "text-muted-foreground")}
-                                                        disabled={isEntidadeDisabled}
-                                                    >
-                                                        {field.value
-                                                            ? entidadeOptions.find(opt => opt.value === field.value?.toString())?.label || "(Desconhecido)"
-                                                            : (isEntidadeDisabled ? '(N/A)' : 'Selecione...')}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                                                    <Button variant="outline" role="combobox" aria-expanded={comboboxOpen} className={cn("flex-1 justify-between h-10 font-normal truncate", focusStyle)}>
+                                                        <span className="truncate">{currentHybridValue ? classificacaoOptions.find(o => o.value === currentHybridValue)?.label : "Selecione..."}</span>
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 flex-shrink-0" />
                                                     </Button>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[300px] p-0 bg-white">
+                                                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-white" align="start">
                                                     <Command>
-                                                        <CommandInput placeholder="Procurar..." />
-                                                        <CommandEmpty>Não encontrado.</CommandEmpty>
-                                                        <CommandList>
-                                                            <CommandGroup>
-                                                                {entidadeOptions.map((option) => (
-                                                                    <CommandItem
-                                                                        key={option.value}
-                                                                        value={option.label}
-                                                                        onSelect={() => {
-                                                                            field.onChange(Number(option.value));
-                                                                            setEntidadePopoverOpen(false);
-                                                                        }}
-                                                                    >
-                                                                        <Check className={cn("mr-2 h-4 w-4", field.value?.toString() === option.value ? "opacity-100" : "opacity-0")} />
-                                                                        {option.label}
+                                                        <CommandInput placeholder="Buscar classificação..." />
+                                                        <CommandEmpty>Nenhuma categoria encontrada.</CommandEmpty>
+                                                        <CommandList className="max-h-[300px]">
+                                                            <CommandGroup heading="Vincular a Entidades">
+                                                                {classificacaoOptions.filter(o => o.type === 'TIPO_ENTIDADE').map((option) => (
+                                                                    <CommandItem key={option.value} value={option.label} onSelect={() => handleHybridSelect(option)} className="cursor-pointer font-medium text-blue-700 bg-blue-50/50 mb-1">
+                                                                        <ArrowRight className="mr-2 h-4 w-4" /> {option.label}
+                                                                        {currentHybridValue === option.value && <Check className="ml-auto h-4 w-4" />}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                            <CommandSeparator />
+                                                            <CommandGroup heading="Categorias">
+                                                                {classificacaoOptions.filter(o => o.type === 'CATEGORIA_FINANCEIRA').map((option) => (
+                                                                    <CommandItem key={option.value} value={option.label} onSelect={() => handleHybridSelect(option)} className="cursor-pointer">
+                                                                        <Tag className="mr-2 h-4 w-4 text-gray-400" /> {option.label}
+                                                                        {currentHybridValue === option.value && <Check className="ml-auto h-4 w-4" />}
                                                                     </CommandItem>
                                                                 ))}
                                                             </CommandGroup>
@@ -361,37 +509,86 @@ const LancamentosFormModal = ({
                                                     </Command>
                                                 </PopoverContent>
                                             </Popover>
-                                        )}
-                                    />
-                                    {errors.entidade_id && <p className="mt-1 text-sm text-red-600">{errors.entidade_id.message}</p>}
+                                            <Button type="button" variant="outline" size="icon" onClick={() => setIsQuickModalOpen(true)} className="border-gray-300 shadow-sm h-10 w-10 flex-shrink-0" title="Nova Categoria">
+                                                <Plus className="h-4 w-4 text-gray-600" />
+                                            </Button>
+                                        </div>
+                                        {errors.categoria_financeira_id && watchedCatEntidade === CategoriaEntidadeEnum.OutrosLancamentos && <p className="text-sm text-red-600">Categoria obrigatória.</p>}
+                                    </div>
+
+                                    {watchedCatEntidade !== CategoriaEntidadeEnum.OutrosLancamentos && (
+                                        <div className="p-4 bg-gray-50 border border-gray-200 rounded-md animate-in fade-in slide-in-from-top-2">
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Selecione o {watchedCatEntidade}:</label>
+                                            <Controller
+                                                control={control}
+                                                name="entidade_id"
+                                                render={({ field }) => (
+                                                    <Popover open={entidadePopoverOpen} onOpenChange={setEntidadePopoverOpen}>
+                                                        <PopoverTrigger asChild>
+                                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10 font-normal bg-white", focusStyle, !field.value && "text-muted-foreground")}>
+                                                                {field.value ? hybridEntidadeOptions.find(o => o.value === field.value?.toString())?.label || "(Item não encontrado)" : "Pesquisar..."}
+                                                                <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                                                            </Button>
+                                                        </PopoverTrigger>
+                                                        <PopoverContent className="w-[400px] p-0 bg-white" align="start">
+                                                            <Command>
+                                                                <CommandInput placeholder={`Buscar ${watchedCatEntidade}...`} />
+                                                                <CommandEmpty>Nada encontrado.</CommandEmpty>
+                                                                <CommandList>
+                                                                    <CommandGroup>
+                                                                        {hybridEntidadeOptions.map((option) => (
+                                                                            <CommandItem key={option.value} value={option.label} onSelect={() => { field.onChange(Number(option.value)); setEntidadePopoverOpen(false); }}>
+                                                                                <Check className={cn("mr-2 h-4 w-4", field.value?.toString() === option.value ? "opacity-100" : "opacity-0")} />
+                                                                                {option.label}
+                                                                            </CommandItem>
+                                                                        ))}
+                                                                    </CommandGroup>
+                                                                </CommandList>
+                                                            </Command>
+                                                        </PopoverContent>
+                                                    </Popover>
+                                                )}
+                                            />
+                                            {errors.entidade_id && <p className="mt-1 text-sm text-red-600">Obrigatório.</p>}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
 
-                        <div>
+                        <div className="pt-2">
                             <label className="block text-sm font-medium text-gray-700">Evento (Opcional)</label>
                             <select
                                 {...register('evento_id', { setValueAs: v => v ? Number(v) : null })}
                                 className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
                             >
                                 <option value="">Nenhum</option>
-                                {eventosList.map(item => (
-                                    <option key={item.id} value={item.id}>{item.nome}</option>
-                                ))}
+                                {eventosList.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
                             </select>
                         </div>
 
                         {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
                     </div>
 
-                    <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50">
+                    <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50 flex items-center justify-between sm:justify-end gap-3">
                         <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>Cancelar</Button>
-                        <LoadingButton type="submit" isLoading={isSubmitting} className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}>Salvar</LoadingButton>
+                        <LoadingButton 
+                            type="submit" 
+                            isLoading={isSubmitting} 
+                            className={cn(
+                                "min-w-[120px] text-white font-semibold transition-colors shadow-sm",
+                                focusStyle,
+                                watchedTipo === LancamentoTipoEnum.Receber 
+                                    ? "bg-emerald-600 hover:bg-emerald-700" 
+                                    : "bg-red-600 hover:bg-red-700"
+                            )}
+                        >
+                            {isEditing ? 'Salvar Alterações' : 'Criar Lançamento'}
+                        </LoadingButton>
                     </DialogFooter>
                 </form>
             </DialogContent>
 
-            {/* Modal de Cadastro Rápido de Categoria */}
             <CategoriaFinanceiraQuickModal 
                 isOpen={isQuickModalOpen}
                 onClose={() => setIsQuickModalOpen(false)}

@@ -14,7 +14,17 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
   const { promotora, evento_contexto, escala_planejada, financeiro_estimado, execucao_ponto } = data;
   
   const formatMoney = (val: string | number) => Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const formatTime = (iso: string | null) => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+  const formatTime = (timeStr: string | null) => {
+    if (!timeStr) return '--:--';
+    
+    // Se vier ISO (ex: registro de ponto ou created_at), converte data completa
+    if (timeStr.includes('T')) {
+        return new Date(timeStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    
+    // Se vier Time String do banco (ex: "08:00:00"), apenas corta os segundos
+    return timeStr.substring(0, 5);
+  };
 
   // Função auxiliar para gerar o link do mapa
   const getMapLink = (coords: string) => {
