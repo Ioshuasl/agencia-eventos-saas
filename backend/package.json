@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn src/server.ts",
-    "build": "tsc",
+    "build": "tsc && cp -r src/assets dist/assets",
     "test:bradesco": "ts-node src/services/BradescoService.ts",
     "start": "node dist/src/server.js",
     "test": "cross-env NODE_ENV=test jest",

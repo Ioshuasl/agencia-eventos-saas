@@ -17,6 +17,9 @@ const zodDateUTC = z.preprocess((val) => {
 
 const itemEventoSchema = z.object({
   id: z.number().optional(),
+  data: z.string({ message: 'A data do item é obrigatória.' })
+    .nullable() 
+    .optional(),
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number({ message: 'A quantidade deve ser um número.' })

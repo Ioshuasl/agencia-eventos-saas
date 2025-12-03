@@ -710,6 +710,8 @@ class EventoController {
     }
   }
 
+  // Método dentro de EventoController
+
   private async sincronizarPromotoras(evento_id: number, novasPromotoras: AssociacaoPromotora[], t: Transaction) {
     const alocacoesAtuais = await EventoPromotora.findAll({
       where: { evento_id },
@@ -720,7 +722,7 @@ class EventoController {
     const promotorasAtuaisIds = alocacoesAtuais.map(a => a.promotora_id);
     const promotorasNovasIds = novasPromotoras.map(p => p.promotora_id);
 
-    // 2. DELETAR (Remove promotoras que não estão mais na lista)
+    // 2. DELETAR (Remove promotoras que saíram do evento)
     for (const alocacao of alocacoesAtuais.filter(a => !promotorasNovasIds.includes(a.promotora_id))) {
       const diariaIds = alocacao.diarias.map(d => d.id);
       if (diariaIds.length > 0) {
@@ -729,9 +731,10 @@ class EventoController {
       }
       await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacao.id }, transaction: t });
       await alocacao.destroy({ transaction: t });
+      // Opcional: Notificar que ela foi removida do evento, se desejar.
     }
 
-    // 3. CRIAR (Adiciona novas promotoras)
+    // 3. CRIAR (Adiciona novas promotoras) -> Notifica Pré-seleção
     for (const p of novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id))) {
       const novaAlocacao = await EventoPromotora.create({ 
         evento_id, 
@@ -743,14 +746,10 @@ class EventoController {
         const diariasParaCriar = p.diarias.map(dia => ({
           data_trabalho: normalizeDateKey(dia.data_trabalho) as unknown as Date,
           cache_dia: dia.cache_dia,
-          
-          // --- NOVOS CAMPOS DE PLANEJAMENTO NA CRIAÇÃO ---
           horario_inicio_previsto: dia.horario_inicio_previsto,
           horario_fim_previsto: dia.horario_fim_previsto,
           permite_intervalo: dia.permite_intervalo,
           tempo_intervalo_minutos: dia.tempo_intervalo_minutos || null,
-
-          // Campos de Execução nulos
           horario_entrada: null,
           horario_saida: null,
           horas_trabalhadas: null,
@@ -766,14 +765,17 @@ class EventoController {
       );
     }
 
-    // 4. ATUALIZAR (Sync de promotoras que já existiam)
+    // 4. ATUALIZAR (Sync de promotoras que já existiam) -> Verifica alterações e Notifica
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
+      let houveAlteracaoNaEscala = false; // Flag para controlar notificação
 
+      // Atualiza data de pagamento se mudou
       if (alocacaoExistente.data_pagamento !== p.data_pagamento) {
         await alocacaoExistente.update({
           data_pagamento: p.data_pagamento || null
         }, { transaction: t });
+        // Mudança de data de pagamento geralmente não exige alerta urgente, mas escala sim.
       }
       
       const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [
@@ -785,53 +787,68 @@ class EventoController {
         d
       ]));
 
-      // Remove diárias que não existem mais
+      // A. Remove diárias (Dia cancelado)
       for (const [dataStr, diariaAtual] of diariasAtuaisMap.entries()) {
         if (!diariasNovasMap.has(dataStr)) {
           await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
           await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
           await diariaAtual.destroy({ transaction: t });
+          houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
         }
       }
 
-      // Adiciona ou Atualiza diárias
+      // B. Adiciona ou Atualiza diárias
       for (const [dataStr, diariaNova] of diariasNovasMap.entries()) {
         const diariaExistente = diariasAtuaisMap.get(dataStr);
 
         if (!diariaExistente) {
-          // Cria nova diária
+          // Criou um novo dia para uma promotora que já estava no evento
           await DiaTrabalhoPromotora.create({
             data_trabalho: dataStr as unknown as Date,
             cache_dia: diariaNova.cache_dia,
-            
-            // Novos Campos
             horario_inicio_previsto: diariaNova.horario_inicio_previsto,
             horario_fim_previsto: diariaNova.horario_fim_previsto,
             permite_intervalo: diariaNova.permite_intervalo,
             tempo_intervalo_minutos: diariaNova.tempo_intervalo_minutos || null,
-
-            horario_entrada: diariaNova.horario_entrada || null,
-            horario_saida: diariaNova.horario_saida || null,
-            horas_trabalhadas: diariaNova.horas_trabalhadas || null,
+            horario_entrada: null,
+            horario_saida: null,
+            horas_trabalhadas: null,
             evento_promotora_id: alocacaoExistente.id
           }, { transaction: t });
+          houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
         } else {
-          // Atualiza existente
+          // Atualiza dia existente. Verifica se mudou algo CRÍTICO (Horário ou Cachê)
+          // Se mudar só o cachê, talvez queira avisar também. Aqui foca em horário.
+          const mudouHorario = 
+             diariaExistente.horario_inicio_previsto !== diariaNova.horario_inicio_previsto ||
+             diariaExistente.horario_fim_previsto !== diariaNova.horario_fim_previsto ||
+             Number(diariaExistente.cache_dia) !== Number(diariaNova.cache_dia);
+
           await diariaExistente.update({
             cache_dia: diariaNova.cache_dia,
-            
-            // ATUALIZAÇÃO DOS NOVOS CAMPOS
             horario_inicio_previsto: diariaNova.horario_inicio_previsto,
             horario_fim_previsto: diariaNova.horario_fim_previsto,
             permite_intervalo: diariaNova.permite_intervalo,
             tempo_intervalo_minutos: diariaNova.tempo_intervalo_minutos || null,
-
-            // Permite atualizar horários de execução manualmente pelo backoffice se necessário
+            // Mantém dados de execução se existirem
             horario_entrada: diariaNova.horario_entrada || diariaExistente.horario_entrada,
             horario_saida: diariaNova.horario_saida || diariaExistente.horario_saida,
             horas_trabalhadas: diariaNova.horas_trabalhadas || diariaExistente.horas_trabalhadas
           }, { transaction: t });
+
+          if (mudouHorario) {
+             houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
+          }
         }
+      }
+
+      // Se ao final do processamento desta promotora houve qualquer mudança na escala:
+      if (houveAlteracaoNaEscala) {
+         await notificationService.notificarAlteracaoEscalaPromotora(
+            evento_id,
+            p.promotora_id,
+            { transaction: t }
+         );
       }
     }
   }

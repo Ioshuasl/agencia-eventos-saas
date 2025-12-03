@@ -20,6 +20,10 @@ const itemEntregaFornecedorSchema = z.object({
 
 const itemEventoSchema = z.object({
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
+  data: z.string({ message: 'A data do item é obrigatória.' })
+    .min(1, { message: 'A data é obrigatória.' }) // Validação simples de preenchimento
+    .nullable()
+    .optional(),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
   quantidade: z.number({ message: "A quantidade deve ser um número."})
     .positive({ message: 'A quantidade deve ser maior que zero.' }),

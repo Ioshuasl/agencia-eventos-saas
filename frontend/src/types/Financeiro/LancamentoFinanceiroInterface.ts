@@ -8,6 +8,11 @@ export interface LancamentoFinanceiroInterface {
   tipo: LancamentoTipoEnum;
   categoria_entidade: CategoriaEntidadeEnum;
   entidade_id: number | null;
+  
+  // --- NOVO CAMPO ADICIONADO ---
+  categoria_financeira_id: number | null;
+  // ----------------------------
+
   descricao: string;
   valor: number;
   data_vencimento: string | null;
@@ -24,6 +29,13 @@ export interface LancamentoFinanceiroInterface {
     id: number;
     codigo: string;
   } | null;
+
+  // --- NOVO RELACIONAMENTO ADICIONADO ---
+  categoria_financeira?: {
+    id: number;
+    nome: string;
+  } | null;
+  // ------------------------------------
 
   cliente?: {
     id: number;

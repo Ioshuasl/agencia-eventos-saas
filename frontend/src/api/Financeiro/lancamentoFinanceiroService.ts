@@ -54,6 +54,7 @@ export const getLancamentoById = async (id: number): Promise<LancamentoFinanceir
  */
 export const createLancamento = async (data: LancamentoCreationData): Promise<LancamentoFinanceiroInterface> => {
   const response = await api.post('/lancamentos', data);
+  console.log(response.data)
   return response.data;
 };
 

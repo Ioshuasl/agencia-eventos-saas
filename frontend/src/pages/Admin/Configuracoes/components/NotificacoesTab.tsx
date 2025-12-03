@@ -27,16 +27,25 @@ import { UserMultiSelect } from './UserMultiSelect';
 const getIconForType = (key: string) => {
   if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento')) 
     return <Wallet className="w-5 h-5 text-emerald-600" />;
+  
+  // Agrupando 'ponto', 'cronograma' E 'escala'
   if (key.includes('ponto') || key.includes('cronograma')) 
     return <Clock className="w-5 h-5 text-blue-600" />;
+
+  // Ícone específico para alteração de escala (Alerta/Update)
+  if (key.includes('escala_alterada'))
+    return <Clock className="w-5 h-5 text-purple-600" />; // Ou <RefreshCcw /> se importar
+
   if (key.includes('relatorio')) 
     return <FileText className="w-5 h-5 text-orange-600" />;
+  
   return <BellRing className="w-5 h-5 text-gray-600" />;
 };
 
 const getBgForType = (key: string) => {
   if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento')) return 'bg-emerald-50';
   if (key.includes('ponto')) return 'bg-blue-50';
+  if (key.includes('escala_alterada')) return 'bg-purple-50'; // <--- Cor nova
   if (key.includes('relatorio')) return 'bg-orange-50';
   return 'bg-gray-100';
 };

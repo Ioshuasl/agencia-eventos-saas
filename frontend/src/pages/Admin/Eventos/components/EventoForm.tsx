@@ -165,6 +165,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null,
         
         itens: eventoData.itens?.map(item => ({
+          data: item.data ? String(item.data) : '',
           descricao: item.descricao,
           tipo_unidade: item.tipo_unidade,
           quantidade: item.quantidade,
@@ -237,7 +238,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
         valor: data.valor!,
         lucro: data.lucro ?? null,
-        itens: data.itens?.map(item => ({ ...item, valor_unitario: item.valor_unitario! })),
+        itens: data.itens?.map(item => ({ 
+            ...item, 
+            valor_unitario: item.valor_unitario!,
+            data: item.data || null // Envia null se vazio
+        })),
         
         // --- PAYLOAD ATUALIZADO DAS PROMOTORAS ---
         promotoras: data.promotoras?.map(p => ({

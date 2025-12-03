@@ -8,6 +8,7 @@ import type { EscalaDoDiaItem, LancamentoFuturoItem } from '../../types/Dashboar
 export const getEscalaDoDia = async (data: string): Promise<EscalaDoDiaItem[]> => {
   const params = { data };
   const response = await api.get('/dashboard/escala-do-dia', { params });
+  console.log(response.data)
   return response.data;
 };
 

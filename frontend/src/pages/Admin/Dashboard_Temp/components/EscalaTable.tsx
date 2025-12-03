@@ -31,7 +31,7 @@ export const EscalaTable: React.FC<EscalaTableProps> = ({ items, onRowClick }) =
           <TableRow className="hover:bg-transparent border-gray-100">
             <TableHead className="w-[300px] text-xs font-bold text-gray-400 uppercase tracking-wider pl-6">Promotora</TableHead>
             <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Cliente / Evento</TableHead>
-            <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Tipo</TableHead>
+            <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Tipo de Evento</TableHead>
             <TableHead className="text-center text-xs font-bold text-gray-400 uppercase tracking-wider">Horário Previsto</TableHead>
             <TableHead className="text-right text-xs font-bold text-gray-400 uppercase tracking-wider pr-6">Valor</TableHead>
           </TableRow>

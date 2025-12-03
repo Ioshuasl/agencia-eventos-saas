@@ -3,4 +3,5 @@ export enum LancamentoStatusEnum {
   Pago = 'pago',
   Recebido = 'recebido',
   Cancelado = 'cancelado',
+  Atrasado = 'atrasado',
 }

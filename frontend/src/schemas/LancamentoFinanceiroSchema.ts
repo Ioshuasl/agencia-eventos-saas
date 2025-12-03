@@ -1,13 +1,9 @@
 import { z } from 'zod';
 
-// --- CORREÇÃO 1: Caminhos de importação relativos ---
 import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '@/enum/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
 
-/**
- * Schema para validar a criação de um novo lançamento financeiro.
- */
 export const createLancamentoSchema = z.object({
   
   descricao: z.string({
@@ -22,7 +18,6 @@ export const createLancamentoSchema = z.object({
     message: 'O tipo é obrigatório.',
   }),
 
-  // Alinhado com a Interface (string | null)
   data_vencimento: z.string().nullable(),
   
   data_liquidacao: z.string().nullable().optional(),
@@ -33,11 +28,15 @@ export const createLancamentoSchema = z.object({
     message: 'A categoria da entidade é obrigatória.',
   }),
   
-  entidade_id: z.number().int().positive().nullable(),
+  entidade_id: z.number().int().positive().nullable().optional(),
+
+  // --- NOVO CAMPO ADICIONADO ---
+  categoria_financeira_id: z.number().int().positive().nullable().optional(),
+  // ----------------------------
 
   evento_id: z.number().int().positive().optional().nullable(),
 
-})
+});
 
 export const updateLancamentoSchema = createLancamentoSchema.partial();
 

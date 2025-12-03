@@ -1,13 +1,15 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronsUpDown, Loader2, Plus } from 'lucide-react'; // <--- Import Plus
 
 // Tipos, Schemas e Serviços
 import { type LancamentoFinanceiroInterface } from '../../../../types/Financeiro/LancamentoFinanceiroInterface';
+import { type CategoriaFinanceiraInterface } from '@/types/Financeiro/CategoriaFinanceiraInterface';
 import { createLancamentoSchema, type CreateLancamentoFormData } from '../../../../schemas/LancamentoFinanceiroSchema';
 import { createLancamento, updateLancamento } from '../../../../api/Financeiro/lancamentoFinanceiroService';
+import { getCategoriasFinanceiras } from '@/api/Financeiro/categoriaFinanceiraService';
 
 // Enums
 import { LancamentoTipoEnum } from '../../../../enum/LancamentoTipoEnum';
@@ -28,7 +30,6 @@ import {
     DialogFooter
 } from "@/components/ui/dialog";
 
-// Componentes do Combobox
 import {
     Command,
     CommandEmpty,
@@ -43,7 +44,9 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 
-// Tipos para Props
+// --- NOVO IMPORT ---
+import CategoriaFinanceiraQuickModal from './CategoriaFinanceiraQuickModal';
+
 interface ListaEntidade {
     id: number;
     nome: string;
@@ -60,26 +63,26 @@ interface LancamentosFormModalProps {
     eventosList?: ListaEntidade[];
 }
 
-// Função auxiliar para datas
 const formatarDataParaInput = (dateString: string | null | undefined): string => {
     if (!dateString) return '';
     try {
-        return new Date(dateString).toISOString().split('T')[0];
+        const iso = new Date(dateString).toISOString(); 
+        return iso.split('T')[0];
     } catch (e) {
         return '';
     }
 };
 
-// Valores Padrão
 const defaultFormValues: CreateLancamentoFormData = {
     descricao: '',
     valor: 0,
     tipo: LancamentoTipoEnum.Pagar,
     status: LancamentoStatusEnum.Pendente,
-    data_vencimento: null,
+    data_vencimento: '',
     data_liquidacao: null,
     categoria_entidade: CategoriaEntidadeEnum.OutrosLancamentos,
     entidade_id: null,
+    categoria_financeira_id: null,
     evento_id: null,
 };
 
@@ -95,6 +98,12 @@ const LancamentosFormModal = ({
 }: LancamentosFormModalProps) => {
 
     const [apiError, setApiError] = useState<string | null>(null);
+    const [categoriasFinanceiras, setCategoriasFinanceiras] = useState<CategoriaFinanceiraInterface[]>([]);
+    const [isLoadingCategorias, setIsLoadingCategorias] = useState(false);
+    
+    // Estado para o Modal de Cadastro Rápido
+    const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
+
     const isEditing = !!lancamentoToEdit;
     const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
@@ -111,84 +120,99 @@ const LancamentosFormModal = ({
         defaultValues: defaultFormValues,
     });
 
-    // Observa a categoria para filtrar a lista correta
     const watchedCategoria = watch('categoria_entidade');
     const [entidadePopoverOpen, setEntidadePopoverOpen] = useState(false);
 
-    // Efeito para popular o formulário ao abrir (Criação ou Edição)
+    // Função para recarregar categorias (usada na abertura e após criar nova)
+    const fetchCategorias = async () => {
+        setIsLoadingCategorias(true);
+        try {
+            const data = await getCategoriasFinanceiras(true);
+            setCategoriasFinanceiras(data);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setIsLoadingCategorias(false);
+        }
+    };
+
+    useEffect(() => {
+        if (isOpen) {
+            fetchCategorias();
+        }
+    }, [isOpen]);
+
+    // Callback quando cria uma nova categoria
+    const handleCategoriaCreated = (novaCategoria: { id: number, nome: string }) => {
+        // Recarrega a lista para incluir a nova
+        fetchCategorias().then(() => {
+            // Seleciona automaticamente a nova categoria criada
+            setValue('categoria_financeira_id', novaCategoria.id);
+        });
+        setIsQuickModalOpen(false);
+    };
+
     useEffect(() => {
         if (isOpen) {
             if (isEditing && lancamentoToEdit) {
-                // Conversão dos dados vindos do Backend (JSON novo) para o formato do Formulário
                 const formData: CreateLancamentoFormData = {
                     descricao: lancamentoToEdit.descricao,
-                    // Converte string "5400.00" para number 5400.00
-                    valor: Number(lancamentoToEdit.valor) || 0, 
+                    valor: Number(lancamentoToEdit.valor) || 0,
                     tipo: lancamentoToEdit.tipo,
                     status: lancamentoToEdit.status,
                     data_vencimento: formatarDataParaInput(lancamentoToEdit.data_vencimento),
-                    data_liquidacao: formatarDataParaInput(lancamentoToEdit.data_liquidacao),
+                    data_liquidacao: lancamentoToEdit.data_liquidacao ? formatarDataParaInput(lancamentoToEdit.data_liquidacao) : null,
                     categoria_entidade: lancamentoToEdit.categoria_entidade,
-                    // Pega o ID da raiz. Se vier null, mantém null.
                     entidade_id: lancamentoToEdit.entidade_id ? Number(lancamentoToEdit.entidade_id) : null,
-                    // Tenta pegar o ID direto ou do objeto aninhado, se houver
+                    categoria_financeira_id: lancamentoToEdit.categoria_financeira_id ? Number(lancamentoToEdit.categoria_financeira_id) : null,
                     evento_id: lancamentoToEdit.evento_id 
                         ? Number(lancamentoToEdit.evento_id) 
                         : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
                 };
-                
-                // Reseta o form com os dados processados. 
-                // IMPORTANTE: Isso não dispara o onChange do register, evitando limpar o entidade_id acidentalmente.
                 reset(formData);
-
             } else {
-                // Modo Criação: limpa tudo
                 reset(defaultFormValues);
             }
         }
     }, [isOpen, isEditing, lancamentoToEdit, reset]);
 
-    // Lógica da lista do Combobox baseada na categoria selecionada
     const entidadeOptions = useMemo(() => {
         let list: ListaEntidade[] = [];
-        
-        // Garante a tipagem correta na comparação
         switch (watchedCategoria) {
-            case CategoriaEntidadeEnum.Cliente:
-                list = clientesList;
-                break;
-            case CategoriaEntidadeEnum.Fornecedor:
-                list = fornecedoresList;
-                break;
-            case CategoriaEntidadeEnum.Promotora:
-                list = promotorasList;
-                break;
-            default:
-                list = [];
+            case CategoriaEntidadeEnum.Cliente: list = clientesList; break;
+            case CategoriaEntidadeEnum.Fornecedor: list = fornecedoresList; break;
+            case CategoriaEntidadeEnum.Promotora: list = promotorasList; break;
+            default: list = [];
         }
-
-        return list.map(item => ({
-            value: item.id.toString(), // O Command value deve ser string
-            label: item.nome,
-        }));
-
+        return list.map(item => ({ value: item.id.toString(), label: item.nome }));
     }, [watchedCategoria, clientesList, fornecedoresList, promotorasList]);
 
-    const isEntidadeDisabled =
-        (watchedCategoria as CategoriaEntidadeEnum) === CategoriaEntidadeEnum.OutrosLancamentos ||
-        !watchedCategoria ||
-        ((watchedCategoria as CategoriaEntidadeEnum) !== CategoriaEntidadeEnum.OutrosLancamentos && entidadeOptions.length === 0);
+    const isOutrosLancamentos = watchedCategoria === CategoriaEntidadeEnum.OutrosLancamentos;
+    const isEntidadeDisabled = !isOutrosLancamentos && entidadeOptions.length === 0;
 
-    const onSubmit = async (data: CreateLancamentoFormData) => {
+    const onSubmit: SubmitHandler<CreateLancamentoFormData> = async (data) => {
         setApiError(null);
         try {
-            if (isEditing) {
-                await updateLancamento(lancamentoToEdit!.id, data);
-                toast.success('Lançamento atualizado com sucesso!');
+            const payload = {
+                ...data,
+                // Garante que string vazia vire null
+                data_liquidacao: data.data_liquidacao || null, 
+                evento_id: data.evento_id || null,
+                entidade_id: data.entidade_id || null
+            } as any;
+            
+            if (payload.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos) {
+                payload.entidade_id = null;
             } else {
-                // Type assertion seguro aqui, pois o FormData é compatível com o esperado pela API
-                await createLancamento(data as any);
-                toast.success('Lançamento criado com sucesso!');
+                payload.categoria_financeira_id = null;
+            }
+
+            if (isEditing && lancamentoToEdit) {
+                await updateLancamento(lancamentoToEdit.id, payload);
+                toast.success('Lançamento atualizado!');
+            } else {
+                await createLancamento(payload);
+                toast.success('Lançamento criado!');
             }
             onSuccess();
             onClose();
@@ -209,204 +233,170 @@ const LancamentosFormModal = ({
                         {isEditing ? 'Editar Lançamento' : 'Novo Lançamento'}
                     </DialogTitle>
                     <DialogDescription>
-                        {isEditing ? 'Altere os dados do lançamento.' : 'Preencha os dados para criar um novo lançamento.'}
+                        {isEditing ? 'Altere os dados.' : 'Preencha os dados.'}
                     </DialogDescription>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
                     <div className="flex-1 overflow-y-auto p-4 pt-0 space-y-4">
 
-                        {/* DESCRIÇÃO */}
-                        <Input 
-                            id="descricao" 
-                            label="Descrição *" 
-                            {...register('descricao')} 
-                            error={errors.descricao?.message} 
-                            className={cn(focusStyle)} 
-                        />
+                        <Input id="descricao" label="Descrição *" {...register('descricao')} error={errors.descricao?.message} className={cn(focusStyle)} />
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            {/* VALOR */}
-                            <Input
-                                id="valor"
-                                label="Valor (R$) *"
-                                type="number"
-                                step="0.01"
-                                {...register('valor', { valueAsNumber: true })}
-                                error={errors.valor?.message}
-                                className={cn(focusStyle)}
-                            />
-
-                            {/* TIPO */}
+                            <Input id="valor" label="Valor (R$) *" type="number" step="0.01" {...register('valor', { valueAsNumber: true })} error={errors.valor?.message} className={cn(focusStyle)} />
+                            
                             <div>
-                                <label htmlFor="tipo" className="block text-sm font-medium text-gray-700">Tipo *</label>
-                                <select 
-                                    id="tipo" 
-                                    {...register('tipo')} 
-                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
-                                >
-                                    {Object.values(LancamentoTipoEnum).map(tipo => (
-                                        <option key={tipo} value={tipo}>{tipo}</option>
-                                    ))}
+                                <label className="block text-sm font-medium text-gray-700">Tipo *</label>
+                                <select {...register('tipo')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}>
+                                    {Object.values(LancamentoTipoEnum).map(tipo => <option key={tipo} value={tipo}>{tipo}</option>)}
                                 </select>
-                                {errors.tipo && <p className="mt-1 text-sm text-red-600">{errors.tipo.message}</p>}
                             </div>
 
-                            {/* STATUS */}
                             <div>
-                                <label htmlFor="status" className="block text-sm font-medium text-gray-700">Status *</label>
-                                <select 
-                                    id="status" 
-                                    {...register('status')} 
-                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
-                                >
-                                    {Object.values(LancamentoStatusEnum).map(status => (
-                                        <option key={status} value={status}>{status}</option>
-                                    ))}
+                                <label className="block text-sm font-medium text-gray-700">Status *</label>
+                                <select {...register('status')} className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}>
+                                    {Object.values(LancamentoStatusEnum).map(status => <option key={status} value={status}>{status}</option>)}
                                 </select>
-                                {errors.status && <p className="mt-1 text-sm text-red-600">{errors.status.message}</p>}
                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {/* VENCIMENTO */}
-                            <Input
-                                id="data_vencimento"
-                                label="Data Vencimento *"
-                                type="date"
-                                {...register('data_vencimento', {
-                                    setValueAs: (value) => (value === '' ? null : value)
-                                })}
-                                error={errors.data_vencimento?.message}
-                                className={cn(focusStyle)}
-                            />
-
-                            {/* DATA PAGAMENTO */}
-                            <Input
-                                id="data_liquidacao"
-                                label="Data Pagamento (Opcional)"
-                                type="date"
-                                {...register('data_liquidacao', {
-                                    setValueAs: (value) => (value === '' ? null : value)
-                                })}
-                                error={errors.data_liquidacao?.message}
-                                className={cn(focusStyle)}
-                            />
+                            <Input id="data_vencimento" label="Data Vencimento *" type="date" {...register('data_vencimento')} error={errors.data_vencimento?.message} className={cn(focusStyle)} />
+                            <Input id="data_liquidacao" label="Data Pagamento" type="date" {...register('data_liquidacao', { setValueAs: v => v || null })} className={cn(focusStyle)} />
                         </div>
 
-                        <h3 className="text-lg font-medium text-[#2d2d2d] mt-2">Associação</h3>
+                        <h3 className="text-lg font-medium text-[#2d2d2d] mt-2 border-b pb-1">Classificação</h3>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {/* CATEGORIA DA ENTIDADE */}
                             <div>
-                                <label htmlFor="categoria_entidade" className="block text-sm font-medium text-gray-700">Categoria *</label>
+                                <label className="block text-sm font-medium text-gray-700">Vincular a *</label>
                                 <select 
-                                    id="categoria_entidade" 
                                     {...register('categoria_entidade', {
-                                        // IMPORTANTE: Limpa a entidade APENAS quando o usuário muda a categoria manualmente.
-                                        onChange: () => setValue('entidade_id', null) 
+                                        onChange: () => {
+                                            setValue('entidade_id', null);
+                                            setValue('categoria_financeira_id', null);
+                                        }
                                     })} 
-                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
+                                    className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
                                 >
-                                    {Object.values(CategoriaEntidadeEnum).map(cat => (
-                                        <option key={cat} value={cat}>{cat}</option>
-                                    ))}
+                                    {Object.values(CategoriaEntidadeEnum).map(cat => <option key={cat} value={cat}>{cat}</option>)}
                                 </select>
-                                {errors.categoria_entidade && <p className="mt-1 text-sm text-red-600">{errors.categoria_entidade.message}</p>}
                             </div>
 
-                            {/* ENTIDADE (Combobox) */}
-                            <div>
-                                <label htmlFor="entidade_id" className="block text-sm font-medium text-gray-700">Nome</label>
-                                <Controller
-                                    control={control}
-                                    name="entidade_id"
-                                    render={({ field }) => (
-                                        <Popover open={entidadePopoverOpen} onOpenChange={setEntidadePopoverOpen}>
-                                            <PopoverTrigger asChild>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    aria-expanded={entidadePopoverOpen}
-                                                    className={cn("w-full justify-between mt-1", focusStyle, !field.value && "text-muted-foreground")}
-                                                    disabled={isEntidadeDisabled}
-                                                >
-                                                    {field.value
-                                                        ? entidadeOptions.find(option => option.value === field.value?.toString())?.label || "(ID desconhecido)"
-                                                        : (isEntidadeDisabled ? '(N/A)' : 'Selecione a entidade...')}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                                                <Command>
-                                                    <CommandInput placeholder="Procurar entidade..." />
-                                                    <CommandEmpty>Nenhuma entidade encontrada.</CommandEmpty>
-                                                    <CommandList>
-                                                        <CommandGroup>
-                                                            {entidadeOptions.map((option) => (
-                                                                <CommandItem
-                                                                    key={option.value}
-                                                                    value={option.label} // Filtra pelo Label (Nome)
-                                                                    onSelect={() => {
-                                                                        field.onChange(Number(option.value));
-                                                                        setEntidadePopoverOpen(false);
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            field.value?.toString() === option.value ? "opacity-100" : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {option.label}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                    )}
-                                />
-                                {errors.entidade_id && <p className="mt-1 text-sm text-red-600">{errors.entidade_id.message}</p>}
-                            </div>
+                            {/* SELECT DINÂMICO OU COMBOBOX */}
+                            {isOutrosLancamentos ? (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Categoria da Conta
+                                        {isLoadingCategorias && <Loader2 className="inline ml-2 h-3 w-3 animate-spin" />}
+                                    </label>
+                                    
+                                    {/* FLEX PARA UNIR SELECT + BOTÃO ADICIONAR */}
+                                    <div className="flex gap-2">
+                                        <select
+                                            {...register('categoria_financeira_id', { setValueAs: v => v ? Number(v) : null })}
+                                            className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
+                                        >
+                                            <option value="">Selecione...</option>
+                                            {categoriasFinanceiras.map(cat => (
+                                                <option key={cat.id} value={cat.id}>{cat.nome}</option>
+                                            ))}
+                                        </select>
+                                        
+                                        <Button 
+                                            type="button" 
+                                            variant="outline"
+                                            size="icon"
+                                            onClick={() => setIsQuickModalOpen(true)}
+                                            title="Criar nova categoria"
+                                            className="border-gray-300 shadow-sm h-10 w-10 flex-shrink-0"
+                                        >
+                                            <Plus className="h-4 w-4 text-gray-600" />
+                                        </Button>
+                                    </div>
+                                    {errors.categoria_financeira_id && <p className="mt-1 text-sm text-red-600">{errors.categoria_financeira_id.message}</p>}
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Nome da Entidade</label>
+                                    <Controller
+                                        control={control}
+                                        name="entidade_id"
+                                        render={({ field }) => (
+                                            <Popover open={entidadePopoverOpen} onOpenChange={setEntidadePopoverOpen}>
+                                                <PopoverTrigger asChild>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between h-10 font-normal", focusStyle, !field.value && "text-muted-foreground")}
+                                                        disabled={isEntidadeDisabled}
+                                                    >
+                                                        {field.value
+                                                            ? entidadeOptions.find(opt => opt.value === field.value?.toString())?.label || "(Desconhecido)"
+                                                            : (isEntidadeDisabled ? '(N/A)' : 'Selecione...')}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[300px] p-0 bg-white">
+                                                    <Command>
+                                                        <CommandInput placeholder="Procurar..." />
+                                                        <CommandEmpty>Não encontrado.</CommandEmpty>
+                                                        <CommandList>
+                                                            <CommandGroup>
+                                                                {entidadeOptions.map((option) => (
+                                                                    <CommandItem
+                                                                        key={option.value}
+                                                                        value={option.label}
+                                                                        onSelect={() => {
+                                                                            field.onChange(Number(option.value));
+                                                                            setEntidadePopoverOpen(false);
+                                                                        }}
+                                                                    >
+                                                                        <Check className={cn("mr-2 h-4 w-4", field.value?.toString() === option.value ? "opacity-100" : "opacity-0")} />
+                                                                        {option.label}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
+                                        )}
+                                    />
+                                    {errors.entidade_id && <p className="mt-1 text-sm text-red-600">{errors.entidade_id.message}</p>}
+                                </div>
+                            )}
                         </div>
 
-                        {/* EVENTO */}
                         <div>
-                            <label htmlFor="evento_id" className="block text-sm font-medium text-gray-700">Evento (Opcional)</label>
+                            <label className="block text-sm font-medium text-gray-700">Evento (Opcional)</label>
                             <select
-                                id="evento_id"
-                                {...register('evento_id', {
-                                    setValueAs: (value) => (value ? Number(value) : null)
-                                })}
-                                className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm", focusStyle)}
+                                {...register('evento_id', { setValueAs: v => v ? Number(v) : null })}
+                                className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
                             >
                                 <option value="">Nenhum</option>
                                 {eventosList.map(item => (
                                     <option key={item.id} value={item.id}>{item.nome}</option>
                                 ))}
                             </select>
-                            {errors.evento_id && <p className="mt-1 text-sm text-red-600">{errors.evento_id.message}</p>}
                         </div>
 
                         {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
                     </div>
 
                     <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50">
-                        <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
-                            Cancelar
-                        </Button>
-                        <LoadingButton
-                            type="submit"
-                            isLoading={isSubmitting}
-                            className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
-                        >
-                            {isSubmitting ? 'Salvando...' : 'Salvar Lançamento'}
-                        </LoadingButton>
+                        <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>Cancelar</Button>
+                        <LoadingButton type="submit" isLoading={isSubmitting} className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}>Salvar</LoadingButton>
                     </DialogFooter>
                 </form>
             </DialogContent>
+
+            {/* Modal de Cadastro Rápido de Categoria */}
+            <CategoriaFinanceiraQuickModal 
+                isOpen={isQuickModalOpen}
+                onClose={() => setIsQuickModalOpen(false)}
+                onSuccess={handleCategoriaCreated}
+            />
         </Dialog>
     );
 };

@@ -1,6 +1,7 @@
 export enum TipoNotificacaoEnum {
   ORCAMENTO_APROVADO = 'orcamento_aprovado',
-  PROMOTORA_PRE_SELECIONADA = 'promotora_pre_selecionada', // Talvez esse seja apenas para a promotora, mas se admin quiser ver...
+  PROMOTORA_PRE_SELECIONADA = 'promotora_pre_selecionada',
+  ESCALA_ALTERADA = 'escala_alterada', // <--- NOVO
   RESUMO_AMANHA_EQUIPE = 'resumo_amanha_equipe',
   LEMBRETE_CONTAGEM_REGRESSIVA = 'lembrete_contagem_regressiva',
   REGISTRO_PONTO = 'registro_ponto',

@@ -15,6 +15,7 @@ export const RoteamentoNotificacoes: Record<TipoNotificacaoEnum, string> = {
   
   // Operacional / Seleção
   [TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA]: InstanciasWhatsapp.SELECAO,
+  [TipoNotificacaoEnum.ESCALA_ALTERADA]: InstanciasWhatsapp.SELECAO,
   [TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA]: InstanciasWhatsapp.SELECAO,
   [TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE]: InstanciasWhatsapp.SELECAO,
   [TipoNotificacaoEnum.REGISTRO_PONTO]: InstanciasWhatsapp.SELECAO, // Talvez RH queira ver

@@ -1,13 +1,13 @@
 import { Transaction, Op } from 'sequelize';
-import { 
-  Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora, 
-  EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria, 
+import {
+  Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora,
+  EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria,
   EventoFornecedor, Fornecedor, LancamentoFinanceiro, Usuario,
 } from '../models';
 import { EvolutionService } from './EvolutionService';
 import pdfService from './PdfService';
-import fs from 'fs'; 
-import fsPromises from 'fs/promises'; 
+import fs from 'fs';
+import fsPromises from 'fs/promises';
 import path from 'path';
 import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 import { FornecedorInterface } from '../interfaces/Fornecedor/FornecedorInterface';
@@ -24,7 +24,7 @@ class NotificationService {
   constructor() {
     this.whatsapp = new EvolutionService();
     this.baseUrlFrontend = 'https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login';
-    
+
     this.tempDir = path.resolve(process.cwd(), 'temp');
 
     try {
@@ -74,7 +74,7 @@ class NotificationService {
       const usuarios = await Usuario.findAll({
         where: {
           [`configuracao_notificacoes.${tipo}`]: true,
-          numero_telefone: { [Op.ne]: null } 
+          numero_telefone: { [Op.ne]: null }
         },
         attributes: ['numero_telefone']
       });
@@ -95,11 +95,11 @@ class NotificationService {
     try {
       // 1. Verifica se está habilitado (Tem instância vinculada?)
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
-      
+
       if (!nomeInstancia) {
         // Log opcional para debug, se quiser saber que foi ignorado
         // console.log(`[Notification] 'Orçamento Aprovado' ignorado (Desabilitado).`);
-        return; 
+        return;
       }
 
       const evento = await Evento.findByPk(eventoId, {
@@ -143,7 +143,7 @@ ${listaItens}
       await pdfService.gerarPdfOrcamento(evento.toJSON(), pdfPath);
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
-      
+
       // Envia usando a instância resolvida
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
@@ -188,7 +188,13 @@ ${listaItens}
             include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
           },
           { model: Promotora, as: 'promotora', attributes: ['nome', 'telefone'] },
-          { model: DiaTrabalhoPromotora, as: 'diarias', attributes: ['data_trabalho', 'cache_dia'], order: [['data_trabalho', 'ASC']] }
+          {
+            model: DiaTrabalhoPromotora,
+            as: 'diarias',
+            // Buscando os novos campos
+            attributes: ['data_trabalho', 'cache_dia', 'horario_inicio_previsto', 'horario_fim_previsto'],
+            order: [['data_trabalho', 'ASC']]
+          }
         ],
         transaction: options?.transaction
       });
@@ -203,11 +209,16 @@ ${listaItens}
           const dataObj = new Date(dia.data_trabalho);
           const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
           const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(dia.cache_dia));
-          return `• ${diaFormatado}: ${valorFormatado}`;
+
+          // Formata hora "08:00:00" -> "08:00"
+          const inicio = String(dia.horario_inicio_previsto).substring(0, 5);
+          const fim = String(dia.horario_fim_previsto).substring(0, 5);
+
+          return `• ${diaFormatado} (${inicio} - ${fim}): ${valorFormatado}`;
         }).join('\n');
       }
 
-      const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/login`;
+      const linkConfirmacao = this.baseUrlFrontend;
 
       const mensagem =
         `Olá ${promotora.nome}, você foi pré-selecionada!
@@ -224,6 +235,82 @@ ${linkConfirmacao}`;
 
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar promotora ${promotoraId}:`, error.message);
+    }
+  }
+
+  async notificarAlteracaoEscalaPromotora(
+    eventoId: number,
+    promotoraId: number,
+    options?: { transaction?: Transaction }
+  ) {
+    try {
+      // Usa a mesma instância configurada para "Pré Seleção" ou cria uma nova regra no banco se preferir
+      // Por enquanto, vamos usar a mesma lógica de instância da pré-seleção ou definir uma nova se você criar no banco
+      let nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ESCALA_ALTERADA);
+      
+      // Fallback: Se não tiver instância configurada especificamente para alteração, tenta usar a de pré-seleção
+      if (!nomeInstancia) {
+         nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
+      }
+
+      if (!nomeInstancia) return;
+
+      // Busca os dados ATUALIZADOS do banco
+      const alocacao = await EventoPromotora.findOne({
+        where: { evento_id: eventoId, promotora_id: promotoraId },
+        include: [
+          {
+            model: Evento,
+            as: 'evento',
+            attributes: ['codigo'],
+            include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
+          },
+          { model: Promotora, as: 'promotora', attributes: ['nome', 'telefone'] },
+          { 
+            model: DiaTrabalhoPromotora, 
+            as: 'diarias', 
+            attributes: ['data_trabalho', 'horario_inicio_previsto', 'horario_fim_previsto'], 
+            order: [['data_trabalho', 'ASC']] 
+          }
+        ],
+        transaction: options?.transaction
+      });
+
+      if (!alocacao || !alocacao.evento || !alocacao.promotora) return;
+
+      const { evento, promotora, diarias } = alocacao;
+
+      let listaDatas = "Escala removida ou indefinida.";
+      if (diarias && diarias.length > 0) {
+        listaDatas = diarias.map(dia => {
+          const dataObj = new Date(dia.data_trabalho);
+          const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+          const inicio = String(dia.horario_inicio_previsto || '00:00').substring(0, 5);
+          const fim = String(dia.horario_fim_previsto || '00:00').substring(0, 5);
+          return `• ${diaFormatado}: ${inicio} às ${fim}`;
+        }).join('\n');
+      }
+
+      const linkAcesso = this.baseUrlFrontend;
+
+      const mensagem =
+        `⚠️ *ATENÇÃO: ALTERAÇÃO DE ESCALA* ⚠️
+        
+Olá ${promotora.nome}, houve uma mudança na sua agenda para o evento:
+
+🎭 *Evento:* ${evento.codigo} – ${evento.tipo_evento?.nome}
+
+📅 *NOVA ESCALA ATUALIZADA:*
+${listaDatas}
+
+Por favor, verifique no app para garantir que está ciente dos novos horários.
+${linkAcesso}`;
+
+      console.log(`[Notification] Enviando aviso de alteração para ${promotora.nome}`);
+      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao notificar alteração para promotora ${promotoraId}:`, error.message);
     }
   }
 
@@ -256,23 +343,26 @@ ${listaEventos}`;
     }
   }
 
-  async notificarLembretePromotoraAmanha(evento: Evento, promotora: Promotora) {
+  async notificarLembretePromotoraAmanha(evento: Evento, promotora: Promotora, diaria: DiaTrabalhoPromotora) {
     try {
-      // Usa a mesma configuração de "Resumo Amanhã" para enviar lembretes individuais
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
       if (!nomeInstancia) return;
 
-      const linkConfirmacao = `${this.baseUrlFrontend}/confirmar-evento/${evento.codigo}`;
-      const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+      // Link para confirmar o evento
+      const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/eventos/${evento.id}`;
+      
+      // Formata horas do planejamento
+      const inicio = String(diaria.horario_inicio_previsto || '00:00').substring(0, 5);
+      const fim = String(diaria.horario_fim_previsto || '00:00').substring(0, 5);
 
       const mensagem =
-        `*Lembrete de Evento* ⏰
-Olá ${promotora.nome}, lembrete:
+        `*Lembrete de Escala* ⏰
+Olá ${promotora.nome}, lembrete para amanhã:
 
 Evento: *${evento.codigo}* – ${evento.tipo_evento?.nome}
-Começa amanhã às *${hora}*.
+Seu Turno: *${inicio} às ${fim}*
 
-Você confirma sua presença? 👇
+Acesse o app para bater o ponto: 👇
 ${linkConfirmacao}`;
 
       await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
@@ -287,7 +377,7 @@ ${linkConfirmacao}`;
       if (!nomeInstancia) return;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-      
+
       let mensagemEquipe = "";
       const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
@@ -358,7 +448,7 @@ Promotora *${registro.promotora.nome}* ${acaoDescricao} *${registro.evento.codig
 Registro realizado às *${hora}*.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
-      
+
       console.log(`[Notification] Enviando alerta de ponto via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
@@ -470,7 +560,7 @@ ${textoFornecedores}
         await this.whatsapp.sendText(nomeInstancia, destinatarios, msgVazia);
         return;
       }
-      
+
       const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
       const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
@@ -584,7 +674,7 @@ Acesse o sistema para detalhes.`;
       const listaVencidos = lancamentos.map(l => {
         const tipo = l.tipo === LancamentoTipoEnum.Receber ? 'Receber' : 'Pagar';
         const icone = l.tipo === LancamentoTipoEnum.Receber ? '🔵' : '🔴';
-        
+
         let nomeEntidade = 'Outros';
         if (l.cliente) nomeEntidade = l.cliente.nome_fantasia;
         else if (l.fornecedor) nomeEntidade = l.fornecedor.nome;
@@ -594,8 +684,8 @@ Acesse o sistema para detalhes.`;
         return `${icone} [${tipo}] – ${fmtValor(Number(l.valor))} – ${nomeEntidade} – ${fmtData(l.data_vencimento!)}`;
       }).join('\n');
 
-      const mensagem = 
-`*8. Contas Vencidas* ⚠️
+      const mensagem =
+        `*8. Contas Vencidas* ⚠️
 Atenção: existem contas vencidas!
 
 ${listaVencidos}

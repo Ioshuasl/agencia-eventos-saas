@@ -1,6 +1,6 @@
 import cron from 'node-cron';
 import { Op } from 'sequelize';
-import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro, Cliente, Fornecedor } from '../models'; // Ajuste seus imports
+import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro, Cliente, Fornecedor, DiaTrabalhoPromotora } from '../models'; // Ajuste seus imports
 import notificationService from '../services/NotificationService';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
@@ -12,92 +12,110 @@ export const initNotificacaoEventoCron = () => {
   // JOB 1: Diariamente às 18:00 - Resumo do dia seguinte
   // ===========================================================================
   cron.schedule('0 18 * * *', async () => {
-    console.log('[CRON 18h] Verificando eventos de amanhã...');
+    console.log('[CRON 18h] Verificando eventos e escalas de amanhã...');
     
     try {
-      // Calcula o range do dia de AMANHÃ
+      // Data de "Amanhã" em string YYYY-MM-DD (compatível com DATEONLY do banco)
       const hoje = new Date();
       const amanha = new Date(hoje);
       amanha.setDate(hoje.getDate() + 1);
-      
-      // Zera horas para pegar o dia inteiro (00:00:00 até 23:59:59)
-      const inicioDia = new Date(amanha.setHours(0,0,0,0));
-      const fimDia = new Date(amanha.setHours(23,59,59,999));
+      const dataAmanhaStr = amanha.toISOString().split('T')[0];
 
-      const eventosAmanha = await Evento.findAll({
+      // 1. Busca Diárias de Trabalho agendadas para AMANHÃ
+      const diariasAmanha = await DiaTrabalhoPromotora.findAll({
         where: {
-          data_inicio: { [Op.between]: [inicioDia, fimDia] },
-          status: EventoStatusEnum.Aprovado // Só notifica eventos confirmados
+          data_trabalho: dataAmanhaStr
         },
         include: [
-          { model: TipoEvento, as: 'tipo_evento' },
-          { 
-            model: EventoPromotora, 
-            as: 'detalhesPromotoras',
-            include: [{ model: Promotora, as: 'promotora' }]
+          {
+            model: EventoPromotora,
+            as: 'alocacao', // Certifique-se que o alias no Model DiaTrabalhoPromotora é 'alocacao'
+            include: [
+              { model: Promotora, as: 'promotora' },
+              { 
+                model: Evento, 
+                as: 'evento',
+                where: { status: EventoStatusEnum.Aprovado }, // Só notifica se evento aprovado
+                include: [{ model: TipoEvento, as: 'tipo_evento' }]
+              }
+            ]
           }
         ]
       });
 
-      if (eventosAmanha.length > 0) {
-        // 1. Notifica Equipe (Lista geral)
-        await notificationService.notificarResumoAmanhaEquipe(eventosAmanha);
+      // 2. Busca Eventos que INICIAM amanhã (para o resumo da equipe)
+      const inicioDia = new Date(amanha.setHours(0,0,0,0));
+      const fimDia = new Date(amanha.setHours(23,59,59,999));
+      
+      const eventosIniciandoAmanha = await Evento.findAll({
+        where: {
+          data_inicio: { [Op.between]: [inicioDia, fimDia] },
+          status: EventoStatusEnum.Aprovado
+        },
+        include: [{ model: TipoEvento, as: 'tipo_evento' }]
+      });
 
-        // 2. Notifica cada Promotora Individualmente
-        for (const evento of eventosAmanha) {
-          if (evento.detalhesPromotoras) {
-            for (const alocacao of evento.detalhesPromotoras) {
-              if (alocacao.promotora) {
-                await notificationService.notificarLembretePromotoraAmanha(evento, alocacao.promotora);
-              }
-            }
+      // --- EXECUÇÃO DAS NOTIFICAÇÕES ---
+
+      // A. Notifica Equipe (Resumo Geral)
+      if (eventosIniciandoAmanha.length > 0) {
+        await notificationService.notificarResumoAmanhaEquipe(eventosIniciandoAmanha);
+      } else {
+        console.log('[CRON 18h] Nenhum evento *iniciando* amanhã.');
+      }
+
+      // B. Notifica Promotoras Individualmente (Escala Específica)
+      if (diariasAmanha.length > 0) {
+        console.log(`[CRON 18h] Enviando lembretes para ${diariasAmanha.length} escalas amanhã.`);
+        
+        for (const diaria of diariasAmanha) {
+          const alocacao = diaria.alocacao; // Disponível via include
+          if (alocacao && alocacao.promotora && alocacao.evento) {
+            // Passa a DIÁRIA ESPECÍFICA para que o serviço pegue o horário previsto
+            await notificationService.notificarLembretePromotoraAmanha(
+              alocacao.evento, 
+              alocacao.promotora,
+              diaria // Passamos a diária com horario_inicio_previsto
+            );
           }
         }
       } else {
-        console.log('[CRON 18h] Nenhum evento encontrado para amanhã.');
+        console.log('[CRON 18h] Nenhuma escala de promotora para amanhã.');
       }
 
     } catch (error) {
       console.error('[CRON 18h] Erro:', error);
     }
   }, {
-    timezone: "America/Sao_Paulo" // Importante definir o timezone
+    timezone: "America/Sao_Paulo"
   });
 
 
   // ===========================================================================
-  // JOB 2: A cada minuto - Checagem de 6h, 1h e Agora
+  // JOB 2: A cada minuto - Lembretes de Horário (6h, 1h, Agora)
   // ===========================================================================
+  // MANTIDO: Baseado no horário de início GLOBAL do evento. 
+  // Alterar para horário individual por promotora seria muito pesado para rodar a cada minuto.
   cron.schedule('* * * * *', async () => {
-    // Para não sobrecarregar o banco, buscamos eventos que começam num futuro próximo (até 7h)
-    // E filtramos na memória ou fazemos queries específicas. 
-    // Aqui farei queries específicas por janela de tempo para ser preciso.
-    
     const now = new Date();
     
-    // Função auxiliar para calcular janela de 1 minuto (para bater com o cron)
-    // Ex: Se agora é 14:00, evento deve ser 20:00 (6h depois).
-    // Buscamos eventos entre 20:00:00 e 20:00:59
     const getWindow = (hoursToAdd: number) => {
       const start = new Date(now.getTime() + (hoursToAdd * 60 * 60 * 1000));
-      start.setSeconds(0, 0); // Zera segundos
+      start.setSeconds(0, 0); 
       const end = new Date(start);
       end.setSeconds(59, 999);
       return { start, end };
     };
 
     try {
-      // JANELA 6 HORAS
       const win6h = getWindow(6);
       const eventos6h = await buscarEventosNaJanela(win6h.start, win6h.end);
       for (const ev of eventos6h) await notificationService.notificarContagemRegressiva(ev, '6h');
 
-      // JANELA 1 HORA
       const win1h = getWindow(1);
       const eventos1h = await buscarEventosNaJanela(win1h.start, win1h.end);
       for (const ev of eventos1h) await notificationService.notificarContagemRegressiva(ev, '1h');
 
-      // JANELA AGORA (0 HORAS)
       const winAgora = getWindow(0);
       const eventosAgora = await buscarEventosNaJanela(winAgora.start, winAgora.end);
       for (const ev of eventosAgora) await notificationService.notificarContagemRegressiva(ev, 'agora');
@@ -108,40 +126,31 @@ export const initNotificacaoEventoCron = () => {
   });
 
   // ===========================================================================
-  // JOB 3: Diariamente às 06:00 - Relatório Financeiro (Contas do Dia)
+  // JOB 3: Diariamente às 06:00 - Financeiro Dia
   // ===========================================================================
   cron.schedule('0 6 * * *', async () => {
+    // ... (Mantido igual ao original)
     console.log('[CRON 06h] Verificando contas do dia...');
-
     try {
-      // Define o range do dia de HOJE (00:00:00 até 23:59:59)
       const hoje = new Date();
       const inicioDia = new Date(hoje.setHours(0, 0, 0, 0));
       const fimDia = new Date(hoje.setHours(23, 59, 59, 999));
 
-      // Busca lançamentos
       const contasDoDia = await LancamentoFinanceiro.findAll({
         where: {
-          data_vencimento: {
-            [Op.between]: [inicioDia, fimDia]
-          },
-          status: LancamentoStatusEnum.Pendente // Apenas o que ainda não foi pago/recebido
+          data_vencimento: { [Op.between]: [inicioDia, fimDia] },
+          status: LancamentoStatusEnum.Pendente
         },
-        order: [['valor', 'DESC']] // Ordena do maior valor para o menor
+        order: [['valor', 'DESC']]
       });
 
       if (contasDoDia.length > 0) {
         await notificationService.notificarRelatorioDiarioFinanceiro(contasDoDia);
-      } else {
-        console.log('[CRON 06h] Nenhuma conta pendente para hoje.');
       }
-
     } catch (error) {
-      console.error('[CRON 06h] Erro ao buscar financeiro:', error);
+      console.error('[CRON 06h] Erro financeiro:', error);
     }
-  }, {
-    timezone: "America/Sao_Paulo"
-  });
+  }, { timezone: "America/Sao_Paulo" });
 
   // ===========================================================================
   // JOB 4: Domingo às 19:00 - Relatório Semanal (Próxima Semana)

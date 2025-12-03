@@ -22,6 +22,7 @@ import tipoEventoRoutes from './TipoEventoRoutes';
 import sequenciaRoutes from './SequenciaRoutes';
 import dashboardRoutes from './DashboardRoutes';
 import instanciaWhatsappRoutes from './instanciaWhatsappRoutes';
+import categoriaFinanceiraRoutes from './CategoriaFinanceiraRoutes';
 
 const router = Router();
 
@@ -39,6 +40,7 @@ router.use(fornecedorRoutes);
 router.use(categoriaFornecedorRoutes)
 router.use(produtoFornecedorRoutes)
 router.use(lancamentoFinanceiroRoutes);
+router.use(categoriaFinanceiraRoutes);
 router.use(permissaoRoutes);
 router.use(promotoraRoutes);
 router.use(registroPontoRoutes);

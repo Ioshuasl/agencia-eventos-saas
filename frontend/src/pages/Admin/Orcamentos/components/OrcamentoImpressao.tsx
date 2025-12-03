@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/Button';
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
-
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
 
 import logoOppus from '../../../../assets/oppus.png';
@@ -19,10 +18,16 @@ const formatCurrency = (value: number | null | undefined) => {
 const formatDate = (dateString: string | null | undefined) => {
   if (!dateString) return 'N/A';
   try {
-    const datePart = dateString.split('T')[0];
+    // Garante que a string seja tratada como data ISO simples YYYY-MM-DD
+    // Adicionando o sufixo de hora T00:00:00Z para forçar interpretação UTC se necessário
+    // Mas se já vier completo, usa direto.
+    const datePart = dateString.includes('T') ? dateString.split('T')[0] : dateString;
     const [year, month, day] = datePart.split('-').map(Number);
+    
     if (!year || !month || !day) return 'Data inválida';
-    return new Date(year, month - 1, day).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+    
+    // Cria data em UTC para evitar problemas de fuso (-3h) mudando o dia
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
   } catch (e) {
     return 'Data inválida';
   }
@@ -30,12 +35,10 @@ const formatDate = (dateString: string | null | undefined) => {
 
 // --- Props do Componente ---
 interface OrcamentoImpressaoProps {
-  data: EventoFormData; // (Agora tem 'tipo_evento_id')
+  data: EventoFormData;
   cliente: ClienteInterface | undefined;
   usuario: UsuarioInterface | undefined;
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  tipoEvento: TipoEventoInterface | undefined; // <-- ADICIONADO
-  // --- (FIM DA REFATORAÇÃO) ---
+  tipoEvento: TipoEventoInterface | undefined;
   onClose: () => void;
 }
 
@@ -43,9 +46,7 @@ const OrcamentoImpressao = ({
   data, 
   cliente, 
   usuario, 
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  tipoEvento, // <-- ADICIONADO
-  // --- (FIM DA REFATORAÇÃO) ---
+  tipoEvento, 
   onClose 
 }: OrcamentoImpressaoProps) => {
   
@@ -57,9 +58,12 @@ const OrcamentoImpressao = ({
       return;
     }
     const printableContent = printableArea.outerHTML;
+    
+    // Clona os estilos da página atual para garantir que o PDF fique igual
     const styles = Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style'))
                         .map(el => el.outerHTML)
                         .join('\n');
+    
     const iframe = document.createElement('iframe');
     iframe.style.position = 'absolute';
     iframe.style.width = '0';
@@ -67,9 +71,9 @@ const OrcamentoImpressao = ({
     iframe.style.border = '0';
     iframe.style.top = '-9999px';
     document.body.appendChild(iframe);
+    
     const doc = iframe.contentWindow?.document;
     if (!doc) {
-      console.error('Não foi possível criar o documento de impressão.');
       document.body.removeChild(iframe);
       return;
     }
@@ -91,6 +95,7 @@ const OrcamentoImpressao = ({
               height: 100%;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
+              font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             }
             #printable-budget {
               width: 100% !important;
@@ -103,6 +108,10 @@ const OrcamentoImpressao = ({
             }
             .printable-content-grow {
               flex-grow: 1;
+            }
+            /* Garante que quebras de linha funcionem na impressão */
+            .whitespace-pre-line {
+              white-space: pre-line !important;
             }
           </style>
         </head>
@@ -120,6 +129,7 @@ const OrcamentoImpressao = ({
       } catch (e) {
         console.error('Erro ao tentar imprimir:', e);
       } finally {
+        // Remove o iframe após a impressão (com delay para garantir que o dialog abra)
         setTimeout(() => {
           document.body.removeChild(iframe);
         }, 500); 
@@ -155,17 +165,18 @@ const OrcamentoImpressao = ({
         <div className="fixed top-4 right-4 flex flex-col sm:flex-row gap-2 z-50">
           <Button
             onClick={handlePrint}
-            className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
+            className="bg-[#e30613] text-white hover:bg-[#e30613]/90 shadow-lg"
           >
             <PrinterIcon className="w-4 h-4 mr-2" />
             Confirmar Impressão
           </Button>
-          <Button variant="outline" onClick={onClose} className="bg-white">
+          <Button variant="outline" onClick={onClose} className="bg-white shadow-lg">
             <XIcon className="w-4 h-4 mr-2" />
             Fechar Visualização
           </Button>
         </div>
 
+        {/* Área de Impressão (Papel A4 Virtual) */}
         <div 
           id="printable-budget"
           className="printable-area bg-white rounded-lg shadow-xl my-16 p-10 sm:p-14 w-[794px] min-h-[1123px] flex flex-col"
@@ -173,6 +184,7 @@ const OrcamentoImpressao = ({
           
           <div className="flex-grow printable-content-grow">
 
+            {/* Cabeçalho */}
             <header className="flex justify-between items-start pb-6">
               <div>
                 <img src={logoOppus} alt="Logo Oppus" className="w-40" />
@@ -191,61 +203,87 @@ const OrcamentoImpressao = ({
               </div>
             </header>
 
+            {/* Dados do Cliente */}
             <section className="mt-10">
-              <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
+              <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full border-l-4 border-[#e30613]">
                 INFORMAÇÕES DO CLIENTE
               </h3>
-              <div className="mt-4 px-4 grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
-                <div className="flex flex-col gap-1 text-gray-800 font-bold">
-                  <p>CLIENTE:</p>
-                  <p>CNPJ:</p>
-                  <p>ENDEREÇO:</p>
-                  <p>TELEFONE:</p>
-                  <p>RESPONSÁVEL:</p>
-                  <p>TIPO DE EVENTO:</p>
-                </div>
-                {/* Coluna da Direita (Dados) */}
-                <div className="flex flex-col gap-1 text-gray-700">
-                  <p>{cliente?.nome_fantasia || 'N/A'}</p>
-                  <p>{cliente?.cnpj || 'N/A'}</p>
-                  <p>{`${cliente?.endereco?.logradouro || ''}, ${cliente?.endereco?.bairro || ''} ${cliente?.endereco?.cidade || ''}-${cliente?.endereco?.estado || ''}`}</p>
-                  <p>{cliente?.telefone_empresa || 'N/A'}</p>
-                  <p>{usuario?.nome || 'N/A'}</p>
-                  <p>{tipoEvento?.nome || 'N/A'}</p>
-                </div>
+              <div className="mt-4 px-4 grid grid-cols-[140px_1fr] gap-y-1 text-sm">
+                
+                <span className="font-bold text-gray-800">CLIENTE:</span>
+                <span className="text-gray-700">{cliente?.nome_fantasia || 'N/A'}</span>
+
+                <span className="font-bold text-gray-800">CNPJ:</span>
+                <span className="text-gray-700">{cliente?.cnpj || 'N/A'}</span>
+
+                <span className="font-bold text-gray-800">ENDEREÇO:</span>
+                <span className="text-gray-700">
+                  {`${cliente?.endereco?.logradouro || ''}, ${cliente?.endereco?.bairro || ''} ${cliente?.endereco?.cidade || ''}-${cliente?.endereco?.estado || ''}`}
+                </span>
+
+                <span className="font-bold text-gray-800">TELEFONE:</span>
+                <span className="text-gray-700">{cliente?.telefone_empresa || 'N/A'}</span>
+
+                <span className="font-bold text-gray-800">RESPONSÁVEL:</span>
+                <span className="text-gray-700">{usuario?.nome || 'N/A'}</span>
+
+                <span className="font-bold text-gray-800">TIPO DE EVENTO:</span>
+                <span className="text-gray-700">{tipoEvento?.nome || 'N/A'}</span>
               </div>
             </section>
 
+            {/* Tabela de Itens */}
             <section className="mt-10">
-              <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full">
+              <h3 className="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full border-l-4 border-[#e30613]">
                 SERVIÇOS INCLUÍDOS
               </h3>
-              <table className="w-full text-left mt-4">
+              <table className="w-full text-left mt-4 border-collapse">
                 <thead className="bg-gray-100 border-b-2 border-gray-300">
                   <tr>
-                    <th className="p-2 text-sm font-semibold text-gray-700">DESCRIÇÃO</th>
-                    <th className="p-2 text-sm font-semibold text-gray-700 text-right">QTD.</th>
-                    <th className="p-2 text-sm font-semibold text-gray-700 text-right">UN.</th>
-                    <th className="p-2 text-sm font-semibold text-gray-700 text-right">VLR. UNIT.</th>
-                    <th className="p-2 text-sm font-semibold text-gray-700 text-right">TOTAL</th>
+                    <th className="p-2 text-xs font-bold text-gray-600 w-24 align-top">DATA</th>
+                    <th className="p-2 text-xs font-bold text-gray-600 align-top">DESCRIÇÃO</th>
+                    {/* Alterado de UN. para DETALHES */}
+                    <th className="p-2 text-xs font-bold text-gray-600 text-right align-top w-32">DETALHES</th>
+                    <th className="p-2 text-xs font-bold text-gray-600 text-right align-top w-16">QTD.</th>
+                    <th className="p-2 text-xs font-bold text-gray-600 text-right align-top w-24">VLR. UNIT.</th>
+                    <th className="p-2 text-xs font-bold text-gray-600 text-right align-top w-24">TOTAL</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {data.itens && data.itens.length > 0 ? (
                     data.itens?.map((item, index) => (
-                      <tr key={index}>
-                        <td className="p-2 text-sm text-gray-800">{item.descricao}</td>
-                        <td className="p-2 text-sm text-gray-600 text-right">{item.quantidade}</td>
-                        <td className="p-2 text-sm text-gray-600 text-right">{item.tipo_unidade}</td>
-                        <td className="p-2 text-sm text-gray-600 text-right">{formatCurrency(item.valor_unitario)}</td>
-                        <td className="p-2 text-sm text-gray-800 font-medium text-right">
+                      <tr key={index} className="break-inside-avoid">
+                        {/* Data */}
+                        <td className="p-2 text-sm text-gray-800 align-top">
+                            {item.data ? formatDate(item.data) : '-'}
+                        </td>
+                        
+                        {/* Descrição com suporte a quebra de linha */}
+                        <td className="p-2 text-sm text-gray-800 align-top whitespace-pre-line">
+                            {item.descricao}
+                        </td>
+                        
+                        {/* Detalhes com suporte a quebra de linha */}
+                        <td className="p-2 text-xs text-gray-600 text-right align-top whitespace-pre-line">
+                            {item.tipo_unidade}
+                        </td>
+                        
+                        <td className="p-2 text-sm text-gray-600 text-right align-top">
+                            {item.quantidade}
+                        </td>
+                        
+                        <td className="p-2 text-sm text-gray-600 text-right align-top">
+                            {formatCurrency(item.valor_unitario)}
+                        </td>
+                        
+                        <td className="p-2 text-sm text-gray-800 font-medium text-right align-top">
                           {formatCurrency((item.quantidade || 0) * (item.valor_unitario || 0))}
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={5} className="p-4 text-center text-sm text-gray-500 italic">
+                      <td colSpan={6} className="p-8 text-center text-sm text-gray-500 italic">
                         Nenhum item incluído neste orçamento.
                       </td>
                     </tr>
@@ -256,18 +294,17 @@ const OrcamentoImpressao = ({
           
           </div> 
 
-
+          {/* Rodapé do Orçamento */}
           <footer className="flex justify-between items-end mt-16 pt-8 border-t-2 border-gray-300">
             <div>
-              <p className="text-sm font-bold text-gray-700">DATA DO LANÇAMENTO</p>
+              <p className="text-xs font-bold text-gray-500 mb-1">DATA DE EMISSÃO</p>
               <p className="text-sm text-gray-800">{formatDate(data.data)}</p>
-              <div className="mt-2 text-xs text-gray-600">
-                <p>Oppus Eventos e Marketing Promocional</p>
-                <p>Priscila Candida do Nascimento Batista</p>
+              <div className="mt-4 text-[10px] text-gray-400">
+                <p>Documento gerado eletronicamente.</p>
               </div>
             </div>
             <div className="text-right">
-              <p className="text-lg font-medium text-gray-800">TOTAL GERAL:</p>
+              <p className="text-lg font-medium text-gray-800 mb-1">TOTAL GERAL:</p>
               <p className="text-4xl font-bold text-[#e30613]">
                 {formatCurrency(valorTotalOrcamento)}
               </p>

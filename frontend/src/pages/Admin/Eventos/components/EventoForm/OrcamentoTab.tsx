@@ -28,6 +28,7 @@ import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Popover,
   PopoverContent,
@@ -190,7 +191,6 @@ const OrcamentoTab = ({
             />
             {errors.cliente_id && <p className="mt-1 text-sm text-red-600">{errors.cliente_id.message}</p>}
 
-            {/* Botões de Ação Cliente (Criar/Editar) */}
             <div className="flex space-x-2 mt-1">
               <Button
                 type="button"
@@ -221,7 +221,7 @@ const OrcamentoTab = ({
             </div>
           </div>
 
-          {/* Combobox Usuário Responsável */}
+          {/* Combobox Usuário */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Responsável *</label>
             <Controller
@@ -392,12 +392,10 @@ const OrcamentoTab = ({
             disabled={isDisabled}
           />
 
-          {/* --- CORREÇÃO AQUI: Uso de Controller para formatar a data --- */}
           <Controller
             control={control}
             name="previsao_recebimento"
             render={({ field: { value, onChange, ...field } }) => {
-              // Extrai apenas a parte da data (YYYY-MM-DD) se houver valor
               const dateValue = value ? String(value).split('T')[0] : '';
               return (
                 <Input
@@ -406,7 +404,7 @@ const OrcamentoTab = ({
                   label="Previsão Recebimento"
                   type="date"
                   value={dateValue}
-                  onChange={(e) => onChange(e.target.value)} // O input devolve string formatada
+                  onChange={(e) => onChange(e.target.value)}
                   error={errors.previsao_recebimento?.message}
                   className={focusStyle}
                   disabled={isDisabled}
@@ -414,101 +412,125 @@ const OrcamentoTab = ({
               );
             }}
           />
-          {/* ------------------------------------------------------------- */}
 
         </div>
       </section>
 
-      {/* --- Seção: Itens do Evento --- */}
+      {/* --- Seção: Itens do Orçamento (GRID 12 COLUNAS) --- */}
       <section className="p-6 bg-white rounded-lg shadow-md">
         <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Itens do Orçamento</h3>
         <div className="space-y-4">
           {itemFields.map((field, index) => (
-            <div key={field.id} className="grid grid-cols-1 md:grid-cols-5 gap-3 p-4 border border-gray-300 rounded-md relative">
-
-              <div className="md:col-span-2">
+            // ALTERADO PARA 12 COLUNAS
+            <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 border border-gray-300 rounded-md relative items-start">
+              
+              {/* 1. DATA (2/12) */}
+              <div className="md:col-span-2 self-end">
                 <Input
-                  id={`itens.${index}.descricao`}
-                  label="Descrição do Item *"
-                  {...register(`itens.${index}.descricao`)}
-                  error={errors.itens?.[index]?.descricao?.message}
+                  id={`itens.${index}.data`}
+                  label="Data *"
+                  type="date"
+                  {...register(`itens.${index}.data`)}
+                  error={errors.itens?.[index]?.data?.message}
                   className={focusStyle}
                   disabled={isDisabled}
                 />
               </div>
 
-              <Input
-                id={`itens.${index}.tipo_unidade`}
-                label="Unidade (ex: hora, un, dia) *"
-                {...register(`itens.${index}.tipo_unidade`)}
-                error={errors.itens?.[index]?.tipo_unidade?.message}
-                className={focusStyle}
-                disabled={isDisabled}
-              />
-
-              <Input
-                id={`itens.${index}.quantidade`}
-                label="Quantidade *"
-                type="number"
-                step="1"
-                {...register(`itens.${index}.quantidade`, { valueAsNumber: true })}
-                error={errors.itens?.[index]?.quantidade?.message}
-                className={focusStyle}
-                disabled={isDisabled}
-              />
-
-              <Controller
-                name={`itens.${index}.valor_unitario`}
-                control={control}
-                render={({ field: { onChange, onBlur, value, ref } }) => (
-                  <MaskedInput
-                    id={`itens.${index}.valor_unitario`}
-                    label="Valor Unitário *"
-                    
-                    mask={Number}
-                    thousandsSeparator="."
-                    radix=","
-
-                    scale={2}
-                    padFractionalZeros={true}
-                    prefix="R$ "
-
-                    unmask={true}
-                    value={String(value ?? '')}
-
-                    onAccept={(val) => {
-                      onChange(val);
-                    }}
-                    onBlur={onBlur}
-                    ref={ref}
-
-                    error={errors.itens?.[index]?.valor_unitario?.message}
-                    className={focusStyle}
+              {/* 2. DESCRIÇÃO (4/12) - MAIOR */}
+              <div className="md:col-span-4">
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-gray-700">Descrição do Item *</label>
+                  <Textarea
+                    id={`itens.${index}.descricao`}
+                    {...register(`itens.${index}.descricao`)}
                     disabled={isDisabled}
+                    placeholder="Descreva o item detalhadamente..."
+                    className={cn("min-h-[42px] resize-y", focusStyle, errors.itens?.[index]?.descricao && "border-red-500 focus-visible:border-red-500")}
                   />
-                )}
-              />
-
-              <div className="md:absolute md:top-2 md:right-4 mt-2 md:mt-0 flex justify-end">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="w-full md:w-auto text-red-500 hover:text-red-700 hover:bg-red-50"
-                  onClick={() => removeItem(index)}
-                  aria-label="Remover Item"
-                  disabled={isDisabled}
-                >
-                  <TrashIcon size={16} />
-                </Button>
+                  {errors.itens?.[index]?.descricao && <p className="text-sm text-red-600">{errors.itens?.[index]?.descricao?.message}</p>}
+                </div>
               </div>
+
+              {/* 3. DETALHES (3/12) - MÉDIO */}
+              <div className="md:col-span-3">
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-gray-700">Detalhes *</label>
+                  <Textarea
+                    id={`itens.${index}.tipo_unidade`}
+                    {...register(`itens.${index}.tipo_unidade`)}
+                    disabled={isDisabled}
+                    placeholder="Ex: Equipe: 03 promotores"
+                    className={cn("min-h-[42px] resize-y", focusStyle, errors.itens?.[index]?.tipo_unidade && "border-red-500 focus-visible:border-red-500")}
+                  />
+                  {errors.itens?.[index]?.tipo_unidade && <p className="text-sm text-red-600">{errors.itens?.[index]?.tipo_unidade?.message}</p>}
+                </div>
+              </div>
+
+              {/* 4. QUANTIDADE (1/12) - PEQUENO */}
+              <div className="md:col-span-1 self-end">
+                <Input
+                  id={`itens.${index}.quantidade`}
+                  label="Qtd *"
+                  type="number"
+                  step="1"
+                  {...register(`itens.${index}.quantidade`, { valueAsNumber: true })}
+                  error={errors.itens?.[index]?.quantidade?.message}
+                  className={focusStyle}
+                  disabled={isDisabled}
+                />
+              </div>
+
+              {/* 5. VALOR UNITÁRIO (2/12) */}
+              <div className="md:col-span-2 relative self-end">
+                <Controller
+                  name={`itens.${index}.valor_unitario`}
+                  control={control}
+                  render={({ field: { onChange, onBlur, value, ref } }) => (
+                    <MaskedInput
+                      id={`itens.${index}.valor_unitario`}
+                      label="Valor Unit. *"
+                      mask={Number}
+                      thousandsSeparator="."
+                      radix=","
+                      scale={2}
+                      padFractionalZeros={true}
+                      prefix="R$ "
+                      unmask={true}
+                      value={String(value ?? '')}
+                      onAccept={(val) => { onChange(val); }}
+                      onBlur={onBlur}
+                      ref={ref}
+                      error={errors.itens?.[index]?.valor_unitario?.message}
+                      className={focusStyle}
+                      disabled={isDisabled}
+                    />
+                  )}
+                />
+                
+                {/* Botão Remover (Absoluto à direita da linha ou do campo) */}
+                <div className="absolute top-0 right-0 -mr-2 -mt-8 md:mt-0 md:-mr-10 h-full flex items-center">
+                   <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    onClick={() => removeItem(index)}
+                    aria-label="Remover Item"
+                    disabled={isDisabled}
+                  >
+                    <TrashIcon size={16} />
+                  </Button>
+                </div>
+              </div>
+
             </div>
           ))}
 
           <Button
             type="button"
             variant="outline"
-            onClick={() => appendItem({ descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: null })}
+            onClick={() => appendItem({ data: '', descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: null })}
             className={cn("mt-4 border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
             disabled={isDisabled}
           >

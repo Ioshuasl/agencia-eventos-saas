@@ -25,6 +25,7 @@ import CategoriaFornecedor from './Fornecedor/CategoriaFornecedorModels';
 import TipoEvento from './Evento/TipoEventoModels';
 import ItemEntregaFornecedor from './Evento/ItemEntregaFornecedorModels';
 import Sequencia from './Sequencia/SequenciaModels';
+import CategoriaFinanceira from './Financeiro/CategoriaFinanceiraModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -357,6 +358,16 @@ LancamentoFinanceiro.belongsTo(Cliente, { foreignKey: 'entidade_id', constraints
 LancamentoFinanceiro.belongsTo(Promotora, { foreignKey: 'entidade_id', constraints: false, as: 'promotora' });
 LancamentoFinanceiro.belongsTo(Fornecedor, { foreignKey: 'entidade_id', constraints: false, as: 'fornecedor' });
 
+LancamentoFinanceiro.belongsTo(CategoriaFinanceira, {
+  foreignKey: 'categoria_financeira_id',
+  as: 'categoria_financeira'
+});
+
+CategoriaFinanceira.hasMany(LancamentoFinanceiro, {
+  foreignKey: 'categoria_financeira_id',
+  as: 'lancamentos'
+});
+
 // Exportações
 export {
   Usuario,
@@ -385,5 +396,6 @@ export {
   CategoriaFornecedor,
   TipoEvento,
   ItemEntregaFornecedor,
-  Sequencia
+  Sequencia,
+  CategoriaFinanceira
 };

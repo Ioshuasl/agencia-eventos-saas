@@ -12,6 +12,10 @@ export interface LancamentoFinanceiroInterface {
   tipo: LancamentoTipoEnum;
   categoria_entidade: CategoriaEntidadeEnum;
   entidade_id: number | null;
+  
+  // Novo campo para categoria dinâmica (ex: Aluguel, Luz)
+  categoria_financeira_id: number | null;
+
   descricao: string;
   valor: number;
   data_vencimento: Date | null;
@@ -28,4 +32,17 @@ export interface LancamentoFinanceiroInterface {
  * Interface para a criação de um Lançamento Financeiro.
  */
 export interface LancamentoFinanceiroCreationInterface 
-  extends Optional<LancamentoFinanceiroInterface, 'id' | 'codigo_evento' | 'entidade_id' | 'data_vencimento' | 'data_liquidacao' | 'status' | 'forma_pagamento' | 'usuario_lancamento' | 'evento_id' | 'evento_promotora_id' | 'evento_fornecedor_id'> {}
+  extends Optional<LancamentoFinanceiroInterface, 
+    'id' | 
+    'codigo_evento' | 
+    'entidade_id' | 
+    'categoria_financeira_id' | // Adicionado como opcional na criação
+    'data_vencimento' | 
+    'data_liquidacao' | 
+    'status' | 
+    'forma_pagamento' | 
+    'usuario_lancamento' | 
+    'evento_id' | 
+    'evento_promotora_id' | 
+    'evento_fornecedor_id'
+  > {}

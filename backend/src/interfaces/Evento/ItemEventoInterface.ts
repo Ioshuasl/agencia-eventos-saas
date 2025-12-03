@@ -4,13 +4,14 @@ import { Optional } from 'sequelize';
  * Interface para os atributos de um Item de Evento.
  */
 export interface ItemEventoInterface {
-  id: number;
-  evento_id: number;
+  id?: number;
+  evento_id?: number;
+  data?: Date | string | null; // <--- NOVO CAMPO
   descricao: string;
   tipo_unidade: string;
   quantidade: number;
   valor_unitario: number;
-  valor_total: number;
+  valor_total?: number;
 }
 
 /**

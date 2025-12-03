@@ -1,10 +1,14 @@
-// Imports existentes
-import { LancamentoFinanceiro, Cliente, Promotora, Fornecedor, Evento } from '../../models';
+import { Op, Transaction } from 'sequelize';
+import { 
+  LancamentoFinanceiro, 
+  Cliente, 
+  Promotora, 
+  Fornecedor, 
+  Evento, 
+  CategoriaFinanceira // Novo Import
+} from '../../models';
 import { LancamentoFinanceiroCreationInterface } from '../../interfaces/Financeiro/LancamentoFinanceiroInterface';
 import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
-import { Op, Transaction } from 'sequelize';
-
-// --- NOVOS IMPORTS ADICIONADOS ---
 import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
 import { LancamentoStatusEnum } from '../../enum/LancamentoStatusEnum';
 
@@ -31,6 +35,12 @@ class LancamentoFinanceiroController {
         model: Fornecedor,
         as: 'fornecedor',
         attributes: ['id', 'nome']
+      },
+      // --- NOVO INCLUDE: Categoria Financeira ---
+      {
+        model: CategoriaFinanceira,
+        as: 'categoria_financeira',
+        attributes: ['id', 'nome']
       }
     ];
   }
@@ -40,25 +50,39 @@ class LancamentoFinanceiroController {
    */
   async createLancamento(data: LancamentoFinanceiroCreationInterface, transaction?: Transaction) {
     try {
-      const { categoria_entidade, entidade_id } = data;
+      const { categoria_entidade, entidade_id, categoria_financeira_id } = data;
 
-      // 1. Valida a existência da entidade polimórfica, se aplicável
+      // 1. Validação da Nova Categoria (Opcional)
+      if (categoria_financeira_id) {
+        const catExiste = await CategoriaFinanceira.findByPk(categoria_financeira_id);
+        if (!catExiste) {
+          throw new Error(`Categoria Financeira ID ${categoria_financeira_id} não encontrada.`);
+        }
+      }
+
+      // 2. Valida a existência da entidade polimórfica (Cliente, Promotora, Fornecedor), se aplicável
       if (entidade_id) {
         let entidadeExiste = null;
-        if (categoria_entidade === CategoriaEntidadeEnum.Cliente) { //
+        if (categoria_entidade === CategoriaEntidadeEnum.Cliente) {
           entidadeExiste = await Cliente.findByPk(entidade_id);
-        } else if (categoria_entidade === CategoriaEntidadeEnum.Promotora) { //
+        } else if (categoria_entidade === CategoriaEntidadeEnum.Promotora) {
           entidadeExiste = await Promotora.findByPk(entidade_id);
-        } else if (categoria_entidade === CategoriaEntidadeEnum.Fornecedor) { //
+        } else if (categoria_entidade === CategoriaEntidadeEnum.Fornecedor) {
           entidadeExiste = await Fornecedor.findByPk(entidade_id);
         }
 
-        if (!entidadeExiste && categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos) { //
+        if (!entidadeExiste && categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos) {
           throw new Error(`A entidade do tipo '${categoria_entidade}' com ID ${entidade_id} não foi encontrada.`);
         }
       }
 
-      // 2. Cria o lançamento
+      // 3. Regra de Negócio: Se não tem entidade vinculada, define como 'OutrosLancamentos'
+      // Isso é útil para contas avulsas como Aluguel, Luz, etc.
+      if (!entidade_id && !categoria_entidade) {
+          data.categoria_entidade = CategoriaEntidadeEnum.OutrosLancamentos;
+      }
+
+      // 4. Cria o lançamento
       const novoLancamento = await LancamentoFinanceiro.create(data, { transaction });
       return novoLancamento;
 
@@ -70,8 +94,7 @@ class LancamentoFinanceiroController {
 
   /**
    * Busca todos os lançamentos, com possibilidade de filtros.
-   * --- ATUALIZADO ---
-   * Agora também retorna as somas totais de valores pendentes a receber e a pagar.
+   * Retorna também as somas totais de valores pendentes a receber e a pagar.
    */
   async findAllLancamentos(filtros: any = {}) {
     try {
@@ -79,13 +102,19 @@ class LancamentoFinanceiroController {
       const where: any = {};
       if (filtros.status) where.status = filtros.status;
       if (filtros.tipo) where.tipo = filtros.tipo;
+      
+      // Filtro por categoria (seja polimórfica ou financeira)
+      if (filtros.categoria_financeira_id) {
+        where.categoria_financeira_id = filtros.categoria_financeira_id;
+      }
+
       if (filtros.data_vencimento_inicio && filtros.data_vencimento_fim) {
         where.data_vencimento = {
           [Op.between]: [filtros.data_vencimento_inicio, filtros.data_vencimento_fim]
         };
       }
 
-      // 2. Define filtros para as somas
+      // 2. Define filtros para as somas (apenas pendentes)
       const whereReceberPendente = {
         ...where,
         tipo: LancamentoTipoEnum.Receber,
@@ -104,13 +133,13 @@ class LancamentoFinanceiroController {
         total_receber_pendente,
         total_pagar_pendente
       ] = await Promise.all([
-        // Consulta 1: Lista detalhada (AGORA COM INCLUDE)
+        // Consulta 1: Lista detalhada com includes atualizados
         LancamentoFinanceiro.findAll({
           where,
-          include: this.getStandardIncludes(), // <--- ADICIONADO AQUI
+          include: this.getStandardIncludes(),
           order: [['data_vencimento', 'DESC']],
         }),
-        // Consultas de soma (não precisam de include, apenas valor)
+        // Consultas de soma
         LancamentoFinanceiro.sum('valor', { where: whereReceberPendente }),
         LancamentoFinanceiro.sum('valor', { where: wherePagarPendente })
       ]);
@@ -135,7 +164,7 @@ class LancamentoFinanceiroController {
   async findLancamentoById(id: number) {
     try {
       const lancamento = await LancamentoFinanceiro.findByPk(id, {
-        include: this.getStandardIncludes() // <--- ADICIONADO AQUI
+        include: this.getStandardIncludes()
       });
       return lancamento;
     } catch (error: any) {
@@ -145,10 +174,16 @@ class LancamentoFinanceiroController {
   }
 
   /**
-   * Atualiza um lançamento financeiro (ex: marcar como pago).
+   * Atualiza um lançamento financeiro.
    */
   async updateLancamento(id: number, data: Partial<LancamentoFinanceiroCreationInterface>) {
     try {
+      // Opcional: Se estiver atualizando a categoria, validar se ela existe
+      if (data.categoria_financeira_id) {
+         const catExiste = await CategoriaFinanceira.findByPk(data.categoria_financeira_id);
+         if (!catExiste) throw new Error(`Categoria Financeira ID ${data.categoria_financeira_id} não encontrada.`);
+      }
+
       const [updated] = await LancamentoFinanceiro.update(data, { where: { id } });
       if (updated) {
         return this.findLancamentoById(id);

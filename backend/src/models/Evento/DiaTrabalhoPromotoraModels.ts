@@ -25,6 +25,7 @@ class DiaTrabalhoPromotora extends Model<DiaTrabalhoPromotoraInterface, DiaTraba
   public horario_inicio_intervalo!: Date | null;
   public horario_fim_intervalo!: Date | null;
     ajustes: any;
+  alocacao: any;
 }
 
 DiaTrabalhoPromotora.init(

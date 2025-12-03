@@ -143,20 +143,57 @@ class UsuarioController {
    * @param data Os dados para atualizar.
    * @returns O usuário atualizado (sem a senha).
    */
-  async updateUser(id: number, data: Partial<UsuarioInterfaceCreationAttributes>) {
+  async updateUser(id: number, data: Partial<UsuarioInterfaceCreationAttributes> & { permissoes?: number[] }) {
+    const t = await sequelize.transaction(); // 1. Inicia transação
     try {
-      // Se uma nova senha for fornecida, criptografe-a antes de atualizar
-      if (data.senha) {
+      // Separa as permissões dos dados do usuário
+      const { permissoes, ...dadosUsuario } = data;
+
+      // Lógica de Senha: Se vier vazia ou não vier, remove do objeto para não sobrescrever
+      if (dadosUsuario.senha) {
         const salt = await bcrypt.genSalt(10);
-        data.senha = await bcrypt.hash(data.senha, salt);
+        dadosUsuario.senha = await bcrypt.hash(dadosUsuario.senha, salt);
+      } else {
+        delete dadosUsuario.senha; 
       }
 
-      const [updated] = await Usuario.update(data, { where: { id } });
-      if (updated) {
-        return this.findUserById(id);
+      // 2. Atualiza os dados básicos na tabela Usuario
+      const [updated] = await Usuario.update(dadosUsuario, { 
+        where: { id },
+        transaction: t 
+      });
+
+      // Se não encontrou o usuário para atualizar (updated = 0), mas o ID existe, 
+      // o Sequelize pode retornar 0 se os dados forem idênticos. 
+      // Então fazemos uma verificação de existência antes ou assumimos sucesso se não der erro.
+      // Mas para segurança, verificamos se o usuário existe primeiro ou confiamos no fluxo.
+      
+      // 3. Atualiza as Permissões (Se o array foi enviado)
+      if (permissoes && Array.isArray(permissoes)) {
+        // A. Remove TODAS as permissões antigas deste usuário
+        await UsuarioPermissao.destroy({
+          where: { usuario_id: id },
+          transaction: t
+        });
+
+        // B. Insere as novas permissões (se houver alguma)
+        if (permissoes.length > 0) {
+          const novasPermissoes = permissoes.map(permId => ({
+            usuario_id: id,
+            permissao_id: permId
+          }));
+          
+          await UsuarioPermissao.bulkCreate(novasPermissoes, { transaction: t });
+        }
       }
-      return { error: true, message: 'Usuário não encontrado.' };
+
+      await t.commit(); // 4. Salva tudo
+
+      // 5. Retorna o usuário atualizado com as novas permissões carregadas
+      return this.findUserById(id);
+
     } catch (error: any) {
+      await t.rollback(); // Desfaz tudo em caso de erro
       console.error(`Erro ao atualizar usuário ${id}:`, error);
       return { error: true, message: error.message };
     }

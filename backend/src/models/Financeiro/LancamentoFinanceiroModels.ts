@@ -15,6 +15,7 @@ import EventoFornecedor from '../Evento/EventoFornecedorModels';
 import Cliente from '../Cliente/ClienteModels';
 import Promotora from '../Promotora/PromotoraModels';
 import Fornecedor from '../Fornecedor/FornecedorModels';
+import CategoriaFinanceira from './CategoriaFinanceiraModels'; // Novo Import
 
 class LancamentoFinanceiro extends Model<LancamentoFinanceiroInterface, LancamentoFinanceiroCreationInterface> implements LancamentoFinanceiroInterface {
   public id!: number;
@@ -22,6 +23,10 @@ class LancamentoFinanceiro extends Model<LancamentoFinanceiroInterface, Lancamen
   public tipo!: LancamentoTipoEnum;
   public categoria_entidade!: CategoriaEntidadeEnum;
   public entidade_id!: number | null;
+  
+  // Novo Campo para Categoria Dinâmica
+  public categoria_financeira_id!: number | null;
+
   public descricao!: string;
   public valor!: number;
   public data_vencimento!: Date | null;
@@ -32,10 +37,13 @@ class LancamentoFinanceiro extends Model<LancamentoFinanceiroInterface, Lancamen
   public evento_id!: number | null;
   public evento_promotora_id!: number | null;
   public evento_fornecedor_id!: number | null;
+
+  // Declaração de Associações
   declare cliente?: Cliente;
   declare promotora?: Promotora;
   declare fornecedor?: Fornecedor;
-  declare evento?: Evento
+  declare evento?: Evento;
+  declare categoria_financeira?: CategoriaFinanceira; // Nova Associação
 }
 
 LancamentoFinanceiro.init(
@@ -45,11 +53,27 @@ LancamentoFinanceiro.init(
     tipo: { type: DataTypes.ENUM(...Object.values(LancamentoTipoEnum)), allowNull: false },
     categoria_entidade: { type: DataTypes.ENUM(...Object.values(CategoriaEntidadeEnum)), allowNull: false },
     entidade_id: { type: DataTypes.INTEGER, allowNull: true },
+    
+    // Configuração da Coluna FK para Categoria Financeira
+    categoria_financeira_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: CategoriaFinanceira,
+        key: 'id'
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL'
+    },
+
     descricao: { type: DataTypes.TEXT, allowNull: false },
     valor: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
     data_vencimento: { type: DataTypes.DATE, allowNull: true },
     data_liquidacao: { type: DataTypes.DATE, allowNull: true },
+    
+    // O Enum LancamentoStatusEnum deve ter sido atualizado com 'atrasado'
     status: { type: DataTypes.ENUM(...Object.values(LancamentoStatusEnum)), allowNull: false, defaultValue: LancamentoStatusEnum.Pendente },
+    
     forma_pagamento: { type: new DataTypes.STRING(50), allowNull: true },
     usuario_lancamento: { type: DataTypes.INTEGER, allowNull: true, references: { model: Usuario, key: 'id' } },
     evento_id: { type: DataTypes.INTEGER, allowNull: true, references: { model: Evento, key: 'id' } },
