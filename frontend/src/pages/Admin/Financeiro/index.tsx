@@ -62,7 +62,7 @@ const LancamentosFinanceirosPage = () => {
     const hoje = new Date();
     
     const futuro = new Date();
-    futuro.setMonth(hoje.getMonth() + 1);
+    futuro.setMonth(hoje.getMonth() + 3);
 
     return {
       ...initialStateFiltros,
