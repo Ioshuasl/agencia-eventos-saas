@@ -41,6 +41,14 @@ const initialStateFiltros: LancamentoFiltros = {
   status: undefined,
 };
 
+const formatDateToInput = (date: Date): string => {
+  const year = date.getFullYear();
+  // Adiciona +1 pois getMonth() começa em 0 (Janeiro)
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const LancamentosFinanceirosPage = () => {
   const [lancamentos, setLancamentos] = useState<LancamentoFinanceiroInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,7 +58,18 @@ const LancamentosFinanceirosPage = () => {
     total_pagar_pendente: 0,
   });
 
-  const [filtros, setFiltros] = useState<LancamentoFiltros>(initialStateFiltros);
+  const [filtros, setFiltros] = useState<LancamentoFiltros>(() => {
+    const hoje = new Date();
+    
+    const futuro = new Date();
+    futuro.setMonth(hoje.getMonth() + 1);
+
+    return {
+      ...initialStateFiltros,
+      data_vencimento_inicio: formatDateToInput(hoje), // Data Atual
+      data_vencimento_fim: formatDateToInput(futuro),  // Data Atual + 30 dias
+    };
+  });
 
   // Modais
   const [isModalOpen, setIsModalOpen] = useState(false);

@@ -2,10 +2,10 @@ import { useEffect, useState, useMemo } from 'react';
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { 
-    Check, ChevronsUpDown, Plus, 
-    User, Building2, Briefcase, Tag, ArrowRight, 
-    ArrowDownCircle, ArrowUpCircle 
+import {
+    Check, ChevronsUpDown, Plus,
+    User, Building2, Briefcase, Tag, ArrowRight,
+    ArrowDownCircle, ArrowUpCircle
 } from 'lucide-react';
 
 // Tipos, Schemas e Serviços
@@ -24,7 +24,7 @@ import { LancamentoStatusEnum } from '../../../../enum/LancamentoStatusEnum';
 import { Input } from '../../../../components/ui/Input';
 import { Button } from '../../../../components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
-import { MaskedInput } from '@/components/ui/MaskedInput'; // <--- IMPORTADO AQUI
+import { MaskedInput } from '@/components/ui/MaskedInput';
 import { cn } from "@/lib/utils";
 import {
     Dialog,
@@ -50,9 +50,10 @@ import {
 import { Badge } from '@/components/ui/badge';
 import CategoriaFinanceiraQuickModal from './CategoriaFinanceiraQuickModal';
 
-// --- CONFIGURAÇÃO DE UX ---
-const UX_MODE = 'HYBRID' as string; 
-// --------------------------
+// --- CORREÇÃO DO ERRO DE BUILD ---
+// Definimos explicitamente como 'string' para o TS não reclamar da comparação
+const UX_MODE: string = 'HYBRID';
+// ---------------------------------
 
 interface ListaEntidade {
     id: number;
@@ -87,7 +88,7 @@ interface ClassificacaoOption {
 const formatarDataParaInput = (dateString: string | null | undefined): string => {
     if (!dateString) return '';
     try {
-        const iso = new Date(dateString).toISOString(); 
+        const iso = new Date(dateString).toISOString();
         return iso.split('T')[0];
     } catch (e) { return ''; }
 };
@@ -118,8 +119,9 @@ const LancamentosFormModal = ({
 
     const [apiError, setApiError] = useState<string | null>(null);
     const [categoriasFinanceiras, setCategoriasFinanceiras] = useState<CategoriaFinanceiraInterface[]>([]);
-    const [isLoadingCategorias, setIsLoadingCategorias] = useState(false);
-    
+
+    // CORREÇÃO: Removido isLoadingCategorias pois não era usado na UI
+
     // Estados de UI
     const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
     const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -134,7 +136,7 @@ const LancamentosFormModal = ({
         formState: { errors, isSubmitting },
         reset,
         watch,
-        control, // Necessário para o MaskedInput
+        control,
         setValue,
         trigger
     } = useForm<CreateLancamentoFormData>({
@@ -227,12 +229,11 @@ const LancamentosFormModal = ({
     };
 
     const fetchCategorias = async () => {
-        setIsLoadingCategorias(true);
+        // CORREÇÃO: Removemos setIsLoadingCategorias(true/false) pois o estado foi removido
         try {
             const data = await getCategoriasFinanceiras(true);
             setCategoriasFinanceiras(data);
-        } catch (error) { console.error(error); } 
-        finally { setIsLoadingCategorias(false); }
+        } catch (error) { console.error(error); }
     };
 
     useEffect(() => { if (isOpen) fetchCategorias(); }, [isOpen]);
@@ -259,8 +260,8 @@ const LancamentosFormModal = ({
                     categoria_entidade: lancamentoToEdit.categoria_entidade,
                     entidade_id: lancamentoToEdit.entidade_id ? Number(lancamentoToEdit.entidade_id) : null,
                     categoria_financeira_id: lancamentoToEdit.categoria_financeira_id ? Number(lancamentoToEdit.categoria_financeira_id) : null,
-                    evento_id: lancamentoToEdit.evento_id 
-                        ? Number(lancamentoToEdit.evento_id) 
+                    evento_id: lancamentoToEdit.evento_id
+                        ? Number(lancamentoToEdit.evento_id)
                         : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
                 };
                 reset(formData);
@@ -297,7 +298,7 @@ const LancamentosFormModal = ({
     };
 
     const getTypeIcon = (type: string) => {
-        switch(type) {
+        switch (type) {
             case 'CATEGORIA': return <Tag className="mr-2 h-3 w-3 text-orange-500" />;
             case 'CLIENTE': return <User className="mr-2 h-3 w-3 text-blue-500" />;
             case 'FORNECEDOR': return <Briefcase className="mr-2 h-3 w-3 text-purple-500" />;
@@ -311,7 +312,7 @@ const LancamentosFormModal = ({
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
-                
+
                 {/* --- HEADER: TOGGLE PAGAR/RECEBER --- */}
                 <div className="flex w-full bg-gray-100 p-1">
                     <button
@@ -319,8 +320,8 @@ const LancamentosFormModal = ({
                         onClick={() => setValue('tipo', LancamentoTipoEnum.Pagar)}
                         className={cn(
                             "flex-1 flex items-center justify-center gap-2 py-3 rounded-md text-sm font-semibold transition-all duration-200",
-                            watchedTipo === LancamentoTipoEnum.Pagar 
-                                ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5" 
+                            watchedTipo === LancamentoTipoEnum.Pagar
+                                ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5"
                                 : "text-gray-500 hover:bg-gray-200/50"
                         )}
                     >
@@ -333,7 +334,7 @@ const LancamentosFormModal = ({
                         className={cn(
                             "flex-1 flex items-center justify-center gap-2 py-3 rounded-md text-sm font-semibold transition-all duration-200",
                             watchedTipo === LancamentoTipoEnum.Receber
-                                ? "bg-white text-emerald-600 shadow-sm ring-1 ring-black/5" 
+                                ? "bg-white text-emerald-600 shadow-sm ring-1 ring-black/5"
                                 : "text-gray-500 hover:bg-gray-200/50"
                         )}
                     >
@@ -356,16 +357,15 @@ const LancamentosFormModal = ({
 
                         {/* --- PARTE 1: PRINCIPAL (DESCRIÇÃO E VALOR COM MÁSCARA) --- */}
                         <div className="grid grid-cols-1 md:grid-cols-[1fr_200px] gap-4">
-                            <Input 
-                                id="descricao" 
-                                label="Descrição *" 
+                            <Input
+                                id="descricao"
+                                label="Descrição *"
                                 placeholder="Ex: Conta de Luz, Recebimento Cliente X"
-                                {...register('descricao')} 
-                                error={errors.descricao?.message} 
-                                className={cn(focusStyle)} 
+                                {...register('descricao')}
+                                error={errors.descricao?.message}
+                                className={cn(focusStyle)}
                             />
-                            
-                            {/* --- MASKED INPUT PARA VALOR --- */}
+
                             <Controller
                                 control={control}
                                 name="valor"
@@ -374,12 +374,11 @@ const LancamentosFormModal = ({
                                         label="Valor (R$) *"
                                         mask={Number}
                                         thousandsSeparator="."
-                                        radix=","    
+                                        radix=","
                                         scale={2}
                                         padFractionalZeros={true}
                                         prefix="R$ "
                                         unmask={true}
-                                        // O MaskedInput com unmask=true retorna o valor numérico bruto no mask.unmaskedValue
                                         onAccept={(_, mask: any) => {
                                             onChange(Number(mask.unmaskedValue));
                                         }}
@@ -399,8 +398,8 @@ const LancamentosFormModal = ({
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Data Vencimento *</label>
                                 <div className="relative">
-                                    <input 
-                                        type="date" 
+                                    <input
+                                        type="date"
                                         {...register('data_vencimento')}
                                         className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10 text-sm focus:ring-0", focusStyle)}
                                     />
@@ -411,8 +410,8 @@ const LancamentosFormModal = ({
                             {/* Status */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
-                                <select 
-                                    {...register('status')} 
+                                <select
+                                    {...register('status')}
                                     className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10 text-sm focus:ring-0", focusStyle)}
                                 >
                                     {Object.values(LancamentoStatusEnum).map(status => <option key={status} value={status}>{status}</option>)}
@@ -422,8 +421,8 @@ const LancamentosFormModal = ({
                             {/* Liquidação */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Data Pagamento</label>
-                                <input 
-                                    type="date" 
+                                <input
+                                    type="date"
                                     {...register('data_liquidacao', { setValueAs: v => v || null })}
                                     className={cn("block w-full rounded-md border-gray-300 shadow-sm h-10 text-sm focus:ring-0", focusStyle)}
                                 />
@@ -432,8 +431,7 @@ const LancamentosFormModal = ({
 
                         {/* --- PARTE 3: CLASSIFICAÇÃO (HÍBRIDA/UNIFICADA) --- */}
                         <div className="flex flex-col gap-3">
-                            <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wide border-b pb-1">Classificação</h3>
-                            
+
                             {UX_MODE === 'UNIFIED' ? (
                                 <div className="flex flex-col gap-1">
                                     <label className="block text-sm font-medium text-gray-700">Beneficiário ou Categoria *</label>
@@ -478,7 +476,7 @@ const LancamentosFormModal = ({
                                         <div className="flex w-full gap-2">
                                             <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
                                                 <PopoverTrigger asChild>
-                                                    <Button variant="outline" role="combobox" aria-expanded={comboboxOpen} className={cn("flex-1 justify-between h-10 font-normal truncate", focusStyle)}>
+                                                    <Button variant="outline" role="combobox" aria-expanded={comboboxOpen} className={cn("flex-1 justify-between h-10 border-gray-200 font-normal truncate", focusStyle)}>
                                                         <span className="truncate">{currentHybridValue ? classificacaoOptions.find(o => o.value === currentHybridValue)?.label : "Selecione..."}</span>
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50 flex-shrink-0" />
                                                     </Button>
@@ -525,12 +523,12 @@ const LancamentosFormModal = ({
                                                 render={({ field }) => (
                                                     <Popover open={entidadePopoverOpen} onOpenChange={setEntidadePopoverOpen}>
                                                         <PopoverTrigger asChild>
-                                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10 font-normal bg-white", focusStyle, !field.value && "text-muted-foreground")}>
+                                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10 font-normal bg-white border-gray-200", focusStyle, !field.value && "text-muted-foreground")}>
                                                                 {field.value ? hybridEntidadeOptions.find(o => o.value === field.value?.toString())?.label || "(Item não encontrado)" : "Pesquisar..."}
                                                                 <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
                                                             </Button>
                                                         </PopoverTrigger>
-                                                        <PopoverContent className="w-[400px] p-0 bg-white" align="start">
+                                                        <PopoverContent className="w-[400px] p-0 bg-white " align="start">
                                                             <Command>
                                                                 <CommandInput placeholder={`Buscar ${watchedCatEntidade}...`} />
                                                                 <CommandEmpty>Nada encontrado.</CommandEmpty>
@@ -556,14 +554,16 @@ const LancamentosFormModal = ({
                             )}
                         </div>
 
-                        <div className="pt-2">
-                            <label className="block text-sm font-medium text-gray-700">Evento (Opcional)</label>
+                        <div className="flex items-center gap-3 pt-2">
+                            <span className="text-sm font-medium text-gray-500 whitespace-nowrap">Vincular Evento:</span>
                             <select
                                 {...register('evento_id', { setValueAs: v => v ? Number(v) : null })}
-                                className={cn("mt-1 block w-full rounded-md border-gray-300 shadow-sm h-10", focusStyle)}
+                                className="block w-full rounded-md border-gray-200 text-sm text-gray-600 h-8 py-0 pl-2 bg-transparent hover:bg-gray-50 focus:ring-0 focus:border-gray-300 transition-colors cursor-pointer"
                             >
-                                <option value="">Nenhum</option>
-                                {eventosList.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+                                <option value="">Nenhum evento vinculado</option>
+                                {eventosList.map(item => (
+                                    <option key={item.id} value={item.id}>{item.nome}</option>
+                                ))}
                             </select>
                         </div>
 
@@ -572,14 +572,14 @@ const LancamentosFormModal = ({
 
                     <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50 flex items-center justify-between sm:justify-end gap-3">
                         <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>Cancelar</Button>
-                        <LoadingButton 
-                            type="submit" 
-                            isLoading={isSubmitting} 
+                        <LoadingButton
+                            type="submit"
+                            isLoading={isSubmitting}
                             className={cn(
                                 "min-w-[120px] text-white font-semibold transition-colors shadow-sm",
                                 focusStyle,
-                                watchedTipo === LancamentoTipoEnum.Receber 
-                                    ? "bg-emerald-600 hover:bg-emerald-700" 
+                                watchedTipo === LancamentoTipoEnum.Receber
+                                    ? "bg-emerald-600 hover:bg-emerald-700"
                                     : "bg-red-600 hover:bg-red-700"
                             )}
                         >
@@ -589,7 +589,7 @@ const LancamentosFormModal = ({
                 </form>
             </DialogContent>
 
-            <CategoriaFinanceiraQuickModal 
+            <CategoriaFinanceiraQuickModal
                 isOpen={isQuickModalOpen}
                 onClose={() => setIsQuickModalOpen(false)}
                 onSuccess={handleCategoriaCreated}

@@ -137,7 +137,7 @@ class LancamentoFinanceiroController {
         LancamentoFinanceiro.findAll({
           where,
           include: this.getStandardIncludes(),
-          order: [['data_vencimento', 'DESC']],
+          order: [['data_vencimento', 'ASC']],
         }),
         // Consultas de soma
         LancamentoFinanceiro.sum('valor', { where: whereReceberPendente }),
