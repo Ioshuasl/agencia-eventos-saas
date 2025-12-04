@@ -16,6 +16,8 @@ export interface LancamentoFinanceiroInterface {
   // Novo campo para categoria dinâmica (ex: Aluguel, Luz)
   categoria_financeira_id: number | null;
 
+  recorrencia_id: number | null;
+
   descricao: string;
   valor: number;
   data_vencimento: Date | null;

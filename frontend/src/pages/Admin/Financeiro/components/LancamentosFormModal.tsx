@@ -5,7 +5,7 @@ import { toast } from 'react-toastify';
 import {
     Check, ChevronsUpDown, Plus,
     User, Building2, Briefcase, Tag, ArrowRight,
-    ArrowDownCircle, ArrowUpCircle
+    ArrowDownCircle, ArrowUpCircle, Repeat
 } from 'lucide-react';
 
 // Tipos, Schemas e Serviços
@@ -19,6 +19,7 @@ import { getCategoriasFinanceiras } from '@/api/Financeiro/categoriaFinanceiraSe
 import { LancamentoTipoEnum } from '../../../../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../../../../enum/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '../../../../enum/LancamentoStatusEnum';
+import { UnidadeTempoEnum } from '../../../../enum/UnidadeTempoEnum';
 
 // Componentes da UI
 import { Input } from '../../../../components/ui/Input';
@@ -50,10 +51,8 @@ import {
 import { Badge } from '@/components/ui/badge';
 import CategoriaFinanceiraQuickModal from './CategoriaFinanceiraQuickModal';
 
-// --- CORREÇÃO DO ERRO DE BUILD ---
-// Definimos explicitamente como 'string' para o TS não reclamar da comparação
+// Configuração de Modo de UX (Mantido conforme original)
 const UX_MODE: string = 'HYBRID';
-// ---------------------------------
 
 interface ListaEntidade {
     id: number;
@@ -104,6 +103,13 @@ const defaultFormValues: CreateLancamentoFormData = {
     entidade_id: null,
     categoria_financeira_id: null,
     evento_id: null,
+    // Default da recorrência (desativado inicialmente)
+    recorrencia: {
+        ativar: false,
+        intervalo: 1,
+        unidade: UnidadeTempoEnum.MESES,
+        ocorrencias: 12
+    }
 };
 
 const LancamentosFormModal = ({
@@ -119,8 +125,6 @@ const LancamentosFormModal = ({
 
     const [apiError, setApiError] = useState<string | null>(null);
     const [categoriasFinanceiras, setCategoriasFinanceiras] = useState<CategoriaFinanceiraInterface[]>([]);
-
-    // CORREÇÃO: Removido isLoadingCategorias pois não era usado na UI
 
     // Estados de UI
     const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
@@ -148,6 +152,9 @@ const LancamentosFormModal = ({
     const watchedEntidadeId = watch('entidade_id');
     const watchedCatFinanceiraId = watch('categoria_financeira_id');
     const watchedTipo = watch('tipo');
+    
+    // Monitora a recorrência para exibir/ocultar os campos extras
+    const isRecorrente = watch('recorrencia.ativar');
 
     // --- Lógica Unificada e Híbrida ---
     const unifiedOptions = useMemo(() => {
@@ -229,7 +236,6 @@ const LancamentosFormModal = ({
     };
 
     const fetchCategorias = async () => {
-        // CORREÇÃO: Removemos setIsLoadingCategorias(true/false) pois o estado foi removido
         try {
             const data = await getCategoriasFinanceiras(true);
             setCategoriasFinanceiras(data);
@@ -263,6 +269,15 @@ const LancamentosFormModal = ({
                     evento_id: lancamentoToEdit.evento_id
                         ? Number(lancamentoToEdit.evento_id)
                         : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
+                    
+                    // Na edição, geralmente não editamos a regra de recorrência aqui para simplificar a UX.
+                    // Carregamos desativado por padrão ao editar um lançamento filho.
+                    recorrencia: {
+                        ativar: false,
+                        intervalo: 1,
+                        unidade: UnidadeTempoEnum.MESES,
+                        ocorrencias: 12
+                    }
                 };
                 reset(formData);
             } else { reset(defaultFormValues); }
@@ -283,12 +298,21 @@ const LancamentosFormModal = ({
             if (payload.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos) payload.entidade_id = null;
             else payload.categoria_financeira_id = null;
 
+            // Limpeza: Se recorrencia.ativar for false, removemos o objeto para não enviar lixo ao backend
+            if (!data.recorrencia?.ativar) {
+                delete payload.recorrencia;
+            }
+
             if (isEditing && lancamentoToEdit) {
                 await updateLancamento(lancamentoToEdit.id, payload);
                 toast.success('Lançamento atualizado!');
             } else {
                 await createLancamento(payload);
-                toast.success('Lançamento criado!');
+                if (data.recorrencia?.ativar) {
+                    toast.success(`Recorrência criada com ${data.recorrencia.ocorrencias} lançamentos!`);
+                } else {
+                    toast.success('Lançamento criado!');
+                }
             }
             onSuccess(); onClose();
         } catch (error: any) {
@@ -428,6 +452,76 @@ const LancamentosFormModal = ({
                                 />
                             </div>
                         </div>
+
+                        {/* --- NOVA SEÇÃO: RECORRÊNCIA (Apenas na Criação) --- */}
+                        {!isEditing && (
+                            <div className={cn("border rounded-xl transition-all duration-300", isRecorrente ? "border-gray-200" : "bg-white border-gray-200")}>
+                                <div className="p-4 flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <div className={cn("p-2 rounded-full", watchedTipo === LancamentoTipoEnum.Receber
+                                    ? "text-emerald-600 hover:text-emerald-700"
+                                    : "text-red-600 hover:text-red-700")}>
+                                            <Repeat size={18} />
+                                        </div>
+                                        <div className="flex flex-col">
+                                            <span className="text-sm font-medium text-gray-900">Repetir lançamento?</span>
+                                            <span className="text-xs text-gray-500">Cria parcelas automáticas e futuras.</span>
+                                        </div>
+                                    </div>
+                                    <Controller
+                                        control={control}
+                                        name="recorrencia.ativar"
+                                        render={({ field: { value, onChange } }) => (
+                                            <div className="flex items-center">
+                                                <input 
+                                                    type="checkbox" 
+                                                    id="toggle-recorrencia"
+                                                    checked={value}
+                                                    onChange={onChange}
+                                                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                                                />
+                                            </div>
+                                        )}
+                                    />
+                                </div>
+
+                                {isRecorrente && (
+                                    <div className="px-4 pb-4 pt-0 grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-2">
+                                        {/* Intervalo e Unidade */}
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-600 mb-1">Repetir a cada</label>
+                                            <div className="flex gap-2">
+                                                <input
+                                                    type="number"
+                                                    min={1}
+                                                    {...register('recorrencia.intervalo', { valueAsNumber: true })}
+                                                    className={cn("block w-20 rounded-md border-gray-300 shadow-sm h-9 text-sm focus:ring-0 text-center", focusStyle)}
+                                                />
+                                                <select
+                                                    {...register('recorrencia.unidade')}
+                                                    className={cn("block w-full rounded-md border-gray-300 shadow-sm h-9 text-sm focus:ring-0", focusStyle)}
+                                                >
+                                                    {Object.values(UnidadeTempoEnum).map(u => (
+                                                        <option key={u} value={u} className="capitalize">{u}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        {/* Ocorrências */}
+                                        <div>
+                                            <label className="block text-xs font-medium text-gray-600 mb-1">Quantidade de Parcelas</label>
+                                            <input
+                                                type="number"
+                                                min={2}
+                                                {...register('recorrencia.ocorrencias', { valueAsNumber: true })}
+                                                className={cn("block w-full rounded-md border-gray-300 shadow-sm h-9 text-sm focus:ring-0", focusStyle)}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* --- PARTE 3: CLASSIFICAÇÃO (HÍBRIDA/UNIFICADA) --- */}
                         <div className="flex flex-col gap-3">

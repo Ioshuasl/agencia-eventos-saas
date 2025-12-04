@@ -1,6 +1,7 @@
 import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '../../enum/LancamentoStatusEnum';
+import { UnidadeTempoEnum } from '../../enum/UnidadeTempoEnum'; // Certifique-se de ter este enum no front
 
 export interface LancamentoFinanceiroInterface {
   id: number;
@@ -8,10 +9,20 @@ export interface LancamentoFinanceiroInterface {
   tipo: LancamentoTipoEnum;
   categoria_entidade: CategoriaEntidadeEnum;
   entidade_id: number | null;
-  
-  // --- NOVO CAMPO ADICIONADO ---
   categoria_financeira_id: number | null;
-  // ----------------------------
+  
+  // --- NOVOS CAMPOS DE RECORRÊNCIA ---
+  recorrencia_id: number | null;
+  
+  recorrencia?: {
+    id: number;
+    descricao: string;
+    intervalo_recorrencia: number;
+    unidade_tempo: UnidadeTempoEnum;
+    total_ocorrencias: number;
+    parcela_atual?: number; // Opcional: Se o backend mandar calculado
+  } | null;
+  // -----------------------------------
 
   descricao: string;
   valor: number;
@@ -30,12 +41,10 @@ export interface LancamentoFinanceiroInterface {
     codigo: string;
   } | null;
 
-  // --- NOVO RELACIONAMENTO ADICIONADO ---
   categoria_financeira?: {
     id: number;
     nome: string;
   } | null;
-  // ------------------------------------
 
   cliente?: {
     id: number;

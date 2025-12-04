@@ -1,10 +1,12 @@
 import axios from 'axios';
 
-//const url_dev = 'http://localhost:3000/api'
+//@ts-ignore
+const url_dev = 'http://localhost:3000/api'
+//@ts-ignore
 const url_prod = 'https://projeto-oppus-api.lwcbm0.easypanel.host/api'
 
 const api = axios.create({
-  baseURL: url_prod, 
+  baseURL: url_dev, 
   headers: {
     'Content-Type': 'application/json',
   },

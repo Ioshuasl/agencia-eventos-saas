@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '@/enum/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
+import { UnidadeTempoEnum } from '@/enum/UnidadeTempoEnum'; // Importe o Enum criado
 
 export const createLancamentoSchema = z.object({
   
@@ -29,12 +30,16 @@ export const createLancamentoSchema = z.object({
   }),
   
   entidade_id: z.number().int().positive().nullable().optional(),
-
-  // --- NOVO CAMPO ADICIONADO ---
   categoria_financeira_id: z.number().int().positive().nullable().optional(),
-  // ----------------------------
-
   evento_id: z.number().int().positive().optional().nullable(),
+
+  // --- RECORRÊNCIA (Opcional) ---
+  recorrencia: z.object({
+    ativar: z.boolean(),
+    intervalo: z.number().int().min(1, 'Mínimo 1'),
+    unidade: z.nativeEnum(UnidadeTempoEnum),
+    ocorrencias: z.number().int().min(2, 'Mínimo 2 parcelas')
+  }).optional().nullable(),
 
 });
 

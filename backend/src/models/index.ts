@@ -26,6 +26,7 @@ import TipoEvento from './Evento/TipoEventoModels';
 import ItemEntregaFornecedor from './Evento/ItemEntregaFornecedorModels';
 import Sequencia from './Sequencia/SequenciaModels';
 import CategoriaFinanceira from './Financeiro/CategoriaFinanceiraModels';
+import Recorrencia from './Financeiro/RecorrenciaModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -368,6 +369,18 @@ CategoriaFinanceira.hasMany(LancamentoFinanceiro, {
   as: 'lancamentos'
 });
 
+// Relação 1-N: Uma Recorrência tem vários Lançamentos Financeiros
+Recorrencia.hasMany(LancamentoFinanceiro, {
+  foreignKey: 'recorrencia_id',
+  as: 'lancamentos' // Permite usar include: [{ model: LancamentoFinanceiro, as: 'lancamentos' }]
+});
+
+// Relação N-1: Um Lançamento Financeiro pertence a uma Recorrência
+LancamentoFinanceiro.belongsTo(Recorrencia, {
+  foreignKey: 'recorrencia_id',
+  as: 'recorrencia' // Permite usar include: [{ model: Recorrencia, as: 'recorrencia' }]
+});
+
 // Exportações
 export {
   Usuario,
@@ -397,5 +410,6 @@ export {
   TipoEvento,
   ItemEntregaFornecedor,
   Sequencia,
-  CategoriaFinanceira
+  CategoriaFinanceira,
+  Recorrencia
 };
