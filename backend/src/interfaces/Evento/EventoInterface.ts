@@ -1,12 +1,6 @@
-// interfaces/EventoInterface.ts
-
 import { Optional } from 'sequelize';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 
-/**
- * Interface para os atributos de um Evento.
- * (tipo_evento foi alterado para tipo_evento_id)
- */
 export interface EventoInterface {
   id: number;
   codigo: string;
@@ -17,15 +11,17 @@ export interface EventoInterface {
   data_inicio: Date;
   data_fim: Date | null;
   tipo_evento_id: number;
-  manter_valor_manual: boolean;
   valor: number;
   previsao_recebimento: Date | null;
   lucro: number | null;
+    manter_valor_manual: boolean;
+
+  // --- ALTERADO: Apenas o Link ---
+  link_localizacao: string | null;
 }
 
-/**
- * Interface para os atributos de criação de um Evento.
- * (O 'Optional' pega a alteração de tipo_evento_id automaticamente)
- */
 export interface EventoCreationInterface 
-  extends Optional<EventoInterface, 'id' | 'codigo' | 'status' | 'data_fim' | 'previsao_recebimento' | 'lucro'> {}
+  extends Optional<EventoInterface, 
+    'id' | 'codigo' | 'status' | 'data_fim' | 'previsao_recebimento' | 'lucro' | 
+    'manter_valor_manual' | 'link_localizacao'
+  > {}

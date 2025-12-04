@@ -19,16 +19,20 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public data_inicio!: Date;
   public data_fim!: Date | null;
   public tipo_evento_id!: number;
-  public manter_valor_manual!: boolean;
   public valor!: number;
   public previsao_recebimento!: Date | null;
   public lucro!: number | null;
+  
+  // Novos campos declarados na classe
+  public manter_valor_manual!: boolean;
+  public link_localizacao!: string | null;
+
   declare cliente?: Cliente;
   declare usuario?: Usuario;
   declare tipo_evento?: TipoEvento;
   declare itens?: ItemEvento[];
   declare detalhesPromotoras?: EventoPromotora[];
-  declare detalhesFornecedores?: EventoFornecedor[]
+  declare detalhesFornecedores?: EventoFornecedor[];
 }
 
 Evento.init(
@@ -51,18 +55,12 @@ Evento.init(
     cliente_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      references: {
-        model: Cliente,
-        key: 'id',
-      },
+      references: { model: Cliente, key: 'id' },
     },
     usuario_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      references: {
-        model: Usuario,
-        key: 'id',
-      },
+      references: { model: Usuario, key: 'id' },
     },
     data: {
       type: DataTypes.DATE,
@@ -79,20 +77,18 @@ Evento.init(
     tipo_evento_id: { 
       type: DataTypes.INTEGER,
       allowNull: false,
-      references: {
-        model: TipoEvento,
-        key: 'id',
-      },
+      references: { model: TipoEvento, key: 'id' },
       defaultValue: 1
-    },
-    manter_valor_manual: {
-      type: DataTypes.BOOLEAN,
-      allowNull: false,
-      defaultValue: false,
     },
     valor: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
+    },
+    // --- Campo de Controle Financeiro ---
+    manter_valor_manual: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
     },
     previsao_recebimento: {
       type: DataTypes.DATE,
@@ -100,6 +96,10 @@ Evento.init(
     },
     lucro: {
       type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+    },
+    link_localizacao: {
+      type: DataTypes.STRING(500), // 500 chars para links longos
       allowNull: true,
     },
   },

@@ -22,27 +22,17 @@ const itemEventoSchema = z.object({
   valor_unitario: z.number().nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
 });
 
-// --- Schema da Diária (Configuração do Evento) ---
+// --- Schema da Diária ---
 const diariaSchema = z.object({
   id: z.number().optional(),
   data_trabalho: z.coerce.date({ message: 'A data de trabalho é obrigatória.' }),
   cache_dia: z.number().nonnegative({ message: 'O cachê do dia não pode ser negativo.' }),
-
-  // Novos campos de planejamento de horário
   horario_inicio_previsto: z.string({ message: 'O horário de início é obrigatório.' })
     .regex(timeRegex, { message: 'Formato inválido (HH:mm).' }),
-
   horario_fim_previsto: z.string({ message: 'O horário de fim é obrigatório.' })
     .regex(timeRegex, { message: 'Formato inválido (HH:mm).' }),
-
   permite_intervalo: z.boolean().optional().default(true),
-  
-  tempo_intervalo_minutos: z.number()
-    .nonnegative()
-    .nullable()
-    .optional(),
-
-  // Campos opcionais (geralmente null na criação)
+  tempo_intervalo_minutos: z.number().nonnegative().nullable().optional(),
   horario_entrada: z.coerce.date().nullable().optional(),
   horario_saida: z.coerce.date().nullable().optional(),
 });
@@ -77,7 +67,6 @@ const createEventoBodySchema = z.object({
   data_inicio: zodDateUTC,
   data_fim: zodDateUTC.optional().nullable(),
   tipo_evento_id: z.number().positive(),
-  manter_valor_manual: z.boolean().optional().default(false),
   valor: z.number().nonnegative(),
   
   itens: z.array(itemEventoSchema).optional(),
@@ -87,6 +76,11 @@ const createEventoBodySchema = z.object({
   codigo: z.string().optional().nullable(),
   previsao_recebimento: z.coerce.date().optional().nullable(),
   lucro: z.number().optional().nullable(),
+
+  // --- Novos campos adicionados ---
+  manter_valor_manual: z.boolean().optional().default(false),
+  
+  link_localizacao: z.string().optional().nullable(),
 });
 
 export const createEventoSchema = z.object({
