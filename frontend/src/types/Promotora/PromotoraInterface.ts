@@ -1,4 +1,5 @@
 import { TipoChavePixEnum } from "../../enum/TipoChavePixEnum";
+import { TipoFotoEnum } from "../../enum/TipoFotoEnum"; // <-- Importe o Enum criado
 import type { EnderecoInterface } from '../Endereco/EnderecoInterface'; 
 import type { EventoAssociadoInterface } from "../Evento/EventoInterface";
 
@@ -10,7 +11,14 @@ export interface ExperienciaAssociada {
   }
 }
 
-// Esta interface agora espelha a resposta completa da API
+// Interface para a foto individual da galeria
+export interface PromotoraFotoInterface {
+  id: number;
+  promotora_id: number;
+  url: string;
+  tipo: TipoFotoEnum;
+}
+
 export interface PromotoraInterface {
   id: number;
   nome: string;
@@ -24,8 +32,11 @@ export interface PromotoraInterface {
   chave_pix: string;
   endereco_id: number;
 
-  data_nascimento: string; // A API retorna a data como string (ex: "1990-10-20")
+  data_nascimento: string; 
   foto_url: string | null;
+
+  // Novo campo adicionado
+  fotos_galeria?: PromotoraFotoInterface[];
 
   endereco: EnderecoInterface;
   experiencias: ExperienciaAssociada[];

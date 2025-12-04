@@ -18,9 +18,9 @@ const createPromotoraBodySchema = z.object({
   username: z.string().min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
   senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),
   
-  // NOVO CAMPO
+  // Coerce transforma string de data em objeto Date automaticamente
   data_nascimento: z.coerce.date({ 
-    message: "A data de nascimento é obrigatória.",
+    message: "A data de nascimento é obrigatória e deve ser válida.",
   }),
 
   possui_carro: z.boolean(),
@@ -39,7 +39,6 @@ export const updatePromotoraSchema = z.object({
   params: z.object({
     id: z.string().regex(/^\d+$/, { message: "O ID da promotora deve ser um número." }).transform(Number),
   }),
-  // Adiciona o .partial() ao schema de criação, que já inclui a data_nascimento
   body: createPromotoraBodySchema.partial(), 
 });
 
@@ -56,5 +55,13 @@ export const responderConviteSchema = z.object({
       PromotoraStatusAlocacaoEnum.CONFIRMED,
       PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
     ])
+  })
+});
+
+// NOVO: Schema para validar a deleção de foto da galeria
+export const deleteFotoGaleriaSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^\d+$/, { message: "O ID da promotora deve ser numérico." }).transform(Number).optional(),
+    fotoId: z.string().regex(/^\d+$/, { message: "O ID da foto deve ser numérico." }).transform(Number),
   })
 });

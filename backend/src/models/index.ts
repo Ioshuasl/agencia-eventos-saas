@@ -27,6 +27,7 @@ import ItemEntregaFornecedor from './Evento/ItemEntregaFornecedorModels';
 import Sequencia from './Sequencia/SequenciaModels';
 import CategoriaFinanceira from './Financeiro/CategoriaFinanceiraModels';
 import Recorrencia from './Financeiro/RecorrenciaModels';
+import PromotoraFoto from './Promotora/PromotoraFotoModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -381,6 +382,16 @@ LancamentoFinanceiro.belongsTo(Recorrencia, {
   as: 'recorrencia' // Permite usar include: [{ model: Recorrencia, as: 'recorrencia' }]
 });
 
+Promotora.hasMany(PromotoraFoto, {
+  foreignKey: 'promotora_id',
+  as: 'fotos_galeria' // Alias para buscar no include
+});
+
+PromotoraFoto.belongsTo(Promotora, {
+  foreignKey: 'promotora_id',
+  as: 'promotora'
+});
+
 // Exportações
 export {
   Usuario,
@@ -411,5 +422,6 @@ export {
   ItemEntregaFornecedor,
   Sequencia,
   CategoriaFinanceira,
-  Recorrencia
+  Recorrencia,
+  PromotoraFoto
 };

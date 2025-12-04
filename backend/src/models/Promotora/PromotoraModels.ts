@@ -4,6 +4,7 @@ import { PromotoraInterface, PromotoraCreationInterface } from '../../interfaces
 import { TipoChavePixEnum } from '../../enum/TipoChavePixEnum';
 import Endereco from '../Endereco/EnderecoModels';
 import EventoPromotora from '../Evento/EventoPromotoraModels';
+import PromotoraFoto from './PromotoraFotoModels';
 
 class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> implements PromotoraInterface {
   public id!: number;
@@ -21,6 +22,7 @@ class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> im
   public data_nascimento!: Date;
   public foto_url!: string | null;
   declare participacoes?: EventoPromotora[];
+  declare fotos_galeria?: PromotoraFoto[];
 }
 
 Promotora.init(

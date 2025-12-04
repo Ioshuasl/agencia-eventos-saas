@@ -5,15 +5,25 @@ import PromotoraController from '../controller/Promotora/PromotoraController';
 import { authenticateToken, authorizePromotora, RequestWithUser } from '../middlewares/authMiddleware';
 import { can } from '../middlewares/authorization';
 import { validate } from '../middlewares/validationMiddleware';
-import { createPromotoraSchema, updatePromotoraSchema, loginPromotoraSchema, responderConviteSchema } from '../schemas/PromotoraSchema';
+import { 
+  createPromotoraSchema, 
+  updatePromotoraSchema, 
+  loginPromotoraSchema, 
+  responderConviteSchema,
+  deleteFotoGaleriaSchema // <--- Novo schema importado
+} from '../schemas/PromotoraSchema';
 
-// NOVA IMPORTAÇÃO: Middleware de upload do S3
+// Configurações de upload e Enum
 import { upload } from '../config/s3';
+import { TipoFotoEnum } from '../enum/TipoFotoEnum'; // <--- Importante: Importar o Enum
 import EventoController from '../controller/Evento/EventoController';
 
 const promotoraRoutes = Router();
 
-// Rota pública para cadastro
+// ==============================================================================
+// ROTAS PÚBLICAS
+// ==============================================================================
+
 promotoraRoutes.post(
   '/promotoras/cadastrar',
   validate(createPromotoraSchema),
@@ -24,7 +34,6 @@ promotoraRoutes.post(
   }
 );
 
-// Rota de login
 promotoraRoutes.post(
   '/promotoras/login',
   validate(loginPromotoraSchema),
@@ -33,91 +42,76 @@ promotoraRoutes.post(
     const resultado = await PromotoraController.loginPromotora(username, senha);
     
     if (resultado && 'error' in resultado) {
-      return res.status(401).json(resultado); // Unauthorized
+      return res.status(401).json(resultado); 
     }
     return res.status(200).json(resultado);
   }
 );
 
-// Rota para promotora ver seus próprios eventos
+// ==============================================================================
+// ÁREA DA PROMOTORA (SELF-SERVICE)
+// Rotas onde a promotora atua sobre seus próprios dados
+// ==============================================================================
+
+// 1. Ver meus eventos
 promotoraRoutes.get(
   '/promotora/meus-eventos',
   authenticateToken,
   authorizePromotora,
   async (req: RequestWithUser, res) => {
-    const id = req.user!.id; // Pega o ID do token
-    
+    const id = req.user!.id; 
     const resultado = await PromotoraController.findEventosPromotora(id);
     if (resultado && 'error' in resultado) return res.status(500).json(resultado);
-    if (!resultado) return res.status(404).json({ message: 'Eventos da Promotora não encontrada' });
+    if (!resultado) return res.status(404).json({ message: 'Nenhum evento encontrado.' });
     return res.status(200).json(resultado);
   }
 );
 
+// 2. Responder convite
 promotoraRoutes.put(
   '/promotora/eventos/:id/responder',
   authenticateToken,
-  authorizePromotora, // Garante que é uma Promotora e popula o req.user corretamente
-  validate(responderConviteSchema), // Valida se enviou 'status' correto no body
+  authorizePromotora, 
+  validate(responderConviteSchema),
   async (req: RequestWithUser, res) => {
-    
-    // 1. Pega o ID do evento da URL
     const eventoId = parseInt(req.params.id, 10);
-    
-    // 2. Pega o ID da promotora DIRETAMENTE do token (graças ao authorizePromotora)
     const promotoraId = req.user!.id; 
-
-    // 3. Pega o novo status do corpo validado
     const { status } = req.body;
 
-    // 4. Chama o controller passando os IDs limpos
     const resultado = await EventoController.responderConvite(eventoId, promotoraId, status);
 
     if (resultado && 'error' in resultado) {
-      // 404 se não achou o convite, 400 para regras de negócio (ex: evento finalizado)
       const statusCode = resultado.message.includes('não encontrado') ? 404 : 400;
       return res.status(statusCode).json(resultado);
     }
-
     return res.status(200).json(resultado);
   }
 );
 
-/**
- * Rota para a promotora logada fazer upload/substituir sua foto de perfil.
- * Espera um campo 'foto' no form-data.
- */
+// 3. Foto de Perfil (Minha foto)
 promotoraRoutes.post(
   '/promotora/minha-foto',
   authenticateToken,
   authorizePromotora,
-  upload.single('foto'), // Middleware do Multer para S3
+  upload.single('foto'), 
   async (req: RequestWithUser, res) => {
-    
     if (!req.file) {
       return res.status(400).json({ error: true, message: "Nenhum arquivo 'foto' foi enviado." });
     }
-
-    const promotoraId = req.user!.id; // ID seguro do token
+    const promotoraId = req.user!.id;
     const resultado = await PromotoraController.uploadFotoPromotora(promotoraId, req.file);
 
-    if (resultado && 'error' in resultado) {
-      return res.status(resultado.status || 500).json(resultado);
-    }
+    if (resultado && 'error' in resultado) return res.status(resultado.status || 500).json(resultado);
     return res.status(200).json(resultado);
   }
 );
 
-/**
- * Rota para a promotora logada deletar sua foto de perfil.
- */
 promotoraRoutes.delete(
   '/promotora/minha-foto',
   authenticateToken,
   authorizePromotora,
   async (req: RequestWithUser, res) => {
-    
-    const promotoraId = req.user!.id; // ID seguro do token
+    const promotoraId = req.user!.id;
     const resultado = await PromotoraController.deleteFotoPromotora(promotoraId);
 
     if (resultado && 'error' in resultado) return res.status(404).json(resultado);
@@ -125,35 +119,160 @@ promotoraRoutes.delete(
   }
 );
 
+// 4. Galeria de Fotos (Minhas fotos - Rosto e Corpo)
+// Rota para subir múltiplas fotos de ROSTO
 promotoraRoutes.post(
-  '/admin/promotoras/:id/foto', // <- A rota que o frontend está chamando
+  '/promotora/minhas-fotos/rosto',
   authenticateToken,
-  can('promotora:editar'),     // <- Protege a rota
-  upload.single('foto'),       // <- Middleware do S3
+  authorizePromotora,
+  upload.array('fotos', 5), // Aceita até 5 fotos por vez no campo 'fotos'
   async (req: RequestWithUser, res) => {
-    if (!req.file) {
-      return res.status(400).json({ error: true, message: "Nenhum arquivo 'foto' foi enviado." });
+    if (!req.files || (req.files as Express.Multer.File[]).length === 0) {
+      return res.status(400).json({ error: true, message: "Envie pelo menos um arquivo no campo 'fotos'." });
     }
     
-    // Pega o ID da URL (diferente da rota /minha-foto)
-    const promotoraId = parseInt(req.params.id, 10);
-    if (isNaN(promotoraId)) {
-      return res.status(400).json({ error: true, message: "ID da promotora inválido." });
-    }
+    const promotoraId = req.user!.id;
+    const resultado = await PromotoraController.uploadGaleriaPromotora(
+      promotoraId, 
+      req.files as Express.Multer.File[], 
+      TipoFotoEnum.ROSTO
+    );
 
-    const resultado = await PromotoraController.uploadFotoPromotora(promotoraId, req.file);
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
 
-    if (resultado && 'error' in resultado) {
-      return res.status(resultado.status || 500).json(resultado);
+// Rota para subir múltiplas fotos de CORPO
+promotoraRoutes.post(
+  '/promotora/minhas-fotos/corpo',
+  authenticateToken,
+  authorizePromotora,
+  upload.array('fotos', 5),
+  async (req: RequestWithUser, res) => {
+    if (!req.files || (req.files as Express.Multer.File[]).length === 0) {
+      return res.status(400).json({ error: true, message: "Envie pelo menos um arquivo no campo 'fotos'." });
     }
+    
+    const promotoraId = req.user!.id;
+    const resultado = await PromotoraController.uploadGaleriaPromotora(
+      promotoraId, 
+      req.files as Express.Multer.File[], 
+      TipoFotoEnum.CORPO
+    );
+
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+// Deletar uma foto específica da minha galeria
+promotoraRoutes.delete(
+  '/promotora/minhas-fotos/:fotoId',
+  authenticateToken,
+  authorizePromotora,
+  validate(deleteFotoGaleriaSchema),
+  async (req: RequestWithUser, res) => {
+    const fotoId = parseInt(req.params.fotoId, 10);
+    const promotoraId = req.user!.id; // Garante que só deleta se for dela mesma
+
+    const resultado = await PromotoraController.deleteFotoGaleria(fotoId, promotoraId);
+
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
     return res.status(200).json(resultado);
   }
 );
 
 
-// --- Rotas Administrativas (Protegidas por Permissão) ---
+// ==============================================================================
+// ÁREA ADMINISTRATIVA
+// Rotas protegidas por permissão (can)
+// ==============================================================================
 
-// Criar promotora (Admin)
+// Upload de Foto de Perfil (Admin)
+promotoraRoutes.post(
+  '/admin/promotoras/:id/foto',
+  authenticateToken,
+  can('promotora:editar'),
+  upload.single('foto'),
+  async (req: RequestWithUser, res) => {
+    if (!req.file) return res.status(400).json({ error: true, message: "Nenhum arquivo 'foto' foi enviado." });
+    
+    const promotoraId = parseInt(req.params.id, 10);
+    if (isNaN(promotoraId)) return res.status(400).json({ error: true, message: "ID inválido." });
+
+    const resultado = await PromotoraController.uploadFotoPromotora(promotoraId, req.file);
+
+    if (resultado && 'error' in resultado) return res.status(resultado.status || 500).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+// Upload de Galeria - ROSTO (Admin)
+promotoraRoutes.post(
+  '/admin/promotoras/:id/fotos/rosto',
+  authenticateToken,
+  can('promotora:editar'),
+  upload.array('fotos', 10), // Admin pode subir mais fotos
+  async (req, res) => {
+    const promotoraId = parseInt(req.params.id, 10);
+    if (!req.files || (req.files as Express.Multer.File[]).length === 0) {
+      return res.status(400).json({ error: true, message: "Arquivos obrigatórios." });
+    }
+
+    const resultado = await PromotoraController.uploadGaleriaPromotora(
+      promotoraId,
+      req.files as Express.Multer.File[],
+      TipoFotoEnum.ROSTO
+    );
+
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+// Upload de Galeria - CORPO (Admin)
+promotoraRoutes.post(
+  '/admin/promotoras/:id/fotos/corpo',
+  authenticateToken,
+  can('promotora:editar'),
+  upload.array('fotos', 10),
+  async (req, res) => {
+    const promotoraId = parseInt(req.params.id, 10);
+    if (!req.files || (req.files as Express.Multer.File[]).length === 0) {
+      return res.status(400).json({ error: true, message: "Arquivos obrigatórios." });
+    }
+
+    const resultado = await PromotoraController.uploadGaleriaPromotora(
+      promotoraId,
+      req.files as Express.Multer.File[],
+      TipoFotoEnum.CORPO
+    );
+
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+// Deletar foto da Galeria (Admin)
+promotoraRoutes.delete(
+  '/admin/promotoras/:id/fotos/:fotoId',
+  authenticateToken,
+  can('promotora:editar'),
+  validate(deleteFotoGaleriaSchema),
+  async (req, res) => {
+    const promotoraId = parseInt(req.params.id, 10);
+    const fotoId = parseInt(req.params.fotoId, 10);
+
+    const resultado = await PromotoraController.deleteFotoGaleria(fotoId, promotoraId);
+
+    if (resultado && 'error' in resultado) return res.status(400).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
+// CRUD Padrão (Admin)
+
 promotoraRoutes.post(
   '/promotoras',
   authenticateToken,
@@ -166,7 +285,6 @@ promotoraRoutes.post(
   }
 );
 
-// Listar todas as promotoras (Admin)
 promotoraRoutes.get(
   '/promotoras',
   authenticateToken,
@@ -178,10 +296,9 @@ promotoraRoutes.get(
   }
 );
 
-// Rota para listar promotoras (ID e nome) para selects
 promotoraRoutes.get(
   '/promotoras/list',
-  authenticateToken, // Qualquer usuário logado pode ver a lista
+  authenticateToken,
   async (req, res) => {
     const resultado = await PromotoraController.findAllPromotorasList();
     if (resultado && 'error' in resultado) return res.status(500).json(resultado);
@@ -189,7 +306,6 @@ promotoraRoutes.get(
   }
 );
 
-// Ver promotora específica (Admin)
 promotoraRoutes.get(
   '/promotoras/:id',
   authenticateToken,
@@ -203,23 +319,19 @@ promotoraRoutes.get(
   }
 );
 
-// Editar promotora (Admin)
 promotoraRoutes.put(
   '/promotoras/:id',
   authenticateToken,
   can('promotora:editar'),
   validate(updatePromotoraSchema),
   async (req, res) => {
-    // O 'validate' do Zod já transformou o 'id' em número
     const id = req.params.id as unknown as number; 
-    
     const resultado = await PromotoraController.updatePromotora(id, req.body);
     if (resultado && 'error' in resultado) return res.status(404).json(resultado);
     return res.status(200).json(resultado);
   }
 );
 
-// Deletar promotora (Admin)
 promotoraRoutes.delete(
   '/promotoras/:id',
   authenticateToken,

@@ -2,25 +2,43 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircleIcon, UploadCloudIcon } from 'lucide-react';
+import { 
+  TrashIcon, 
+  CheckIcon, 
+  ChevronsUpDownIcon, 
+  PlusCircleIcon, 
+  UploadCloudIcon, 
+  Image as ImageIcon,
+  Loader2
+} from 'lucide-react';
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
-import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
+import { useNavigate } from 'react-router-dom';
 
-// Tipos
-import { type PromotoraInterface } from '../../../../types/Promotora/PromotoraInterface';
+// Tipos e Interfaces
+import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
+import { type PromotoraInterface, type PromotoraFotoInterface } from '../../../../types/Promotora/PromotoraInterface';
+import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
+import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
 import { promotoraSchema, type PromotoraFormData } from '../../../../schemas/PromotoraSchema';
+
+// Enums e Constantes
+import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
+import { TipoFotoEnum } from '../../../../enum/TipoFotoEnum';
+import { ufsBrasil } from '../../../../constants/ufsBrasil';
+
+// Serviços (API)
 import {
   createPromotora,
   updatePromotora,
   getPromotoraById,
-  adminUploadFotoPromotora
+  adminUploadFotoPromotora,
+  adminUploadGaleria, // Novo serviço
+  adminDeleteFotoGaleria // Novo serviço
 } from '../../../../api/Promotora/promotoraService';
-import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
 import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
-import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
 import { buscarCEP } from '@/functions/buscarCep';
-import { ufsBrasil } from '../../../../constants/ufsBrasil';
+
 // Componentes de UI
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
@@ -28,6 +46,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '../../../../components/ui/Input';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { MaskedInput } from '@/components/ui/MaskedInput';
 import {
   Dialog,
   DialogContent,
@@ -55,11 +74,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ExperienciaQuickAddModal from '../../Experiencias/components/ExperienciaQuickAddModal';
-import { MaskedInput } from '@/components/ui/MaskedInput';
-import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
-import { useNavigate } from 'react-router-dom';
 
+// Interfaces Internas
 interface ApiExperienciaAssociada {
   id: number;
   descricao: string;
@@ -67,12 +85,15 @@ interface ApiExperienciaAssociada {
     tempo_em_meses: number;
   }
 }
+
 type FullPromotoraData = PromotoraInterface & {
   endereco: any;
   experiencias: ApiExperienciaAssociada[];
   avaliacoes?: AvaliacaoInterface[];
   eventos?: EventoAssociadoInterface[];
+  fotos_galeria?: PromotoraFotoInterface[];
 }
+
 interface PromotoraFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -81,25 +102,36 @@ interface PromotoraFormModalProps {
 }
 
 const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: PromotoraFormModalProps) => {
+  const navigate = useNavigate();
   const [apiError, setApiError] = useState<string | null>(null);
   const isEditing = !!promotoraToEdit;
+  
+  // Loading States
   const [isFetchingDetails, setIsFetchingDetails] = useState(false);
-  const [availableExperiencias, setAvailableExperiencias] = useState<ExperienciaInterface[]>([]);
-  const [openCombobox, setOpenCombobox] = useState<number | null>(null);
-  const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
+  const [isUploadingFoto, setIsUploadingFoto] = useState(false);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
+
+  // Data States
+  const [availableExperiencias, setAvailableExperiencias] = useState<ExperienciaInterface[]>([]);
   const [avaliacoes, setAvaliacoes] = useState<AvaliacaoInterface[]>([]);
   const [eventos, setEventos] = useState<EventoAssociadoInterface[]>([]);
+  
+  // Gallery States
   const [fotoFile, setFotoFile] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
-  const [isUploadingFoto, setIsUploadingFoto] = useState(false);
-  const navigate = useNavigate();
+  const [galeriaRosto, setGaleriaRosto] = useState<PromotoraFotoInterface[]>([]);
+  const [galeriaCorpo, setGaleriaCorpo] = useState<PromotoraFotoInterface[]>([]);
+
+  // UI States
+  const [openCombobox, setOpenCombobox] = useState<number | null>(null);
+  const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
 
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
+  // Hook Form Setup
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm<PromotoraFormData>({
     resolver: zodResolver(promotoraSchema),
-    mode: 'onBlur', // Validação ao sair do campo
+    mode: 'onBlur',
     defaultValues: {
       data_nascimento: '',
       possui_carro: false,
@@ -121,6 +153,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const cpfValue = watch('cpf');
   const telefoneValue = watch('telefone');
 
+  // --- Efeitos ---
+
+  // Lógica automática para Chave PIX
   useEffect(() => {
     if (tipoChavePix === TipoChavePixEnum.CPF) {
       const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
@@ -132,6 +167,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     }
   }, [tipoChavePix, cpfValue, telefoneValue, setValue]);
 
+  // Carregar Experiências disponíveis
   useEffect(() => {
     if (isOpen) {
       const fetchExperiencias = async () => {
@@ -144,13 +180,18 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     }
   }, [isOpen]);
 
+  // Carregar Dados da Promotora ou Resetar
   useEffect(() => {
     if (!isOpen) {
+      // Limpeza ao fechar
       setTimeout(() => reset(), 300);
       setOpenCombobox(null);
       setAvaliacoes([]);
+      setEventos([]);
       setFotoFile(null);
       setFotoPreview(null);
+      setGaleriaRosto([]);
+      setGaleriaCorpo([]);
       return;
     }
 
@@ -166,6 +207,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
           setAvaliacoes(fullData.avaliacoes || []);
           setEventos(fullData.eventos || []);
 
+          // Popula Galeria
+          if (fullData.fotos_galeria) {
+            setGaleriaRosto(fullData.fotos_galeria.filter(f => f.tipo === TipoFotoEnum.ROSTO));
+            setGaleriaCorpo(fullData.fotos_galeria.filter(f => f.tipo === TipoFotoEnum.CORPO));
+          }
+
           const experiencesForForm = fullData.experiencias.map((exp: ApiExperienciaAssociada) => ({
             experiencia_id: exp.id,
             tempo_em_meses: exp.PromotoraExperiencia.tempo_em_meses || null
@@ -175,7 +222,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
             ...fullData,
             data_nascimento: fullData.data_nascimento ? format(new Date(fullData.data_nascimento), 'yyyy-MM-dd') : '',
             experiencias: experiencesForForm,
-            senha: '',
+            senha: '', // Senha vem vazia por segurança
             endereco: {
               ...fullData.endereco,
               estado: fullData.endereco.estado || undefined
@@ -194,7 +241,11 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       fetchPromotoraDetails();
 
     } else {
+      // Reset para criação
       setAvaliacoes([]);
+      setEventos([]);
+      setGaleriaRosto([]);
+      setGaleriaCorpo([]);
       reset({
         nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
         username: '', senha: '', possui_carro: false, possui_moto: false,
@@ -207,6 +258,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     }
   }, [isOpen, isEditing, promotoraToEdit, reset, onClose]);
 
+
+  // --- Handlers de Ações ---
+
   const handleQuickAddSuccess = (novaExperiencia: ExperienciaInterface) => {
     setAvailableExperiencias(currentList => [...currentList, novaExperiencia]);
     append({ experiencia_id: novaExperiencia.id, tempo_em_meses: null });
@@ -216,16 +270,55 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const handleFotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        toast.error("Formato de arquivo inválido. Use JPG, PNG ou WebP.");
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Arquivo muito grande. O limite é de 5MB.");
-        return;
-      }
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error("Formato inválido.");
+      if (file.size > 5 * 1024 * 1024) return toast.error("Arquivo muito grande (Máx 5MB).");
       setFotoFile(file);
       setFotoPreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleGaleriaUpload = async (e: ChangeEvent<HTMLInputElement>, tipo: TipoFotoEnum) => {
+    if (!promotoraToEdit) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    // Filtra arquivos válidos
+    const validFiles = files.filter(f => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) && f.size <= 5 * 1024 * 1024);
+    if (validFiles.length !== files.length) toast.warn("Alguns arquivos foram ignorados (inválidos ou grandes demais).");
+    if (validFiles.length === 0) return;
+
+    setIsUploadingFoto(true);
+    try {
+        const result = await adminUploadGaleria(promotoraToEdit.id, validFiles, tipo);
+        if (result.success) {
+            toast.success(`Fotos de ${tipo === TipoFotoEnum.ROSTO ? 'Rosto' : 'Corpo'} enviadas!`);
+            // Atualiza estado local
+            if (tipo === TipoFotoEnum.ROSTO) {
+                setGaleriaRosto(result.fotos);
+            } else {
+                setGaleriaCorpo(result.fotos);
+            }
+        }
+    } catch (error) {
+        toast.error("Erro ao enviar fotos para a galeria.");
+    } finally {
+        setIsUploadingFoto(false);
+        e.target.value = ''; // Limpa input
+    }
+  };
+
+  const handleDeleteGaleriaFoto = async (fotoId: number, tipo: TipoFotoEnum) => {
+    if (!promotoraToEdit) return;
+    try {
+        await adminDeleteFotoGaleria(promotoraToEdit.id, fotoId);
+        toast.success("Foto removida.");
+        if (tipo === TipoFotoEnum.ROSTO) {
+            setGaleriaRosto(prev => prev.filter(f => f.id !== fotoId));
+        } else {
+            setGaleriaCorpo(prev => prev.filter(f => f.id !== fotoId));
+        }
+    } catch (error) {
+        toast.error("Erro ao remover foto.");
     }
   };
 
@@ -239,12 +332,12 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         if (data.senha === '') delete data.senha;
 
         await updatePromotora(promotoraToEdit!.id, data);
-        toast.success('Dados da promotora atualizados!');
+        toast.success('Dados atualizados!');
 
         if (fotoParaUpload) {
           setIsUploadingFoto(true);
           await adminUploadFotoPromotora(promotoraToEdit!.id, fotoParaUpload);
-          toast.success('Foto de perfil atualizada com sucesso!');
+          toast.success('Foto de perfil atualizada!');
         }
       } else {
         const novaPromotora = await createPromotora(data);
@@ -253,8 +346,9 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         if (fotoParaUpload) {
           setIsUploadingFoto(true);
           await adminUploadFotoPromotora(novaPromotora.id, fotoParaUpload);
-          toast.success('Foto de perfil enviada com sucesso!');
+          toast.success('Foto de perfil enviada!');
         }
+        // Nota: Upload de Galeria na criação via admin requer salvar primeiro para gerar ID
       }
       onSuccess();
     } catch (error: any) {
@@ -268,10 +362,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
 
   const handleConsultaCep = async (cepValue?: string) => {
     const cep = cepValue || watch('endereco.cep');
-    if (!cep || cep.length < 8) {
-      toast.error("Por favor, digite um CEP válido.");
-      return;
-    }
+    if (!cep || cep.length < 8) return toast.error("CEP inválido.");
 
     setIsConsultingCep(true);
     setApiError(null);
@@ -280,10 +371,10 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
       setValue('endereco.logradouro', data.street, { shouldValidate: true });
       setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
       setValue('endereco.cidade', data.city, { shouldValidate: true });
-      setValue('endereco.estado', data.state as any, { shouldValidate: true }); // Faz o cast para a sigla       
+      setValue('endereco.estado', data.state as any, { shouldValidate: true });     
       toast.success("Endereço preenchido!");
     } catch (error: any) {
-      const msg = error.message || "CEP não encontrado ou inválido.";
+      const msg = error.message || "CEP não encontrado.";
       setApiError(msg);
       toast.error(msg);
     } finally {
@@ -292,13 +383,10 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   };
 
   const handleVerEvento = (eventoId: number) => {
-    // Constrói a rota com o ID dinâmico
-    const rotaEdicao = `/eventos/${eventoId}/editar`;
-
-    // Realiza a navegação
-    navigate(rotaEdicao);
+    navigate(`/eventos/${eventoId}/editar`);
   };
 
+  // Cálculo de Média
   let mediaNotas: number | null = null;
   if (isEditing && avaliacoes.length > 0) {
     const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
@@ -313,481 +401,381 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
         <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0 bg-white">
 
           {isProcessing && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
-              <p className="text-lg font-semibold text-gray-700">
-                {isFetchingDetails ? 'Carregando dados...' : (isUploadingFoto ? 'Enviando foto...' : 'Salvando...')}
-              </p>
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-20 rounded-lg">
+              <div className="flex flex-col items-center gap-2">
+                 <Loader2 className="w-8 h-8 animate-spin text-[#e30613]" />
+                 <p className="text-lg font-semibold text-gray-700">
+                   {isFetchingDetails ? 'Carregando dados...' : (isUploadingFoto ? 'Processando fotos...' : 'Salvando...')}
+                 </p>
+              </div>
             </div>
           )}
 
-          <DialogHeader className="p-6 pb-4">
+          <DialogHeader className="p-6 pb-2 shrink-0">
             <DialogTitle className="text-2xl text-[#2d2d2d]">
               {isEditing ? 'Editar Promotora' : 'Nova Promotora'}
             </DialogTitle>
             <DialogDescription>
-              {isEditing ? 'Altere os dados da promotora.' : 'Preencha os dados para criar uma nova promotora.'}
+              {isEditing ? 'Gerencie dados cadastrais e fotos.' : 'Preencha os dados básicos. Salve para adicionar galeria.'}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Foto de Perfil</h3>
-                <div className="flex items-center gap-6">
-                  <div className="relative w-32 h-32 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center">
-                    {fotoPreview ? (
-                      <img src={fotoPreview} alt="Preview da Promotora" className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-xs text-gray-500">Sem foto</span>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <Button asChild variant="outline" className={cn(focusStyle)}>
-                      <label htmlFor="foto-upload" className="cursor-pointer">
-                        <UploadCloudIcon className="w-4 h-4 mr-2" />
-                        {fotoFile ? "Trocar Arquivo" : (isEditing ? "Alterar Foto" : "Enviar Foto")}
-                      </label>
-                    </Button>
-                    <input
-                      id="foto-upload"
-                      type="file"
-                      className="hidden"
-                      accept="image/png, image/jpeg, image/webp"
-                      onChange={handleFotoChange}
-                      disabled={isProcessing}
-                    />
-                    <span className="text-xs text-gray-500">JPG, PNG ou WebP (Máx 5MB)</span>
-                  </div>
+            
+            {/* === ABAS DE NAVEGAÇÃO === */}
+            <Tabs defaultValue="dados" className="flex-1 flex flex-col overflow-hidden">
+                <div className="px-6 pt-2 shrink-0">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="dados">Dados Cadastrais</TabsTrigger>
+                        <TabsTrigger value="galeria" disabled={!isEditing}>
+                            Galeria de Fotos {(!isEditing) && "(Salve primeiro)"}
+                        </TabsTrigger>
+                    </TabsList>
                 </div>
-              </section>
 
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados Pessoais</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
-                  <Controller
-                    name="cpf"
-                    control={control}
-                    render={({ field: { onChange, onBlur, value, ref } }) => (
-                      <MaskedInput
-                        id="cpf"
-                        label="CPF *"
-                        mask="000.000.000-00"
-                        unmask={true} // Salva só os números
-                        value={value}
-                        onAccept={(val) => onChange(val)} // 'onAccept' é o "onChange" do imask
-                        onBlur={onBlur} // Dispara a validação do Zod
-                        ref={ref}
-                        error={errors.cpf?.message}
-                        className={cn(focusStyle)}
-                      />
-                    )}
-                  />
-                  <Controller
-                    name="telefone"
-                    control={control}
-                    render={({ field: { onChange, onBlur, value, ref } }) => (
-                      <MaskedInput
-                        id="telefone"
-                        label="Telefone *"
-                        mask="(00) 00000-0000"
-                        unmask={true} // Salva só os números
-                        value={value}
-                        onAccept={(val) => onChange(val)}
-                        onBlur={onBlur}
-                        ref={ref}
-                        error={errors.telefone?.message}
-                        className={cn(focusStyle)}
-                      />
-                    )}
-                  />
-                  <Input
-                    id="data_nascimento"
-                    label="Data de Nascimento *"
-                    type="date"
-                    {...register('data_nascimento')}
-                    error={errors.data_nascimento?.message}
-                    className={cn(focusStyle)}
-                  />
-                  <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Acesso</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
-                  <Input id="senha" label={isEditing ? 'Nova Senha (deixe em branco para não alterar)' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados de Pagamento (PIX)</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="tipo_chave_pix" className="block text-sm font-medium text-gray-700">Tipo de Chave *</label>
-                    <Controller
-                      name="tipo_chave_pix"
-                      control={control}
-                      render={({ field }) => (
-                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                          <SelectTrigger className={cn("w-full mt-1 bg-white", focusStyle)}>
-                            <SelectValue placeholder="Selecione..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {/* Assumindo que seu enum tem os valores corretos */}
-                            <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
-                            <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
-                            <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
-                            <SelectItem value={TipoChavePixEnum.Aleatoria}>Chave Aleatória</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {errors.tipo_chave_pix && <p className="mt-1 text-sm text-red-600">{errors.tipo_chave_pix.message}</p>}
-                  </div>
-                  <Input
-                    id="chave_pix"
-                    label="Chave PIX *"
-                    {...register('chave_pix')}
-                    error={errors.chave_pix?.message}
-                    className={cn(focusStyle)}
-                  />
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Transporte</h3>
-                <div className="flex space-x-6">
-                  <Controller
-                    control={control}
-                    name="possui_carro"
-                    render={({ field }) => (
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="possui_carro"
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          onBlur={field.onBlur}
-                          className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
-                        />
-                        <Label htmlFor="possui_carro" className="text-sm font-medium leading-none text-gray-900">
-                          Possui Carro
-                        </Label>
-                      </div>
-                    )}
-                  />
-                  <Controller
-                    control={control}
-                    name="possui_moto"
-                    render={({ field }) => (
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="possui_moto"
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          onBlur={field.onBlur}
-                          className={cn("data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]", focusStyle)}
-                        />
-                        <Label htmlFor="possui_moto" className="text-sm font-medium leading-none text-gray-900">
-                          Possui Moto
-                        </Label>
-                      </div>
-                    )}
-                  />
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="relative">
-                    <Controller
-                      name="endereco.cep"
-                      control={control}
-                      render={({ field: { onChange, onBlur, value, ref } }) => (
-                        <MaskedInput
-                          id="endereco.cep"
-                          label="CEP"
-                          mask="00000-000"
-                          unmask={true} // Salva só os números
-                          value={value || ''}
-                          onAccept={(val) => {
-                            onChange(val); // Atualiza o form
-                            // Dispara a busca de CEP quando o campo está completo (8 dígitos)
-                            if (String(val).length === 8) {
-                              handleConsultaCep(String(val));
-                            }
-                          }}
-                          onBlur={onBlur} // Dispara a validação
-                          ref={ref}
-                          disabled={isConsultingCep}
-                          error={errors.endereco?.cep?.message}
-                          className={cn("pr-12", focusStyle)}
-                        />
-                      )}
-                    />
-                    {/*
-                    <LoadingButton
-                      type="button"
-                      onClick={() => handleConsultaCep(watch('endereco.cep'))} 
-                      isLoading={isConsultingCep}
-                      disabled={isConsultingCep || isProcessing}
-                      className={cn(
-                        "absolute right-[1px] bottom-[1px] h-[calc(100%-2px)] aspect-square p-0",
-                        "flex items-center justify-center rounded-l-none rounded-r-md border-l border-gray-300",
-                        "bg-gray-50 text-gray-600 hover:bg-gray-100",
-                        focusStyle
-                      )}
-                    >
-                      <Search size={16} />
-                    </LoadingButton>
-                    */}
-                  </div>
-                  <div className="md:col-span-2">
-                    <Input id="endereco.logradouro" label="Logradouro" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
-                  </div>
-                  <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-
-                  {/* Campo de Estado (UF) como Select */}
-                  <div>
-                    <label htmlFor="endereco.estado" className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
-                    <Controller
-                      name="endereco.estado"
-                      control={control}
-                      render={({ field }) => (
-                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                          <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
-                            <SelectValue placeholder="Selecione..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {ufsBrasil.map((uf) => (
-                              <SelectItem key={uf.sigla} value={uf.sigla}>
-                                {uf.sigla} - {uf.nome}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
-                  </div>
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Experiências</h3>
-                <div className="space-y-4">
-                  {fields.map((fieldItem, index) => (
-                    <div key={fieldItem.id} className="flex items-end space-x-4">
-                      <div className="flex-1">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Experiência *</label>
-                        <Controller
-                          control={control}
-                          name={`experiencias.${index}.experiencia_id`}
-                          render={({ field }) => (
-                            <Popover open={openCombobox === index} onOpenChange={(open) => setOpenCombobox(open ? index : null)}>
-                              <PopoverTrigger asChild>
-                                <Button
-                                  variant="outline"
-                                  role="combobox"
-                                  className={cn("w-full justify-between font-normal", focusStyle)}
-                                >
-                                  {field.value && !isNaN(field.value)
-                                    ? availableExperiencias.find((exp) => exp.id === field.value)?.descricao
-                                    : "Selecione..."}
-                                  <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                                <Command>
-                                  <CommandInput placeholder="Buscar experiência..." />
-                                  <CommandEmpty>Nenhuma experiência encontrada.</CommandEmpty>
-                                  <CommandGroup className="max-h-60 overflow-y-auto">
-                                    {availableExperiencias.map((exp) => (
-                                      <CommandItem
-                                        key={exp.id}
-                                        value={exp.descricao}
-                                        onSelect={() => { field.onChange(exp.id); setOpenCombobox(null); }}
-                                        className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                                      >
-                                        <CheckIcon className={cn("mr-2 h-4 w-4", field.value === exp.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                                        {exp.descricao}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
-                                </Command>
-                              </PopoverContent>
-                            </Popover>
-                          )}
-                        />
-                        {errors.experiencias?.[index]?.experiencia_id && (
-                          <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <Input
-                          id={`experiencias.${index}.tempo_em_meses`}
-                          label="Tempo (meses)"
-                          type="number"
-                          {...register(`experiencias.${index}.tempo_em_meses`, { valueAsNumber: true, setValueAs: (v) => v === '' ? null : Number(v) })}
-                          error={errors.experiencias?.[index]?.tempo_em_meses?.message}
-                          className={cn(focusStyle)}
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => remove(index)}
-                        className={cn("text-red-500 hover:text-red-700 hover:bg-red-50 mb-1", focusStyle)}
-                        aria-label="Remover Experiência"
-                      >
-                        <TrashIcon className="w-5 h-5" />
-                      </Button>
-                    </div>
-                  ))}
-                  <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => append({ experiencia_id: NaN, tempo_em_meses: null })}
-                      className={cn("border-[#e30613] text-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/10", focusStyle)}
-                    >
-                      <PlusCircleIcon className="w-4 h-4 mr-2" />
-                      Adicionar Experiência
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="link"
-                      onClick={() => setIsQuickAddModalOpen(true)}
-                      className={cn("p-0 h-auto text-[#e30613] hover:text-[#e30613]/90 justify-start sm:justify-center", focusStyle)}
-                    >
-                      <PlusCircleIcon className="w-4 h-4 mr-2" />
-                      Cadastrar Nova Experiência
-                    </Button>
-                  </div>
-                </div>
-              </section>
-
-              {isEditing && (
-                <section>
-                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Avaliações Recebidas</h3>
-                  {avaliacoes.length > 0 && mediaNotas ? (
-                    <>
-                      <div className="p-4 bg-gray-100 rounded-lg mb-4 flex items-center justify-between">
-                        <div>
-                          <span className="text-sm text-gray-600 block">Média Geral</span>
-                          <span className="text-2xl font-bold text-[#2d2d2d]">{mediaNotas.toString().replace('.', ',')}</span>
-                        </div>
-                        <div className="text-right">
-                          <Rating
-                            initialValue={mediaNotas}
-                            readonly
-                            size={20}
-                            fillColor="#e30613"
-                            emptyColor="#d1d5db"
-                            allowFraction
-                            SVGclassName="inline-block"
-                          />
-                          <span className="text-sm text-gray-500 block ml-1">
-                            ({avaliacoes.length} {avaliacoes.length === 1 ? 'avaliação' : 'avaliações'})
-                          </span>
-                        </div>
-                      </div>
-                      <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
-                        {avaliacoes.map((avaliacao) => (
-                          <div key={avaliacao.id} className="p-3 border border-gray-200 rounded-md bg-white">
-                            <div className="flex justify-between items-center mb-1">
-                              <Rating
-                                initialValue={avaliacao.nota}
-                                readonly
-                                size={18}
-                                fillColor="#e30613"
-                                emptyColor="#d1d5db"
-                                SVGclassName="inline-block"
-                              />
-                              <span className="text-xs text-gray-500">
-                                {format(new Date(avaliacao.data_avaliacao), 'dd/MM/yyyy')}
-                              </span>
+                <div className="flex-1 overflow-y-auto">
+                    
+                    {/* --- CONTEÚDO: DADOS CADASTRAIS --- */}
+                    <TabsContent value="dados" className="p-6 space-y-6 m-0 h-full">
+                        
+                        {/* Foto Perfil */}
+                        <section>
+                            <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Foto de Perfil</h3>
+                            <div className="flex items-center gap-6">
+                            <div className="relative w-24 h-24 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center border border-gray-300 shadow-sm">
+                                {fotoPreview ? (
+                                <img src={fotoPreview} alt="Preview" className="w-full h-full object-cover" />
+                                ) : (
+                                <span className="text-xs text-gray-500">Sem foto</span>
+                                )}
                             </div>
-                            {avaliacao.comentario ? (
-                              <p className="text-sm text-gray-700 italic">"{avaliacao.comentario}"</p>
-                            ) : (
-                              <p className="text-sm text-gray-400 italic">Nenhum comentário.</p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-sm text-gray-500 italic text-center">
-                      Esta promotora ainda não possui avaliações.
-                    </p>
-                  )}
-                </section>
-              )}
+                            <div className="flex flex-col gap-2">
+                                <Button asChild variant="outline" className={cn(focusStyle)}>
+                                <label htmlFor="foto-upload" className="cursor-pointer">
+                                    <UploadCloudIcon className="w-4 h-4 mr-2" />
+                                    {fotoFile ? "Trocar Arquivo" : (isEditing ? "Alterar Foto" : "Enviar Foto")}
+                                </label>
+                                </Button>
+                                <input id="foto-upload" type="file" className="hidden" accept="image/*" onChange={handleFotoChange} disabled={isProcessing} />
+                                <span className="text-xs text-gray-500">Máx 5MB</span>
+                            </div>
+                            </div>
+                        </section>
 
-              {isEditing && (
-                <section>
-                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Eventos Vinculados</h3>
-                  {eventos.length > 0 ? (
-                    <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
-                      {/* TABELA DE EVENTOS */}
-                      <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
-                          <thead className="bg-gray-50 sticky top-0">
-                            <tr>
-                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Código</th>
-                              <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
-                              <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Valor (R$)</th>
-                              <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Ações</th>
-                            </tr>
-                          </thead>
-                          <tbody className="bg-white divide-y divide-gray-200">
-                            {eventos.map((evento) => (
-                              <tr key={evento.id}>
-                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-gray-900">
-                                  {evento.codigo}
-                                </td>
-                                <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-600">
-                                  {evento.tipo_evento?.nome || 'N/A'}
-                                </td>
-                                <td className="px-3 py-2 whitespace-nowrap text-sm text-right text-gray-600">
-                                  {evento.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                </td>
-                                <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-center">
-                                  <Button
-                                    variant="link"
-                                    size="sm"
-                                    className="p-0 h-auto text-[#e30613] hover:text-[#e30613]/90"
-                                    onClick={() => handleVerEvento(evento.id)} // Chama a função de navegação
-                                  >
-                                    Ver Evento
-                                  </Button>
-                                </td>
-                              </tr>
+                        <section>
+                            <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados Pessoais</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
+                            <Controller
+                                name="cpf" control={control}
+                                render={({ field }) => (
+                                <MaskedInput id="cpf" label="CPF *" mask="000.000.000-00" unmask value={field.value} onAccept={field.onChange} onBlur={field.onBlur} error={errors.cpf?.message} className={cn(focusStyle)} />
+                                )}
+                            />
+                            <Controller
+                                name="telefone" control={control}
+                                render={({ field }) => (
+                                <MaskedInput id="telefone" label="Telefone *" mask="(00) 00000-0000" unmask value={field.value} onAccept={field.onChange} onBlur={field.onBlur} error={errors.telefone?.message} className={cn(focusStyle)} />
+                                )}
+                            />
+                            <Input id="data_nascimento" label="Data de Nascimento *" type="date" {...register('data_nascimento')} error={errors.data_nascimento?.message} className={cn(focusStyle)} />
+                            <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Acesso</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
+                            <Input id="senha" label={isEditing ? 'Nova Senha' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Endereço e Pagamento</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                {/* Endereço Col 1 */}
+                                <div className="space-y-4">
+                                    <div className="relative">
+                                        <Controller name="endereco.cep" control={control} render={({ field }) => (
+                                        <MaskedInput id="endereco.cep" label="CEP *" mask="00000-000" unmask value={field.value||''} onAccept={(v) => { field.onChange(v); if(String(v).length === 8) handleConsultaCep(String(v)); }} onBlur={field.onBlur} disabled={isConsultingCep} error={errors.endereco?.cep?.message} className={cn("pr-10", focusStyle)} />
+                                        )} />
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="col-span-2">
+                                            <Input id="endereco.logradouro" label="Logradouro" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} />
+                                        </div>
+                                        <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} />
+                                    </div>
+                                    <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} />
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} />
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
+                                            <Controller name="endereco.estado" control={control} render={({ field }) => (
+                                                <Select onValueChange={field.onChange} value={field.value}>
+                                                <SelectTrigger className="w-full mt-1"><SelectValue placeholder="UF" /></SelectTrigger>
+                                                <SelectContent>{ufsBrasil.map(uf => <SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            )} />
+                                            {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
+                                        </div>
+                                    </div>
+                                    <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} />
+                                </div>
+
+                                {/* Pix e Transporte Col 2 */}
+                                <div className="space-y-6">
+                                    <div className="p-4 bg-gray-50 rounded-lg space-y-4 border">
+                                        <h4 className="font-medium text-sm text-gray-700">Dados de PIX</h4>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Tipo de Chave *</label>
+                                            <Controller name="tipo_chave_pix" control={control} render={({ field }) => (
+                                                <Select onValueChange={field.onChange} value={field.value}>
+                                                <SelectTrigger className="w-full mt-1 bg-white"><SelectValue placeholder="Selecione..." /></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
+                                                    <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
+                                                    <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
+                                                    <SelectItem value={TipoChavePixEnum.Aleatoria}>Chave Aleatória</SelectItem>
+                                                </SelectContent>
+                                                </Select>
+                                            )} />
+                                            {errors.tipo_chave_pix && <p className="mt-1 text-sm text-red-600">{errors.tipo_chave_pix.message}</p>}
+                                        </div>
+                                        <Input id="chave_pix" label="Chave PIX *" {...register('chave_pix')} error={errors.chave_pix?.message} />
+                                    </div>
+                                    
+                                    <div className="p-4 bg-gray-50 rounded-lg space-y-4 border">
+                                        <h4 className="font-medium text-sm text-gray-700">Transporte</h4>
+                                        <div className="flex space-x-6">
+                                            <Controller control={control} name="possui_carro" render={({ field }) => (
+                                                <div className="flex items-center space-x-2">
+                                                    <Checkbox id="possui_carro" checked={field.value} onCheckedChange={field.onChange} className="data-[state=checked]:bg-[#e30613]" />
+                                                    <Label htmlFor="possui_carro">Possui Carro</Label>
+                                                </div>
+                                            )} />
+                                            <Controller control={control} name="possui_moto" render={({ field }) => (
+                                                <div className="flex items-center space-x-2">
+                                                    <Checkbox id="possui_moto" checked={field.value} onCheckedChange={field.onChange} className="data-[state=checked]:bg-[#e30613]" />
+                                                    <Label htmlFor="possui_moto">Possui Moto</Label>
+                                                </div>
+                                            )} />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Experiências</h3>
+                            <div className="space-y-4">
+                            {fields.map((fieldItem, index) => (
+                                <div key={fieldItem.id} className="flex items-end space-x-4">
+                                <div className="flex-1">
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Experiência *</label>
+                                    <Controller
+                                    control={control}
+                                    name={`experiencias.${index}.experiencia_id`}
+                                    render={({ field }) => (
+                                        <Popover open={openCombobox === index} onOpenChange={(open) => setOpenCombobox(open ? index : null)}>
+                                        <PopoverTrigger asChild>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal", focusStyle)}>
+                                            {field.value && !isNaN(field.value) ? availableExperiencias.find((exp) => exp.id === field.value)?.descricao : "Selecione..."}
+                                            <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                                            <Command>
+                                            <CommandInput placeholder="Buscar..." />
+                                            <CommandEmpty>Não encontrado.</CommandEmpty>
+                                            <CommandGroup className="max-h-60 overflow-y-auto">
+                                                {availableExperiencias.map((exp) => (
+                                                <CommandItem key={exp.id} value={exp.descricao} onSelect={() => { field.onChange(exp.id); setOpenCombobox(null); }} className="cursor-pointer aria-selected:bg-[#e30613]/10">
+                                                    <CheckIcon className={cn("mr-2 h-4 w-4", field.value === exp.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                                    {exp.descricao}
+                                                </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                            </Command>
+                                        </PopoverContent>
+                                        </Popover>
+                                    )}
+                                    />
+                                    {errors.experiencias?.[index]?.experiencia_id && <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>}
+                                </div>
+                                <div className="w-32">
+                                    <Input label="Meses" type="number" {...register(`experiencias.${index}.tempo_em_meses`, { valueAsNumber: true, setValueAs: v => v===''?null:Number(v) })} />
+                                </div>
+                                <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} className="text-red-500 hover:text-red-700 mb-1">
+                                    <TrashIcon className="w-5 h-5" />
+                                </Button>
+                                </div>
                             ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-500 italic text-center">
-                      Esta promotora não está vinculada a nenhum evento.
-                    </p>
-                  )}
-                </section>
-              )}
+                            <div className="flex space-x-4">
+                                <Button type="button" variant="outline" onClick={() => append({ experiencia_id: NaN, tempo_em_meses: null })} className="text-[#e30613] border-[#e30613]">
+                                <PlusCircleIcon className="w-4 h-4 mr-2" /> Adicionar Experiência
+                                </Button>
+                                <Button type="button" variant="link" onClick={() => setIsQuickAddModalOpen(true)} className="text-[#e30613]">Cadastrar Nova Opção</Button>
+                            </div>
+                            </div>
+                        </section>
 
-              {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
-            </div>
+                        {isEditing && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-t pt-6">
+                                {/* Avaliações */}
+                                <section>
+                                    <h3 className="text-lg font-medium text-[#2d2d2d] mb-4">Avaliações</h3>
+                                    {avaliacoes.length > 0 && mediaNotas ? (
+                                        <div className="space-y-3">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <span className="text-2xl font-bold">{mediaNotas.toString().replace('.', ',')}</span>
+                                                <Rating initialValue={mediaNotas} readonly size={20} fillColor="#e30613" allowFraction SVGclassName="inline-block" />
+                                                <span className="text-sm text-gray-500">({avaliacoes.length})</span>
+                                            </div>
+                                            <div className="max-h-48 overflow-y-auto space-y-2 pr-2">
+                                                {avaliacoes.map((av) => (
+                                                    <div key={av.id} className="p-3 border rounded-md bg-gray-50 text-sm">
+                                                        <div className="flex justify-between mb-1">
+                                                            <Rating initialValue={av.nota} readonly size={14} fillColor="#e30613" />
+                                                            <span className="text-xs text-gray-500">{format(new Date(av.data_avaliacao), 'dd/MM/yyyy')}</span>
+                                                        </div>
+                                                        <p className="italic text-gray-700">"{av.comentario || 'Sem comentário'}"</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ) : <p className="text-sm text-gray-500 italic">Nenhuma avaliação.</p>}
+                                </section>
+                                
+                                {/* Eventos */}
+                                <section>
+                                    <h3 className="text-lg font-medium text-[#2d2d2d] mb-4">Eventos Recentes</h3>
+                                    {eventos.length > 0 ? (
+                                        <div className="max-h-60 overflow-y-auto border rounded-md">
+                                            <table className="min-w-full divide-y divide-gray-200">
+                                                <thead className="bg-gray-50">
+                                                    <tr>
+                                                        <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Código</th>
+                                                        <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">Valor</th>
+                                                        <th className="px-3 py-2"></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="bg-white divide-y divide-gray-200">
+                                                    {eventos.map((ev) => (
+                                                        <tr key={ev.id}>
+                                                            <td className="px-3 py-2 text-sm">{ev.codigo}</td>
+                                                            <td className="px-3 py-2 text-sm text-right">{ev.valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</td>
+                                                            <td className="px-3 py-2 text-center">
+                                                                <Button variant="link" size="sm" className="h-auto p-0 text-[#e30613]" onClick={() => handleVerEvento(ev.id)}>Ver</Button>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ) : <p className="text-sm text-gray-500 italic">Nenhum evento vinculado.</p>}
+                                </section>
+                            </div>
+                        )}
+                    </TabsContent>
 
-            <DialogFooter className="p-6 border-t bg-gray-50">
+                    {/* --- CONTEÚDO: GALERIA --- */}
+                    {isEditing && (
+                        <TabsContent value="galeria" className="p-6 space-y-8 m-0 h-full">
+                            
+                            {/* ROSTO */}
+                            <div className="space-y-4">
+                                <div className="flex justify-between items-center">
+                                    <div>
+                                        <h3 className="text-lg font-medium text-[#2d2d2d] flex items-center gap-2">
+                                            <ImageIcon className="w-5 h-5" /> Fotos de Rosto
+                                        </h3>
+                                        <p className="text-sm text-gray-500">Fotos focadas no rosto para identificação.</p>
+                                    </div>
+                                    <Button asChild variant="outline" className="border-dashed border-gray-400">
+                                        <label className="cursor-pointer flex items-center gap-2">
+                                            <PlusCircleIcon className="w-4 h-4" /> Adicionar Fotos
+                                            <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleGaleriaUpload(e, TipoFotoEnum.ROSTO)} disabled={isUploadingFoto} />
+                                        </label>
+                                    </Button>
+                                </div>
+
+                                {galeriaRosto.length === 0 ? (
+                                    <div className="h-32 bg-gray-50 border border-dashed border-gray-300 rounded-lg flex items-center justify-center text-gray-400 text-sm">
+                                        Nenhuma foto de rosto.
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                                        {galeriaRosto.map(foto => (
+                                            <div key={foto.id} className="group relative aspect-[3/4] rounded-md overflow-hidden bg-gray-100 border shadow-sm">
+                                                <img src={foto.url} alt="Galeria Rosto" className="w-full h-full object-cover" />
+                                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteGaleriaFoto(foto.id, TipoFotoEnum.ROSTO)}
+                                                    className="absolute top-1 right-1 bg-white p-1.5 rounded-full text-red-600 opacity-0 group-hover:opacity-100 transition-all hover:bg-red-50 shadow-sm"
+                                                    title="Excluir foto"
+                                                >
+                                                    <TrashIcon className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="border-t" />
+
+                            {/* CORPO */}
+                            <div className="space-y-4">
+                                <div className="flex justify-between items-center">
+                                    <div>
+                                        <h3 className="text-lg font-medium text-[#2d2d2d] flex items-center gap-2">
+                                            <ImageIcon className="w-5 h-5" /> Fotos de Corpo
+                                        </h3>
+                                        <p className="text-sm text-gray-500">Fotos de corpo inteiro para avaliação de perfil.</p>
+                                    </div>
+                                    <Button asChild variant="outline" className="border-dashed border-gray-400">
+                                        <label className="cursor-pointer flex items-center gap-2">
+                                            <PlusCircleIcon className="w-4 h-4" /> Adicionar Fotos
+                                            <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleGaleriaUpload(e, TipoFotoEnum.CORPO)} disabled={isUploadingFoto} />
+                                        </label>
+                                    </Button>
+                                </div>
+
+                                {galeriaCorpo.length === 0 ? (
+                                    <div className="h-32 bg-gray-50 border border-dashed border-gray-300 rounded-lg flex items-center justify-center text-gray-400 text-sm">
+                                        Nenhuma foto de corpo.
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                                        {galeriaCorpo.map(foto => (
+                                            <div key={foto.id} className="group relative aspect-[3/4] rounded-md overflow-hidden bg-gray-100 border shadow-sm">
+                                                <img src={foto.url} alt="Galeria Corpo" className="w-full h-full object-cover" />
+                                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteGaleriaFoto(foto.id, TipoFotoEnum.CORPO)}
+                                                    className="absolute top-1 right-1 bg-white p-1.5 rounded-full text-red-600 opacity-0 group-hover:opacity-100 transition-all hover:bg-red-50 shadow-sm"
+                                                    title="Excluir foto"
+                                                >
+                                                    <TrashIcon className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
+                        </TabsContent>
+                    )}
+                </div>
+            </Tabs>
+
+            {apiError && <p className="px-6 pb-2 text-sm text-red-600 text-center">{apiError}</p>}
+
+            <DialogFooter className="p-6 border-t bg-gray-50 shrink-0">
               <Button type="button" variant="outline" onClick={onClose} disabled={isProcessing} className={cn(focusStyle)}>
                 Cancelar
               </Button>
