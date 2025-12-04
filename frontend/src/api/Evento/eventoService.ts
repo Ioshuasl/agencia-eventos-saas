@@ -64,6 +64,7 @@ export type EventoApiPayload = Omit<EventoInterface,
   'tipo_evento' |
   'codigo'
 > & {
+  manter_valor_manual?: boolean;
   valor: number; 
   lucro?: number | null; 
   itens?: ItemEventoCreationPayload[];

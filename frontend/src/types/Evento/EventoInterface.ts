@@ -111,6 +111,7 @@ export interface EventoInterface {
   tipo_evento_id: number;
   tipo_evento?: TipoEventoInterface;
 
+  manter_valor_manual?: boolean;
   valor: number;
   previsao_recebimento: string | null; 
   lucro: number | null;

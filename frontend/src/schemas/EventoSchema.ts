@@ -91,6 +91,7 @@ export const eventoSchema = z.object({
   tipo_evento_id: z.number({ message: 'Selecione um tipo de evento.' })
     .positive({ message: 'Selecione um tipo de evento.' }),
   
+  manter_valor_manual: z.boolean().optional().default(false),
   valor: z.preprocess(
     (val) => (val === "" || val === null ? null : Number(val)),
     z.number({ message: "O valor total deve ser um número."})

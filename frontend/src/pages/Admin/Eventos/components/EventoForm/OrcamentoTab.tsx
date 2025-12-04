@@ -9,6 +9,7 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
+  useWatch,
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -16,7 +17,9 @@ import {
   PlusCircleIcon,
   TrashIcon,
   PencilIcon,
-  PrinterIcon
+  PrinterIcon,
+  LockIcon,
+  UnlockIcon
 } from 'lucide-react';
 
 import { type EventoFormData } from '@/schemas/EventoSchema';
@@ -100,22 +103,49 @@ const OrcamentoTab = ({
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
   const [isPrinting, setIsPrinting] = useState(false);
 
+  // --- NOVO ESTADO: Travar Valor ---
+  const isValorLocked = watch('manter_valor_manual');
+
   const watchedDataInicio = watch('data_inicio');
   const watchedUsuarioId = watch('usuario_id');
   const watchedTipoEventoId = watch('tipo_evento_id');
+  
+  // O useWatch detecta alterações profundas (dentro dos objetos do array)
+  const watchedItens = useWatch({
+    control,
+    name: 'itens',
+  });
+
   const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId);
   const formData = watch();
 
+  // Efeito 1: Sincroniza Data
   useEffect(() => {
     if (watchedDataInicio) {
       try {
         const datePart = watchedDataInicio.split('T')[0];
         setValue('data', datePart, { shouldValidate: true });
-      } catch (e) {
-        // Ignora erros
-      }
+      } catch (e) { }
     }
   }, [watchedDataInicio, setValue]);
+
+  // Efeito 2: Cálculo Híbrido com TRAVA
+  useEffect(() => {
+    // Se estiver travado (vindo do banco ou clicado agora), PARA O CÁLCULO IMEDIATAMENTE.
+    if (isValorLocked) return;
+
+    const totalCalculado = watchedItens?.reduce((acc, item) => {
+      const qtd = Number(item.quantidade) || 0;
+      const valorUnit = Number(item.valor_unitario) || 0;
+      return acc + (qtd * valorUnit);
+    }, 0) || 0;
+
+    setValue('valor', totalCalculado, { 
+      shouldValidate: true, 
+      shouldDirty: true 
+    });
+
+  }, [watchedItens, setValue, isValorLocked]);
 
   return (
     <div className="space-y-6">
@@ -334,32 +364,63 @@ const OrcamentoTab = ({
             </div>
           </div>
 
-          <Controller
-            name="valor"
-            control={control}
-            render={({ field: { onChange, onBlur, value, ref } }) => (
-              <MaskedInput
-                id="valor"
-                label="Valor Total *"
-                mask={Number}
-                thousandsSeparator="."
-                radix=","
-                scale={2}
-                padFractionalZeros={true}
-                prefix="R$ "
-                unmask={true}
-
-                value={String(value ?? '')}
-                onAccept={(val) => onChange(val)}
-                onBlur={onBlur}
-                ref={ref}
-
-                error={errors.valor?.message}
-                className={focusStyle}
+          {/* CAMPO DE VALOR COM A TRAVA */}
+          {/* --- CAMPO DE VALOR COM LÓGICA DE REGISTRO --- */}
+          <div>
+            <Controller
+              name="valor"
+              control={control}
+              render={({ field: { onChange, onBlur, value, ref } }) => (
+                <MaskedInput
+                  id="valor"
+                  label="Valor Total *"
+                  mask={Number}
+                  thousandsSeparator="."
+                  radix=","
+                  scale={2}
+                  padFractionalZeros={true}
+                  prefix="R$ "
+                  unmask={true}
+                  value={String(value ?? '')}
+                  
+                  // Se o usuário editar, ele muda o valor.
+                  // Se o checkbox "manter_valor_manual" estiver marcado,
+                  // o useEffect vai ignorar o recálculo dos itens e manter o que foi digitado aqui.
+                  onAccept={(val) => onChange(val)}
+                  
+                  onBlur={onBlur}
+                  ref={ref}
+                  error={errors.valor?.message}
+                  className={focusStyle}
+                  disabled={isDisabled}
+                />
+              )}
+            />
+            
+            {/* CHECKBOX REGISTRADO NO REACT HOOK FORM */}
+            <div className="flex items-center space-x-2 mt-2">
+              <input
+                type="checkbox"
+                id="manter-manual"
+                // Substitui o onChange/checked manual pelo registro do Zod/Form
+                {...register('manter_valor_manual')} 
+                className="h-4 w-4 rounded border-gray-300 text-[#e30613] focus:ring-[#e30613] cursor-pointer"
                 disabled={isDisabled}
               />
-            )}
-          />
+              <label 
+                htmlFor="manter-manual" 
+                className="text-sm text-gray-600 cursor-pointer select-none flex items-center gap-1"
+              >
+                {/* Ícone muda visualmente baseado no watch, mas o controle real é o register acima */}
+                {isValorLocked ? (
+                  <LockIcon className="w-3 h-3 text-[#e30613]" /> 
+                ) : (
+                  <UnlockIcon className="w-3 h-3 text-gray-400" />
+                )}
+                Inserir Manualmente? ({isValorLocked ? 'Sim' : 'Não, o valor é calculado'})
+              </label>
+            </div>
+          </div>
 
           {isEditing && (
             <Input
@@ -416,12 +477,11 @@ const OrcamentoTab = ({
         </div>
       </section>
 
-      {/* --- Seção: Itens do Orçamento (GRID 12 COLUNAS) --- */}
+      {/* --- Seção: Itens do Orçamento --- */}
       <section className="p-6 bg-white rounded-lg shadow-md">
         <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Itens do Orçamento</h3>
         <div className="space-y-4">
           {itemFields.map((field, index) => (
-            // ALTERADO PARA 12 COLUNAS
             <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 border border-gray-300 rounded-md relative items-start">
               
               {/* 1. DATA (2/12) */}
@@ -437,7 +497,7 @@ const OrcamentoTab = ({
                 />
               </div>
 
-              {/* 2. DESCRIÇÃO (4/12) - MAIOR */}
+              {/* 2. DESCRIÇÃO (4/12) */}
               <div className="md:col-span-4">
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-gray-700">Descrição do Item *</label>
@@ -452,7 +512,7 @@ const OrcamentoTab = ({
                 </div>
               </div>
 
-              {/* 3. DETALHES (3/12) - MÉDIO */}
+              {/* 3. DETALHES (3/12) */}
               <div className="md:col-span-3">
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-gray-700">Detalhes *</label>
@@ -467,7 +527,7 @@ const OrcamentoTab = ({
                 </div>
               </div>
 
-              {/* 4. QUANTIDADE (1/12) - PEQUENO */}
+              {/* 4. QUANTIDADE (1/12) */}
               <div className="md:col-span-1 self-end">
                 <Input
                   id={`itens.${index}.quantidade`}
@@ -508,7 +568,6 @@ const OrcamentoTab = ({
                   )}
                 />
                 
-                {/* Botão Remover (Absoluto à direita da linha ou do campo) */}
                 <div className="absolute top-0 right-0 -mr-2 -mt-8 md:mt-0 md:-mr-10 h-full flex items-center">
                    <Button
                     type="button"

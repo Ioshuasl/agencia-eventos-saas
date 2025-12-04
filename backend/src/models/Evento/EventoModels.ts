@@ -19,6 +19,7 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public data_inicio!: Date;
   public data_fim!: Date | null;
   public tipo_evento_id!: number;
+  public manter_valor_manual!: boolean;
   public valor!: number;
   public previsao_recebimento!: Date | null;
   public lucro!: number | null;
@@ -83,6 +84,11 @@ Evento.init(
         key: 'id',
       },
       defaultValue: 1
+    },
+    manter_valor_manual: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
     },
     valor: {
       type: DataTypes.DECIMAL(12, 2),

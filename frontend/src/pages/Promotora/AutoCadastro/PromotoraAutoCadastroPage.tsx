@@ -348,7 +348,7 @@ const PromotoraAutoCadastroPage = () => {
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-2 pb-2 border-b">Galeria de Fotos</h3>
                 <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-6 text-sm text-blue-800">
-                    <p>Por favor, envie <strong>pelo menos 3 fotos de rosto</strong> e <strong>3 fotos de corpo inteiro</strong> para agilizar a aprovação do seu perfil.</p>
+                    <p>Por favor, envie <strong>pelo menos 3 fotos de rosto</strong> e <strong>3 fotos de corpo inteiro</strong> para que possamos te incluir nos nossos castings.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

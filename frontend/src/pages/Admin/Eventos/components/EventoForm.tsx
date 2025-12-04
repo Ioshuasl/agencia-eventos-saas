@@ -65,6 +65,7 @@ const formDefaultValues: EventoFormData = {
   data: format(new Date(), 'yyyy-MM-dd'),
   data_inicio: dateToDateTimeLocalString(new Date()),
   tipo_evento_id: 0,
+  manter_valor_manual: false,
   valor: null,
   itens: [],
   promotoras: [],
@@ -157,6 +158,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     if (isEditing && eventoData) {
       const formData = {
         ...eventoData, 
+        manter_valor_manual: eventoData.manter_valor_manual ?? false,
         valor: parseApiNumber(eventoData.valor, undefined),
         lucro: parseApiNumberToNull(eventoData.lucro),
         data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'),
@@ -236,6 +238,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         data_fim: toLocalIsoString(data.data_fim),
         tipo_evento_id: data.tipo_evento_id,
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
+        manter_valor_manual: data.manter_valor_manual,
         valor: data.valor!,
         lucro: data.lucro ?? null,
         itens: data.itens?.map(item => ({ 

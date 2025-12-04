@@ -77,6 +77,7 @@ const createEventoBodySchema = z.object({
   data_inicio: zodDateUTC,
   data_fim: zodDateUTC.optional().nullable(),
   tipo_evento_id: z.number().positive(),
+  manter_valor_manual: z.boolean().optional().default(false),
   valor: z.number().nonnegative(),
   
   itens: z.array(itemEventoSchema).optional(),

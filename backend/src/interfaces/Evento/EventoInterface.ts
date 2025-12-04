@@ -17,6 +17,7 @@ export interface EventoInterface {
   data_inicio: Date;
   data_fim: Date | null;
   tipo_evento_id: number;
+  manter_valor_manual: boolean;
   valor: number;
   previsao_recebimento: Date | null;
   lucro: number | null;
