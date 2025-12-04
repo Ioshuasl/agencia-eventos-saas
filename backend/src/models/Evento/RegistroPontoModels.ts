@@ -2,8 +2,8 @@ import { DataTypes, Model } from 'sequelize';
 import sequelize from '../../config/database';
 import { RegistroPontoInterface, RegistroPontoCreationInterface } from '../../interfaces/Evento/RegistroPontoInterface';
 import { TipoRegistroEnum } from '../../enum/TipoRegistroEnum';
-import Promotora from '../Promotora/PromotoraModels'; // Certifique-se que o import está aqui
-import Evento from './EventoModels';                 // Certifique-se que o import está aqui
+import Promotora from '../Promotora/PromotoraModels';
+import Evento from './EventoModels';
 
 class RegistroPonto extends Model<RegistroPontoInterface, RegistroPontoCreationInterface> implements RegistroPontoInterface {
   public id!: number;
@@ -12,10 +12,9 @@ class RegistroPonto extends Model<RegistroPontoInterface, RegistroPontoCreationI
   public hora_registro!: Date;
   public tipo_registro!: TipoRegistroEnum;
   public localizacao!: string;
+  public foto_url!: string | null; // <--- NOVO CAMPO
   public readonly data_criacao!: Date;
 
-  // --- ADICIONE ESTAS DUAS LINHAS ABAIXO ---
-  // Elas avisam ao TypeScript que essas propriedades virão via 'include'
   declare promotora?: Promotora;
   declare evento?: Evento;
 }
@@ -54,6 +53,10 @@ RegistroPonto.init(
     localizacao: {
       type: new DataTypes.STRING(150),
       allowNull: false,
+    },
+    foto_url: { // <--- CONFIGURAÇÃO DO NOVO CAMPO
+      type: new DataTypes.STRING(255),
+      allowNull: true,
     },
     data_criacao: {
       type: DataTypes.DATE,

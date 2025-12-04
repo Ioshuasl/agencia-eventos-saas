@@ -218,7 +218,7 @@ const PromotoraDiariasForm = ({
               cache_dia: null,
               horario_inicio_previsto: '08:00',
               horario_fim_previsto: '18:00',
-              permite_intervalo: true,
+              permite_intervalo: false,
               tempo_intervalo_minutos: 60
           })}
           className={cn("w-full border-dashed border-gray-300 text-gray-500 hover:text-[#e30613] hover:border-[#e30613] hover:bg-red-50 transition-all", focusStyle)}

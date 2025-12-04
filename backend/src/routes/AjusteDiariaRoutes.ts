@@ -1,35 +1,31 @@
-// Arquivo: src/routes/AjusteDiariaRoutes.ts
-
 import { Router } from 'express';
 import AjusteDiariaController from '../controller/Evento/AjusteDiariaController';
-import { authenticateToken } from '../middlewares/authMiddleware';
-import { can } from '../middlewares/authorization';
+import { authenticateToken, RequestWithUser } from '../middlewares/authMiddleware';
 import { validate } from '../middlewares/validationMiddleware';
 import { 
   createAjusteSchema, 
   findAjustesSchema, 
   deleteAjusteSchema 
 } from '../schemas/AjusteDiariaSchema';
+import { upload } from '../config/s3'; // Importar configuração do Multer/S3
 
 const ajusteDiariaRoutes = Router();
 
-/**
- * Endpoint para a promotora ADICIONAR um novo gasto ou desconto
- * à sua própria diária de trabalho.
- */
 ajusteDiariaRoutes.post(
   '/ajustes-diaria/dia/:dia_trabalho_id',
   authenticateToken,
+  upload.single('comprovante'), // Middleware de Upload (campo 'comprovante')
   validate(createAjusteSchema),
-  async (req, res) => {
-    // @ts-ignore (req.user é injetado pelo authenticateToken)
-    const promotora_id_logada = req.user.id; 
+  async (req: RequestWithUser, res) => {
+    const promotora_id_logada = req.user!.id; 
     const { dia_trabalho_id } = req.params as any;
 
+    // Passamos req.file para o controller
     const resultado = await AjusteDiariaController.createAjuste(
       req.body,
       dia_trabalho_id,
-      promotora_id_logada
+      promotora_id_logada,
+      req.file // Arquivo opcional (validado no controller)
     );
     
     if (resultado && 'error' in resultado) return res.status(400).json(resultado);
@@ -37,17 +33,12 @@ ajusteDiariaRoutes.post(
   }
 );
 
-/**
- * Endpoint para a promotora LISTAR todos os seus gastos/descontos
- * de uma diária específica.
- */
 ajusteDiariaRoutes.get(
   '/ajustes-diaria/dia/:dia_trabalho_id',
   authenticateToken,
   validate(findAjustesSchema),
-  async (req, res) => {
-    // @ts-ignore
-    const promotora_id_logada = req.user.id;
+  async (req: RequestWithUser, res) => {
+    const promotora_id_logada = req.user!.id;
     const { dia_trabalho_id } = req.params as any;
 
     const resultado = await AjusteDiariaController.findAjustesByDiaTrabalho(
@@ -60,17 +51,12 @@ ajusteDiariaRoutes.get(
   }
 );
 
-/**
- * Endpoint para a promotora DELETAR um gasto ou desconto
- * que ela lançou.
- */
 ajusteDiariaRoutes.delete(
   '/ajustes-diaria/:ajuste_id',
   authenticateToken,
   validate(deleteAjusteSchema),
-  async (req, res) => {
-    // @ts-ignore
-    const promotora_id_logada = req.user.id;
+  async (req: RequestWithUser, res) => {
+    const promotora_id_logada = req.user!.id;
     const { ajuste_id } = req.params as any;
 
     const resultado = await AjusteDiariaController.deleteAjuste(

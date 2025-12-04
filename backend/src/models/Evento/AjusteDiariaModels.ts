@@ -10,6 +10,7 @@ class AjusteDiaria extends Model<AjusteDiariaInterface, AjusteDiariaCreationInte
   public tipo!: AjusteDiariaTipoEnum;
   public descricao!: string;
   public valor!: number;
+  public comprovante_url!: string | null; // <--- NOVO CAMPO
 }
 
 AjusteDiaria.init(
@@ -38,6 +39,10 @@ AjusteDiaria.init(
     valor: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
+    },
+    comprovante_url: { // <--- CONFIGURAÇÃO DO NOVO CAMPO
+      type: new DataTypes.STRING(255),
+      allowNull: true,
     },
   },
   {

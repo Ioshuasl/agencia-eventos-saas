@@ -1,7 +1,7 @@
 import React from 'react';
 import { type EscalaDoDiaItem } from '@/types/Dashboard/DashboardInterface';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DollarSign, Building, Phone, Clock, MapPin, ExternalLink } from 'lucide-react';
+import { DollarSign, Building, Phone, Clock, MapPin, Camera, Receipt } from 'lucide-react'; // Novos ícones
 
 interface DetalheDiariaModalProps {
   isOpen: boolean;
@@ -16,19 +16,13 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
   const formatMoney = (val: string | number) => Number(val).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const formatTime = (timeStr: string | null) => {
     if (!timeStr) return '--:--';
-    
-    // Se vier ISO (ex: registro de ponto ou created_at), converte data completa
     if (timeStr.includes('T')) {
         return new Date(timeStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     }
-    
-    // Se vier Time String do banco (ex: "08:00:00"), apenas corta os segundos
     return timeStr.substring(0, 5);
   };
 
-  // Função auxiliar para gerar o link do mapa
   const getMapLink = (coords: string) => {
-    // Remove espaços em branco caso venha "-16.77, -49.27"
     const cleanCoords = coords.replace(/\s/g, '');
     return `https://www.google.com/maps?q=${cleanCoords}`;
   };
@@ -37,7 +31,6 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden border-0 shadow-2xl rounded-2xl bg-white">
         
-        {/* Header Colorido Minimalista */}
         <div className="h-2 bg-[#e30613]" />
         
         <div className="px-6 pb-6 pt-4 max-h-[85vh] overflow-y-auto">
@@ -48,7 +41,7 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
             </DialogTitle>
           </DialogHeader>
 
-          {/* Seção 1: Perfil e Contexto */}
+          {/* Perfil */}
           <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl mb-6 border border-gray-100">
             <div className="h-16 w-16 rounded-full bg-white p-1 shadow-sm border border-gray-100 flex-shrink-0">
               <img src={promotora.foto || ''} alt="" className="h-full w-full rounded-full object-cover bg-gray-200" />
@@ -63,7 +56,7 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Coluna Esquerda: Horários */}
+            {/* Esquerda: Ponto e Fotos */}
             <div className="space-y-4">
                <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-2">
                  <Clock size={16} className="text-gray-400" /> Controle de Ponto
@@ -83,31 +76,29 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
                <div className="pt-2">
                  <p className="text-xs font-bold text-gray-400 uppercase mb-2">Histórico de Registros</p>
                  {execucao_ponto.length > 0 ? (
-                    <div className="space-y-3 relative border-l border-gray-200 ml-1 pl-3 py-1">
+                    <div className="space-y-3 border-l border-gray-200 ml-1 pl-3 py-1">
                       {execucao_ponto.map((p, i) => (
                         <div key={i} className="text-sm group">
                           <p className="font-medium text-gray-800 flex items-center justify-between">
                             <span>{p.tipo} <span className="text-gray-400 font-normal">às {formatTime(p.hora)}</span></span>
                           </p>
                           
-                          {/* Área da Localização com Botão */}
-                          <div className="mt-1 flex items-center justify-between gap-2">
-                            <p className="text-xs text-gray-400 truncate font-mono max-w-[140px]" title={p.localizacao}>
+                          <div className="mt-1 flex items-center gap-2 flex-wrap">
+                            <p className="text-xs text-gray-400 truncate font-mono max-w-[100px]" title={p.localizacao}>
                               {p.localizacao}
                             </p>
                             
-                            {/* Botão de Ver Mapa */}
                             {p.localizacao && (
-                              <a 
-                                href={getMapLink(p.localizacao)}
-                                target="_blank" 
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 px-2 py-1 rounded bg-red-50 text-[#e30613] text-[10px] font-bold uppercase tracking-wide hover:bg-[#e30613] hover:text-white transition-colors"
-                              >
-                                <MapPin size={10} /> 
-                                Ver local
-                                <ExternalLink size={8} />
+                              <a href={getMapLink(p.localizacao)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] hover:bg-gray-200">
+                                <MapPin size={10} /> Mapa
                               </a>
+                            )}
+
+                            {/* --- EXIBE LINK PARA FOTO SE HOUVER --- */}
+                            {p.foto_evidencia && (
+                                <a href={p.foto_evidencia} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-600 text-[10px] hover:bg-blue-100 font-medium">
+                                    <Camera size={10} /> Ver Foto
+                                </a>
                             )}
                           </div>
                         </div>
@@ -121,7 +112,7 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
                </div>
             </div>
 
-            {/* Coluna Direita: Financeiro */}
+            {/* Direita: Financeiro e Comprovantes */}
             <div className="space-y-4">
               <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-2">
                  <DollarSign size={16} className="text-gray-400" /> Financeiro
@@ -134,11 +125,22 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
                   </div>
                   
                   {financeiro_estimado.detalhe_ajustes.map((aj, idx) => (
-                    <div key={idx} className="flex justify-between text-sm py-1 bg-gray-50 px-2 rounded">
-                      <span className={`${aj.tipo === 'gasto_extra' ? 'text-green-600' : 'text-[#e30613]'} flex items-center gap-1`}>
-                         {aj.tipo === 'gasto_extra' ? '+' : '-'} {aj.descricao}
-                      </span>
-                      <span className="font-medium">{formatMoney(aj.valor)}</span>
+                    <div key={idx} className="flex flex-col text-sm py-2 bg-gray-50 px-2 rounded border border-gray-100 mb-1">
+                      <div className="flex justify-between">
+                        <span className={`${aj.tipo === 'gasto_extra' ? 'text-green-600' : 'text-[#e30613]'} flex items-center gap-1`}>
+                            {aj.tipo === 'gasto_extra' ? '+' : '-'} {aj.descricao}
+                        </span>
+                        <span className="font-medium">{formatMoney(aj.valor)}</span>
+                      </div>
+                      
+                      {/* --- EXIBE LINK PARA COMPROVANTE SE HOUVER --- */}
+                      {aj.comprovante && (
+                          <div className="mt-1 flex justify-end">
+                              <a href={aj.comprovante} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-[10px] text-blue-600 hover:underline">
+                                  <Receipt size={10} /> Ver Comprovante
+                              </a>
+                          </div>
+                      )}
                     </div>
                   ))}
 

@@ -7,7 +7,14 @@ export interface RegistroPontoInterface {
   hora_registro: string;
   tipo_registro: TipoRegistroEnum;
   localizacao: string | null;
+  foto_url: string | null; // <--- Novo campo vindo da API
   data_criacao: string;
 }
 
-export type RegistroPontoCreationData = Omit<RegistroPontoInterface, 'id'>;
+// Omitimos campos gerados pelo backend
+export type RegistroPontoCreationData = {
+  evento_id: number;
+  tipo_registro: TipoRegistroEnum;
+  localizacao: string;
+  foto?: File; // <--- Novo campo para envio do arquivo
+};

@@ -6,105 +6,94 @@ import {
 } from '../../models';
 import { AjusteDiariaCreationInterface } from '../../interfaces/Evento/AjusteDiariaInterface';
 import { AjusteDiariaTipoEnum } from '../../enum/AjusteDiariaTipoEnum';
+import { s3 } from '../../config/s3';
 
-// Tipo para o payload de criação (sem 'id' ou 'dia_trabalho_id')
-type AjustePayload = Omit<AjusteDiariaCreationInterface, 'id' | 'dia_trabalho_id'>;
+// Helper para extrair a chave do S3 da URL (para deleção)
+function extractS3KeyFromUrl(urlString: string): string | null {
+  try {
+      const url = new URL(urlString);
+      const keyWithPath = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+      return decodeURIComponent(keyWithPath);
+  } catch (e) { return null; }
+}
+
+type AjustePayload = Omit<AjusteDiariaCreationInterface, 'id' | 'dia_trabalho_id' | 'comprovante_url'>;
 
 class AjusteDiariaController {
 
-  /**
-   * Verifica se uma promotora logada tem permissão para acessar uma diária de trabalho.
-   * Retorna a diária se a permissão for válida, senão lança um erro.
-   */
-  private async verificarPermissaoDiaria(
-    dia_trabalho_id: number, 
-    promotora_id_logada: number
-  ): Promise<DiaTrabalhoPromotora> {
-    
+  private async verificarPermissaoDiaria(dia_trabalho_id: number, promotora_id_logada: number): Promise<DiaTrabalhoPromotora> {
     const diaTrabalho = await DiaTrabalhoPromotora.findByPk(dia_trabalho_id, {
-      include: [{
-        model: EventoPromotora,
-        as: 'alocacao',
-        attributes: ['promotora_id']
-      }]
+      include: [{ model: EventoPromotora, as: 'alocacao', attributes: ['promotora_id'] }]
     });
 
-    if (!diaTrabalho) {
-      throw new Error('Diária de trabalho não encontrada.');
-    }
-
-    // Verifica se a promotora logada é a "dona" desta diária
+    if (!diaTrabalho) throw new Error('Diária de trabalho não encontrada.');
     if ((diaTrabalho as any).alocacao.promotora_id !== promotora_id_logada) {
       throw new Error('Acesso negado. Você não tem permissão para modificar esta diária.');
     }
-
     return diaTrabalho;
   }
 
-  /**
-   * Cria um novo ajuste (gasto ou desconto) para uma diária de trabalho.
-   * Apenas a promotora "dona" da diária pode criar um ajuste.
-   */
   async createAjuste(
     data: AjustePayload, 
     dia_trabalho_id: number, 
-    promotora_id_logada: number // <-- ID vindo do token JWT
+    promotora_id_logada: number,
+    file?: Express.Multer.File
   ) {
     const t = await sequelize.transaction();
     try {
-      // 1. Verifica se a promotora logada pode alterar esta diária
       await this.verificarPermissaoDiaria(dia_trabalho_id, promotora_id_logada);
 
-      // 2. Cria o ajuste
+      // --- VALIDAÇÃO DE COMPROVANTE ---
+      if (data.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && !file) {
+         throw new Error('Para gastos extras, é obrigatório enviar uma foto do comprovante/nota.');
+      }
+
+      // --- UPLOAD DO COMPROVANTE ---
+      let comprovanteUrl: string | null = null;
+      if (file) {
+        const nomeArquivo = `ajustes/dia_${dia_trabalho_id}/promotora_${promotora_id_logada}/${Date.now()}_comprovante.jpg`;
+        const params = {
+          Bucket: process.env.AWS_BUCKET_NAME!,
+          Key: nomeArquivo,
+          Body: file.buffer,
+          ContentType: file.mimetype
+        };
+        const uploadResult = await s3.upload(params).promise();
+        comprovanteUrl = uploadResult.Location;
+      }
+
       const novoAjuste = await AjusteDiaria.create({
         ...data,
-        dia_trabalho_id: dia_trabalho_id
+        dia_trabalho_id: dia_trabalho_id,
+        comprovante_url: comprovanteUrl
       }, { transaction: t });
 
       await t.commit();
       return novoAjuste;
     } catch (error: any) {
       await t.rollback();
-      console.error("Erro ao criar ajuste na diária:", error);
+      console.error("Erro ao criar ajuste:", error);
       return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
 
-  /**
-   * Busca todos os ajustes (gastos e descontos) de uma diária de trabalho.
-   * Apenas a promotora "dona" pode ver seus ajustes.
-   */
-  async findAjustesByDiaTrabalho(
-    dia_trabalho_id: number, 
-    promotora_id_logada: number // <-- ID vindo do token JWT
-  ) {
+  async findAjustesByDiaTrabalho(dia_trabalho_id: number, promotora_id_logada: number) {
     try {
-      // 1. Verifica se a promotora logada pode ver esta diária
       await this.verificarPermissaoDiaria(dia_trabalho_id, promotora_id_logada);
-
-      // 2. Busca os ajustes
       const ajustes = await AjusteDiaria.findAll({
         where: { dia_trabalho_id: dia_trabalho_id },
-        order: [['createdAt', 'ASC']] // Ordena do mais antigo para o mais novo
+        order: [['createdAt', 'ASC']]
       });
       return ajustes;
     } catch (error: any) {
-      console.error("Erro ao buscar ajustes da diária:", error);
-      return { error: true, message: error.message || "Erro desconhecido." };
+      console.error("Erro ao buscar ajustes:", error);
+      return { error: true, message: error.message };
     }
   }
 
-  /**
-   * Deleta um ajuste (gasto ou desconto).
-   * Apenas a promotora "dona" da diária pode deletar o ajuste.
-   */
-  async deleteAjuste(
-    ajuste_id: number, 
-    promotora_id_logada: number // <-- ID vindo do token JWT
-  ) {
+  async deleteAjuste(ajuste_id: number, promotora_id_logada: number) {
     const t = await sequelize.transaction();
     try {
-      // 1. Busca o ajuste e verifica a permissão em uma única consulta
       const ajuste = await AjusteDiaria.findByPk(ajuste_id, {
         include: [{
           model: DiaTrabalhoPromotora,
@@ -114,24 +103,31 @@ class AjusteDiariaController {
             model: EventoPromotora,
             as: 'alocacao',
             required: true,
-            where: { promotora_id: promotora_id_logada } // <-- Filtro de segurança
+            where: { promotora_id: promotora_id_logada }
           }]
         }]
       });
 
-      if (!ajuste) {
-        throw new Error('Ajuste não encontrado ou você não tem permissão para deletá-lo.');
+      if (!ajuste) throw new Error('Ajuste não encontrado ou sem permissão.');
+
+      const urlComprovante = ajuste.comprovante_url;
+
+      await ajuste.destroy({ transaction: t });
+      await t.commit();
+
+      // Deleta comprovante do S3 após sucesso no banco
+      if (urlComprovante) {
+        const key = extractS3KeyFromUrl(urlComprovante);
+        if (key) {
+           try { await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: key }).promise(); } catch (e) {}
+        }
       }
 
-      // 2. Deleta o ajuste
-      await ajuste.destroy({ transaction: t });
-
-      await t.commit();
       return { message: "Ajuste deletado com sucesso." };
     } catch (error: any) {
       await t.rollback();
-      console.error("Erro ao deletar ajuste da diária:", error);
-      return { error: true, message: error.message || "Erro desconhecido." };
+      console.error("Erro ao deletar ajuste:", error);
+      return { error: true, message: error.message };
     }
   }
 }

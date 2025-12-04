@@ -3,12 +3,14 @@ export type PontoExecucao = {
   tipo: string;
   hora: string;
   localizacao: string;
+  foto_evidencia?: string | null; // <--- NOVO
 };
 
 export type DetalheAjuste = {
   tipo: 'gasto_extra' | 'desconto';
   valor: number;
   descricao: string;
+  comprovante?: string | null; // <--- NOVO
 };
 
 export type FinanceiroEstimado = {
@@ -23,7 +25,10 @@ export type EscalaPlanejada = {
   id_diaria: number;
   entrada_prevista: string | null;
   saida_prevista: string | null;
-  horas_previstas: number | null;
+  horas_previstas: number | null; // O backend não estava mandando isso explicitamente antes, pode ser calculado ou removido se não usado
+  // Adicione se o backend estiver mandando agora:
+  permite_intervalo?: boolean;
+  tempo_intervalo?: number | null;
 };
 
 export type EventoContexto = {
@@ -50,16 +55,14 @@ export interface EscalaDoDiaItem {
   execucao_ponto: PontoExecucao[];
 }
 
-// --- NOVOS TIPOS (FINANCEIRO) ---
-
 export interface LancamentoFuturoItem {
   id: number;
   descricao: string;
-  valor: string; // O backend envia decimal como string
-  vencimento: string; // ISO Date
+  valor: string; 
+  vencimento: string; 
   tipo: 'receber' | 'pagar' | 'outros';
   status: 'pendente' | 'pago' | 'recebido' | 'cancelado';
-  evento: string | null; // Código do evento
+  evento: string | null; 
   entidade: {
     tipo: 'cliente' | 'promotora' | 'fornecedor' | 'outros_lancamentos';
     nome: string;

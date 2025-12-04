@@ -21,12 +21,12 @@ import { AjusteDiariaInterface } from '../../interfaces/Evento/AjusteDiariaInter
 import { RegistroPontoInterface } from '../../interfaces/Evento/RegistroPontoInterface'; 
 import { TipoEventoInterface } from '../../interfaces/Evento/TipoEventoInterface'; 
 
-// Interface local expandida para cobrir a árvore completa de dados e os NOVOS CAMPOS
+// Interface local para tipagem do retorno complexo do Sequelize
 interface PromotoraCarregada extends PromotoraInterface {
   participacoes: (EventoPromotoraInterface & {
     diarias: (DiaTrabalhoPromotoraInterface & {
-      ajustes: AjusteDiariaInterface[]; 
-      // Adicionamos os campos novos aqui para o TS reconhecer
+      // Ajustes agora incluem comprovante_url
+      ajustes: (AjusteDiariaInterface & { comprovante_url?: string | null })[]; 
       horario_inicio_previsto: string;
       horario_fim_previsto: string;
       permite_intervalo: boolean;
@@ -37,7 +37,8 @@ interface PromotoraCarregada extends PromotoraInterface {
       tipo_evento: TipoEventoInterface; 
     };
   })[];
-  registros_ponto?: RegistroPontoInterface[]; 
+  // Registros agora incluem foto_url
+  registros_ponto?: (RegistroPontoInterface & { foto_url?: string | null })[]; 
 }
 
 class DashboardController {
@@ -61,7 +62,7 @@ class DashboardController {
       const escala = await Promotora.findAll({
         attributes: ['id', 'nome', 'foto_url', 'telefone', 'instagram'], 
         include: [
-          // 1. O TRABALHO (Planejado)
+          // 1. O TRABALHO (Planejado + Ajustes Financeiros)
           {
             model: EventoPromotora,
             as: 'participacoes',
@@ -72,23 +73,23 @@ class DashboardController {
                 as: 'diarias',
                 required: true, 
                 where: { data_trabalho: dataString },
-                // --- ATUALIZAÇÃO AQUI: BUSCANDO OS NOVOS CAMPOS ---
                 attributes: [
                     'id', 
-                    'horario_entrada', // Executado
-                    'horario_saida',   // Executado
+                    'horario_entrada', 
+                    'horario_saida',   
                     'cache_dia', 
                     'horas_trabalhadas',
-                    'horario_inicio_previsto', // Planejado (Novo)
-                    'horario_fim_previsto',    // Planejado (Novo)
-                    'permite_intervalo',       // Regra (Novo)
-                    'tempo_intervalo_minutos'  // Regra (Novo)
+                    'horario_inicio_previsto', 
+                    'horario_fim_previsto',    
+                    'permite_intervalo',       
+                    'tempo_intervalo_minutos'  
                 ],
                 include: [
                   {
                     model: AjusteDiaria, 
                     as: 'ajustes',
-                    attributes: ['id', 'tipo', 'valor', 'descricao']
+                    // --- REFATORAÇÃO: Incluído comprovante_url ---
+                    attributes: ['id', 'tipo', 'valor', 'descricao', 'comprovante_url']
                   }
                 ]
               },
@@ -103,7 +104,7 @@ class DashboardController {
               }
             ]
           },
-          // 2. A EXECUÇÃO (Realidade - Ponto)
+          // 2. A EXECUÇÃO (Ponto Eletrônico)
           {
             model: RegistroPonto,
             as: 'registros_ponto',
@@ -113,7 +114,8 @@ class DashboardController {
                 [Op.between]: [inicioDia, fimDia]
               }
             },
-            attributes: ['id', 'hora_registro', 'tipo_registro', 'localizacao'],
+            // --- REFATORAÇÃO: Incluído foto_url ---
+            attributes: ['id', 'hora_registro', 'tipo_registro', 'localizacao', 'foto_url'],
             order: [['hora_registro', 'ASC']] 
           }
         ],
@@ -130,12 +132,15 @@ class DashboardController {
 
         // Cálculo Financeiro
         let totalReceber = Number(diaria.cache_dia);
+        
         const totalExtras = diaria.ajustes
           .filter(a => a.tipo === 'gasto_extra')
           .reduce((acc, curr) => acc + Number(curr.valor), 0);
+          
         const totalDescontos = diaria.ajustes
           .filter(a => a.tipo === 'desconto')
           .reduce((acc, curr) => acc + Number(curr.valor), 0);
+          
         totalReceber = totalReceber + totalExtras - totalDescontos;
 
         return {
@@ -154,18 +159,13 @@ class DashboardController {
             periodo: `${new Date(evento.data_inicio).toLocaleDateString()} até ${evento.data_fim ? new Date(evento.data_fim).toLocaleDateString() : '...'}`
           },
           
-          // --- ATUALIZAÇÃO AQUI: MAPEANDO O PLANEJAMENTO ---
           escala_planejada: {
             id_diaria: diaria.id,
-            // Agora usamos os campos _previsto para mostrar a agenda no Dashboard
             entrada_prevista: diaria.horario_inicio_previsto, 
             saida_prevista: diaria.horario_fim_previsto,
-            
-            // Campos de controle extras (opcionais para o front por enquanto)
             permite_intervalo: diaria.permite_intervalo,
             tempo_intervalo: diaria.tempo_intervalo_minutos
           },
-          // -----------------------------------------------
 
           financeiro_estimado: {
             cache_base: Number(diaria.cache_dia).toFixed(2),
@@ -175,14 +175,17 @@ class DashboardController {
             detalhe_ajustes: diaria.ajustes.map(a => ({
                 tipo: a.tipo,
                 valor: a.valor,
-                descricao: a.descricao
+                descricao: a.descricao,
+                comprovante: a.comprovante_url // <-- Mapeado aqui
             }))
           },
+          
           execucao_ponto: pontos.map(pto => ({
             id: pto.id,
             tipo: pto.tipo_registro,
             hora: pto.hora_registro,
-            localizacao: pto.localizacao
+            localizacao: pto.localizacao,
+            foto_evidencia: pto.foto_url // <-- Mapeado aqui
           }))
         };
       });
@@ -195,7 +198,9 @@ class DashboardController {
     }
   }
 
-  // ... (Os métodos getLancamentosPorVencimento e getLancamentosDoDia permanecem iguais) ...
+  /**
+   * Retorna lançamentos próximos do vencimento.
+   */
   async getLancamentosPorVencimento(req: Request, res: Response) {
     try {
       const { data } = req.query;
@@ -238,6 +243,9 @@ class DashboardController {
     }
   }
 
+  /**
+   * Retorna lançamentos que vencem no dia selecionado.
+   */
   async getLancamentosDoDia(req: Request, res: Response) {
     try {
       const { data } = req.query;
