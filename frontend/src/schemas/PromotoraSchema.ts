@@ -2,6 +2,7 @@ import z from "zod";
 import { TipoChavePixEnum } from "@/enum/TipoChavePixEnum";
 import { enderecoSchema } from './EnderecoSchema';
 import { validarCPF } from '@/functions/validarCpf'; // <-- 1. Importa a função
+import { ManequimEnum } from "@/enum/ManequimEnum";
 
 // Schema para o payload de experiência
 const experienciaPayloadSchema = z.object({
@@ -26,6 +27,11 @@ export const promotoraSchema = z.object({
   senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }).optional().or(z.literal('')),
   possui_carro: z.boolean(),
   possui_moto: z.boolean(),
+  altura: z.coerce.number()
+    .min(100, { message: 'Altura inválida (mínimo 100cm).' })
+    .max(250, { message: 'Altura inválida.' }),
+    
+  manequim: z.nativeEnum(ManequimEnum, { message: 'Selecione um manequim válido (P, M ou G).' }),
   tipo_chave_pix: z.nativeEnum(TipoChavePixEnum, { message: 'Tipo de chave Pix inválido.' }),
   chave_pix: z.string().min(1, { message: 'A chave Pix é obrigatória.' }),
   endereco: enderecoSchema, 

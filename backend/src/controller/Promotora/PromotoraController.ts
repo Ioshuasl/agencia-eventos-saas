@@ -18,13 +18,14 @@ import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInt
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 import { TipoFotoEnum } from '../../enum/TipoFotoEnum'; // <--- Enum necessário
 import { s3 } from '../../config/s3';
+import { Op } from 'sequelize';
 
 const JWT_SECRET = String(process.env.JWT_SECRET);
 
 // Tipo para os dados de entrada
 type ExperienciaPayload = {
   experiencia_id: number;
-  tempo_em_meses: number;
+  tempo_em_meses?: number | null;
 };
 
 type PromotoraCompletaCreation = PromotoraCreationInterface & {
@@ -286,9 +287,19 @@ class PromotoraController {
     }
   }
 
-  async loginPromotora(username: string, senhaNaoCriptografada: string) {
+  async loginPromotora(identificador: string, senhaNaoCriptografada: string) {
     try {
-      const promotora = await Promotora.findOne({ where: { username } });
+
+      const identificadorNumerico = identificador.replace(/\D/g, '');
+
+      const promotora = await Promotora.findOne({ 
+        where: { 
+          [Op.or]: [
+            { username: identificador },
+            { cpf: identificadorNumerico }
+          ]
+        } 
+      });
       if (!promotora) {
         return { error: true, message: 'Credenciais inválidas.' };
       }

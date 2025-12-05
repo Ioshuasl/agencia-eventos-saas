@@ -145,7 +145,12 @@ export const deletePromotora = async (id: number): Promise<{ message: string }> 
 };
 
 export const loginPromotoraService = async (data: LoginFormData): Promise<AuthResponse> => {
-  const payload = { username: data.login, senha: data.senha };
+  
+  const payload = { 
+    identificador: data.login, 
+    senha: data.senha 
+  };
+
   const response = await api.post<AuthResponse>('/promotoras/login', payload);
   return response.data;
 };

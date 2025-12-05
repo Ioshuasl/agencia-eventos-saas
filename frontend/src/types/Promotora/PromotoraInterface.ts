@@ -1,3 +1,4 @@
+import type { ManequimEnum } from "@/enum/ManequimEnum";
 import { TipoChavePixEnum } from "../../enum/TipoChavePixEnum";
 import { TipoFotoEnum } from "../../enum/TipoFotoEnum"; // <-- Importe o Enum criado
 import type { EnderecoInterface } from '../Endereco/EnderecoInterface'; 
@@ -7,7 +8,7 @@ export interface ExperienciaAssociada {
   id: number;
   descricao: string;
   PromotoraExperiencia: {
-    tempo_em_meses: number;
+    tempo_em_meses: number | null;
   }
 }
 
@@ -34,6 +35,9 @@ export interface PromotoraInterface {
 
   data_nascimento: string; 
   foto_url: string | null;
+
+  altura: number; // em cm (ex: 165)
+  manequim: ManequimEnum;
 
   // Novo campo adicionado
   fotos_galeria?: PromotoraFotoInterface[];

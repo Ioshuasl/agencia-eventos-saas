@@ -1,13 +1,12 @@
-// schemas/PromotoraSchema.ts
-
 import { z } from 'zod';
 import { TipoChavePixEnum } from '../enum/TipoChavePixEnum';
 import { enderecoSchema } from './EnderecoSchema';
 import { PromotoraStatusAlocacaoEnum } from '../enum/PromotoraStatusAlocacaoEnum';
+import { ManequimEnum } from '../enum/ManequimEnum';
 
 const experienciaSchema = z.object({
   experiencia_id: z.number().positive(),
-  tempo_em_meses: z.number().int().nonnegative(),
+  tempo_em_meses: z.number().int().nonnegative().optional().nullable(), // Agora aceita vazio ou nulo
 });
 
 const createPromotoraBodySchema = z.object({
@@ -17,11 +16,16 @@ const createPromotoraBodySchema = z.object({
   telefone: z.string().min(10, { message: 'O telefone é obrigatório.' }),
   username: z.string().min(3, { message: 'O username deve ter no mínimo 3 caracteres.' }),
   senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }),
-  
-  // Coerce transforma string de data em objeto Date automaticamente
-  data_nascimento: z.coerce.date({ 
+
+  data_nascimento: z.coerce.date({
     message: "A data de nascimento é obrigatória e deve ser válida.",
   }),
+
+  altura: z.coerce.number()
+    .min(100, { message: 'Altura inválida (mínimo 100cm).' })
+    .max(250, { message: 'Altura inválida.' }),
+
+  manequim: z.nativeEnum(ManequimEnum, { message: 'Selecione um manequim válido (P, M ou G).' }),
 
   possui_carro: z.boolean(),
   possui_moto: z.boolean(),
@@ -39,12 +43,12 @@ export const updatePromotoraSchema = z.object({
   params: z.object({
     id: z.string().regex(/^\d+$/, { message: "O ID da promotora deve ser um número." }).transform(Number),
   }),
-  body: createPromotoraBodySchema.partial(), 
+  body: createPromotoraBodySchema.partial(),
 });
 
 export const loginPromotoraSchema = z.object({
   body: z.object({
-    username: z.string().min(1, { message: 'O username é obrigatório.' }),
+    identificador: z.string().min(1, { message: 'O identificador (Username ou CPF) é obrigatório.' }),
     senha: z.string().min(1, { message: 'A senha é obrigatória.' }),
   }),
 });

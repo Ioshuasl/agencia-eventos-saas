@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { useForm, useFieldArray, Controller } from 'react-hook-form'; 
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { 
-  TrashIcon, 
-  CheckIcon, 
-  ChevronsUpDownIcon, 
-  PlusCircleIcon, 
-  ChevronLeftIcon, 
-  UploadCloudIcon, 
+import {
+  TrashIcon,
+  CheckIcon,
+  ChevronsUpDownIcon,
+  ChevronLeftIcon,
+  UploadCloudIcon,
   Image as ImageIcon,
-  Loader2
+  Loader2,
+  XIcon // <--- Importado para remover tags
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -20,18 +20,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { promotoraSchema, type PromotoraFormData } from '@/schemas/PromotoraSchema';
 import { type ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
 import { TipoChavePixEnum } from '@/enum/TipoChavePixEnum';
-import { TipoFotoEnum } from '@/enum/TipoFotoEnum'; // Certifique-se de que este Enum existe
+import { TipoFotoEnum } from '@/enum/TipoFotoEnum';
 
 // Serviços
-import { 
+import {
   autoCadastroPromotora,
   uploadFotoPromotora,
-  selfUploadGaleria 
+  selfUploadGaleria
 } from '@/api/Promotora/promotoraService';
 import { getExperiencias } from '@/api/Experiencia/experienciaService';
 import { loginService } from '@/api/Auth/AuthService';
 import { buscarCEP } from '@/functions/buscarCep';
-import { ufsBrasil } from '@/constants/ufsBrasil'; 
+import { ufsBrasil } from '@/constants/ufsBrasil';
 
 // Hooks e Utils
 import { useAuth } from '@/hooks/Auth/useAuth';
@@ -41,9 +41,10 @@ import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/Input'; 
+import { Input } from '@/components/ui/Input';
 import { MaskedInput } from '@/components/ui/MaskedInput';
 import { LoadingButton } from '@/components/ui/LoadingButton';
+import { Badge } from '@/components/ui/badge'; // <--- Importante: Certifique-se que existe ou use div estilizada
 import {
   Select,
   SelectContent,
@@ -72,10 +73,12 @@ const PromotoraAutoCadastroPage = () => {
   // Estados Gerais
   const [apiError, setApiError] = useState<string | null>(null);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
-  
+
   // Estados de Dados Auxiliares
   const [availableExperiencias, setAvailableExperiencias] = useState<ExperienciaInterface[]>([]);
-  const [openCombobox, setOpenCombobox] = useState<number | null>(null);
+
+  // ALTERAÇÃO: Mudou de openCombobox (number) para boolean simples
+  const [isComboboxOpen, setIsComboboxOpen] = useState(false);
   const [isQuickAddModalOpen, setIsQuickAddModalOpen] = useState(false);
 
   // Estados de Mídia
@@ -84,7 +87,7 @@ const PromotoraAutoCadastroPage = () => {
   const [filesRosto, setFilesRosto] = useState<File[]>([]);
   const [filesCorpo, setFilesCorpo] = useState<File[]>([]);
 
-  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none border-gray-300";
 
   // Configuração do Formulário
   const { register, handleSubmit, formState: { errors, isSubmitting }, control, watch, setValue } = useForm<PromotoraFormData>({
@@ -94,9 +97,9 @@ const PromotoraAutoCadastroPage = () => {
       nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
       username: '', senha: '', possui_carro: false, possui_moto: false,
       chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
-      endereco: { 
-        logradouro: '', numero: '', bairro: '', cep: '', cidade: '', 
-        estado: undefined, complemento: '' 
+      endereco: {
+        logradouro: '', numero: '', bairro: '', cep: '', cidade: '',
+        estado: undefined, complemento: ''
       }
     }
   });
@@ -115,7 +118,7 @@ const PromotoraAutoCadastroPage = () => {
     if (tipoChavePix === TipoChavePixEnum.CPF) {
       const cpfLimpo = (cpfValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', cpfLimpo, { shouldValidate: true, shouldDirty: true });
-    } 
+    }
     else if (tipoChavePix === TipoChavePixEnum.Telefone) {
       const telefoneLimpo = (telefoneValue || '').replace(/[^\d]/g, '');
       setValue('chave_pix', telefoneLimpo, { shouldValidate: true, shouldDirty: true });
@@ -128,8 +131,8 @@ const PromotoraAutoCadastroPage = () => {
       try {
         const data = await getExperiencias();
         setAvailableExperiencias(data);
-      } catch (err) { 
-        toast.error('Erro ao carregar lista de experiências.'); 
+      } catch (err) {
+        toast.error('Erro ao carregar lista de experiências.');
       }
     };
     fetchExperiencias();
@@ -156,30 +159,30 @@ const PromotoraAutoCadastroPage = () => {
   const handleGaleriaChange = (e: ChangeEvent<HTMLInputElement>, tipo: TipoFotoEnum) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    
+
     // Filtra arquivos válidos
     const validFiles = files.filter(f => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) && f.size <= 5 * 1024 * 1024);
-    
+
     if (validFiles.length !== files.length) {
-        toast.warn("Alguns arquivos foram ignorados (formato inválido ou maior que 5MB).");
+      toast.warn("Alguns arquivos foram ignorados (formato inválido ou maior que 5MB).");
     }
 
     if (tipo === TipoFotoEnum.ROSTO) {
-        setFilesRosto(prev => [...prev, ...validFiles]);
+      setFilesRosto(prev => [...prev, ...validFiles]);
     } else {
-        setFilesCorpo(prev => [...prev, ...validFiles]);
+      setFilesCorpo(prev => [...prev, ...validFiles]);
     }
-    
-    // Limpa o input para permitir selecionar o mesmo arquivo novamente se quiser
+
+    // Limpa o input
     e.target.value = '';
   };
 
   const removeFileFromList = (index: number, tipo: TipoFotoEnum) => {
-      if (tipo === TipoFotoEnum.ROSTO) {
-          setFilesRosto(prev => prev.filter((_, i) => i !== index));
-      } else {
-          setFilesCorpo(prev => prev.filter((_, i) => i !== index));
-      }
+    if (tipo === TipoFotoEnum.ROSTO) {
+      setFilesRosto(prev => prev.filter((_, i) => i !== index));
+    } else {
+      setFilesCorpo(prev => prev.filter((_, i) => i !== index));
+    }
   };
 
   // --- Handlers de Lógica ---
@@ -190,21 +193,31 @@ const PromotoraAutoCadastroPage = () => {
     setIsQuickAddModalOpen(false);
   };
 
+  // Lógica para alternar seleção (Adicionar/Remover)
+  const toggleExperiencia = (experienciaId: number) => {
+    const index = fields.findIndex(f => f.experiencia_id === experienciaId);
+    if (index >= 0) {
+      remove(index);
+    } else {
+      append({ experiencia_id: experienciaId, tempo_em_meses: null });
+    }
+  };
+
   const handleConsultaCep = async (cepValue?: string) => {
     const cep = cepValue || watch('endereco.cep');
-    if (!cep || cep.length < 8) { 
-      toast.error("CEP inválido."); 
-      return; 
+    if (!cep || cep.length < 8) {
+      toast.error("CEP inválido.");
+      return;
     }
 
     setIsConsultingCep(true);
     setApiError(null);
     try {
       const data = await buscarCEP(cep);
-      setValue('endereco.logradouro', data.street, { shouldValidate: true });     
+      setValue('endereco.logradouro', data.street, { shouldValidate: true });
       setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
-      setValue('endereco.cidade', data.city, { shouldValidate: true });        
-      setValue('endereco.estado', data.state as any, { shouldValidate: true });       
+      setValue('endereco.cidade', data.city, { shouldValidate: true });
+      setValue('endereco.estado', data.state as any, { shouldValidate: true });
       toast.success("Endereço preenchido!");
     } catch (error: any) {
       const msg = error.message || "CEP não encontrado.";
@@ -217,7 +230,7 @@ const PromotoraAutoCadastroPage = () => {
 
   const onSubmit = async (data: PromotoraFormData) => {
     setApiError(null);
-    const fotoParaUpload = fotoFile; 
+    const fotoParaUpload = fotoFile;
     const galeriaRostoParaUpload = filesRosto;
     const galeriaCorpoParaUpload = filesCorpo;
 
@@ -236,44 +249,44 @@ const PromotoraAutoCadastroPage = () => {
       const loginCredentials = { login: data.username, senha: data.senha };
       const responseData = await loginService(loginCredentials, 'promotora');
       login(responseData, 'promotora');
-      
+
       // 3. Uploads de Mídia
       let uploadErrors = false;
 
       // Foto de Perfil
       if (fotoParaUpload) {
         try {
-          await uploadFotoPromotora(fotoParaUpload); 
-        } catch (e) { 
-            console.error("Erro foto perfil", e);
-            uploadErrors = true;
+          await uploadFotoPromotora(fotoParaUpload);
+        } catch (e) {
+          console.error("Erro foto perfil", e);
+          uploadErrors = true;
         }
       }
 
       // Galeria Rosto
       if (galeriaRostoParaUpload.length > 0) {
         try {
-            await selfUploadGaleria(galeriaRostoParaUpload, TipoFotoEnum.ROSTO);
-        } catch (e) { 
-            console.error("Erro galeria rosto", e);
-            uploadErrors = true;
+          await selfUploadGaleria(galeriaRostoParaUpload, TipoFotoEnum.ROSTO);
+        } catch (e) {
+          console.error("Erro galeria rosto", e);
+          uploadErrors = true;
         }
       }
 
       // Galeria Corpo
       if (galeriaCorpoParaUpload.length > 0) {
         try {
-            await selfUploadGaleria(galeriaCorpoParaUpload, TipoFotoEnum.CORPO);
-        } catch (e) { 
-            console.error("Erro galeria corpo", e);
-            uploadErrors = true;
+          await selfUploadGaleria(galeriaCorpoParaUpload, TipoFotoEnum.CORPO);
+        } catch (e) {
+          console.error("Erro galeria corpo", e);
+          uploadErrors = true;
         }
       }
 
       if (uploadErrors) {
-          toast.warn("Cadastro concluído, mas houve erro ao enviar algumas fotos. Você pode tentar novamente no seu perfil.");
+        toast.warn("Cadastro concluído, mas houve erro ao enviar algumas fotos. Você pode tentar novamente no seu perfil.");
       } else {
-          toast.success("Perfil configurado com sucesso!");
+        toast.success("Perfil configurado com sucesso!");
       }
 
       navigate('/promotora/dashboard');
@@ -315,9 +328,9 @@ const PromotoraAutoCadastroPage = () => {
 
               {/* === FOTO DE PERFIL === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Foto de Perfil</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Foto de Perfil</h3>
                 <div className="flex items-center gap-6">
-                  <div className="relative w-28 h-28 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center border shadow-sm">
+                  <div className="relative w-28 h-28 rounded-full overflow-hidden flex items-center justify-center border border-gray-300 shadow-sm">
                     {fotoPreview ? (
                       <img src={fotoPreview} alt="Preview" className="w-full h-full object-cover" />
                     ) : (
@@ -331,10 +344,10 @@ const PromotoraAutoCadastroPage = () => {
                         {fotoFile ? "Trocar Arquivo" : "Escolher Foto de Perfil"}
                       </label>
                     </Button>
-                    <input 
-                      id="foto-upload" 
-                      type="file" 
-                      className="hidden" 
+                    <input
+                      id="foto-upload"
+                      type="file"
+                      className="hidden"
                       accept="image/png, image/jpeg, image/webp"
                       onChange={handleFotoChange}
                       disabled={isSubmitting}
@@ -344,148 +357,112 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* === GALERIA DE FOTOS (NOVO) === */}
+              {/* === GALERIA DE FOTOS === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-2 pb-2 border-b">Galeria de Fotos</h3>
-                <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mb-6 text-sm text-blue-800">
-                    <p>Por favor, envie <strong>pelo menos 3 fotos de rosto</strong> e <strong>3 fotos de corpo inteiro</strong> para que possamos te incluir nos nossos castings.</p>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-2 pb-2">Galeria de Fotos</h3>
+                <div className="bg-blue-50 borderlue-200 rounded-md p-3 mb-6 text-sm text-blue-800">
+                  <p>Por favor, envie <strong>pelo menos 3 fotos de rosto</strong> e <strong>3 fotos de corpo inteiro</strong> para que possamos te incluir nos nossos castings.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {/* Galeria Rosto */}
-                    <div className="flex flex-col gap-4">
-                        <div className="flex justify-between items-center">
-                            <h4 className="font-semibold text-gray-700 flex items-center gap-2">
-                                <ImageIcon className="w-4 h-4" /> Fotos de Rosto ({filesRosto.length})
-                            </h4>
-                            <Button asChild variant="secondary" size="sm" className="h-8">
-                                <label className="cursor-pointer text-xs font-medium">
-                                    + Adicionar
-                                    <input 
-                                        type="file" multiple accept="image/*" 
-                                        className="hidden" 
-                                        onChange={(e) => handleGaleriaChange(e, TipoFotoEnum.ROSTO)} 
-                                        disabled={isSubmitting} 
-                                    />
-                                </label>
-                            </Button>
-                        </div>
-                        
-                        <div className="grid grid-cols-3 gap-2 min-h-[100px] bg-gray-50 rounded-lg p-2 border border-dashed border-gray-300">
-                            {filesRosto.map((file, idx) => (
-                                <div key={idx} className="relative aspect-[3/4] bg-gray-200 rounded overflow-hidden group border shadow-sm">
-                                    <img src={URL.createObjectURL(file)} className="w-full h-full object-cover" alt="Preview Rosto" />
-                                    <button 
-                                        type="button" 
-                                        onClick={() => removeFileFromList(idx, TipoFotoEnum.ROSTO)}
-                                        className="absolute top-1 right-1 bg-white/90 p-1 rounded-full text-red-600 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-50"
-                                    >
-                                        <TrashIcon className="w-3 h-3" />
-                                    </button>
-                                </div>
-                            ))}
-                            {filesRosto.length === 0 && (
-                                <div className="col-span-3 flex items-center justify-center text-xs text-gray-400 italic">
-                                    Nenhuma foto selecionada
-                                </div>
-                            )}
-                        </div>
+                  {/* Galeria Rosto */}
+                  <div className="flex flex-col gap-4">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-semibold text-gray-700 flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4" /> Fotos de Rosto ({filesRosto.length})
+                      </h4>
+                      <Button asChild variant="secondary" size="sm" className="h-8">
+                        <label className="cursor-pointer text-xs font-medium">
+                          + Adicionar
+                          <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleGaleriaChange(e, TipoFotoEnum.ROSTO)} disabled={isSubmitting} />
+                        </label>
+                      </Button>
                     </div>
-
-                    {/* Galeria Corpo */}
-                    <div className="flex flex-col gap-4">
-                        <div className="flex justify-between items-center">
-                            <h4 className="font-semibold text-gray-700 flex items-center gap-2">
-                                <ImageIcon className="w-4 h-4" /> Fotos de Corpo ({filesCorpo.length})
-                            </h4>
-                            <Button asChild variant="secondary" size="sm" className="h-8">
-                                <label className="cursor-pointer text-xs font-medium">
-                                    + Adicionar
-                                    <input 
-                                        type="file" multiple accept="image/*" 
-                                        className="hidden" 
-                                        onChange={(e) => handleGaleriaChange(e, TipoFotoEnum.CORPO)} 
-                                        disabled={isSubmitting} 
-                                    />
-                                </label>
-                            </Button>
+                    <div className="grid grid-cols-3 gap-2 min-h-[100px] bg-gray-50 rounded-lg p-2 border border-dashed border-gray-300">
+                      {filesRosto.map((file, idx) => (
+                        <div key={idx} className="relative aspect-[3/4] bg-gray-200 rounded overflow-hidden group border border-gray-300 shadow-sm">
+                          <img src={URL.createObjectURL(file)} className="w-full h-full object-cover" alt="Preview Rosto" />
+                          <button type="button" onClick={() => removeFileFromList(idx, TipoFotoEnum.ROSTO)} className="absolute top-1 right-1 bg-white/90 p-1 rounded-full text-red-600 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-50">
+                            <TrashIcon className="w-3 h-3" />
+                          </button>
                         </div>
-
-                        <div className="grid grid-cols-3 gap-2 min-h-[100px] bg-gray-50 rounded-lg p-2 border border-dashed border-gray-300">
-                            {filesCorpo.map((file, idx) => (
-                                <div key={idx} className="relative aspect-[3/4] bg-gray-200 rounded overflow-hidden group border shadow-sm">
-                                    <img src={URL.createObjectURL(file)} className="w-full h-full object-cover" alt="Preview Corpo" />
-                                    <button 
-                                        type="button" 
-                                        onClick={() => removeFileFromList(idx, TipoFotoEnum.CORPO)}
-                                        className="absolute top-1 right-1 bg-white/90 p-1 rounded-full text-red-600 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-50"
-                                    >
-                                        <TrashIcon className="w-3 h-3" />
-                                    </button>
-                                </div>
-                            ))}
-                            {filesCorpo.length === 0 && (
-                                <div className="col-span-3 flex items-center justify-center text-xs text-gray-400 italic">
-                                    Nenhuma foto selecionada
-                                </div>
-                            )}
-                        </div>
+                      ))}
                     </div>
+                  </div>
+
+                  {/* Galeria Corpo */}
+                  <div className="flex flex-col gap-4">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-semibold text-gray-700 flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4" /> Fotos de Corpo ({filesCorpo.length})
+                      </h4>
+                      <Button asChild variant="secondary" size="sm" className="h-8">
+                        <label className="cursor-pointer text-xs font-medium">
+                          + Adicionar
+                          <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleGaleriaChange(e, TipoFotoEnum.CORPO)} disabled={isSubmitting} />
+                        </label>
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 min-h-[100px] bg-gray-50 rounded-lg p-2 border border-dashed border-gray-300">
+                      {filesCorpo.map((file, idx) => (
+                        <div key={idx} className="relative aspect-[3/4] bg-gray-200 rounded overflow-hidden group border border-gray-300 shadow-sm">
+                          <img src={URL.createObjectURL(file)} className="w-full h-full object-cover" alt="Preview Corpo" />
+                          <button type="button" onClick={() => removeFileFromList(idx, TipoFotoEnum.CORPO)} className="absolute top-1 right-1 bg-white/90 p-1 rounded-full text-red-600 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-50">
+                            <TrashIcon className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </section>
 
-              {/* === DADOS PESSOAIS === */}
+              {/* === DADOS PESSOAIS (MANTIDO) === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados Pessoais</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados Pessoais</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Input id="nome" label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
-                  <Controller
-                    name="cpf" control={control}
-                    render={({ field }) => (
-                      <MaskedInput id="cpf" label="CPF *" mask="000.000.000-00" unmask value={field.value} onAccept={field.onChange} onBlur={field.onBlur} error={errors.cpf?.message} className={cn(focusStyle)} />
-                    )}
+                  <Controller name="cpf" control={control} render={({ field }) => (
+                    <MaskedInput id="cpf" label="CPF *" mask="000.000.000-00" unmask value={field.value} onAccept={field.onChange} onBlur={field.onBlur} error={errors.cpf?.message} className={cn(focusStyle)} />
+                  )}
                   />
-                  <Controller
-                    name="telefone" control={control}
-                    render={({ field }) => (
-                      <MaskedInput id="telefone" label="Telefone *" mask="(00) 00000-0000" unmask value={field.value} onAccept={field.onChange} onBlur={field.onBlur} error={errors.telefone?.message} className={cn(focusStyle)} />
-                    )}
+                  <Controller name="telefone" control={control} render={({ field }) => (
+                    <MaskedInput id="telefone" label="Telefone *" mask="(00) 00000-0000" unmask value={field.value} onAccept={field.onChange} onBlur={field.onBlur} error={errors.telefone?.message} className={cn(focusStyle)} />
+                  )}
                   />
                   <Input id="data_nascimento" label="Data de Nascimento *" type="date" {...register('data_nascimento')} error={errors.data_nascimento?.message} className={cn(focusStyle)} />
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
                 </div>
               </section>
 
-              {/* === ACESSO === */}
+              {/* === ACESSO (MANTIDO) === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Acesso</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Crie seu acesso</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
+                  <Input id="username" label="Nome de Usuário *" placeholder='Ex: amanda.nunes' {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
                   <Input id="senha" label={'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
                 </div>
               </section>
 
-              {/* === DADOS DE PAGAMENTO === */}
+              {/* === PAGAMENTO (MANTIDO) === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Dados de Pagamento (PIX)</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados de Pagamento (PIX)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label htmlFor="tipo_chave_pix" className="block text-sm font-medium text-gray-700">Tipo de Chave *</label>
-                    <Controller
-                      name="tipo_chave_pix" control={control}
-                      render={({ field }) => (
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger className={cn("w-full mt-1 bg-white", focusStyle)}>
-                            <SelectValue placeholder="Selecione..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
-                            <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
-                            <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
-                            <SelectItem value={TipoChavePixEnum.Aleatoria}>Chave Aleatória</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      )}
+                    <Controller name="tipo_chave_pix" control={control} render={({ field }) => (
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <SelectTrigger className={cn("w-full mt-1 bg-white", focusStyle)}>
+                          <SelectValue placeholder="Selecione..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={TipoChavePixEnum.CPF}>CPF</SelectItem>
+                          <SelectItem value={TipoChavePixEnum.Telefone}>Telefone</SelectItem>
+                          <SelectItem value={TipoChavePixEnum.Email}>E-mail</SelectItem>
+                          <SelectItem value={TipoChavePixEnum.Aleatoria}>Chave Aleatória</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
                     />
                     {errors.tipo_chave_pix && <p className="mt-1 text-sm text-red-600">{errors.tipo_chave_pix.message}</p>}
                   </div>
@@ -493,50 +470,49 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* === TRANSPORTE === */}
+              {/* === TRANSPORTE (MANTIDO) === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Transporte</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Transporte</h3>
                 <div className="flex space-x-6">
                   <Controller control={control} name="possui_carro" render={({ field }) => (
-                      <div className="flex items-center space-x-2">
-                        <Checkbox id="possui_carro" checked={field.value} onCheckedChange={field.onChange} className={cn("data-[state=checked]:bg-[#e30613]", focusStyle)} />
-                        <Label htmlFor="possui_carro">Possui Carro</Label>
-                      </div>
-                    )}
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="possui_carro" checked={field.value} onCheckedChange={field.onChange} className={cn("data-[state=checked]:bg-[#e30613]", focusStyle)} />
+                      <Label htmlFor="possui_carro">Possui Carro</Label>
+                    </div>
+                  )}
                   />
                   <Controller control={control} name="possui_moto" render={({ field }) => (
-                      <div className="flex items-center space-x-2">
-                        <Checkbox id="possui_moto" checked={field.value} onCheckedChange={field.onChange} className={cn("data-[state=checked]:bg-[#e30613]", focusStyle)} />
-                        <Label htmlFor="possui_moto">Possui Moto</Label>
-                      </div>
-                    )}
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="possui_moto" checked={field.value} onCheckedChange={field.onChange} className={cn("data-[state=checked]:bg-[#e30613]", focusStyle)} />
+                      <Label htmlFor="possui_moto">Possui Moto</Label>
+                    </div>
+                  )}
                   />
                 </div>
               </section>
 
-              {/* === ENDEREÇO === */}
+              {/* === ENDEREÇO (MANTIDO) === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Endereço</h3>
+                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="relative">
                     <Controller name="endereco.cep" control={control} render={({ field }) => (
-                        <MaskedInput 
-                          id="endereco.cep" label="CEP *" mask="00000-000" unmask value={field.value || ''} 
-                          onAccept={(val) => { 
-                            field.onChange(val); 
-                            if (String(val).length === 8) handleConsultaCep(String(val)); 
-                          }} 
-                          onBlur={field.onBlur} disabled={isConsultingCep} error={errors.endereco?.cep?.message} className={cn("pr-12", focusStyle)} 
-                        />
-                      )}
+                      <MaskedInput
+                        id="endereco.cep" label="CEP *" mask="00000-000" unmask value={field.value || ''}
+                        onAccept={(val) => {
+                          field.onChange(val);
+                          if (String(val).length === 8) handleConsultaCep(String(val));
+                        }}
+                        onBlur={field.onBlur} disabled={isConsultingCep} error={errors.endereco?.cep?.message} className={cn("pr-12", focusStyle)}
+                      />
+                    )}
                     />
                     {isConsultingCep && (
-                        <div className="absolute right-2 top-8 text-gray-400">
-                             <Loader2 className="w-4 h-4 animate-spin"/>
-                        </div>
+                      <div className="absolute right-2 top-8 text-gray-400">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      </div>
                     )}
                   </div>
-
                   <div className="md:col-span-2">
                     <Input id="endereco.logradouro" label="Logradouro *" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
                   </div>
@@ -544,85 +520,108 @@ const PromotoraAutoCadastroPage = () => {
                   <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
                   <Input id="endereco.bairro" label="Bairro *" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
                   <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-                  
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Estado (UF) *</label>
                     <Controller name="endereco.estado" control={control} render={({ field }) => (
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
-                            <SelectValue placeholder="UF" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {ufsBrasil.map((uf) => (
-                              <SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla} - {uf.nome}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <SelectTrigger id="endereco.estado" className={cn("w-full mt-1 bg-white", focusStyle)}>
+                          <SelectValue placeholder="UF" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ufsBrasil.map((uf) => (
+                            <SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla} - {uf.nome}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                     />
                     {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
                   </div>
                 </div>
               </section>
-              
-              {/* === EXPERIÊNCIAS === */}
+
+              {/* === SEÇÃO DE EXPERIÊNCIAS (REFATORADA) === */}
               <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b">Experiências</h3>
-                <div className="space-y-4">
-                  {fields.map((fieldItem, index) => (
-                    <div key={fieldItem.id} className="flex flex-col sm:flex-row sm:items-end sm:space-x-4 space-y-4 sm:space-y-0">
-                      <div className="flex-1">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Experiência *</label>
-                        <Controller control={control} name={`experiencias.${index}.experiencia_id`} render={({ field }) => (
-                            <Popover open={openCombobox === index} onOpenChange={(open) => setOpenCombobox(open ? index : null)}>
-                              <PopoverTrigger asChild>
-                                <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal", focusStyle)}>
-                                  {field.value && !isNaN(field.value) ? availableExperiencias.find((exp) => exp.id === field.value)?.descricao : "Selecione..."}
-                                  <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                                <Command>
-                                  <CommandInput placeholder="Buscar..." />
-                                  <CommandEmpty>Não encontrado.</CommandEmpty>
-                                  <CommandGroup className="max-h-60 overflow-y-auto">
-                                    {availableExperiencias.map((exp) => (
-                                      <CommandItem key={exp.id} value={exp.descricao} onSelect={() => { field.onChange(exp.id); setOpenCombobox(null); }} className="cursor-pointer aria-selected:bg-[#e30613]/10">
-                                        <CheckIcon className={cn("mr-2 h-4 w-4", field.value === exp.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                                        {exp.descricao}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
-                                </Command>
-                              </PopoverContent>
-                            </Popover>
-                          )}
-                        />
-                        {errors.experiencias?.[index]?.experiencia_id && <p className="mt-1 text-sm text-red-600">{errors.experiencias?.[index]?.experiencia_id?.message}</p>}
-                      </div>
-                      <div className="flex-1">
-                        <Input id={`experiencias.${index}.tempo_em_meses`} label="Tempo (meses)" type="number" {...register(`experiencias.${index}.tempo_em_meses`, { valueAsNumber: true, setValueAs: (v) => v === '' ? null : Number(v) })} error={errors.experiencias?.[index]?.tempo_em_meses?.message} className={cn(focusStyle)} />
-                      </div>
-                      <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} className="text-red-500 hover:text-red-700 sm:mb-1 self-end">
-                        <TrashIcon className="w-5 h-5" />
-                      </Button>
-                    </div>
-                  ))}
-                  <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
-                    <Button type="button" variant="outline" onClick={() => append({ experiencia_id: NaN, tempo_em_meses: null })} className="border-[#e30613] text-[#e30613]">
-                      <PlusCircleIcon className="w-4 h-4 mr-2" /> Adicionar Experiência
-                    </Button>
-                    <Button type="button" variant="link" onClick={() => setIsQuickAddModalOpen(true)} className="text-[#e30613]">
-                      <PlusCircleIcon className="w-4 h-4 mr-2" /> Cadastrar Nova Opção
-                    </Button>
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-lg font-medium text-[#2d2d2d]">Experiências</h3>
+                    <label className="block text-sm font-medium text-gray-700">Selecione todas as ações que já possui experiência</label>
                   </div>
+                </div>
+
+                <div className="space-y-3">
+                  {/* Combobox Multiselect */}
+                  <Popover open={isComboboxOpen} onOpenChange={setIsComboboxOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={isComboboxOpen}
+                        className={cn("w-full justify-between font-normal text-left", focusStyle)}
+                      >
+                        Selecione...
+                        <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white" align="start">
+                      <Command>
+                        <CommandInput placeholder="Buscar experiência..." />
+                        <CommandEmpty>Nenhuma experiência encontrada.</CommandEmpty>
+                        <CommandGroup className="max-h-60 overflow-y-auto">
+                          {availableExperiencias.map((exp) => {
+                            const isSelected = fields.some(f => f.experiencia_id === exp.id);
+                            return (
+                              <CommandItem
+                                key={exp.id}
+                                value={exp.descricao}
+                                onSelect={() => toggleExperiencia(exp.id)}
+                                className="cursor-pointer"
+                              >
+                                <div className={cn(
+                                  "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
+                                  isSelected ? "bg-[#e30613] border-[#e30613] text-white" : "opacity-50 [&_svg]:invisible"
+                                )}>
+                                  <CheckIcon className="h-3 w-3" />
+                                </div>
+                                {exp.descricao}
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+
+                  {/* Lista de Tags Selecionadas */}
+                  <div className="flex flex-wrap gap-2 min-h-[30px] p-2 bg-gray-50 rounded-md border border-gray-100">
+                    {fields.length > 0 ? (
+                      fields.map((fieldItem, index) => {
+                        const expNome = availableExperiencias.find(e => e.id === fieldItem.experiencia_id)?.descricao || "Desconhecido";
+                        return (
+                          <Badge key={fieldItem.id} variant="secondary" className="px-3 py-1 bg-white text-gray-700 hover:bg-gray-100 border border-gray-200 flex items-center gap-1 text-sm font-normal shadow-sm">
+                            {expNome}
+                            <button
+                              type="button"
+                              onClick={() => remove(index)}
+                              className="ml-1 rounded-full p-0.5 hover:bg-red-100 hover:text-red-600 focus:outline-none transition-colors"
+                            >
+                              <XIcon className="w-3 h-3" />
+                            </button>
+                          </Badge>
+                        );
+                      })
+                    ) : (
+                      <p className="text-sm text-gray-400 italic w-full text-center">Nenhuma experiência selecionada.</p>
+                    )}
+                  </div>
+                  {errors.experiencias && <p className="text-sm text-red-600">Selecione ao menos uma experiência se necessário.</p>}
                 </div>
               </section>
 
               {apiError && <p className="text-sm text-red-600 text-center">{apiError}</p>}
             </div>
 
-            <div className="p-4 sm:p-6 border-t bg-gray-50 flex flex-col sm:flex-row sm:justify-end gap-3">
+            <div className="p-4 sm:p-6 bg-gray-50 flex flex-col sm:flex-row sm:justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => navigate('/promotora/login')} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
               </Button>

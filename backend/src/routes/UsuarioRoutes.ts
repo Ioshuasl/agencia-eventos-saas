@@ -9,13 +9,13 @@ const usuarioRoutes = Router();
 
 // Rota para login de usuário
 usuarioRoutes.post('/login', validate(loginSchema), async (req, res) => {
-  const { email, senha } = req.body;
+  const { identificador, senha } = req.body;
 
-  if (!email || !senha) {
+  if (!identificador || !senha) {
     return res.status(400).json({ message: 'Email and senha são obrigatórios.' });
   }
 
-  const resultado = await UsuarioController.login(email, senha);
+  const resultado = await UsuarioController.login(identificador, senha);
 
   if (resultado && 'error' in resultado) {
     return res.status(401).json(resultado);

@@ -38,8 +38,8 @@ promotoraRoutes.post(
   '/promotoras/login',
   validate(loginPromotoraSchema),
   async (req, res) => {
-    const { username, senha } = req.body;
-    const resultado = await PromotoraController.loginPromotora(username, senha);
+    const { identificador, senha } = req.body;
+    const resultado = await PromotoraController.loginPromotora(identificador, senha);
     
     if (resultado && 'error' in resultado) {
       return res.status(401).json(resultado); 

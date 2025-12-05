@@ -69,9 +69,9 @@ const PromotoraLoginPage = () => {
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
             <Input
               id="username"
-              label="Usuário (username)"
+              label="Usuário ou CPF"
               type="text"
-              placeholder="ex: beatriz.costa"
+              placeholder="Digite seu usuário ou CPF (apenas números)"
               autoComplete="username"
               error={errors.login?.message}
               {...register('login')}

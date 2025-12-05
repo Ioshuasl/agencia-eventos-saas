@@ -69,10 +69,10 @@ const LoginPage = () => {
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
           <Input
             id="login"
-            label="E-mail"
-            type="email"
-            placeholder="email"
-            autoComplete="email"
+            label="E-mail, CPF ou Usuário" 
+            type="text" // Mudado de 'email' para 'text' para aceitar CPF/Username
+            placeholder="Digite seu e-mail, CPF ou usuário"
+            autoComplete="username"
             error={errors.login?.message}
             {...register('login')}
           />

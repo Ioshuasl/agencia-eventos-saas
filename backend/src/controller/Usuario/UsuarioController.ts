@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { Usuario, Permissao, UsuarioPermissao } from '../../models'; 
 import sequelize from '../../config/database';
 import { type UsuarioInterfaceCreationAttributes } from '../../interfaces/Usuario/UsuarioInterface';
+import { Op } from 'sequelize';
 
 const JWT_SECRET = String(process.env.JWT_SECRET);
 console.log(JWT_SECRET)
@@ -52,17 +53,21 @@ class UsuarioController {
       return { error: true, message: error.message };
     }
   }
-
-  /**
-   * Autentica um usuário e retorna um token JWT.
-   * @param email O email do usuário.
-   * @param senha A senha em texto puro do usuário.
-   * @returns Um objeto com o token e dados do usuário.
-   */
-  async login(email: string, senhaNaoCriptografada: string) {
+  
+  async login(identificador: string, senhaNaoCriptografada: string) {
     try {
-      // 1. Encontra o usuário pelo email
-      const usuario = await Usuario.findOne({ where: { email } });
+
+      const identificadorNumerico = identificador.replace(/\D/g, '');
+
+      const usuario = await Usuario.findOne({
+        where: {
+          [Op.or]: [
+            { email: identificador },
+            { username: identificador },
+            { cpf: identificadorNumerico } // Verifica CPF apenas números se o usuário digitou pontuação
+          ]
+        }
+      });
       if (!usuario) {
         return { error: true, message: 'Credenciais inválidas.' }; // Usuário não encontrado
       }

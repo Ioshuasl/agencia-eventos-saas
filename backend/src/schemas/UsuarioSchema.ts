@@ -24,10 +24,9 @@ export const createUserSchema = z.object({
 // Schema para a rota de login
 export const loginSchema = z.object({
   body: z.object({
-    email: z
+    identificador: z
       .string()
-      .min(1, { message: 'O e-mail é obrigatório.' })
-      .email({ message: 'Formato de e-mail inválido.' }),
+      .min(1, { message: 'O identificador (E-mail, CPF ou Username) é obrigatório.' }),
     senha: z
       .string()
       .min(1, { message: 'A senha é obrigatória.' }),
