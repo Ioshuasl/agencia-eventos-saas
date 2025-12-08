@@ -100,21 +100,20 @@ const PromotorasPage = () => {
       if (filters.estado && p.endereco && !p.endereco.estado.toUpperCase().includes(filters.estado.toUpperCase())) {
         return false;
       }
-      
-      // Lógica do filtro de avaliação (alterada)
-      if (filters.avaliacao !== 'all') { // <-- Verifica se NÃO é 'all'
+
+      if (filters.avaliacao !== 'all') { 
         const filterNota = parseFloat(filters.avaliacao);
         
-        if (filterNota === 0) { // "Não avaliadas"
+        if (filterNota === 0) {
           if (mediaNotas !== null) return false;
-        } else if (filterNota === 5) { // "5 estrelas"
+        } else if (filterNota === 5) {
            if (mediaNotas === null || mediaNotas < 5) return false;
-        } else { // "X estrelas ou mais"
+        } else { 
           if (mediaNotas === null || mediaNotas < filterNota) return false;
         }
       }
       
-      return true; // Passou em todos os filtros
+      return true; 
     });
   }, [promotoras, filters]);
   // -----------------------
@@ -126,23 +125,16 @@ const PromotorasPage = () => {
   };
 
   const handleOpenEditModal = async (id: number) => {
-    setIsLoading(true); // Opcional: mostrar loading no modal ou na tela principal
+    setIsLoading(true);
     try {
-        // Realiza a chamada individual para obter os dados mais recentes
-        // O PromotoraFormModal já tem o getPromotoraById importado, então podemos
-        // tipar aqui como BasePromotoraInterface para garantir a compatibilidade
         const data = await getPromotoraById(id) as PromotoraCompleta; 
         
-        // Define os dados e abre o modal
         setEditingPromotora(data);
         setIsModalOpen(true);
     } catch (error) {
         console.error('Erro ao buscar detalhes da promotora:', error);
         toast.error('Erro ao carregar os detalhes da promotora. Por favor, tente novamente.');
     } finally {
-        // Redefine o loading geral. Se preferir um loading no modal, mude o estado aqui
-        // Mas o importante é que o modal será aberto após o fim do loading.
-        // O modal de edição é inteligente o suficiente para não depender do loading desta página.
         setIsLoading(false);
     }
   };

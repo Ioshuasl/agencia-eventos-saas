@@ -132,18 +132,16 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   // Hook Form Setup
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm<PromotoraFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue } = useForm({
     resolver: zodResolver(promotoraSchema),
     mode: 'onBlur',
     defaultValues: {
       nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
       username: '', senha: '', possui_carro: false, possui_moto: false,
       
-      // --- INICIALIZAÇÃO CORRETA DOS NOVOS CAMPOS ---
-      altura: '' as unknown as number, // Hack para input number iniciar vazio
+      altura: undefined, 
       manequim: undefined,
-      // ----------------------------------------------
-
+      
       chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
       endereco: {
         logradouro: '', numero: '', bairro: '', cep: '', cidade: '',

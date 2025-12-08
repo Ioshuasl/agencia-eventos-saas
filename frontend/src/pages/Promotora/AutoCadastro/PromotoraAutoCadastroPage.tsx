@@ -65,6 +65,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import ExperienciaQuickAddModal from '@/pages/Admin/Experiencias/components/ExperienciaQuickAddModal';
+import { ManequimEnum } from '@/enum/ManequimEnum';
 
 const PromotoraAutoCadastroPage = () => {
   const navigate = useNavigate();
@@ -90,12 +91,16 @@ const PromotoraAutoCadastroPage = () => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none border-gray-300";
 
   // Configuração do Formulário
-  const { register, handleSubmit, formState: { errors, isSubmitting }, control, watch, setValue } = useForm<PromotoraFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting }, control, watch, setValue } = useForm({
     resolver: zodResolver(promotoraSchema),
     mode: 'onBlur',
     defaultValues: {
       nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
       username: '', senha: '', possui_carro: false, possui_moto: false,
+      
+      altura: undefined, // <--- ADICIONADO
+      manequim: undefined, // <--- ADICIONADO
+      
       chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
       endereco: {
         logradouro: '', numero: '', bairro: '', cep: '', cidade: '',
@@ -431,6 +436,40 @@ const PromotoraAutoCadastroPage = () => {
                   )}
                   />
                   <Input id="data_nascimento" label="Data de Nascimento *" type="date" {...register('data_nascimento')} error={errors.data_nascimento?.message} className={cn(focusStyle)} />
+                  
+                  {/* --- NOVOS CAMPOS --- */}
+                  <Input 
+                      id="altura" 
+                      label="Altura (cm) *" 
+                      placeholder="ex: 165" 
+                      type="number" 
+                      {...register('altura')} 
+                      error={errors.altura?.message} 
+                      className={cn(focusStyle)} 
+                  />
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Manequim *</label>
+                    <Controller 
+                        name="manequim" 
+                        control={control} 
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger className={cn("w-full bg-white", focusStyle)}>
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ManequimEnum.P}>P</SelectItem>
+                                    <SelectItem value={ManequimEnum.M}>M</SelectItem>
+                                    <SelectItem value={ManequimEnum.G}>G</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )} 
+                    />
+                    {errors.manequim && <p className="mt-1 text-sm text-red-600">{errors.manequim.message}</p>}
+                  </div>
+                  {/* ------------------- */}
+
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
                 </div>
               </section>
