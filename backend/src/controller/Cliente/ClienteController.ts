@@ -2,11 +2,20 @@ import sequelize from '../../config/database';
 import { Cliente, Endereco, Avaliacao, Evento, TipoEvento } from '../../models';
 import { ClienteCreationInterface } from '../../interfaces/Cliente/ClienteInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
+import { Op } from 'sequelize';
 
 // Definição de um tipo para os dados de entrada da criação
 type ClienteCompletoCreation = ClienteCreationInterface & {
   endereco: EnderecoCreationInterface;
 };
+
+export interface ClienteFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string; // Busca unificada
+  cidade?: string;
+  estado?: string;
+}
 
 class ClienteController {
 
@@ -60,20 +69,79 @@ class ClienteController {
    * Busca todos os clientes, incluindo seus endereços.
    * @returns Um array de clientes.
    */
-  async findAllClientes() {
+  async findAllClientes(params: ClienteFilterParams) {
     try {
-      const clientes = await Cliente.findAll({
+      const { 
+        page = 1, 
+        limit = 10, 
+        search, 
+        cidade, 
+        estado 
+      } = params;
+
+      const offset = (page - 1) * limit;
+
+      // 1. Filtro Principal (Cliente)
+      const whereCliente: any = {};
+
+      if (search) {
+        // Remove caracteres não numéricos para comparar com CNPJ/Telefone limpos
+        const searchDigits = search.replace(/\D/g, ''); 
+        
+        const orConditions: any[] = [
+           { nome_fantasia: { [Op.iLike]: `%${search}%` } },
+           { representante: { [Op.iLike]: `%${search}%` } }
+        ];
+
+        // Se houver números, tenta buscar em campos numéricos também
+        if (searchDigits.length > 0 || search.length > 0) {
+             orConditions.push({ cnpj: { [Op.like]: `%${searchDigits || search}%` } });
+             orConditions.push({ telefone_representante: { [Op.like]: `%${searchDigits || search}%` } });
+        }
+
+        whereCliente[Op.or] = orConditions;
+      }
+
+      // 2. Filtro de Endereço
+      const whereEndereco: any = {};
+      if (cidade) {
+        whereEndereco.cidade = { [Op.iLike]: `%${cidade}%` };
+      }
+      if (estado && estado !== 'all') {
+        whereEndereco.estado = estado;
+      }
+
+      // 3. Executa a query paginada
+      const { count, rows } = await Cliente.findAndCountAll({
+        where: whereCliente,
         include: [
-          { model: Endereco, as: 'endereco' },
+          { 
+            model: Endereco, 
+            as: 'endereco',
+            where: Object.keys(whereEndereco).length > 0 ? whereEndereco : undefined,
+            required: Object.keys(whereEndereco).length > 0 // INNER JOIN se filtrar endereço
+          },
           { model: Avaliacao, as: 'avaliacoes' },
         ],
-        
+        distinct: true, // Garante contagem correta com includes
         order: [['nome_fantasia', 'ASC']],
+        limit: limit,
+        offset: offset,
       });
-      return clientes;
+
+      return {
+        data: rows,
+        meta: {
+          totalItems: count,
+          totalPages: Math.ceil(count / limit),
+          currentPage: page,
+          itemsPerPage: limit
+        }
+      };
+
     } catch (error: any) {
       console.error("Erro ao buscar clientes:", error);
-      return { error: true, message: error.message || "Erro desconhecido ao buscar clientes." };
+      return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
 

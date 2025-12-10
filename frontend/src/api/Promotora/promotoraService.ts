@@ -33,6 +33,25 @@ export type GaleriaUploadResponse = {
   fotos: PromotoraFotoInterface[];
 }
 
+export interface PromotoraFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string; // <--- Unificado
+  cidade?: string;
+  estado?: string;
+  situacao?: string;
+}
+
+export interface PromotoraPaginatedResponse {
+  data: PromotoraInterface[];
+  meta: {
+    totalItems: number;
+    totalPages: number;
+    currentPage: number;
+    itemsPerPage: number;
+  }
+}
+
 // --- FOTO DE PERFIL ---
 
 export const uploadFotoPromotora = async (file: File): Promise<FotoUploadResponse> => {
@@ -117,8 +136,10 @@ export const selfDeleteFotoGaleria = async (fotoId: number) => {
 
 // --- CRUD PADRÃO ---
 
-export const getPromotoras = async (): Promise<PromotoraInterface[]> => {
-  const response = await api.get('/promotoras');
+export const getPromotoras = async (filters?: PromotoraFilterParams): Promise<PromotoraPaginatedResponse> => {
+  const response = await api.get<PromotoraPaginatedResponse>('/promotoras', {
+    params: filters
+  });
   return response.data;
 };
 

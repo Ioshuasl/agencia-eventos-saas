@@ -14,7 +14,7 @@ import {
   Loader2,
   XIcon // <--- Importado para remover tags
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 // Schemas e Tipos
 import { promotoraSchema, type PromotoraFormData } from '@/schemas/PromotoraSchema';
@@ -66,9 +66,11 @@ import {
 } from "@/components/ui/popover";
 import ExperienciaQuickAddModal from '@/pages/Admin/Experiencias/components/ExperienciaQuickAddModal';
 import { ManequimEnum } from '@/enum/ManequimEnum';
+import { SituacaoPromotoraEnum } from '@/enum/SituacaoPromotoraEnum';
 
 const PromotoraAutoCadastroPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { login } = useAuth();
 
   // Estados Gerais
@@ -95,12 +97,13 @@ const PromotoraAutoCadastroPage = () => {
     resolver: zodResolver(promotoraSchema),
     mode: 'onBlur',
     defaultValues: {
+      situacao: SituacaoPromotoraEnum.INATIVO,
       nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
       username: '', senha: '', possui_carro: false, possui_moto: false,
-      
-      altura: undefined, // <--- ADICIONADO
-      manequim: undefined, // <--- ADICIONADO
-      
+
+      altura: undefined,
+      manequim: undefined,
+      perfis: [],
       chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
       endereco: {
         logradouro: '', numero: '', bairro: '', cep: '', cidade: '',
@@ -117,6 +120,19 @@ const PromotoraAutoCadastroPage = () => {
   const tipoChavePix = watch('tipo_chave_pix');
   const cpfValue = watch('cpf');
   const telefoneValue = watch('telefone');
+
+  useEffect(() => {
+    // Exemplo de link: http://seu-site.com/promotora/cadastrar?invite=vip_access
+    const inviteCode = searchParams.get('invite');
+
+    if (inviteCode === 'vip_access') {
+      setValue('situacao', SituacaoPromotoraEnum.ATIVO);
+
+      console.log("Link VIP detectado: Seu cadastro será ativado automaticamente!");
+    } else {
+      console.log("Link VIP não-detectado: Seu cadastro será inativado automaticamente!");
+    }
+  }, [searchParams, setValue]);
 
   // Efeito: Atualiza Chave PIX automaticamente
   useEffect(() => {
@@ -422,7 +438,6 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* === DADOS PESSOAIS (MANTIDO) === */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados Pessoais</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -436,45 +451,42 @@ const PromotoraAutoCadastroPage = () => {
                   )}
                   />
                   <Input id="data_nascimento" label="Data de Nascimento *" type="date" {...register('data_nascimento')} error={errors.data_nascimento?.message} className={cn(focusStyle)} />
-                  
-                  {/* --- NOVOS CAMPOS --- */}
-                  <Input 
-                      id="altura" 
-                      label="Altura (cm) *" 
-                      placeholder="ex: 165" 
-                      type="number" 
-                      {...register('altura')} 
-                      error={errors.altura?.message} 
-                      className={cn(focusStyle)} 
+
+                  <Input
+                    id="altura"
+                    label="Altura (cm) *"
+                    placeholder="ex: 165"
+                    type="number"
+                    {...register('altura')}
+                    error={errors.altura?.message}
+                    className={cn(focusStyle)}
                   />
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Manequim *</label>
-                    <Controller 
-                        name="manequim" 
-                        control={control} 
-                        render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger className={cn("w-full bg-white", focusStyle)}>
-                                    <SelectValue placeholder="Selecione..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ManequimEnum.P}>P</SelectItem>
-                                    <SelectItem value={ManequimEnum.M}>M</SelectItem>
-                                    <SelectItem value={ManequimEnum.G}>G</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        )} 
+                    <Controller
+                      name="manequim"
+                      control={control}
+                      render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <SelectTrigger className={cn("w-full bg-white", focusStyle)}>
+                            <SelectValue placeholder="Selecione..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={ManequimEnum.P}>P</SelectItem>
+                            <SelectItem value={ManequimEnum.M}>M</SelectItem>
+                            <SelectItem value={ManequimEnum.G}>G</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
                     />
                     {errors.manequim && <p className="mt-1 text-sm text-red-600">{errors.manequim.message}</p>}
                   </div>
-                  {/* ------------------- */}
 
                   <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />
                 </div>
               </section>
 
-              {/* === ACESSO (MANTIDO) === */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Crie seu acesso</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -483,7 +495,6 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* === PAGAMENTO (MANTIDO) === */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Dados de Pagamento (PIX)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -509,7 +520,6 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* === TRANSPORTE (MANTIDO) === */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Transporte</h3>
                 <div className="flex space-x-6">
@@ -530,7 +540,6 @@ const PromotoraAutoCadastroPage = () => {
                 </div>
               </section>
 
-              {/* === ENDEREÇO (MANTIDO) === */}
               <section>
                 <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2">Endereço</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

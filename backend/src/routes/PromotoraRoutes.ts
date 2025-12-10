@@ -290,8 +290,39 @@ promotoraRoutes.get(
   authenticateToken,
   can('promotora:listar'),
   async (req, res) => {
-    const resultado = await PromotoraController.findAllPromotoras();
-    if (resultado && 'error' in resultado) return res.status(500).json(resultado);
+    // Extração dos Query Params
+    const { 
+      page, 
+      limit, 
+      search, // <--- Busca unificada 
+      cpfOuTelefone, // Mantido para compatibilidade se necessário
+      nome,          // Mantido para compatibilidade se necessário
+      cidade, 
+      estado, 
+      situacao 
+    } = req.query;
+
+    // Montagem do objeto de filtros para o Controller
+    const filters = {
+      page: page ? parseInt(String(page), 10) : 1,
+      limit: limit ? parseInt(String(limit), 10) : 10,
+      
+      // Usa 'search' se existir, ou fallback para os específicos
+      search: search ? String(search) : undefined,
+      nome: nome ? String(nome) : undefined,
+      cpfOuTelefone: cpfOuTelefone ? String(cpfOuTelefone) : undefined,
+      
+      cidade: cidade ? String(cidade) : undefined,
+      estado: estado ? String(estado) : undefined,
+      situacao: situacao ? String(situacao) : undefined,
+    };
+
+    // Chamada ao Controller (que agora espera um objeto filters)
+    const resultado = await PromotoraController.findAllPromotoras(filters);
+
+    if (resultado && 'error' in resultado) {
+      return res.status(500).json(resultado);
+    }
     return res.status(200).json(resultado);
   }
 );

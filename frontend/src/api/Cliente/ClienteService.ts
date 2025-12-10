@@ -1,14 +1,34 @@
 import api from '../api';
 import { type ClienteInterface } from '../../types/Cliente/ClienteInterface';
 
+export interface ClienteFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  cidade?: string;
+  estado?: string;
+  // avaliacao?: string; // Filtrada no front
+}
+
+export interface ClientePaginatedResponse {
+  data: ClienteInterface[];
+  meta: {
+    totalItems: number;
+    totalPages: number;
+    currentPage: number;
+    itemsPerPage: number;
+  }
+}
+
 type ClienteCreationData = Omit<ClienteInterface, 'id' | 'endereco' | 'avaliacoes'>;
 
 /** Tipo simplificado para listas (dropdowns). */
 export type ClienteListItem = Pick<ClienteInterface, 'id' | 'nome_fantasia'>;
 
-export const getClientes = async (): Promise<ClienteInterface[]> => {
-  const response = await api.get('/clientes');
-  console.log("retorno da função getClientes",response.data)
+export const getClientes = async (filters?: ClienteFilterParams): Promise<ClientePaginatedResponse> => {
+  const response = await api.get<ClientePaginatedResponse>('/clientes', {
+    params: filters
+  });
   return response.data;
 };
 

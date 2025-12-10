@@ -1,17 +1,15 @@
 import sequelize from '../../config/database';
-// Importa todos os modelos necessários
 import { Fornecedor, Endereco, Avaliacao, ProdutoFornecedor, CategoriaFornecedor, Evento, TipoEvento } from '../../models';
 import { FornecedorCreationInterface } from '../../interfaces/Fornecedor/FornecedorInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
 import { ProdutoFornecedorInterface, ProdutoFornecedorCreationInterface } from '../../interfaces/Fornecedor/ProdutoFornecedorInterface';
+import { Op } from 'sequelize';
 
-// --- TIPO DE CRIAÇÃO ATUALIZADO ---
 type FornecedorCompletoCreation = FornecedorCreationInterface & {
   endereco: EnderecoCreationInterface;
   produtos?: ProdutoFornecedorCreationInterface[];
 };
 
-// --- TIPO DE ATUALIZAÇÃO ATUALIZADO ---
 type ProdutoUpsert = Partial<ProdutoFornecedorInterface> & { id?: number };
 
 type FornecedorCompletoUpdate = Partial<Omit<FornecedorCreationInterface, 'id' | 'categoriaFornecedor_id'>> & { // categoria_id é tratada separadamente
@@ -19,6 +17,14 @@ type FornecedorCompletoUpdate = Partial<Omit<FornecedorCreationInterface, 'id' |
   endereco?: Partial<EnderecoCreationInterface>;
   produtos?: ProdutoUpsert[];
 };
+
+export interface FornecedorFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string; // Busca unificada
+  cidade?: string;
+  estado?: string;
+}
 
 
 class FornecedorController {
@@ -83,17 +89,75 @@ class FornecedorController {
   /**
    * Busca todos os fornecedores, incluindo endereço e categoria.
    */
-  async findAllFornecedores() {
+  async findAllFornecedores(params: FornecedorFilterParams) {
     try {
-      const fornecedores = await Fornecedor.findAll({
+      const { 
+        page = 1, 
+        limit = 10, 
+        search, 
+        cidade, 
+        estado 
+      } = params;
+
+      const offset = (page - 1) * limit;
+
+      // 1. Filtro Principal (Fornecedor)
+      const whereFornecedor: any = {};
+
+      if (search) {
+        const searchDigits = search.replace(/\D/g, ''); 
+        
+        const orConditions: any[] = [
+           { nome: { [Op.iLike]: `%${search}%` } }
+        ];
+
+        // Se houver números, busca em campos numéricos
+        if (searchDigits.length > 0 || search.length > 0) {
+             orConditions.push({ cnpj: { [Op.like]: `%${searchDigits || search}%` } });
+             orConditions.push({ telefone: { [Op.like]: `%${searchDigits || search}%` } });
+        }
+
+        whereFornecedor[Op.or] = orConditions;
+      }
+
+      // 2. Filtro de Endereço
+      const whereEndereco: any = {};
+      if (cidade) {
+        whereEndereco.cidade = { [Op.iLike]: `%${cidade}%` };
+      }
+      if (estado && estado !== 'all') {
+        whereEndereco.estado = estado;
+      }
+
+      // 3. Executa findAndCountAll
+      const { count, rows } = await Fornecedor.findAndCountAll({
+        where: whereFornecedor,
         include: [
-          { model: Endereco, as: 'endereco' },
+          { 
+            model: Endereco, 
+            as: 'endereco',
+            where: Object.keys(whereEndereco).length > 0 ? whereEndereco : undefined,
+            required: Object.keys(whereEndereco).length > 0
+          },
           { model: CategoriaFornecedor, as: 'categoria' },
           { model: Avaliacao, as: 'avaliacoes' },
         ],
+        distinct: true, 
         order: [['nome', 'ASC']],
+        limit: limit,
+        offset: offset,
       });
-      return fornecedores;
+
+      return {
+        data: rows,
+        meta: {
+          totalItems: count,
+          totalPages: Math.ceil(count / limit),
+          currentPage: page,
+          itemsPerPage: limit
+        }
+      };
+
     } catch (error: any) {
       console.error("Erro ao buscar fornecedores:", error);
       return { error: true, message: error.message || "Erro desconhecido." };

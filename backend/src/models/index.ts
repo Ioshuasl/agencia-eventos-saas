@@ -28,6 +28,8 @@ import Sequencia from './Sequencia/SequenciaModels';
 import CategoriaFinanceira from './Financeiro/CategoriaFinanceiraModels';
 import Recorrencia from './Financeiro/RecorrenciaModels';
 import PromotoraFoto from './Promotora/PromotoraFotoModels';
+import PerfilPromotora from './Promotora/PerfilPromotoraModels';
+import PromotoraPerfil from './Promotora/PromotoraPerfilModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -392,6 +394,20 @@ PromotoraFoto.belongsTo(Promotora, {
   as: 'promotora'
 });
 
+Promotora.belongsToMany(PerfilPromotora, {
+  through: PromotoraPerfil,
+  foreignKey: 'promotora_id',
+  otherKey: 'perfil_id',
+  as: 'perfis',
+});
+
+PerfilPromotora.belongsToMany(Promotora, {
+  through: PromotoraPerfil,
+  foreignKey: 'perfil_id',
+  otherKey: 'promotora_id',
+  as: 'promotoras',
+});
+
 // Exportações
 export {
   Usuario,
@@ -423,5 +439,7 @@ export {
   Sequencia,
   CategoriaFinanceira,
   Recorrencia,
-  PromotoraFoto
+  PromotoraFoto,
+  PerfilPromotora,
+  PromotoraPerfil
 };

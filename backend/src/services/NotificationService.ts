@@ -352,8 +352,8 @@ ${listaEventos}`;
       const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/eventos/${evento.id}`;
       
       // Formata horas do planejamento
-      const inicio = String(diaria.horario_inicio_previsto || '00:00').substring(0, 5);
-      const fim = String(diaria.horario_fim_previsto || '00:00').substring(0, 5);
+      const inicio = String(diaria.horario_inicio_previsto).substring(0, 5);
+      const fim = String(diaria.horario_fim_previsto).substring(0, 5);
 
       const mensagem =
         `*Lembrete de Escala* ⏰

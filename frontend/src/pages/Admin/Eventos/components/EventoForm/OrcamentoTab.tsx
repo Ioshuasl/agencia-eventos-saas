@@ -364,8 +364,6 @@ const OrcamentoTab = ({
             </div>
           </div>
 
-          {/* CAMPO DE VALOR COM A TRAVA */}
-          {/* --- CAMPO DE VALOR COM LÓGICA DE REGISTRO --- */}
           <div>
             <Controller
               name="valor"
@@ -493,7 +491,6 @@ const OrcamentoTab = ({
                   {...register(`itens.${index}.data`)}
                   error={errors.itens?.[index]?.data?.message}
                   className={focusStyle}
-                  disabled={isDisabled}
                 />
               </div>
 

@@ -1,6 +1,8 @@
-import type { ManequimEnum } from "@/enum/ManequimEnum";
+import { ManequimEnum } from "@/enum/ManequimEnum";
 import { TipoChavePixEnum } from "../../enum/TipoChavePixEnum";
-import { TipoFotoEnum } from "../../enum/TipoFotoEnum"; // <-- Importe o Enum criado
+import { TipoFotoEnum } from "../../enum/TipoFotoEnum";
+import { SituacaoPromotoraEnum } from "../../enum/SituacaoPromotoraEnum";
+import type { PerfilPromotoraInterface } from "./PerfilPromotoraInterface";  
 import type { EnderecoInterface } from '../Endereco/EnderecoInterface'; 
 import type { EventoAssociadoInterface } from "../Evento/EventoInterface";
 
@@ -12,7 +14,6 @@ export interface ExperienciaAssociada {
   }
 }
 
-// Interface para a foto individual da galeria
 export interface PromotoraFotoInterface {
   id: number;
   promotora_id: number;
@@ -36,14 +37,16 @@ export interface PromotoraInterface {
   data_nascimento: string; 
   foto_url: string | null;
 
-  altura: number; // em cm (ex: 165)
+  altura: number;
   manequim: ManequimEnum;
+  
+  // --- NOVOS CAMPOS ---
+  situacao: SituacaoPromotoraEnum;
+  perfis?: PerfilPromotoraInterface[]; 
+  // --------------------
 
-  // Novo campo adicionado
   fotos_galeria?: PromotoraFotoInterface[];
-
   endereco: EnderecoInterface;
   experiencias: ExperienciaAssociada[];
-
   eventos_alocados?: EventoAssociadoInterface[];
 }

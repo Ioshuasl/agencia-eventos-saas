@@ -11,18 +11,30 @@ import {
   EventoPromotora, 
   Cliente, 
   TipoEvento,
-  PromotoraFoto // <--- Novo Model Importado
+  PromotoraFoto,
+  PerfilPromotora,
+  PromotoraPerfil 
 } from '../../models';
 import { PromotoraCreationInterface } from '../../interfaces/Promotora/PromotoraInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
 import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
-import { TipoFotoEnum } from '../../enum/TipoFotoEnum'; // <--- Enum necessário
+import { TipoFotoEnum } from '../../enum/TipoFotoEnum';
+import { SituacaoPromotoraEnum } from '../../enum/SituacaoPromotoraEnum';
 import { s3 } from '../../config/s3';
 import { Op } from 'sequelize';
+import { PerfilPromotoraInterface } from '../../interfaces/Promotora/PerfilPromotoraInterface';
 
 const JWT_SECRET = String(process.env.JWT_SECRET);
 
-// Tipo para os dados de entrada
+export interface PromotoraFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string; 
+  cidade?: string;
+  estado?: string;
+  situacao?: string;
+}
+
 type ExperienciaPayload = {
   experiencia_id: number;
   tempo_em_meses?: number | null;
@@ -31,9 +43,10 @@ type ExperienciaPayload = {
 type PromotoraCompletaCreation = PromotoraCreationInterface & {
   endereco: EnderecoCreationInterface;
   experiencias?: ExperienciaPayload[];
+  perfis?: number[] | PerfilPromotoraInterface[]; 
+  situacao?: SituacaoPromotoraEnum;
 };
 
-// Helper para extrair a chave do S3 a partir da URL
 function extractS3KeyFromUrl(urlString: string): string | null {
     try {
         const url = new URL(urlString);
@@ -48,12 +61,13 @@ function extractS3KeyFromUrl(urlString: string): string | null {
 class PromotoraController {
 
   /**
-   * Cria uma nova promotora, seu endereço e associa suas experiências.
+   * Cria uma nova promotora, endereço, experiências e vincula perfis.
    */
   async createPromotora(data: PromotoraCompletaCreation) {
     const t = await sequelize.transaction();
     try {
-      const { endereco, experiencias, senha, ...dadosPromotora } = data;
+      // Extrai perfis e situacao junto com o restante
+      const { endereco, experiencias, perfis, senha, ...dadosPromotora } = data;
 
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(senha!, salt);
@@ -66,9 +80,10 @@ class PromotoraController {
         ...dadosPromotora,
         senha: hashedPassword,
         endereco_id: novoEndereco.id,
+        // situacao vem no ...dadosPromotora ou usa o default do Model
       }, { transaction: t });
 
-      // 3. Associa as experiências, se houver
+      // 3. Associa as experiências
       if (experiencias && experiencias.length > 0) {
         const experienciasParaAssociar = experiencias.map(exp => ({
           promotora_id: novaPromotora.id,
@@ -76,6 +91,22 @@ class PromotoraController {
           tempo_em_meses: exp.tempo_em_meses,
         }));
         await PromotoraExperiencia.bulkCreate(experienciasParaAssociar, { transaction: t });
+      }
+
+      // 4. Associa os perfis (Novo)
+      if (perfis && perfis.length > 0) {
+        const perfisParaAssociar = perfis.map((perfil: number | PerfilPromotoraInterface) => {
+          // Verifica se 'perfil' é um objeto (PerfilPromotoraInterface) ou um número (ID)
+          const perfilId = typeof perfil === 'object' && perfil !== null && 'id' in perfil 
+            ? perfil.id 
+            : perfil as number;
+
+          return {
+            promotora_id: novaPromotora.id,
+            perfil_id: perfilId
+          };
+        });
+        await PromotoraPerfil.bulkCreate(perfisParaAssociar, { transaction: t });
       }
 
       await t.commit();
@@ -88,19 +119,85 @@ class PromotoraController {
   }
 
   /**
-   * Busca todas as promotoras.
+   * Busca promotoras com filtros e paginação (Lógica de Negócio).
+   * Recebe objeto de parâmetros, retorna dados ou objeto de erro.
    */
-  async findAllPromotoras() {
+  async findAllPromotoras(params: PromotoraFilterParams) {
     try {
-      const promotoras = await Promotora.findAll({
+      const { 
+        page = 1, 
+        limit = 10, 
+        search, // <--- Novo parâmetro unificado
+        cidade, 
+        estado, 
+        situacao 
+      } = params;
+
+      const offset = (page - 1) * limit;
+
+      // CORREÇÃO: Usar 'any' aqui evita o erro "unique symbol cannot be used as index type"
+      const wherePromotora: any = {}; 
+
+      if (situacao && situacao !== 'all') {
+        wherePromotora.situacao = situacao;
+      }
+
+      if (search) {
+        const searchDigits = search.replace(/\D/g, ''); 
+        
+        const orConditions: any[] = [
+           { nome: { [Op.iLike]: `%${search}%` } },
+           { username: { [Op.iLike]: `%${search}%` } }
+        ];
+
+        if (searchDigits.length > 0 || search.length > 0) {
+
+             orConditions.push({ cpf: { [Op.like]: `%${searchDigits || search}%` } });
+             orConditions.push({ telefone: { [Op.like]: `%${searchDigits || search}%` } });
+        }
+
+        wherePromotora[Op.or] = orConditions;
+      }
+
+      // CORREÇÃO: Usar 'any' aqui também
+      const whereEndereco: any = {};
+      if (cidade) {
+        whereEndereco.cidade = { [Op.iLike]: `%${cidade}%` };
+      }
+      if (estado && estado !== 'all') {
+        whereEndereco.estado = estado;
+      }
+
+      // Executa a query paginada
+      const { count, rows } = await Promotora.findAndCountAll({
+        where: wherePromotora,
         include: [
-          { model: Endereco, as: 'endereco' },
+          { 
+            model: Endereco, 
+            as: 'endereco',
+            where: Object.keys(whereEndereco).length > 0 ? whereEndereco : undefined,
+            required: Object.keys(whereEndereco).length > 0 
+          },
           { model: Experiencia, as: 'experiencias', through: { attributes: ['tempo_em_meses'] } },
+          { model: PerfilPromotora, as: 'perfis', through: { attributes: [] } },
           { model: Avaliacao, as: 'avaliacoes' },
         ],
+        distinct: true,
         order: [['nome', 'ASC']],
+        limit: limit,
+        offset: offset,
       });
-      return promotoras;
+
+      return {
+        data: rows,
+        meta: {
+          totalItems: count,
+          totalPages: Math.ceil(count / limit),
+          currentPage: page,
+          itemsPerPage: limit
+        }
+      };
+
     } catch (error: any) {
       console.error("Erro ao buscar promotoras:", error);
       return { error: true, message: error.message || "Erro desconhecido." };
@@ -108,23 +205,23 @@ class PromotoraController {
   }
 
   /**
-   * Busca apenas lista simples (ID e Nome).
+   * Busca apenas lista simples (ID, Nome e Situação).
    */
   async findAllPromotorasList() {
     try {
       const promotoras = await Promotora.findAll({
-        attributes: ['id', 'nome'],
+        attributes: ['id', 'nome', 'situacao', 'foto_url'],
         order: [['nome', 'ASC']],
       });
       return promotoras;
     } catch (error: any) {
       console.error("Erro ao buscar lista de promotoras:", error);
-      return { error: true, message: error.message || "Erro desconhecido ao buscar lista de promotoras." };
+      return { error: true, message: error.message || "Erro desconhecido." };
     }
   }
 
   /**
-   * Busca uma promotora por ID com todos os detalhes (incluindo Galeria).
+   * Busca uma promotora por ID com todos os detalhes.
    */
   async findPromotoraById(id: number) {
     try {
@@ -132,11 +229,16 @@ class PromotoraController {
         include: [
           { model: Endereco, as: 'endereco' },
           { model: Avaliacao, as: 'avaliacoes' },
-          { model: PromotoraFoto, as: 'fotos_galeria' }, // <--- INCLUÍDO: Fotos da Galeria
+          { model: PromotoraFoto, as: 'fotos_galeria' },
           {
             model: Experiencia,
             as: 'experiencias',
             through: { attributes: ['tempo_em_meses'] }
+          },
+          {
+            model: PerfilPromotora, // <--- Incluído Perfis
+            as: 'perfis',
+            through: { attributes: [] }
           },
           {
               model: Evento,
@@ -144,11 +246,7 @@ class PromotoraController {
               attributes: ['id','codigo', 'valor'],
               through: { attributes: [] },
               include: [
-                {
-                  model: TipoEvento,
-                  as: 'tipo_evento',
-                  attributes: ['nome'],
-                }
+                { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
               ]
             }
         ],
@@ -191,7 +289,7 @@ class PromotoraController {
   }
 
   /**
-   * Atualiza dados da promotora.
+   * Atualiza dados da promotora, endereço, experiências e perfis.
    */
   async updatePromotora(id: number, data: Partial<PromotoraCompletaCreation>) {
     const t = await sequelize.transaction();
@@ -204,25 +302,54 @@ class PromotoraController {
       const promotora = await Promotora.findByPk(id);
       if (!promotora) throw new Error('Promotora não encontrada.');
 
-      const { endereco, experiencias, ...dadosPromotora } = data;
+      const { endereco, experiencias, perfis, ...dadosPromotora } = data;
 
       // 1. Atualiza endereço
       if (endereco) {
         await Endereco.update(endereco, { where: { id: promotora.endereco_id }, transaction: t });
       }
 
-      // 2. Atualiza dados básicos
+      // 2. Atualiza dados básicos (Inclui situacao se vier no payload)
       await promotora.update(dadosPromotora, { transaction: t });
 
-      // 3. Sincroniza experiências
+      // 3. Sincroniza experiências (Remove antigas e cria novas)
       if (experiencias) {
         await PromotoraExperiencia.destroy({ where: { promotora_id: id }, transaction: t });
-        const experienciasParaAssociar = experiencias.map(exp => ({
-          promotora_id: id,
-          experiencia_id: exp.experiencia_id,
-          tempo_em_meses: exp.tempo_em_meses,
-        }));
-        await PromotoraExperiencia.bulkCreate(experienciasParaAssociar, { transaction: t });
+        if (experiencias.length > 0) {
+            const experienciasParaAssociar = experiencias.map(exp => ({
+            promotora_id: id,
+            experiencia_id: exp.experiencia_id,
+            tempo_em_meses: exp.tempo_em_meses,
+            }));
+            await PromotoraExperiencia.bulkCreate(experienciasParaAssociar, { transaction: t });
+        }
+      }
+
+      // 4. Sincroniza Perfis (Novo)
+      if (perfis) {
+        // Remove associações antigas
+        await PromotoraPerfil.destroy({ where: { promotora_id: id }, transaction: t });
+        
+        // Cria novas associações se houver IDs
+        if (perfis) {
+        // Remove associações antigas
+        await PromotoraPerfil.destroy({ where: { promotora_id: id }, transaction: t });
+        
+        // Cria novas associações se houver IDs
+        if (perfis.length > 0) {
+            const perfisParaAssociar = perfis.map((perfil: number | PerfilPromotoraInterface) => {
+                const perfilId = typeof perfil === 'object' && perfil !== null && 'id' in perfil 
+                  ? perfil.id 
+                  : perfil as number;
+      
+                return {
+                  promotora_id: id,
+                  perfil_id: perfilId
+                };
+            });
+            await PromotoraPerfil.bulkCreate(perfisParaAssociar, { transaction: t });
+        }
+      }
       }
 
       await t.commit();

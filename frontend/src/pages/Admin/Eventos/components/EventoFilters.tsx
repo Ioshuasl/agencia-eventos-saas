@@ -78,7 +78,6 @@ const EventoFilters = ({
               <SelectItem value="all">Todos os Status</SelectItem>
               <SelectItem value={EventoStatusEnum.Aprovado}>Aprovado</SelectItem>
               <SelectItem value={EventoStatusEnum.Orcamento}>Orçamento</SelectItem>
-              <SelectItem value={EventoStatusEnum.Concluido}>Concluído</SelectItem>
               <SelectItem value={EventoStatusEnum.Finalizado}>Finalizado</SelectItem>
             </SelectContent>
           </Select>

@@ -5,8 +5,28 @@ import type { FornecedorFormData } from '@/schemas/FornecedorSchema';
 /** Tipo simplificado para listas (dropdowns). */
 export type FornecedorListItem = Pick<FornecedorInterface, 'id' | 'nome'>;
 
-export const getFornecedores = async (): Promise<FornecedorInterface[]> => {
-  const response = await api.get('/fornecedores');
+export interface FornecedorFilterParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  cidade?: string;
+  estado?: string;
+}
+
+export interface FornecedorPaginatedResponse {
+  data: FornecedorInterface[];
+  meta: {
+    totalItems: number;
+    totalPages: number;
+    currentPage: number;
+    itemsPerPage: number;
+  }
+}
+
+export const getFornecedores = async (filters?: FornecedorFilterParams): Promise<FornecedorPaginatedResponse> => {
+  const response = await api.get<FornecedorPaginatedResponse>('/fornecedores', {
+    params: filters
+  });
   return response.data;
 };
 

@@ -61,3 +61,5 @@ npx sequelize-cli db:seed --seed 20251015175516-admin-user
 
 3. Roda todas as migrations
 npx sequelize-cli db:seed:all
+npx sequelize-cli db:seed:all --env development
+npx sequelize-cli db:seed:all --env production

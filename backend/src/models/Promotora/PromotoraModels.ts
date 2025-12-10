@@ -6,6 +6,8 @@ import Endereco from '../Endereco/EnderecoModels';
 import EventoPromotora from '../Evento/EventoPromotoraModels';
 import PromotoraFoto from './PromotoraFotoModels';
 import { ManequimEnum } from '../../enum/ManequimEnum';
+import { SituacaoPromotoraEnum } from '../../enum/SituacaoPromotoraEnum';
+import PerfilPromotora from './PerfilPromotoraModels';
 
 class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> implements PromotoraInterface {
   public id!: number;
@@ -24,8 +26,10 @@ class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> im
   public manequim!: ManequimEnum;
   public data_nascimento!: Date;
   public foto_url!: string | null;
+  public situacao!: SituacaoPromotoraEnum;
   declare participacoes?: EventoPromotora[];
   declare fotos_galeria?: PromotoraFoto[];
+  declare perfis?: PerfilPromotora[];
 }
 
 Promotora.init(
@@ -102,6 +106,11 @@ Promotora.init(
     foto_url: {
       type: new DataTypes.STRING(255),
       allowNull: true, // A foto é opcional
+    },
+    situacao: {
+      type: DataTypes.ENUM(...Object.values(SituacaoPromotoraEnum)),
+      allowNull: false,
+      defaultValue: SituacaoPromotoraEnum.ATIVO // Recomendado ter um valor padrão
     },
   },
   {

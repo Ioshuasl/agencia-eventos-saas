@@ -1,8 +1,6 @@
-// src/pages/Admin/Fornecedores/components/FornecedorFilters.tsx
-
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { XIcon } from "lucide-react";
+import { XIcon, SearchIcon } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -12,10 +10,8 @@ import {
 } from "@/components/ui/select";
 import { ufsBrasil } from "@/constants/ufsBrasil";
 
-// Define os tipos de filtros que este componente gerencia
-interface FilterState {
-  nome: string;
-  cnpj: string;
+export interface FilterState {
+  search: string; // Unificado (Nome, CNPJ, Telefone)
   cidade: string;
   estado: string;
   avaliacao: string;
@@ -28,13 +24,11 @@ interface FornecedorFiltersProps {
 }
 
 const ratingOptions = [
-  { value: "all", label: "Todas as avaliações" },
+  { value: "all", label: "Todas" },
   { value: "5", label: "5 estrelas" },
-  { value: "4", label: "4 estrelas ou mais" },
-  { value: "3", label: "3 estrelas ou mais" },
-  { value: "2", label: "2 estrelas ou mais" },
-  { value: "1", label: "1 estrela ou mais" },
-  { value: "0", label: "Não avaliados" },
+  { value: "4", label: "4+ estrelas" },
+  { value: "3", label: "3+ estrelas" },
+  { value: "0", label: "Sem avaliação" },
 ];
 
 const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: FornecedorFiltersProps) => {
@@ -49,59 +43,66 @@ const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: Forneced
   };
 
   return (
-    <div className="p-4 bg-white shadow-md rounded-lg mb-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <Input
-          label="Nome"
-          id="nome"
-          name="nome"
-          placeholder="Buscar por nome..."
-          value={filters.nome}
-          onChange={handleInputChange}
-        />
-        <Input
-          label="CNPJ"
-          id="cnpj"
-          name="cnpj"
-          placeholder="Buscar por CNPJ..."
-          value={filters.cnpj}
-          onChange={handleInputChange}
-        />
-        <Input
-          label="Cidade"
-          id="cidade"
-          name="cidade"
-          placeholder="Buscar por cidade..."
-          value={filters.cidade}
-          onChange={handleInputChange}
-        />
-        <div>
-          <label htmlFor="estado" className="block text-sm font-medium text-gray-700">Estado (UF)</label>
+    <div className="p-4 bg-white shadow-md rounded-lg mb-6 border border-gray-100">
+      <div className="flex flex-col lg:flex-row gap-3 items-end">
+        
+        {/* BUSCA UNIFICADA */}
+        <div className="flex-1 w-full relative">
+            <div className="absolute left-3 top-[34px] text-gray-400 pointer-events-none">
+                <SearchIcon className="w-4 h-4" />
+            </div>
+            <Input
+              label="Pesquisar"
+              id="search"
+              name="search"
+              placeholder="Nome, CNPJ ou Telefone..."
+              value={filters.search}
+              onChange={handleInputChange}
+              className="pl-9 bg-white"
+            />
+        </div>
+
+        {/* Cidade */}
+        <div className="w-full lg:w-[200px]">
+            <Input
+              label="Cidade"
+              id="cidade"
+              name="cidade"
+              placeholder="Cidade..."
+              value={filters.cidade}
+              onChange={handleInputChange}
+              className="bg-white"
+            />
+        </div>
+        
+        {/* Estado */}
+        <div className="w-full lg:w-[100px]">
+          <label htmlFor="estado" className="block text-sm font-medium text-gray-700 mb-1">UF</label>
           <Select 
             value={filters.estado} 
             onValueChange={(value) => handleSelectChange('estado', value)}
           >
-            <SelectTrigger id="estado" className="w-full mt-1 bg-white">
-              <SelectValue placeholder="Selecione..." />
+            <SelectTrigger id="estado" className="w-full bg-white">
+              <SelectValue placeholder="UF" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos os estados</SelectItem>
+              <SelectItem value="all">Tod</SelectItem>
               {ufsBrasil.map((uf) => (
-                <SelectItem key={uf.sigla} value={uf.sigla}>
-                  {uf.sigla}
-                </SelectItem>
+                <SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div>
-          <label htmlFor="avaliacao" className="block text-sm font-medium text-gray-700">Avaliação</label>
+
+        {/* Avaliação */}
+        <div className="w-full lg:w-[160px]">
+          <label htmlFor="avaliacao" className="block text-sm font-medium text-gray-700 mb-1">Avaliação</label>
           <Select 
             value={filters.avaliacao} 
             onValueChange={(value) => handleSelectChange('avaliacao', value)}
           >
-            <SelectTrigger id="avaliacao" className="w-full mt-1 bg-white">
-              <SelectValue placeholder="Selecione..." />
+            <SelectTrigger id="avaliacao" className="w-full bg-white">
+              <SelectValue placeholder="Todas" />
             </SelectTrigger>
             <SelectContent>
               {ratingOptions.map((opt) => (
@@ -110,15 +111,17 @@ const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: Forneced
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-end">
+        
+        {/* Botão Limpar */}
+        <div className="pb-[2px]">
           <Button
             type="button"
-            variant="outline"
-            className="w-full"
+            variant="ghost"
             onClick={onResetFilters}
+            className="text-gray-500 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100"
+            title="Limpar Filtros"
           >
-            <XIcon className="w-4 h-4 mr-2" />
-            Limpar Filtros
+            <XIcon className="w-4 h-4" />
           </Button>
         </div>
       </div>

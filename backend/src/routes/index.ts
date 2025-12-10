@@ -23,12 +23,14 @@ import sequenciaRoutes from './SequenciaRoutes';
 import dashboardRoutes from './DashboardRoutes';
 import instanciaWhatsappRoutes from './instanciaWhatsappRoutes';
 import categoriaFinanceiraRoutes from './CategoriaFinanceiraRoutes';
+import perfilPromotoraRoutes from './PerfilPromotoraRoutes';
 
 const router = Router();
 
 router.use(cors())
 
 // Use todas as rotas importadas
+router.use(perfilPromotoraRoutes)
 router.use(avaliacaoRoutes);
 router.use(clienteRoutes);
 router.use(eventoFotoRoutes);

@@ -1,8 +1,6 @@
-// src/pages/Admin/Promotoras/components/PromotoraFilters.tsx
-
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { XIcon } from "lucide-react";
+import { XIcon, SearchIcon } from "lucide-react"; 
 import {
   Select,
   SelectContent,
@@ -10,28 +8,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ufsBrasil } from "@/constants/ufsBrasil"; // <-- Importa a lista de UFs
+import { ufsBrasil } from "@/constants/ufsBrasil";
+import { SituacaoPromotoraEnum } from "../../../../enum/SituacaoPromotoraEnum"; 
 
-// (Interfaces mantidas)
-interface FilterState {
-  nome: string;
-  cpf: string;
+export interface FilterState {
+  search: string; 
   cidade: string;
   estado: string;
   avaliacao: string;
+  situacao: string;
 }
+
 interface PromotoraFiltersProps {
   filters: FilterState;
   onFilterChange: (filterName: keyof FilterState, value: string) => void;
   onResetFilters: () => void;
 }
 
-// (Opções de avaliação mantidas)
 const ratingOptions = [
-  { value: "all", label: "Todas as avaliações" },
+  { value: "all", label: "Todas" }, // Encurtei o label para caber melhor
   { value: "5", label: "5 estrelas" },
-  // ...
-  { value: "0", label: "Não avaliadas" },
+  { value: "4", label: "4+ estrelas" },
+  { value: "3", label: "3+ estrelas" },
+  { value: "0", label: "Sem avaliação" },
 ];
 
 const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: PromotoraFiltersProps) => {
@@ -46,48 +45,54 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
   };
 
   return (
-    <div className="p-4 bg-white shadow-md rounded-lg mb-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {/* Filtro Nome */}
-        <Input
-          label="Nome"
-          id="nome"
-          name="nome"
-          placeholder="Buscar por nome..."
-          value={filters.nome}
-          onChange={handleInputChange}
-        />
-        {/* Filtro CPF */}
-        <Input
-          label="CPF"
-          id="cpf"
-          name="cpf"
-          placeholder="Buscar por CPF..."
-          value={filters.cpf}
-          onChange={handleInputChange}
-        />
-        {/* Filtro Cidade */}
-        <Input
-          label="Cidade"
-          id="cidade"
-          name="cidade"
-          placeholder="Buscar por cidade..."
-          value={filters.cidade}
-          onChange={handleInputChange}
-        />
+    <div className="p-4 bg-white shadow-md rounded-lg mb-6 border border-gray-100">
+      {/* Alterado para FLEX para alinhar tudo em uma linha.
+          'items-end' alinha os inputs com o botão na base.
+          'flex-wrap' permite quebrar linha apenas se a tela for muito pequena (mobile).
+      */}
+      <div className="flex flex-col lg:flex-row gap-3 items-end">
         
-        {/* --- CAMPO DE FILTRO DE ESTADO (UF) REFATORADO --- */}
-        <div>
-          <label htmlFor="estado" className="block text-sm font-medium text-gray-700">Estado (UF)</label>
+        {/* === BUSCA UNIFICADA (Expande para preencher o espaço: flex-1) === */}
+        <div className="flex-1 w-full relative">
+            <div className="absolute left-3 top-[34px] text-gray-400 pointer-events-none">
+                <SearchIcon className="w-4 h-4" />
+            </div>
+            <Input
+              label="Pesquisar"
+              id="search"
+              name="search"
+              placeholder="Nome, CPF ou Telefone..."
+              value={filters.search}
+              onChange={handleInputChange}
+              className="pl-9 bg-white" 
+            />
+        </div>
+
+        {/* Cidade (Largura fixa ou flex menor) */}
+        <div className="w-full lg:w-[180px]">
+            <Input
+              label="Cidade"
+              id="cidade"
+              name="cidade"
+              placeholder="Cidade..."
+              value={filters.cidade}
+              onChange={handleInputChange}
+              className="bg-white"
+            />
+        </div>
+        
+        {/* Estado (Largura pequena fixa) */}
+        <div className="w-full lg:w-[90px]">
+          <label htmlFor="estado" className="block text-sm font-medium text-gray-700 mb-1 truncate">UF</label>
           <Select 
             value={filters.estado} 
             onValueChange={(value) => handleSelectChange('estado', value)}
           >
-            <SelectTrigger id="estado" className="w-full mt-1 bg-white">
-              <SelectValue placeholder="Selecione..." />
+            <SelectTrigger id="estado" className="w-full bg-white">
+              <SelectValue placeholder="UF" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos os estados</SelectItem>
+              <SelectItem value="all">Tod</SelectItem>
               {ufsBrasil.map((uf) => (
                 <SelectItem key={uf.sigla} value={uf.sigla}>
                   {uf.sigla}
@@ -96,17 +101,42 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
             </SelectContent>
           </Select>
         </div>
-        {/* ---------------------------------------------- */}
 
-        {/* Filtro Avaliação */}
-        <div>
-          <label htmlFor="avaliacao" className="block text-sm font-medium text-gray-700">Avaliação</label>
+        {/* Situação (Largura média) */}
+        <div className="w-full lg:w-[160px]">
+          <label htmlFor="situacao" className="block text-sm font-medium text-gray-700 mb-1 truncate">Situação</label>
+          <Select 
+            value={filters.situacao} 
+            onValueChange={(value) => handleSelectChange('situacao', value)}
+          >
+            <SelectTrigger id="situacao" className="w-full bg-white">
+              <SelectValue placeholder="Todas" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas</SelectItem>
+              <SelectItem value={SituacaoPromotoraEnum.ATIVO}>
+                <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-green-500" /> Ativas
+                </div>
+              </SelectItem>
+              <SelectItem value={SituacaoPromotoraEnum.INATIVO}>
+                <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-red-500" /> Inativas
+                </div>
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Avaliação (Largura média) */}
+        <div className="w-full lg:w-[160px]">
+          <label htmlFor="avaliacao" className="block text-sm font-medium text-gray-700 mb-1 truncate">Avaliação</label>
           <Select 
             value={filters.avaliacao} 
             onValueChange={(value) => handleSelectChange('avaliacao', value)}
           >
-            <SelectTrigger id="avaliacao" className="w-full mt-1 bg-white">
-              <SelectValue placeholder="Selecione..." />
+            <SelectTrigger id="avaliacao" className="w-full bg-white">
+              <SelectValue placeholder="Todas" />
             </SelectTrigger>
             <SelectContent>
               {ratingOptions.map((opt) => (
@@ -116,18 +146,19 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
           </Select>
         </div>
         
-        {/* Botão de Limpar */}
-        <div className="flex items-end">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={onResetFilters}
-          >
-            <XIcon className="w-4 h-4 mr-2" />
-            Limpar Filtros
-          </Button>
+        {/* Botão Limpar (Agora na mesma linha) */}
+        <div className="pb-[2px]"> {/* Ajuste fino para alinhar com a altura do input */}
+            <Button
+                type="button"
+                variant="ghost"
+                onClick={onResetFilters}
+                className="text-gray-500 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100"
+                title="Limpar Filtros"
+            >
+                <XIcon className="w-4 h-4" />
+            </Button>
         </div>
+        
       </div>
     </div>
   );

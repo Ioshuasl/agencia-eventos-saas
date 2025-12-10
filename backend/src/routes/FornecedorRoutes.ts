@@ -43,7 +43,17 @@ fornecedorRoutes.get(
   authenticateToken,
   can('fornecedor:listar'),
   async (req, res) => {
-    const resultado = await FornecedorController.findAllFornecedores();
+    const { page, limit, search, cidade, estado } = req.query;
+
+    const filters = {
+      page: page ? parseInt(String(page), 10) : 1,
+      limit: limit ? parseInt(String(limit), 10) : 10,
+      search: search ? String(search) : undefined,
+      cidade: cidade ? String(cidade) : undefined,
+      estado: estado ? String(estado) : undefined,
+    };
+
+    const resultado = await FornecedorController.findAllFornecedores(filters);
     if (resultado && 'error' in resultado) return res.status(500).json(resultado);
     return res.status(200).json(resultado);
   }
