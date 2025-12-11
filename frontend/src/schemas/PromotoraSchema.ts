@@ -2,7 +2,6 @@ import z from "zod";
 import { TipoChavePixEnum } from "@/enum/TipoChavePixEnum";
 import { enderecoSchema } from './EnderecoSchema';
 import { validarCPF } from '@/functions/validarCpf';
-import { ManequimEnum } from "@/enum/ManequimEnum";
 import { SituacaoPromotoraEnum } from "@/enum/SituacaoPromotoraEnum"; // <--- Import Novo
 
 // Schema para o payload de experiência
@@ -35,7 +34,10 @@ export const promotoraSchema = z.object({
     .min(100, { message: 'Altura inválida (mínimo 100cm).' })
     .max(250, { message: 'Altura inválida.' }),
     
-  manequim: z.nativeEnum(ManequimEnum, { message: 'Selecione um manequim válido (P, M ou G).' }),
+  manequim: z.coerce.number()
+    .int({ message: "O manequim deve ser um número inteiro." })
+    .min(32, { message: "O manequim mínimo aceito é 32." })
+    .max(60, { message: "O manequim máximo aceito é 60." }),
 
   
   situacao: z.nativeEnum(SituacaoPromotoraEnum, { message: 'Selecione uma situação válida.'}).optional(),

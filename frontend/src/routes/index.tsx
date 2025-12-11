@@ -109,6 +109,8 @@ const AppRoutes = () => {
           />}
         >
           <Route path="/promotora/dashboard" element={<PromotoraDashboardPage />} />
+
+          <Route path="/promotora/perfil" element={<PromotoraAutoCadastroPage />} />
           
           <Route 
             path="/promotora/eventos/:eventoId" 

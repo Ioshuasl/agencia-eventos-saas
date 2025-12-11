@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { TipoChavePixEnum } from '../enum/TipoChavePixEnum';
 import { enderecoSchema } from './EnderecoSchema';
 import { PromotoraStatusAlocacaoEnum } from '../enum/PromotoraStatusAlocacaoEnum';
-import { ManequimEnum } from '../enum/ManequimEnum';
 
 const experienciaSchema = z.object({
   experiencia_id: z.number().positive(),
@@ -25,7 +24,10 @@ const createPromotoraBodySchema = z.object({
     .min(100, { message: 'Altura inválida (mínimo 100cm).' })
     .max(250, { message: 'Altura inválida.' }),
 
-  manequim: z.nativeEnum(ManequimEnum, { message: 'Selecione um manequim válido (P, M ou G).' }),
+  manequim: z.coerce.number()
+    .int({ message: "O manequim deve ser um número inteiro." })
+    .min(32, { message: "O manequim mínimo aceito é 32." })
+    .max(60, { message: "O manequim máximo aceito é 60." }),
 
   possui_carro: z.boolean(),
   possui_moto: z.boolean(),

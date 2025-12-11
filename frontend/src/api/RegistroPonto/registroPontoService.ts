@@ -14,7 +14,7 @@ export interface RegistrarPontoPayload {
 export interface RegistroPontoResponse {
   mensagem: string;
   registro_log: RegistroPontoInterface;
-  status_diaria: DiaTrabalhoPromotoraInterface; 
+  status_diaria: DiaTrabalhoPromotoraInterface;
 }
 
 /**
@@ -24,9 +24,9 @@ export interface RegistroPontoResponse {
 export const registrarPonto = async (
   data: RegistrarPontoPayload
 ): Promise<RegistroPontoResponse> => {
-  
+
   const formData = new FormData();
-  
+
   // Anexa campos de texto
   formData.append('evento_id', String(data.evento_id));
   formData.append('tipo_registro', data.tipo_registro);
@@ -38,8 +38,12 @@ export const registrarPonto = async (
   }
 
   // O axios detecta FormData e ajusta o Content-Type automaticamente para multipart/form-data
-  const response = await api.post(`/registro-ponto/registrar`, formData);
-  
+  const response = await api.post<RegistroPontoResponse>('/registro-ponto/registrar', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+
   return response.data;
 };
 

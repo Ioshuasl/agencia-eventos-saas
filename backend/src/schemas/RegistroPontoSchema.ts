@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { TipoRegistroEnum } from '../enum/TipoRegistroEnum'; 
 
 const registrarPontoBodySchema = z.object({
-  // coerce é necessário porque multipart/form-data envia números como string
   evento_id: z.coerce.number().positive({
     message: "O ID do evento é obrigatório."
   }),

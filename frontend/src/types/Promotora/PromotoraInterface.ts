@@ -1,4 +1,3 @@
-import { ManequimEnum } from "@/enum/ManequimEnum";
 import { TipoChavePixEnum } from "../../enum/TipoChavePixEnum";
 import { TipoFotoEnum } from "../../enum/TipoFotoEnum";
 import { SituacaoPromotoraEnum } from "../../enum/SituacaoPromotoraEnum";
@@ -38,12 +37,10 @@ export interface PromotoraInterface {
   foto_url: string | null;
 
   altura: number;
-  manequim: ManequimEnum;
+  manequim: number;
   
-  // --- NOVOS CAMPOS ---
   situacao: SituacaoPromotoraEnum;
   perfis?: PerfilPromotoraInterface[]; 
-  // --------------------
 
   fotos_galeria?: PromotoraFotoInterface[];
   endereco: EnderecoInterface;

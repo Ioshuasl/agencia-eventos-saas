@@ -1,8 +1,8 @@
 import { useState, type ChangeEvent } from 'react';
-import { useForm, Controller, type SubmitHandler } from 'react-hook-form'; // Importe SubmitHandler
+import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'react-toastify';
-import { Plus, UploadCloud, X } from 'lucide-react';
+import { Plus, UploadCloud, X, Receipt, TrendingDown } from 'lucide-react';
 
 import { createAjuste } from '@/api/AjusteDiaria/AjusteDiariaService';
 import { AjusteDiariaTipoEnum } from '@/enum/AjusteDiariaTipoEnum';
@@ -11,9 +11,8 @@ import { ajusteDiariaSchema, type AjusteDiariaFormData } from '@/schemas/AjusteD
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { 
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue 
-} from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+import { MaskedInput } from '@/components/ui/MaskedInput';
 
 interface AjusteFormProps { 
   diaTrabalhoId: number; 
@@ -32,13 +31,10 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
     watch, 
     setValue 
   } = useForm<AjusteDiariaFormData>({
-    // CORREÇÃO 1: Adicionamos 'as any' no resolver. 
-    // Isso resolve o conflito entre o tipo de entrada (string/unknown) e saída (number) do z.coerce.
     resolver: zodResolver(ajusteDiariaSchema) as any,
     defaultValues: { 
       tipo: AjusteDiariaTipoEnum.GASTO_EXTRA, 
       descricao: "", 
-      // O react-hook-form prefere undefined ou string vazia para inputs numéricos não preenchidos
       valor: undefined 
     }
   });
@@ -48,12 +44,8 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("O arquivo deve ter no máximo 5MB.");
-        return;
-      }
+      if (file.size > 5 * 1024 * 1024) return toast.error("Máximo 5MB.");
       setComprovante(file);
-      // Atualiza o valor para validação, forçando o tipo para evitar erro de TS
       setValue('comprovante', file as any, { shouldValidate: true });
     }
   };
@@ -63,111 +55,130 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
     setValue('comprovante', undefined, { shouldValidate: true });
   };
 
-  // CORREÇÃO 2: Tipagem explícita do handler
   const onSubmit: SubmitHandler<AjusteDiariaFormData> = async (data) => {
     try {
       if (data.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && !comprovante) {
-        toast.error("É obrigatório anexar a foto do comprovante para gastos extras.");
+        toast.error("Anexe a foto do comprovante.");
         return;
       }
-
-      await createAjuste(diaTrabalhoId, { 
-        ...data, 
-        comprovante: comprovante || undefined 
-      });
-      
-      toast.success("Lançamento realizado com sucesso!");
+      await createAjuste(diaTrabalhoId, { ...data, comprovante: comprovante || undefined });
+      toast.success("Lançamento salvo!");
       reset();
       setComprovante(null);
       onAjusteSubmit(); 
-
     } catch (err: any) {
-      const errorMsg = err.response?.data?.message || "Erro ao salvar ajuste.";
-      toast.error(errorMsg);
+      toast.error(err.response?.data?.message || "Erro ao salvar.");
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-      <h3 className="text-lg font-semibold text-gray-800">Lançar Novo Ajuste</h3>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 p-4 bg-white rounded-xl shadow-sm border border-gray-100">
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        
-        <div className="md:col-span-2">
-            <label className="text-sm font-medium text-gray-700 mb-1 block">Tipo de Ajuste</label>
-            <Controller 
-              name="tipo" 
-              control={control} 
-              render={({ field }) => (
-                <Select 
-                  onValueChange={(val) => { 
-                    field.onChange(val as AjusteDiariaTipoEnum); 
-                    if (val === AjusteDiariaTipoEnum.DESCONTO) {
-                        setComprovante(null);
-                    }
-                  }} 
-                  value={field.value}
-                >
-                  <SelectTrigger className="bg-white w-full">
-                    <SelectValue placeholder="Selecione..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={AjusteDiariaTipoEnum.GASTO_EXTRA}>
-                      Gasto Extra (Requer Comprovante)
-                    </SelectItem>
-                    <SelectItem value={AjusteDiariaTipoEnum.DESCONTO}>
-                      Desconto (Adiantamento/Penalidade)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-            )} />
-        </div>
+      {/* MOBILE UX: Segmented Control em vez de Select Dropdown */}
+      <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg">
+        <Controller
+          name="tipo"
+          control={control}
+          render={({ field }) => (
+            <>
+              <button
+                type="button"
+                onClick={() => { field.onChange(AjusteDiariaTipoEnum.GASTO_EXTRA); }}
+                className={cn(
+                  "flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-md transition-all",
+                  field.value === AjusteDiariaTipoEnum.GASTO_EXTRA 
+                    ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5" 
+                    : "text-gray-500 hover:text-gray-700"
+                )}
+              >
+                <Receipt className="w-4 h-4" /> Gasto Extra
+              </button>
+              <button
+                type="button"
+                onClick={() => { field.onChange(AjusteDiariaTipoEnum.DESCONTO); setComprovante(null); }}
+                className={cn(
+                  "flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-md transition-all",
+                  field.value === AjusteDiariaTipoEnum.DESCONTO 
+                    ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5" 
+                    : "text-gray-500 hover:text-gray-700"
+                )}
+              >
+                <TrendingDown className="w-4 h-4" /> Desconto
+              </button>
+            </>
+          )}
+        />
+      </div>
 
-        <div className="md:col-span-2">
-            <Input 
-              label="Descrição" 
-              placeholder="Ex: Almoço, Uber..." 
-              error={errors.descricao?.message} 
-              {...register('descricao')} 
-            />
-        </div>
+      <div className="space-y-4">
+        <Input 
+          label="Descrição do Lançamento" 
+          placeholder={
+            tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA 
+              ? "Ex: Gasto extra de compra de material" 
+              : "Ex: Adiantamento"
+          }
+          error={errors.descricao?.message} 
+          {...register('descricao')} 
+          className="h-12" // Touch target maior
+        />
         
-        <div>
-            <Input 
-              label="Valor (R$)" 
-              type="number" 
-              step="0.01" 
-              placeholder="0.00" 
-              error={errors.valor?.message} 
-              {...register('valor')} 
-            />
-        </div>
+        <Controller
+            name="valor"
+            control={control}
+            render={({ field: { onChange, value, ...restField } }) => (
+                <MaskedInput
+                    label="Valor (R$)"
+                    {...restField}
+                    value={value ? String(value) : ""} // Garante string para o input
+                    mask={Number}
+                    scale={2}
+                    thousandsSeparator="."
+                    padFractionalZeros={true}
+                    normalizeZeros={true}
+                    radix=","
+                    mapToRadix={['.']} // Permite digitar ponto e virar vírgula
+                    placeholder="0,00"
+                    className="h-12 font-mono text-lg"
+                    error={errors.valor?.message}
+                    onAccept={(mask: any) => {
+                        onChange(mask.typedValue); // Passa o número real para o React Hook Form
+                    }}
+                />
+            )}
+        />
 
         {tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA && (
-            <div className="flex flex-col justify-end">
-                <label className="text-sm font-medium text-gray-700 mb-1 block">Foto do Comprovante *</label>
-                
-                {!comprovante ? (
-                    <Button type="button" variant="outline" className="w-full border-dashed text-gray-600 hover:bg-gray-50" asChild>
-                        <label className="cursor-pointer flex items-center justify-center h-10">
-                            <UploadCloud className="w-4 h-4 mr-2" /> Anexar Nota
-                            <input type="file" className="hidden" accept="image/*" onChange={handleFileChange} />
-                        </label>
-                    </Button>
-                ) : (
-                    <div className="flex items-center justify-between p-2 bg-green-50 border border-green-200 rounded text-sm text-green-800 h-10">
-                        <span className="truncate max-w-[150px]" title={comprovante.name}>{comprovante.name}</span>
-                        <button type="button" onClick={handleRemoveFile} className="text-red-500 hover:text-red-700 p-1"><X className="w-4 h-4" /></button>
+          <div className="space-y-2">
+            <span className="text-sm font-medium text-gray-700">Comprovante *</span>
+            {!comprovante ? (
+              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 active:scale-[0.99] transition-all">
+                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                  <UploadCloud className="w-8 h-8 text-gray-400 mb-2" />
+                  <p className="text-sm text-gray-500 font-medium">Toque para fotografar</p>
+                </div>
+                <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleFileChange} />
+              </label>
+            ) : (
+              <div className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-xl">
+                <div className="flex items-center gap-3 overflow-hidden">
+                    <div className="bg-white p-2 rounded-lg border border-green-100">
+                        <Receipt className="w-5 h-5 text-green-600"/>
                     </div>
-                )}
-                {/* Exibe mensagem de erro customizada se houver */}
-                {errors.comprovante && <p className="text-xs text-red-500 mt-1">Erro no arquivo</p>}
-            </div>
+                    <span className="text-sm font-medium text-green-900 truncate">{comprovante.name}</span>
+                </div>
+                <Button type="button" variant="ghost" size="icon" onClick={handleRemoveFile} className="text-red-500 hover:bg-red-50">
+                  <X className="w-5 h-5" />
+                </Button>
+              </div>
+            )}
+            {errors.comprovante && <p className="text-xs text-red-500 font-medium">Foto obrigatória.</p>}
+          </div>
         )}
       </div>
 
-      <LoadingButton type="submit" isLoading={isSubmitting} className="w-full bg-[#e30613] hover:bg-[#e30613]/90 text-white mt-4">
-        <Plus className="w-4 h-4 mr-2" /> Adicionar Lançamento
+      <LoadingButton type="submit" isLoading={isSubmitting} className="w-full h-12 text-base bg-[#e30613] hover:bg-[#e30613]/90 text-white rounded-xl shadow-md">
+        <Plus className="w-5 h-5 mr-2" /> Salvar Lançamento
       </LoadingButton>
     </form>
   );

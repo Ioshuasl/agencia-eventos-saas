@@ -10,15 +10,16 @@ import { registrarPonto, type RegistroPontoResponse, type RegistrarPontoPayload 
 import { Button } from '@/components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { 
-  ArrowLeft, DollarSign, Trash2, Clock, CheckCircle2, 
-  AlertCircle, UploadCloud, PauseCircle, PlayCircle, 
-  ClipboardList, CalendarClock, Camera, X, Loader2 // <--- Loader2 importado aqui
+  ArrowLeft, Clock, MapPin, UploadCloud, 
+  Pause, Play, Camera, X, Loader2, DollarSign, FileText, CheckCircle2, 
+  AlertCircle
 } from 'lucide-react';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
+// Sub-componentes
 import UploadFotosModal from '@/pages/Admin/Eventos/components/Fotos/UploadFotosModal';
+import FormularioObrigatorioModal from './components/FormularioObrigatorioModal';
+import AjusteDiariaForm from './components/AjusteDiariaForm';
 
 // Enums e Tipos
 import { AjusteDiariaTipoEnum } from '@/enum/AjusteDiariaTipoEnum';
@@ -29,10 +30,7 @@ import { TipoRegistroEnum } from '@/enum/TipoRegistroEnum';
 import type { DiaTrabalhoPromotoraInterface } from '@/types/Evento/EventoPromotoraInterface';
 import type { RespostaFormularioInterface } from '@/types/Formulario/RespostaFormularioInterface';
 import { MomentoEnum } from '@/enum/MomentoEnum';
-
-// Sub-componentes
-import FormularioObrigatorioModal from './components/FormularioObrigatorioModal';
-import AjusteDiariaForm from './components/AjusteDiariaForm';
+import { cn } from '@/lib/utils';
 
 // --- Tipos Locais ---
 
@@ -78,21 +76,25 @@ const PromotoraDiariaDetalhePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Recupera dados passados pela navegação anterior para evitar novo fetch
   const { diaria: diariaInicial, formularios, eventoInfo } = (location.state || {}) as {
     diaria: DiaTrabalho;
     formularios: FormularioComCampos[]; 
     eventoInfo: EventoInfo;
   };
   
+  // Estados de Dados
   const [diaria, setDiaria] = useState<DiaTrabalho | null>(diariaInicial);
   const [ajustes, setAjustes] = useState<AjusteDiariaInterface[]>([]);
   const [isLoadingAjustes, setIsLoadingAjustes] = useState(true);
   
+  // Estados de UI/Controle
   const [isRegisteringPonto, setIsRegisteringPonto] = useState(false); 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [formTrigger, setFormTrigger] = useState<FormTriggerContext>(null);
   
+  // Estados da Câmera (Ponto)
   const [isPontoFotoModalOpen, setIsPontoFotoModalOpen] = useState(false);
   const [fotoPonto, setFotoPonto] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
@@ -101,8 +103,8 @@ const PromotoraDiariaDetalhePage = () => {
 
   useEffect(() => {
     if (!diaria || !formularios || !eventoInfo) {
-      toast.error("Dados da diária não encontrados. Redirecionando...");
-      navigate(eventoInfo?.id ? `/promotora/eventos/${eventoInfo.id}` : '/promotora/dashboard');
+      toast.error("Dados da diária não encontrados. Retornando ao dashboard.");
+      navigate('/promotora/dashboard');
     }
   }, [diaria, formularios, eventoInfo, navigate]);
 
@@ -123,29 +125,38 @@ const PromotoraDiariaDetalhePage = () => {
     if (diariaId) fetchAjustes();
   }, [diariaId]);
 
-  // --- Lógica de Ponto ---
+  // --- Lógica de Ponto & Geolocalização ---
 
   const getLocation = (): Promise<string> => {
     return new Promise((resolve) => {
-      if (!navigator.geolocation) resolve("Geolocalização não suportada");
+      if (!navigator.geolocation) {
+        resolve("Geolocalização não suportada");
+        return;
+      }
       navigator.geolocation.getCurrentPosition(
         (pos) => resolve(`${pos.coords.latitude},${pos.coords.longitude}`),
-        () => resolve("Não foi possível obter localização")
+        (err) => {
+          console.error("Erro geo:", err);
+          resolve("Não foi possível obter localização");
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     });
   };
 
   const handleBotaoPontoClick = (tipo: TipoRegistroEnum) => {
     if (tipo === TipoRegistroEnum.InicioIntervalo && diaria?.permite_intervalo === false) {
-        toast.warning("Esta diária não prevê intervalo. Siga a orientação da coordenação.");
+        toast.warning("Esta diária não prevê intervalo.");
         return;
     }
 
+    // Se for Entrada, obriga a foto (abre modal)
     if (tipo === TipoRegistroEnum.Entrada) {
         setIsPontoFotoModalOpen(true);
         return;
     }
 
+    // Outros tipos batem ponto direto
     executarRegistroPonto(tipo);
   };
 
@@ -165,6 +176,9 @@ const PromotoraDiariaDetalhePage = () => {
     if (!eventoInfo?.id) return;
 
     setIsRegisteringPonto(true);
+    // Feedback visual importante no mobile para gps lento
+    const loadingToast = toast.loading("Obtendo sua localização...");
+
     try {
       const localizacao = await getLocation();
       
@@ -174,24 +188,33 @@ const PromotoraDiariaDetalhePage = () => {
         localizacao: localizacao,
         foto: arquivoFoto
       };
+
+      console.log("body que está sendo enviado para registrar o ponto", payload)
       
       const response: RegistroPontoResponse = await registrarPonto(payload);
-      toast.success(response.mensagem || `Registro de ${tipo} realizado!`);
       
+      toast.dismiss(loadingToast);
+      toast.success(response.mensagem || `Ponto registrado com sucesso!`);
+      
+      // Atualiza estado local da diária
       setDiaria(prev => prev ? ({ ...prev, ...response.status_diaria } as DiaTrabalho) : null);
 
+      // Limpa modal de foto se estiver aberto
       if (isPontoFotoModalOpen) {
           setIsPontoFotoModalOpen(false);
           setFotoPonto(null);
           setFotoPreview(null);
       }
 
+      // Verifica se precisa abrir formulário obrigatório
       if (tipo === TipoRegistroEnum.Entrada || tipo === TipoRegistroEnum.Saida) {
         setFormTrigger(tipo as 'entrada' | 'saida');
-        setIsFormModalOpen(true); 
+        // Pequeno delay para garantir que o modal abra suavemente após o toast
+        setTimeout(() => setIsFormModalOpen(true), 500);
       }
 
     } catch (err: any) {
+      toast.dismiss(loadingToast);
       const msg = err.response?.data?.message || "Erro ao registrar ponto.";
       toast.error(msg);
     } finally {
@@ -199,9 +222,10 @@ const PromotoraDiariaDetalhePage = () => {
     }
   };
 
-  // --- Outros Handlers ---
+  // --- Handlers de Formulário e Ajustes ---
 
   const handleFormSubmitSuccess = (novasRespostas: RespostaFormularioInterface[]) => {
+    // Atualiza estado local mesclando novas respostas
     setDiaria(prevDiaria => {
       if (!prevDiaria) return null;
       const respostasAtuais = prevDiaria.respostas_formulario || [];
@@ -216,225 +240,275 @@ const PromotoraDiariaDetalhePage = () => {
     
     setIsFormModalOpen(false);
     
+    // Se completou saída, volta pro dashboard
     if (formTrigger === 'saida') {
-      toast.success("Diária concluída com sucesso! Bom descanso.");
+      toast.success("Diária finalizada! Bom descanso.");
       navigate('/promotora/dashboard'); 
     }
     setFormTrigger(null);
   };
   
   const handleAjusteDelete = async (ajusteId: number) => {
-    if (!confirm("Tem certeza que deseja excluir este lançamento?")) return;
+    if (!confirm("Excluir este lançamento financeiro?")) return;
     try {
       await deleteAjuste(ajusteId); 
       toast.success("Lançamento excluído.");
       fetchAjustes(); 
     } catch (err: any) {
-      toast.error("Erro ao excluir lançamento.");
+      toast.error("Erro ao excluir.");
     }
   };
 
-  // --- Renderização ---
+  // --- Lógica de Estado da UI ---
 
-  if (!diaria) return <div className="p-8 text-center text-gray-500">Carregando diária...</div>;
+  if (!diaria) return <div className="h-screen flex items-center justify-center"><Loader2 className="animate-spin text-red-600 w-8 h-8"/></div>;
   
   const isHoje = diaria.data_trabalho.startsWith(getTodayISO());
-  const pontoEntradaRegistrado = !!diaria.horario_entrada;
-  const pontoSaidaRegistrado = !!diaria.horario_saida;
-  const pontoInicioIntervaloRegistrado = !!diaria.horario_inicio_intervalo;
-  const pontoFimIntervaloRegistrado = !!diaria.horario_fim_intervalo;
-  const intervaloPermitido = diaria.permite_intervalo;
-
-  const respostasEnviadasIds = new Set(diaria.respostas_formulario?.map(r => r.campo_id) || []);
-  const camposObrigatoriosEntrada = new Set<number>();
-  const camposObrigatoriosSaida = new Set<number>();
-  const camposObrigatoriosMeio = new Set<number>();
-
-  (formularios || []).forEach(form => {
-    (form.campos || []).forEach(campo => {
-      if (campo.obrigatorio) {
-        const momentos = campo.momento_preenchimento || [];
-        if (momentos.includes(MomentoEnum.ENTRADA)) camposObrigatoriosEntrada.add(campo.id);
-        if (momentos.includes(MomentoEnum.MEIO)) camposObrigatoriosMeio.add(campo.id);
-        if (momentos.includes(MomentoEnum.SAIDA)) camposObrigatoriosSaida.add(campo.id);
-      }
-    });
-  });
-
-  const checkCompleto = (set: Set<number>) => set.size === 0 || [...set].every(id => respostasEnviadasIds.has(id));
-  const formEntradaCompleto = checkCompleto(camposObrigatoriosEntrada);
-  const formSaidaCompleto = checkCompleto(new Set([...camposObrigatoriosEntrada, ...camposObrigatoriosMeio, ...camposObrigatoriosSaida]));
+  const hasEntrada = !!diaria.horario_entrada;
+  const hasSaida = !!diaria.horario_saida;
+  const inInterval = !!diaria.horario_inicio_intervalo && !diaria.horario_fim_intervalo;
   
-  const diaConcluido = pontoSaidaRegistrado && formSaidaCompleto;
-  const podeTrabalhar = pontoEntradaRegistrado && formEntradaCompleto; 
-  const podeBaterSaida = podeTrabalhar && (!pontoInicioIntervaloRegistrado || pontoFimIntervaloRegistrado);
+  // Validação se formulários obrigatórios foram preenchidos
+  const respostasIds = new Set(diaria.respostas_formulario?.map(r => r.campo_id) || []);
+  const getRequiredIds = (m: MomentoEnum) => {
+     return new Set((formularios || []).flatMap(f => f.campos.filter(c => c.obrigatorio && c.momento_preenchimento?.includes(m)).map(c => c.id)));
+  };
+  const checkComplete = (ids: Set<number>) => [...ids].every(id => respostasIds.has(id));
+  const formEntradaOk = checkComplete(getRequiredIds(MomentoEnum.ENTRADA));
+  const diaConcluido = hasSaida && checkComplete(getRequiredIds(MomentoEnum.SAIDA));
+
+  // --- Decisão do Botão Principal (Sticky Footer) ---
+  let mainAction = null;
+
+  if (!diaConcluido && isHoje) {
+    if (!hasEntrada) {
+        mainAction = { 
+            label: 'Registrar Entrada', 
+            icon: MapPin, 
+            color: 'bg-green-600 hover:bg-green-700', 
+            fn: () => handleBotaoPontoClick(TipoRegistroEnum.Entrada) 
+        };
+    } else if (!hasSaida) {
+        if (inInterval) {
+            mainAction = { 
+                label: 'Voltar do Intervalo', 
+                icon: Play, 
+                color: 'bg-blue-600 hover:bg-blue-700', 
+                fn: () => handleBotaoPontoClick(TipoRegistroEnum.FimIntervalo) 
+            };
+        } else {
+             // Só mostra botão de saída se não estiver no meio do formulário de entrada pendente
+             if (formEntradaOk) {
+                mainAction = { 
+                    label: 'Registrar Saída', 
+                    icon: Clock, 
+                    color: 'bg-red-600 hover:bg-red-700', 
+                    fn: () => handleBotaoPontoClick(TipoRegistroEnum.Saida) 
+                };
+             }
+        }
+    }
+  }
 
   return (
-    <>
-      <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
-        <div className="mb-6 flex items-center gap-4">
-          <Button variant="default" size="icon" asChild>
-            <Link to={`/promotora/eventos/${eventoInfo.id}`}><ArrowLeft className="w-4 h-4" /></Link>
-          </Button>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Diária: {new Date(diaria.data_trabalho + 'T00:00:00Z').toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
-            </h1>
-            <div className="flex items-center gap-2 mt-2 text-blue-700 bg-blue-50 px-3 py-1.5 rounded-md w-fit border border-blue-100 shadow-sm">
-                <CalendarClock className="w-4 h-4" />
-                <span className="font-semibold text-sm">Previsto: {formatTime(diaria.horario_inicio_previsto)} às {formatTime(diaria.horario_fim_previsto)}</span>
-            </div>
-          </div>
-        </div>
+    <div className="min-h-screen bg-gray-50 pb-32"> {/* Espaço extra no fundo para o botão fixo */}
+      
+      {/* --- HEADER FIXO MOBILE --- */}
+      <div className="sticky top-0 z-20 bg-white border-b px-4 py-3 flex items-center gap-3 shadow-sm safe-area-top">
+         <Button variant="ghost" size="icon" asChild className="-ml-2 active:bg-gray-100">
+            <Link to={`/promotora/eventos/${eventoInfo.id}`}><ArrowLeft className="w-6 h-6 text-gray-700"/></Link>
+         </Button>
+         <div className="flex-1 min-w-0">
+            <h1 className="text-lg font-bold truncate text-gray-900 leading-tight">{eventoInfo.evento_nome}</h1>
+            <p className="text-xs text-gray-500 flex items-center gap-1">
+               <Clock className="w-3 h-3"/> {formatTime(diaria.horario_inicio_previsto)} - {formatTime(diaria.horario_fim_previsto)}
+            </p>
+         </div>
+         {diaConcluido && <div className="px-2 py-1 bg-green-100 text-green-700 text-xs font-bold rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3"/> Concluído</div>}
+      </div>
 
+      <div className="p-4 space-y-6 max-w-lg mx-auto">
+        
+        {/* --- HERO STATUS CARD --- */}
         {!diaConcluido ? (
-          isHoje ? (
-            <div className="bg-white p-5 rounded-lg shadow-lg border border-gray-200 mb-6">
-              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-gray-500"/> Registro de Ponto
-              </h2>
-              
-              <div className="space-y-3">
-                {!pontoEntradaRegistrado && (
-                  <Button onClick={() => handleBotaoPontoClick(TipoRegistroEnum.Entrada)} className="w-full bg-green-600 hover:bg-green-700 text-white h-12 text-lg">
-                    <Clock className="w-5 h-5 mr-2" /> Registrar Entrada
-                  </Button>
+           isHoje ? (
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 relative overflow-hidden">
+                {/* Barra Lateral Colorida Indicativa */}
+                <div className={cn("absolute top-0 left-0 w-1.5 h-full", 
+                    hasEntrada && !inInterval ? "bg-green-500 animate-pulse" : 
+                    inInterval ? "bg-yellow-400" : "bg-gray-300"
+                )}/>
+                
+                <div className="flex justify-between items-start pl-2">
+                    <div>
+                        <p className="text-xs text-gray-500 font-bold uppercase tracking-wide mb-1">Status Atual</p>
+                        <h2 className="text-2xl font-bold text-gray-900 leading-tight">
+                            {hasEntrada ? (inInterval ? "Em Pausa" : "Em Trabalho") : "Aguardando Início"}
+                        </h2>
+                        {!formEntradaOk && hasEntrada && (
+                           <p className="text-xs text-red-500 flex items-center gap-1 mt-1 font-medium"><AlertCircle className="w-3 h-3"/> Formulário pendente</p>
+                        )}
+                    </div>
+                    <div className="text-right">
+                        <p className="text-xs text-gray-400 mb-0.5">Entrada</p>
+                        <p className="font-mono text-xl font-semibold text-gray-800">{formatTime(diaria.horario_entrada)}</p>
+                    </div>
+                </div>
+                
+                {/* Botão de Pausa (Secundário) dentro do Card */}
+                {hasEntrada && !hasSaida && !inInterval && diaria.permite_intervalo && !diaria.horario_inicio_intervalo && (
+                     <Button 
+                        onClick={() => handleBotaoPontoClick(TipoRegistroEnum.InicioIntervalo)} 
+                        variant="outline" 
+                        size="sm" 
+                        className="mt-4 w-full border-yellow-500 text-yellow-700 hover:bg-yellow-50 h-10 font-semibold" 
+                        disabled={isRegisteringPonto}
+                     >
+                        <Pause className="w-4 h-4 mr-2"/> Iniciar Pausa
+                     </Button>
                 )}
-
-                {pontoEntradaRegistrado && !pontoSaidaRegistrado && (
-                  <>
-                    {!pontoInicioIntervaloRegistrado && (
-                        intervaloPermitido ? (
-                            <LoadingButton
-                                onClick={() => handleBotaoPontoClick(TipoRegistroEnum.InicioIntervalo)}
-                                isLoading={isRegisteringPonto}
-                                className="w-full bg-yellow-500 hover:bg-yellow-600 text-white h-11"
-                                disabled={!podeTrabalhar || isRegisteringPonto} 
-                            >
-                                <PauseCircle className="w-5 h-5 mr-2" /> Iniciar Intervalo ({diaria.tempo_intervalo_minutos} min)
-                            </LoadingButton>
-                        ) : (
-                            <div className="text-center p-3 bg-gray-50 border border-gray-100 rounded-md text-gray-500 text-sm italic">
-                                Intervalo não previsto para hoje.
-                            </div>
-                        )
-                    )}
-                    
-                    {pontoInicioIntervaloRegistrado && !pontoFimIntervaloRegistrado && (
-                      <LoadingButton onClick={() => handleBotaoPontoClick(TipoRegistroEnum.FimIntervalo)} isLoading={isRegisteringPonto} className="w-full bg-blue-500 hover:bg-blue-600 text-white h-11">
-                        <PlayCircle className="w-5 h-5 mr-2" /> Terminar Intervalo
-                      </LoadingButton>
-                    )}
-
-                    <div className="h-px bg-gray-100 my-2"></div>
-
-                    <LoadingButton onClick={() => handleBotaoPontoClick(TipoRegistroEnum.Saida)} isLoading={isRegisteringPonto} className="w-full bg-red-600 hover:bg-red-700 text-white h-12 text-lg" disabled={!podeBaterSaida || isRegisteringPonto}>
-                      <Clock className="w-5 h-5 mr-2" /> Registrar Saída
-                    </LoadingButton>
-
-                    {pontoEntradaRegistrado && !formEntradaCompleto && (
-                      <div className="flex items-center justify-center gap-2 p-2 bg-yellow-50 text-yellow-800 text-sm rounded mt-2 border border-yellow-200">
-                         <AlertCircle size={16}/> Preencha o formulário de entrada obrigatório.
-                      </div>
-                    )}
-                  </>
-                )}
-              </div> 
             </div>
-          ) : (
-             <div className="bg-white p-4 rounded-lg shadow-lg border border-yellow-300 mb-6 flex items-center gap-3 text-yellow-800 bg-yellow-50">
-                <AlertCircle className="w-6 h-6 shrink-0" /> <p className="font-semibold">Aguarde o dia correto para registrar o ponto.</p>
+           ) : (
+            <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-200 flex items-start gap-3">
+                <AlertCircle className="w-6 h-6 text-yellow-600 shrink-0 mt-0.5" /> 
+                <div>
+                    <h3 className="font-bold text-yellow-800">Dia Incorreto</h3>
+                    <p className="text-sm text-yellow-700 leading-tight mt-1">Aguarde o dia agendado para registrar o ponto nesta diária.</p>
+                </div>
             </div>
-          )
+           )
         ) : (
-           <div className="bg-white p-4 rounded-lg shadow-lg border border-green-300 mb-6 flex items-center justify-center gap-2 text-green-700 bg-green-50">
-              <CheckCircle2 className="w-6 h-6" /> <p className="font-semibold text-lg">Diária concluída!</p>
+           <div className="bg-green-50 p-5 rounded-2xl border border-green-200 text-center">
+              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                 <CheckCircle2 className="w-6 h-6 text-green-600" />
+              </div>
+              <h2 className="text-xl font-bold text-green-800">Diária Finalizada</h2>
+              <p className="text-green-700 text-sm mt-1">Todos os registros foram salvos com sucesso.</p>
            </div>
         )}
 
-        {/* --- Cards Auxiliares --- */}
-        <div className={`relative mb-6 ${!podeTrabalhar || diaConcluido ? 'opacity-60 pointer-events-none' : ''}`}>
-          <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200">
-            <h2 className="text-xl font-semibold mb-4 flex items-center"><UploadCloud className="w-5 h-5 mr-2 text-purple-600" /> Upload de Fotos</h2>
-            <Button onClick={() => setIsUploadModalOpen(true)} className="w-full" variant="outline">Adicionar Fotos do Evento</Button>
-          </div>
+        {/* --- QUICK ACTIONS GRID --- */}
+        {/* Desabilita se o dia estiver concluído ou se não puder trabalhar ainda */}
+        <div className={cn("grid grid-cols-2 gap-3", (diaConcluido || (!hasEntrada && !isHoje)) && "opacity-60 pointer-events-none")}>
+             <button onClick={() => setIsUploadModalOpen(true)} className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col items-center justify-center gap-2 active:scale-95 transition-transform hover:bg-gray-50">
+                <div className="bg-purple-100 p-3 rounded-full"><UploadCloud className="w-6 h-6 text-purple-600"/></div>
+                <span className="text-sm font-bold text-gray-700">Enviar Fotos</span>
+             </button>
+             <button onClick={() => { setFormTrigger('meio'); setIsFormModalOpen(true); }} className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col items-center justify-center gap-2 active:scale-95 transition-transform hover:bg-gray-50">
+                <div className="bg-blue-100 p-3 rounded-full"><FileText className="w-6 h-6 text-blue-600"/></div>
+                <span className="text-sm font-bold text-gray-700">Formulário Extra</span>
+             </button>
         </div>
 
-        <div className={`relative mb-6 ${!podeTrabalhar || diaConcluido ? 'opacity-60 pointer-events-none' : ''}`}>
-          <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200">
-            <h2 className="text-xl font-semibold mb-4 flex items-center"><ClipboardList className="w-5 h-5 mr-2 text-blue-600" /> Formulário Intermediário</h2>
-            <Button onClick={() => { setFormTrigger('meio'); setIsFormModalOpen(true); }} className="w-full bg-blue-600 hover:bg-blue-700 text-white">Preencher Formulário Extra</Button>
-          </div>
-        </div>
-        
-        <div className={`relative ${!podeTrabalhar || diaConcluido ? 'opacity-60 pointer-events-none' : ''}`}>
-          <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg border border-gray-200">
-            <h2 className="text-xl font-semibold mb-4 flex items-center"><DollarSign className="w-5 h-5 mr-2 text-green-600" /> Lançamentos</h2>
+        {/* --- FINANCEIRO SECTION --- */}
+        <div className={cn("space-y-4", (diaConcluido || (!hasEntrada && !isHoje)) && "opacity-80 pointer-events-none")}>
+            <div className="flex items-center gap-2 px-1">
+                <DollarSign className="w-5 h-5 text-gray-500"/> 
+                <h3 className="text-lg font-bold text-gray-900">Financeiro</h3>
+            </div>
             
             <AjusteDiariaForm diaTrabalhoId={Number(diariaId)} onAjusteSubmit={fetchAjustes} />
             
-            <div className="mt-6 space-y-2">
-                {/* --- CORREÇÃO AQUI: Uso da variável isLoadingAjustes --- */}
+            {/* Lista de Ajustes */}
+            <div className="space-y-2.5">
                 {isLoadingAjustes ? (
-                    <div className="flex justify-center items-center py-4">
-                        <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-                        <span className="ml-2 text-gray-500 text-sm">Carregando lançamentos...</span>
-                    </div>
+                    <div className="text-center py-6"><Loader2 className="w-6 h-6 animate-spin mx-auto text-gray-400"/></div>
                 ) : (
-                    <>
-                        {ajustes.map(ajuste => (
-                            <div key={ajuste.id} className="flex justify-between items-center p-3 bg-gray-50 border rounded-md">
-                                <div>
-                                    <span className={`font-bold ${ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO ? 'text-red-600' : 'text-green-600'}`}>
-                                        {ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO ? '- ' : '+ '}
-                                        R$ {Number(ajuste.valor).toFixed(2)}
-                                    </span>
-                                    <p className="text-sm text-gray-700">{ajuste.descricao}</p>
+                 <>
+                     {ajustes.map(ajuste => (
+                        <div key={ajuste.id} className="flex justify-between items-center p-3.5 bg-white border border-gray-100 rounded-xl shadow-sm">
+                            <div className="flex items-center gap-3 overflow-hidden">
+                                <div className={cn("w-1.5 h-10 rounded-full shrink-0", ajuste.tipo === AjusteDiariaTipoEnum.DESCONTO ? 'bg-red-400' : 'bg-green-400')} />
+                                <div className="min-w-0">
+                                    <p className="font-bold text-gray-900 text-lg leading-none mb-0.5">R$ {Number(ajuste.valor).toFixed(2)}</p>
+                                    <p className="text-xs text-gray-500 truncate">{ajuste.descricao}</p>
                                 </div>
-                                <Button variant="ghost" size="icon" onClick={() => handleAjusteDelete(ajuste.id)} className="text-red-400 hover:text-red-600">
-                                    <Trash2 className="w-4 h-4" />
-                                </Button>
                             </div>
-                        ))}
-                        {ajustes.length === 0 && <p className="text-sm text-gray-400 italic text-center">Nenhum lançamento.</p>}
-                    </>
+                            <Button variant="ghost" size="icon" onClick={() => handleAjusteDelete(ajuste.id)} className="text-gray-400 hover:text-red-500 h-8 w-8">
+                                <X className="w-4 h-4"/>
+                            </Button>
+                        </div>
+                    ))}
+                    {ajustes.length === 0 && <p className="text-center text-sm text-gray-400 py-2 italic">Nenhum lançamento registrado.</p>}
+                 </>
                 )}
             </div>
-          </div>
         </div>
       </div>
 
-      {/* --- Modais --- */}
-      <Dialog open={isPontoFotoModalOpen} onOpenChange={(open) => { if(!open && !isRegisteringPonto) setIsPontoFotoModalOpen(false); }}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>Confirmação de Entrada</DialogTitle>
-                <DialogDescription>Para registrar sua entrada, tire uma foto sua no local.</DialogDescription>
-            </DialogHeader>
-            <div className="flex flex-col items-center gap-4 py-4">
+      {/* --- STICKY MAIN ACTION BUTTON (FOOTER) --- */}
+      {mainAction && !isRegisteringPonto && (
+         <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 z-50 safe-area-bottom shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
+            <Button 
+                onClick={mainAction.fn} 
+                className={cn("w-full h-14 text-lg font-bold text-white shadow-lg rounded-xl flex items-center justify-center gap-3 transition-transform active:scale-[0.98]", mainAction.color)}
+            >
+                <mainAction.icon className="w-6 h-6" /> {mainAction.label}
+            </Button>
+         </div>
+      )}
+
+      {/* --- MODAL DE FOTO DE ENTRADA (FULLSCREEN) --- */}
+      <Dialog open={isPontoFotoModalOpen} onOpenChange={(o) => !isRegisteringPonto && setIsPontoFotoModalOpen(o)}>
+         <DialogContent className="w-full h-full sm:max-w-md sm:h-auto p-0 bg-black flex flex-col justify-center border-none">
+            
+            {/* Botão Fechar */}
+            <div className="absolute top-4 right-4 z-20">
+                <button onClick={() => setIsPontoFotoModalOpen(false)} className="p-2 bg-black/50 backdrop-blur-md rounded-full text-white active:scale-90 transition-transform">
+                    <X className="w-6 h-6"/>
+                </button>
+            </div>
+
+            <div className="flex-1 flex flex-col items-center justify-center p-4 relative">
                 {fotoPreview ? (
-                    <div className="relative w-full aspect-[4/3] bg-gray-100 rounded-lg overflow-hidden border shadow-sm">
-                        <img src={fotoPreview} alt="Preview" className="w-full h-full object-cover" />
-                        <button onClick={() => { setFotoPonto(null); setFotoPreview(null); }} className="absolute top-2 right-2 bg-white rounded-full p-1 shadow hover:bg-red-50 text-red-600"><X size={20} /></button>
-                    </div>
+                    <img src={fotoPreview} alt="Preview" className="w-full rounded-xl object-contain max-h-[70vh] shadow-2xl" />
                 ) : (
-                    <div className="w-full aspect-[4/3] bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-500 hover:bg-gray-100 relative cursor-pointer">
-                        <Camera size={48} className="mb-2 opacity-50" />
-                        <span className="text-sm font-medium">Toque para adicionar foto</span>
-                        <input type="file" accept="image/*" capture="user" className="absolute inset-0 opacity-0 cursor-pointer" onChange={handleFotoPontoChange} />
-                    </div>
+                    <label className="w-full aspect-[3/4] max-w-sm bg-gray-900 rounded-2xl flex flex-col items-center justify-center cursor-pointer border-2 border-dashed border-gray-700 active:border-white transition-colors group">
+                        <div className="bg-gray-800 p-6 rounded-full mb-4 group-active:scale-110 transition-transform">
+                            <Camera className="w-12 h-12 text-white"/>
+                        </div>
+                        <span className="text-white font-bold text-lg">Tirar Foto</span>
+                        <span className="text-gray-400 text-sm mt-1">Necessário para confirmar entrada</span>
+                        <input type="file" accept="image/*" capture="user" className="hidden" onChange={handleFotoPontoChange} />
+                    </label>
                 )}
             </div>
-            <DialogFooter className="sm:justify-between gap-2 flex-col-reverse sm:flex-row">
-                <Button variant="ghost" onClick={() => setIsPontoFotoModalOpen(false)} disabled={isRegisteringPonto}>Cancelar</Button>
-                <LoadingButton onClick={() => executarRegistroPonto(TipoRegistroEnum.Entrada, fotoPonto!)} isLoading={isRegisteringPonto} disabled={!fotoPonto} className="bg-green-600 hover:bg-green-700 text-white w-full sm:w-auto">Confirmar Entrada</LoadingButton>
-            </DialogFooter>
-        </DialogContent>
+
+            {/* Footer do Modal */}
+            <div className="p-6 pb-safe bg-black/80 backdrop-blur-sm border-t border-white/10">
+                <LoadingButton 
+                    onClick={() => executarRegistroPonto(TipoRegistroEnum.Entrada, fotoPonto!)} 
+                    isLoading={isRegisteringPonto} 
+                    disabled={!fotoPonto} 
+                    className="w-full h-14 bg-green-600 hover:bg-green-500 text-white font-bold text-lg rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    Confirmar Entrada
+                </LoadingButton>
+            </div>
+         </DialogContent>
       </Dialog>
 
-      {formularios && <FormularioObrigatorioModal isOpen={isFormModalOpen} trigger={formTrigger} diariaId={Number(diariaId)} formularios={formularios} onFormSubmitSuccess={handleFormSubmitSuccess} onClose={() => { setIsFormModalOpen(false); setFormTrigger(null); }} />}
-      {eventoInfo && <UploadFotosModal isOpen={isUploadModalOpen} onClose={() => setIsUploadModalOpen(false)} onSuccess={() => { setIsUploadModalOpen(false); toast.success("Fotos enviadas!"); }} eventoId={eventoInfo.id} />}
-    </>
+      {/* --- MODAIS SECUNDÁRIOS --- */}
+      {formularios && (
+          <FormularioObrigatorioModal 
+            isOpen={isFormModalOpen} 
+            trigger={formTrigger} 
+            diariaId={Number(diariaId)} 
+            formularios={formularios} 
+            onFormSubmitSuccess={handleFormSubmitSuccess} 
+            onClose={() => { setIsFormModalOpen(false); setFormTrigger(null); }} 
+          />
+      )}
+      
+      {eventoInfo && (
+          <UploadFotosModal 
+            isOpen={isUploadModalOpen} 
+            onClose={() => setIsUploadModalOpen(false)} 
+            onSuccess={() => { setIsUploadModalOpen(false); toast.success("Fotos enviadas!"); }} 
+            eventoId={eventoInfo.id} 
+          />
+      )}
+    </div>
   );
 };
 

@@ -21,15 +21,14 @@ import { useNavigate } from 'react-router-dom';
 import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
 import { type PromotoraInterface, type PromotoraFotoInterface } from '../../../../types/Promotora/PromotoraInterface';
 import { type ExperienciaInterface } from '../../../../types/Experiencia/ExperienciaInterface';
-import { type PerfilPromotoraInterface } from '../../../../types/Promotora/PerfilPromotoraInterface'; // <--- Novo Import
+import { type PerfilPromotoraInterface } from '../../../../types/Promotora/PerfilPromotoraInterface'; 
 import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
 import { promotoraSchema, type PromotoraFormData } from '../../../../schemas/PromotoraSchema';
 
 // Enums e Constantes
 import { TipoChavePixEnum } from '../../../../enum/TipoChavePixEnum';
 import { TipoFotoEnum } from '../../../../enum/TipoFotoEnum';
-import { ManequimEnum } from '../../../../enum/ManequimEnum';
-import { SituacaoPromotoraEnum } from '../../../../enum/SituacaoPromotoraEnum'; // <--- Novo Import
+import { SituacaoPromotoraEnum } from '../../../../enum/SituacaoPromotoraEnum'; 
 import { ufsBrasil } from '../../../../constants/ufsBrasil';
 
 // Serviços (API)
@@ -42,7 +41,7 @@ import {
   adminDeleteFotoGaleria
 } from '../../../../api/Promotora/promotoraService';
 import { getExperiencias } from '../../../../api/Experiencia/experienciaService';
-import { getPerfisPromotora } from '../../../../api/Promotora/PerfilPromotoraService'; // <--- Novo Import
+import { getPerfisPromotora } from '../../../../api/Promotora/PerfilPromotoraService'; 
 import { buscarCEP } from '@/functions/buscarCep';
 
 // Componentes de UI
@@ -142,17 +141,18 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
   // Hook Form Setup
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue, getValues } = useForm<PromotoraFormData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting }, reset, control, watch, setValue, getValues } = useForm({
     resolver: zodResolver(promotoraSchema),
     mode: 'onBlur',
     defaultValues: {
-      situacao: SituacaoPromotoraEnum.ATIVO,
+      situacao: SituacaoPromotoraEnum.INATIVO,
       nome: '', cpf: '', instagram: '', telefone: '', data_nascimento: '',
       username: '', senha: '', possui_carro: false, possui_moto: false,
-      altura: undefined, manequim: undefined,
-      chave_pix: '', tipo_chave_pix: undefined,
-      experiencias: [],
+
+      altura: undefined,
+      manequim: undefined,
       perfis: [],
+      chave_pix: '', tipo_chave_pix: undefined, experiencias: [],
       endereco: {
         logradouro: '', numero: '', bairro: '', cep: '', cidade: '',
         estado: undefined, complemento: ''
@@ -549,24 +549,15 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                         />
                       </div>
                       <div className="md:col-span-3">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Manequim *</label>
-                        <Controller
-                          name="manequim"
-                          control={control}
-                          render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger className={cn("w-full bg-white", focusStyle)}>
-                                <SelectValue placeholder="Selecione..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value={ManequimEnum.P}>P (36-38)</SelectItem>
-                                <SelectItem value={ManequimEnum.M}>M (40-42)</SelectItem>
-                                <SelectItem value={ManequimEnum.G}>G (44-46)</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          )}
+                        <Input
+                          id="manequim"
+                          label="Manequim *"
+                          placeholder="ex: 38"
+                          type="number"
+                          {...register('manequim')}
+                          error={errors.manequim?.message}
+                          className={cn(focusStyle)}
                         />
-                        {errors.manequim && <p className="mt-1 text-sm text-red-600">{errors.manequim.message}</p>}
                       </div>
                       <div className="md:col-span-3">
                         <Input id="instagram" label="Instagram" {...register('instagram')} error={errors.instagram?.message} className={cn(focusStyle)} />

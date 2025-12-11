@@ -1,6 +1,5 @@
 import { Optional } from 'sequelize';
 import { TipoChavePixEnum } from '../../enum/TipoChavePixEnum'; 
-import { ManequimEnum } from '../../enum/ManequimEnum';
 import { SituacaoPromotoraEnum } from '../../enum/SituacaoPromotoraEnum'; 
 import { PerfilPromotoraInterface } from './PerfilPromotoraInterface';
 
@@ -19,7 +18,7 @@ export interface PromotoraInterface {
   endereco_id: number;
 
   altura: number; 
-  manequim: ManequimEnum;
+  manequim: number;
 
   data_nascimento: Date;
   foto_url: string | null;

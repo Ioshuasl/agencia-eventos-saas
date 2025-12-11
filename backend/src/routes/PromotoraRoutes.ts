@@ -340,7 +340,7 @@ promotoraRoutes.get(
 promotoraRoutes.get(
   '/promotoras/:id',
   authenticateToken,
-  can('promotora:visualizar'),
+  //can('promotora:visualizar'),
   async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const resultado = await PromotoraController.findPromotoraById(id);
@@ -353,7 +353,7 @@ promotoraRoutes.get(
 promotoraRoutes.put(
   '/promotoras/:id',
   authenticateToken,
-  can('promotora:editar'),
+  //can('promotora:editar'),
   validate(updatePromotoraSchema),
   async (req, res) => {
     const id = req.params.id as unknown as number; 

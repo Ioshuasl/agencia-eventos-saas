@@ -20,7 +20,11 @@ export const createAjuste = async (
     formData.append('comprovante', data.comprovante);
   }
 
-  const response = await api.post(`/ajustes-diaria/dia/${dia_trabalho_id}`, formData);
+  const response = await api.post(`/ajustes-diaria/dia/${dia_trabalho_id}`, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
   return response.data;
 };
 

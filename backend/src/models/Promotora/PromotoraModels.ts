@@ -5,7 +5,6 @@ import { TipoChavePixEnum } from '../../enum/TipoChavePixEnum';
 import Endereco from '../Endereco/EnderecoModels';
 import EventoPromotora from '../Evento/EventoPromotoraModels';
 import PromotoraFoto from './PromotoraFotoModels';
-import { ManequimEnum } from '../../enum/ManequimEnum';
 import { SituacaoPromotoraEnum } from '../../enum/SituacaoPromotoraEnum';
 import PerfilPromotora from './PerfilPromotoraModels';
 
@@ -23,7 +22,7 @@ class Promotora extends Model<PromotoraInterface, PromotoraCreationInterface> im
   public chave_pix!: string;
   public endereco_id!: number;
   public altura!: number;
-  public manequim!: ManequimEnum;
+  public manequim!: number;
   public data_nascimento!: Date;
   public foto_url!: string | null;
   public situacao!: SituacaoPromotoraEnum;
@@ -83,13 +82,14 @@ Promotora.init(
       allowNull: false,
     },
     altura: {
-      type: DataTypes.INTEGER, // Guardamos em CM (ex: 170)
+      type: DataTypes.INTEGER, 
       allowNull: false,
       comment: 'Altura em centímetros'
     },
     manequim: {
-      type: DataTypes.ENUM(...Object.values(ManequimEnum)),
+      type: DataTypes.INTEGER,
       allowNull: false,
+      comment: 'Tamanho do manequim (ex: 36, 38, 40, 42)'
     },
     endereco_id: {
       type: DataTypes.INTEGER,
