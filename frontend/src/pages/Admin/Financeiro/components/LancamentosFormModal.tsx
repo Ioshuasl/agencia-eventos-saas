@@ -9,21 +9,21 @@ import {
 } from 'lucide-react';
 
 // Tipos, Schemas e Serviços
-import { type LancamentoFinanceiroInterface } from '../../../../types/Financeiro/LancamentoFinanceiroInterface';
+import { type LancamentoFinanceiroInterface } from '@/types/Financeiro/LancamentoFinanceiroInterface';
 import { type CategoriaFinanceiraInterface } from '@/types/Financeiro/CategoriaFinanceiraInterface';
-import { createLancamentoSchema, type CreateLancamentoFormData } from '../../../../schemas/LancamentoFinanceiroSchema';
-import { createLancamento, updateLancamento } from '../../../../api/Financeiro/lancamentoFinanceiroService';
+import { createLancamentoSchema, type CreateLancamentoFormData } from '@/schemas/LancamentoFinanceiroSchema';
+import { createLancamento, updateLancamento } from '@/api/Financeiro/lancamentoFinanceiroService';
 import { getCategoriasFinanceiras } from '@/api/Financeiro/categoriaFinanceiraService';
 
 // Enums
-import { LancamentoTipoEnum } from '../../../../enum/LancamentoTipoEnum';
-import { CategoriaEntidadeEnum } from '../../../../enum/CategoriaEntidadeEnum';
-import { LancamentoStatusEnum } from '../../../../enum/LancamentoStatusEnum';
-import { UnidadeTempoEnum } from '../../../../enum/UnidadeTempoEnum';
+import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
+import { CategoriaEntidadeEnum } from '@/enum/CategoriaEntidadeEnum';
+import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
+import { UnidadeTempoEnum } from '@/enum/UnidadeTempoEnum';
 
 // Componentes da UI
-import { Input } from '../../../../components/ui/Input';
-import { Button } from '../../../../components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { MaskedInput } from '@/components/ui/MaskedInput';
 import { cn } from "@/lib/utils";

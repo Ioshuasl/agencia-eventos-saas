@@ -20,7 +20,7 @@ import { format, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 // Componentes da UI (shadcn/ui)
-import { Button } from '../../../../components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';

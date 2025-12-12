@@ -140,6 +140,7 @@ export const getPromotoras = async (filters?: PromotoraFilterParams): Promise<Pr
   const response = await api.get<PromotoraPaginatedResponse>('/promotoras', {
     params: filters
   });
+  console.log(response.data)
   return response.data;
 };
 

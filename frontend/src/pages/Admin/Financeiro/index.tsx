@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-toastify';
-import { type LancamentoFinanceiroInterface } from '../../../types/Financeiro/LancamentoFinanceiroInterface';
+import { type LancamentoFinanceiroInterface } from '@/types/Financeiro/LancamentoFinanceiroInterface';
 import {
   getLancamentos,
   getLancamentoById,
@@ -10,7 +10,7 @@ import {
   updateLancamento,
   type LancamentosResponse,
   type LancamentoFiltros
-} from '../../../api/Financeiro/lancamentoFinanceiroService';
+} from '@/api/Financeiro/lancamentoFinanceiroService';
 import { getClientesList } from '@/api/Cliente/ClienteService';
 import { getPromotorasList } from '@/api/Promotora/promotoraService';
 import { getFornecedoresList } from '@/api/Fornecedor/FornecedorService';
@@ -22,7 +22,7 @@ import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
 import LancamentosList from './components/LancamentosList';
 import LancamentosFormModal from './components/LancamentosFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '../../../components/ui/Button';
+import { Button } from '@/components/ui/Button';
 // Removido o 'Input' genérico, usaremos inputs padrão estilizados
 
 type ListaEntidade = { id: number; nome: string; };
