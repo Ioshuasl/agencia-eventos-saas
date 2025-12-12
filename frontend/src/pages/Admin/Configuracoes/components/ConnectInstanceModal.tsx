@@ -26,7 +26,7 @@ const ConnectInstanceModal = ({ isOpen, onClose, instancia }: ConnectInstanceMod
   const [error, setError] = useState<string | null>(null);
 
   const SERVER_URL = 'https://evo.iaxionautomacao.online';
-  const API_KEY = '8A1F82C95646615C359B785E1663E';
+  const API_KEY = 'DF538DBF53F12D86A5DF763C54721';
 
   const handleConnect = async () => {
     if (!instancia) return;
