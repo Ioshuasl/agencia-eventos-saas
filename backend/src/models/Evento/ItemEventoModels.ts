@@ -6,7 +6,7 @@ import Evento from './EventoModels';
 class ItemEvento extends Model<ItemEventoInterface, ItemEventoCreationInterface> implements ItemEventoInterface { 
   public id!: number;
   public evento_id!: number; 
-  public data!: Date | null; // <--- NOVO CAMPO
+  public data!: Date | null;
   public descricao!: string;
   public tipo_unidade!: string;
   public quantidade!: number;
@@ -29,18 +29,16 @@ ItemEvento.init(
         key: 'id',
       },
     },
-    // --- ADICIONE ISTO ---
     data: {
       type: DataTypes.DATEONLY, // Mapeia para YYYY-MM-DD
       allowNull: true,
     },
-    // ---------------------
     descricao: {
-      type: new DataTypes.STRING(300),
+      type: new DataTypes.STRING(500),
       allowNull: false,
     },
     tipo_unidade: {
-      type: new DataTypes.STRING(50),
+      type: new DataTypes.STRING(500),
       allowNull: false,
     },
     quantidade: {
