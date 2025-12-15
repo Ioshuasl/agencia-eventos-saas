@@ -6,83 +6,71 @@ import dotenv from 'dotenv';
 import { URLSearchParams } from 'url';
 
 // ==============================================================================
-// 1. CONFIGURAÇÃO (Carregamento de variáveis e Certificado)
+// 1. CONFIGURAÇÃO E LOGS DE INICIALIZAÇÃO
 // ==============================================================================
 dotenv.config();
 
+console.log('\n🔍 [DEBUG] Iniciando configuração do BradescoService...');
+
 const isProd = process.env.NODE_ENV === 'producao';
 
+// Força a URL que você confirmou que funciona
+const API_URL = 'https://openapisandbox.prebanco.com.br';
+const AUTH_PATH = '/auth/server-mtls/v2/token';
+
 const config = {
-    isProd,
-    baseUrl: isProd ? process.env.API_URL_PROD : process.env.API_URL_SANDBOX,
-    // Em Produção o path costuma ser v1, em Sandbox v2 (conforme manuais/postman)
-    authPath: '/auth/server-mtls/v2/token',
+    baseUrl: API_URL,
     clientId: process.env.BRADESCO_CLIENT_ID || '',
     clientSecret: process.env.BRADESCO_CLIENT_SECRET || '',
-    // Resolve o caminho absoluto a partir da raiz do projeto (process.cwd())
-    certPath: process.env.CERT_PFX_PATH 
-        ? path.resolve(process.cwd(), process.env.CERT_PFX_PATH.replace(/"/g, '')) // Remove aspas extras se houver
-        : '',
-    certPass: process.env.CERT_PASSWORD || ''
+    
+    // Caminhos resolvidos a partir da raiz do projeto
+    certPublicPath: path.resolve(process.cwd(), process.env.BRADESCO_CERT_PUBLIC_PATH || './backend/certificados/parceiro.homologacao.cert.pem'),
+    certKeyPath: path.resolve(process.cwd(), process.env.BRADESCO_CERT_KEY_PATH || './backend/certificados/parceiro.homologacao.key.pem')
 };
 
-// Validação de Segurança: Não inicia se não achar o certificado
-if (!fs.existsSync(config.certPath)) {
-    console.error(`❌ [BradescoService] Certificado não encontrado no caminho: ${config.certPath}`);
-    // Dependendo da sua estratégia, pode lançar erro ou não
-    // throw new Error('Certificado mTLS não encontrado');
-} else {
-    console.log(`✅ [BradescoService] Certificado carregado: ${config.certPath}`);
-}
+// LOGS DE CHECKLIST
+console.log(`Checking Client ID: ${config.clientId ? 'OK (Presente)' : '❌ FALTANDO'}`);
+console.log(`Checking Client Secret: ${config.clientSecret ? 'OK (Presente)' : '❌ FALTANDO'}`);
+console.log(`Path Certificado Público: ${config.certPublicPath}`);
+console.log(`Path Chave Privada: ${config.certKeyPath}`);
 
 // ==============================================================================
-// 2. TYPES E INTERFACES (Definições baseadas na documentação JSON)
+// 2. CONFIGURAÇÃO DO AGENTE HTTPS (CRÍTICO PARA mTLS)
 // ==============================================================================
 
-export interface BradescoTokenResponse {
-    access_token: string;
-    token_type: string;
-    expires_in: number; // Tempo em segundos
-}
+const getHttpsAgent = () => {
+    try {
+        const certExists = fs.existsSync(config.certPublicPath);
+        const keyExists = fs.existsSync(config.certKeyPath);
 
-export interface ExtratoParams {
-    agencia: string;
-    conta: string;
-    tipo: 'cc' | 'cp'; // Conta Corrente ou Poupança
-    dataInicio: Date;
-    dataFim: Date;
-}
+        console.log(`\n📂 [DEBUG] Status dos Arquivos:`);
+        console.log(`   - Certificado Público existe? ${certExists ? '✅ SIM' : '❌ NÃO'}`);
+        console.log(`   - Chave Privada existe? ${keyExists ? '✅ SIM' : '❌ NÃO'}`);
 
-// Interface genérica para resposta de erro do Bradesco
-interface BradescoError {
-    codigo?: string | number;
-    mensagem?: string;
-    message?: string;
-}
+        if (!certExists || !keyExists) {
+            throw new Error(`Arquivos de certificado não encontrados nos caminhos:\n${config.certPublicPath}\n${config.certKeyPath}`);
+        }
 
-// ==============================================================================
-// 3. API AXIOS COM AGENTE HTTPS (mTLS)
-// ==============================================================================
+        const cert = fs.readFileSync(config.certPublicPath);
+        const key = fs.readFileSync(config.certKeyPath);
 
-// Lê o arquivo do certificado
-let pfx: Buffer | undefined;
-try {
-    if (fs.existsSync(config.certPath)) {
-        pfx = fs.readFileSync(config.certPath);
+        console.log(`🔐 [DEBUG] Arquivos lidos com sucesso. Criando Agente HTTPS...`);
+
+        return new https.Agent({
+            cert: cert,
+            key: key,
+            rejectUnauthorized: false, // OBRIGATÓRIO PARA SANDBOX (Aceitar autoassinado)
+            minVersion: 'TLSv1.2'
+        });
+
+    } catch (error: any) {
+        console.error('❌ [DEBUG] Erro fatal ao criar HTTPS Agent:', error.message);
+        process.exit(1); // Para o script se não tiver certificado
     }
-} catch (err) {
-    console.error('Erro ao ler arquivo .pfx', err);
-}
+};
 
-// Configura o Agente HTTPS injetando o certificado e a senha
-const httpsAgent = new https.Agent({
-    pfx: pfx,
-    passphrase: config.certPass,
-    rejectUnauthorized: false,
-    minVersion: 'TLSv1.2'
-});
+const httpsAgent = getHttpsAgent();
 
-// Instância base do Axios
 const api: AxiosInstance = axios.create({
     baseURL: config.baseUrl,
     httpsAgent: httpsAgent,
@@ -91,158 +79,84 @@ const api: AxiosInstance = axios.create({
     }
 });
 
+// Interceptor para logar erros de requisição com detalhes
+api.interceptors.response.use(
+    response => response,
+    error => {
+        console.error('\n❌ [AXIOS ERROR INTERCEPTOR]');
+        if (error.code) console.error(`   Code: ${error.code}`);
+        if (error.message) console.error(`   Message: ${error.message}`);
+        if (error.response) {
+            console.error(`   Status: ${error.response.status}`);
+            console.error('   Data:', JSON.stringify(error.response.data, null, 2));
+        }
+        return Promise.reject(error);
+    }
+);
+
 // ==============================================================================
-// 4. CLASSE DE SERVIÇO (Lógica de Negócio)
+// 3. TYPES
+// ==============================================================================
+
+export interface BradescoTokenResponse {
+    access_token: string;
+    token_type: string;
+    expires_in: number; 
+}
+
+// ==============================================================================
+// 4. CLASSE DE SERVIÇO
 // ==============================================================================
 
 export class BradescoService {
-    private token: string | null = null;
-    private tokenExpiration: number = 0;
 
     /**
-     * Formata data para o padrão estrito do Bradesco: DDMMYYYY
-     * Exemplo: 2025-11-23 -> "23112025"
+     * Função pública dedicada apenas para testar a autenticação
      */
-    private formatDate(date: Date): string {
-        const d = new Date(date);
-        const day = String(d.getDate()).padStart(2, '0');
-        const month = String(d.getMonth() + 1).padStart(2, '0'); // Mês começa em 0
-        const year = d.getFullYear();
-        return `${day}${month}${year}`;
-    }
-
-    /**
-     * Realiza a autenticação OAuth2 mTLS.
-     * Gerencia cache do token para evitar chamadas excessivas.
-     */
-    private async getAuthToken(): Promise<string> {
-        const now = Date.now();
-        
-        // Verifica se tem token e se ele ainda é válido (com margem de 60s)
-        if (this.token && now < this.tokenExpiration - 60000) {
-            return this.token;
-        }
-
-        console.log('🔄 [BradescoService] Gerando novo access_token...');
-
-        const agent = api.defaults.httpsAgent as https.Agent;
-        
-        if (!agent) {
-            throw new Error('❌ [BradescoService] FATAL: O Axios não tem um httpsAgent configurado. O certificado NÃO será enviado.');
-        }
-
-        console.log(agent)
-
-        console.log("Base URL", config.baseUrl)
-        console.log("Auth Path", config.authPath)
+    public async testeConexao() {
+        console.log('\n🚀 [TESTE] Iniciando teste isolado de autenticação...');
+        console.log(`📡 Endpoint Alvo: POST ${config.baseUrl}${AUTH_PATH}`);
 
         try {
-            // O endpoint de token exige dados urlencoded
             const params = new URLSearchParams();
             params.append('grant_type', 'client_credentials');
             params.append('client_id', config.clientId);
             params.append('client_secret', config.clientSecret);
 
-            const response = await api.post<BradescoTokenResponse>(config.authPath, params, {
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-            });
-
-            this.token = response.data.access_token;
-            // expires_in vem em segundos, convertemos para milissegundos
-            this.tokenExpiration = now + (response.data.expires_in * 1000);
+            // Log do que será enviado (ocultando segredos)
+            console.log('📦 [DEBUG] Payload enviado (x-www-form-urlencoded):');
+            console.log(`   grant_type: client_credentials`);
+            console.log(`   client_id: ${config.clientId.substring(0, 5)}...`);
             
-            console.log('🔑 [BradescoService] Token gerado com sucesso.');
-            return this.token;
-        } catch (error: any) {
-            const errorData = error
-            console.error('❌ [BradescoService] Erro na autenticação:', errorData);
-            throw new Error('Falha ao autenticar no Bradesco Developers');
-        }
-    }
-
-    /**
-     * Busca o extrato de conciliação bancária.
-     */
-    public async buscarExtrato(params: ExtratoParams) {
-        // Garante um token válido
-        const token = await this.getAuthToken();
-        
-        // Endpoint extraído do JSON de Consulta de Extrato
-        const path = '/v1/fornecimento-extratos-contas/extratos';
-
-        try {
-            const response = await api.get(path, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Accept': 'application/json', 
-                    'User-Agent': 'PostmanRuntime/7.26.8'
-                },
-                params: {
-                    agencia: params.agencia,
-                    conta: params.conta,
-                    tipo: params.tipo,
-                    dataInicio: this.formatDate(params.dataInicio),
-                    dataFim: this.formatDate(params.dataFim)
+            const response = await api.post<BradescoTokenResponse>(AUTH_PATH, params, {
+                headers: { 
+                    'Content-Type': 'application/x-www-form-urlencoded' 
                 }
             });
+
+            console.log('\n✅ [SUCESSO] Token gerado com êxito!');
+            console.log('🔑 Access Token (início):', response.data.access_token);
+            console.log('⏳ Expira em:', response.data.expires_in, 'segundos');
 
             return response.data;
 
         } catch (error: any) {
-            // Tratamento de erros específicos mapeados na documentação
-            if (error.response) {
-                const status = error.response.status;
-                const data: BradescoError = error.response.data;
-                
-                if (status === 400) {
-                    console.error('❌ [BradescoService] 400 Bad Request: Dados inválidos (Data, Agência, Conta).', data);
-                } else if (status === 401) {
-                    console.error('❌ [BradescoService] 401 Unauthorized: Token inválido ou Certificado rejeitado.', data);
-                    // Força renovação do token na próxima chamada se for erro de token
-                    this.token = null; 
-                } else if (status === 403) {
-                    console.error('❌ [BradescoService] 403 Forbidden: Sem permissão no escopo ou produto não contratado.', data);
-                } else if (status === 422) {
-                    console.error('❌ [BradescoService] 422 Unprocessable Entity: Erro de negócio (ex: Conta não encontrada).', data);
-                } else {
-                    console.error(`❌ [BradescoService] Erro ${status}:`, data);
-                }
-                
-                throw new Error(`Erro API Bradesco: ${JSON.stringify(data)}`);
+            console.error('\n💀 [FALHA NO TESTE]');
+            // O interceptor já logou os detalhes, mas aqui pegamos exceções de rede (ex: DNS, SSL handshake)
+            if (!error.response) {
+                console.error('⚠️ Erro de Rede/SSL (Sem resposta do servidor).');
+                console.error('   Causas prováveis: Certificado incorreto, firewall bloqueando, ou URL errada.');
             }
-            throw error;
         }
     }
 }
 
 // ==============================================================================
-// 5. EXEMPLO DE USO (Para testar, descomente e chame este arquivo)
+// 5. EXECUÇÃO DO TESTE
 // ==============================================================================
 
-
-async function main() {
+// Execute este arquivo diretamente com `npx ts-node src/services/BradescoService.ts`
+if (require.main === module) {
     const service = new BradescoService();
-    try {
-        console.log('🚀 Iniciando teste de integração...');
-
-        // Datas de exemplo
-        const hoje = new Date();
-        const seteDiasAtras = new Date();
-        seteDiasAtras.setDate(hoje.getDate() - 7);
-
-        const resultado = await service.buscarExtrato({
-            agencia: '0265', // Agência Sandbox (conforme JSON)
-            conta: '00496219',  // Conta Sandbox (conforme JSON)
-            tipo: 'cc',
-            dataInicio: seteDiasAtras,
-            dataFim: hoje
-        });
-
-        console.log('✅ Resultado do Extrato:', JSON.stringify(resultado, null, 2));
-
-    } catch (error) {
-        console.error('💀 Erro fatal no teste:', error);
-    }
+    service.testeConexao();
 }
-
-main(); 
