@@ -7,6 +7,13 @@
 @tailwind components;
 @tailwind utilities;
 
+.rdp-day_today:not([aria-selected="true"]) {
+    background-color: #fee2e2 !important; /* Cor equivalente ao bg-red-100 */
+    color: #e30613 !important;
+    font-weight: bold !important;
+    border: 1px solid #e30613 !important;
+}
+
 html {
   scroll-behavior: smooth;
 }

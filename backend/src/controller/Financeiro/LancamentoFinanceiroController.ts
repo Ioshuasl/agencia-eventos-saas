@@ -200,44 +200,128 @@ class LancamentoFinanceiroController {
   async findAllLancamentos(filtros: any = {}) {
     try {
       const where: any = {};
-      if (filtros.status) where.status = filtros.status;
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      // 1. Filtros Básicos (Tipo, Categoria, Recorrência, Entidades)
+      // Aplicamos direto no 'where' pois devem ser respeitados em qualquer cenário
       if (filtros.tipo) where.tipo = filtros.tipo;
-      
-      if (filtros.categoria_financeira_id) {
-        where.categoria_financeira_id = filtros.categoria_financeira_id;
-      }
-      
-      // Filtro por recorrência específica (para ver histórico de um contrato)
-      if (filtros.recorrencia_id) {
-        where.recorrencia_id = filtros.recorrencia_id;
+      if (filtros.categoria_financeira_id) where.categoria_financeira_id = filtros.categoria_financeira_id;
+      if (filtros.recorrencia_id) where.recorrencia_id = filtros.recorrencia_id;
+      // Adicione outros filtros de entidade se existirem (cliente_id, etc.)
+
+      // 2. Lógica de Status
+      // Se o usuário pediu especificamente "atrasado", a regra é estrita.
+      if (filtros.status === 'atrasado') {
+        where.status = LancamentoStatusEnum.Pendente;
+        where.data_vencimento = { [Op.lt]: hoje };
+      } 
+      else if (filtros.status) {
+        // Se pediu 'pendente', 'pago', etc., aplicamos o filtro.
+        where.status = filtros.status;
       }
 
+      // 3. Lógica de Data Inteligente (Range + Atrasados)
       if (filtros.data_vencimento_inicio && filtros.data_vencimento_fim) {
-        where.data_vencimento = {
-          [Op.between]: [filtros.data_vencimento_inicio, filtros.data_vencimento_fim]
-        };
+        
+        // Verificamos se faz sentido injetar os atrasados.
+        // Se o usuário quer ver 'Pagos' ou 'Cancelados', não faz sentido mostrar contas atrasadas pendentes.
+        // Mostramos atrasados se: Status for 'Pendente' OU Status for 'Todos' (undefined).
+        const deveMostrarAtrasados = !filtros.status || filtros.status === LancamentoStatusEnum.Pendente;
+        
+        // Se o filtro já for 'atrasado', não precisamos dessa lógica (já foi tratado no passo 2)
+        const naoEhFiltroAtrasadoEspecifico = filtros.status !== 'atrasado';
+
+        if (deveMostrarAtrasados && naoEhFiltroAtrasadoEspecifico) {
+          // AQUI ESTÁ A MÁGICA:
+          // Buscamos: (Está no período) OU (Está Pendente E Vencido)
+          where[Op.or] = [
+            {
+              // Condição 1: Respeita o filtro de data do usuário
+              data_vencimento: {
+                [Op.between]: [filtros.data_vencimento_inicio, filtros.data_vencimento_fim]
+              }
+            },
+            {
+              // Condição 2: Força a exibição de atrasados antigos
+              status: LancamentoStatusEnum.Pendente,
+              data_vencimento: { [Op.lt]: hoje }
+            }
+          ];
+        } else {
+          // Comportamento padrão (ex: filtro de 'Pagos' ou filtro explicito de 'Atrasados')
+          // Apenas aplica o range de data normalmente
+           // Nota: Se for 'atrasado', o passo 2 já definiu 'lt: hoje', então aqui talvez refinemos ou ignoramos.
+           // Mas para 'pago'/'cancelado', o range é mandatório.
+           if (filtros.status !== 'atrasado') {
+             where.data_vencimento = {
+               [Op.between]: [filtros.data_vencimento_inicio, filtros.data_vencimento_fim]
+             };
+           }
+        }
       }
 
-      const whereReceberPendente = { ...where, tipo: LancamentoTipoEnum.Receber, status: LancamentoStatusEnum.Pendente };
-      const wherePagarPendente = { ...where, tipo: LancamentoTipoEnum.Pagar, status: LancamentoStatusEnum.Pendente };
+      // Prepara filtros para os somatórios (Headers)
+      // Nota: Os somatórios devem refletir o que está sendo listado ou o total geral pendente?
+      // Geralmente, em dashboards financeiros, o topo mostra o total pendente GERAL, independente do filtro de data da tabela.
+      // Se quiser que os totais respeitem o filtro da tabela, use {...where}. 
+      // Abaixo, mantive o padrão de "Pendente Geral" para os cards de topo, mas você pode ajustar.
+      const whereReceberPendente = { 
+        tipo: LancamentoTipoEnum.Receber, 
+        status: LancamentoStatusEnum.Pendente 
+      };
+      const wherePagarPendente = { 
+        tipo: LancamentoTipoEnum.Pagar, 
+        status: LancamentoStatusEnum.Pendente 
+      };
+      // Se quiser que os cards obedeçam aos filtros de tipo/categoria, descomente:
+      // if (filtros.categoria_financeira_id) { whereReceberPendente.categoria_financeira_id = ... }
 
       const [lancamentos, total_receber_pendente, total_pagar_pendente] = await Promise.all([
         LancamentoFinanceiro.findAll({
           where,
           include: this.getStandardIncludes(),
+          // Ordenação: Atrasados primeiro, depois data cronológica
           order: [['data_vencimento', 'ASC']],
         }),
         LancamentoFinanceiro.sum('valor', { where: whereReceberPendente }),
         LancamentoFinanceiro.sum('valor', { where: wherePagarPendente })
       ]);
 
+      // 4. Tratamento Visual (Campo Calculado)
+      const lancamentosFormatados = lancamentos.map((l) => {
+        const item = l.toJSON() as any;
+        const dataVenc = new Date(item.data_vencimento);
+        
+        const isAtrasado = item.status === LancamentoStatusEnum.Pendente && dataVenc < hoje;
+
+        if (isAtrasado) {
+          item.status = 'atrasado'; 
+        }
+
+        item.is_atrasado = isAtrasado;
+        
+        let nomeEntidade = 'N/A';
+        if (item.cliente) nomeEntidade = item.cliente.nome_fantasia || item.cliente.razao_social;
+        else if (item.promotora) nomeEntidade = item.promotora.nome;
+        else if (item.fornecedor) nomeEntidade = item.fornecedor.nome;
+        
+        item.entidade_resumo = {
+          tipo: item.categoria_entidade,
+          nome: nomeEntidade
+        };
+
+        return item;
+      });
+
       return {
-        lancamentos,
+        lancamentos: lancamentosFormatados,
         somas: {
           total_receber_pendente: total_receber_pendente || 0,
           total_pagar_pendente: total_pagar_pendente || 0
         }
       };
+
     } catch (error: any) {
       console.error("Erro ao buscar lançamentos:", error);
       return { error: true, message: error.message };

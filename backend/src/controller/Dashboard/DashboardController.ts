@@ -203,27 +203,53 @@ class DashboardController {
    */
   async getLancamentosPorVencimento(req: Request, res: Response) {
     try {
-      const { data } = req.query;
-      if (!data) return res.status(400).json({ error: true, message: "A data de início é obrigatória." });
-      const dataInicio = String(data);
+      // Data de hoje zerada (00:00:00) para comparação correta de datas
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
 
+      // Buscamos TUDO que está Pendente.
+      // Removemos o filtro de 'data >= dataInicio' para que os atrasados (antigos) apareçam.
       const lancamentos = await LancamentoFinanceiro.findAll({
-        where: { data_vencimento: { [Op.gte]: new Date(dataInicio) } },
-        attributes: ['id', 'descricao', 'valor', 'data_vencimento', 'tipo', 'status', 'categoria_entidade'],
+        where: {
+          status: 'pendente' // Filtra apenas o que está aberto no banco
+        },
+        attributes: [
+          'id', 'descricao', 'valor', 'data_vencimento', 'tipo', 'status', 'categoria_entidade'
+        ],
         include: [
           { model: Evento, as: 'evento', attributes: ['id', 'codigo'] },
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia', 'razao_social'] },
           { model: Promotora, as: 'promotora', attributes: ['id', 'nome'] },
           { model: Fornecedor, as: 'fornecedor', attributes: ['id', 'nome'] }
         ],
-        order: [['data_vencimento', 'ASC']]
+        // Ordena pela data: Os mais antigos (atrasados) aparecem primeiro no topo da lista
+        order: [['data_vencimento', 'ASC']] 
       });
 
       const resultadoFormatado = lancamentos.map(lanc => {
+        // Tipagem 'any' temporária para acessar includes dinâmicos com segurança
+        const item: any = lanc; 
+        
+        // Resolve o nome da entidade (Cliente, Promotora ou Fornecedor)
         let nomeEntidade = 'N/A';
-        if (lanc.cliente) nomeEntidade = lanc.cliente.nome_fantasia || 'Cliente';
-        else if (lanc.promotora) nomeEntidade = lanc.promotora.nome || 'Promotora';
-        else if (lanc.fornecedor) nomeEntidade = lanc.fornecedor.nome || 'Fornecedor';
+        if (item.cliente) {
+            nomeEntidade = item.cliente.nome_fantasia || item.cliente.razao_social;
+        } else if (item.promotora) {
+            nomeEntidade = item.promotora.nome;
+        } else if (item.fornecedor) {
+            nomeEntidade = item.fornecedor.nome;
+        }
+
+        const dataVencimento = new Date(lanc.data_vencimento!);
+        
+        // --- LÓGICA DO STATUS CALCULADO (Opção 2) ---
+        // Se for pendente e a data for menor que hoje, visualmente é 'atrasado'.
+        let statusVisual = lanc.status;
+        const isAtrasado = lanc.status === 'pendente' && dataVencimento < hoje;
+
+        if (isAtrasado) {
+          statusVisual = 'atrasado' as any; // Altera o status apenas para o JSON de retorno
+        }
 
         return {
           id: lanc.id,
@@ -231,14 +257,25 @@ class DashboardController {
           valor: lanc.valor,
           vencimento: lanc.data_vencimento,
           tipo: lanc.tipo,
-          status: lanc.status,
-          evento: lanc.evento ? lanc.evento.codigo : null,
-          entidade: { tipo: lanc.categoria_entidade, nome: nomeEntidade }
+          
+          // Aqui entregamos o status "mentiroso" (calculado) para o front-end saber pintar de vermelho
+          status: statusVisual, 
+          
+          // Flag extra útil para lógica de UI (ex: exibir ícone de alerta)
+          is_atrasado: isAtrasado,
+
+          evento: item.evento ? item.evento.codigo : null,
+          entidade: { 
+            tipo: lanc.categoria_entidade, 
+            nome: nomeEntidade 
+          }
         };
       });
+
       return res.json(resultadoFormatado);
+
     } catch (error: any) {
-      console.error("Erro ao buscar lançamentos financeiros:", error);
+      console.error("Erro ao buscar lançamentos por vencimento:", error);
       return res.status(500).json({ error: true, message: error.message });
     }
   }

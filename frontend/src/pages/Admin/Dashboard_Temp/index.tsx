@@ -42,11 +42,11 @@ export const DashboardPage: React.FC = () => {
     // Controle de UI
     const [activeTab, setActiveTab] = useState<TabMode>('escala');
     const [viewMode, setViewMode] = useState<ViewMode>('table');
-    
+
     // --- CORREÇÃO: Estados separados para os modais ---
     const [isEscalaModalOpen, setIsEscalaModalOpen] = useState(false);
     const [isFinanceiroModalOpen, setIsFinanceiroModalOpen] = useState(false);
-    
+
     const [selectedItem, setSelectedItem] = useState<EscalaDoDiaItem | null>(null);
 
     const [listasEntidades, setListasEntidades] = useState({
@@ -169,9 +169,9 @@ export const DashboardPage: React.FC = () => {
         }
     }
 
-    const handleCloseFinanceiroModal = () => { 
-        setIsFinanceiroModalOpen(false); 
-        setEditingLancamento(null); 
+    const handleCloseFinanceiroModal = () => {
+        setIsFinanceiroModalOpen(false);
+        setEditingLancamento(null);
     };
 
     const handleSuccessFinanceiro = () => {
@@ -229,6 +229,9 @@ export const DashboardPage: React.FC = () => {
                             selected={date}
                             onSelect={handleDateSelect}
                             locale={ptBR}
+                            captionLayout="dropdown"  // Ativa o modo de seleção
+                            fromYear={2020}           // Define o ano inicial da lista
+                            toYear={2030}             // Define o ano final da lista
                             className="p-0"
                             classNames={{
                                 head_cell: "text-gray-400 font-medium text-[0.8rem] w-9",
@@ -236,7 +239,9 @@ export const DashboardPage: React.FC = () => {
                                 day: "h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-gray-50 rounded-full transition-colors",
                                 day_selected: "!bg-[#e30613] !text-white hover:!bg-[#e30613] focus:!bg-[#e30613]",
                                 selected: "!bg-[#e30613] !text-white",
-                                day_today: "text-[#e30613] font-bold ring-1 ring-[#e30613] ring-inset",
+                                today: "text-[#e30613] bg-red-100 font-bold",
+                                // Ajuste para centralizar os seletores caso necessário
+                                caption_dropdowns: "flex justify-center gap-1",
                             }}
                         />
                     </div>
@@ -447,10 +452,10 @@ export const DashboardPage: React.FC = () => {
 
             {/* MODAL DETALHES DA ESCALA */}
             {/* Agora usa isEscalaModalOpen */}
-            <DetalheDiariaModal 
-                isOpen={isEscalaModalOpen} 
-                onClose={handleCloseEscalaModal} 
-                data={selectedItem} 
+            <DetalheDiariaModal
+                isOpen={isEscalaModalOpen}
+                onClose={handleCloseEscalaModal}
+                data={selectedItem}
             />
 
             {/* MODAL FINANCEIRO */}

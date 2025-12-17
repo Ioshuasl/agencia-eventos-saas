@@ -61,10 +61,15 @@ export interface LancamentoFuturoItem {
   valor: string; 
   vencimento: string; 
   tipo: 'receber' | 'pagar' | 'outros';
-  status: 'pendente' | 'pago' | 'recebido' | 'cancelado';
+  // Adicionado 'atrasado' ao union type
+  status: 'pendente' | 'pago' | 'recebido' | 'cancelado' | 'atrasado'; 
+  
+  // Novo campo
+  is_atrasado?: boolean;
+
   evento: string | null; 
   entidade: {
-    tipo: 'cliente' | 'promotora' | 'fornecedor' | 'outros_lancamentos';
+    tipo: 'cliente' | 'promotora' | 'fornecedor' | 'outros_lancamentos' | string;
     nome: string;
   };
 }
