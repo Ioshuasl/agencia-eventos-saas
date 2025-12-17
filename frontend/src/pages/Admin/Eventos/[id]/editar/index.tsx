@@ -249,7 +249,7 @@ const EditarEventoPage = () => {
   const lucroValue = initialData.evento.lucro || 0;
 
   return (
-    <div className="container mx-auto bg-gray-50 min-h-screen">
+    <div className="container mx-auto min-h-screen">
       <title>Editar Evento</title>
       <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
 

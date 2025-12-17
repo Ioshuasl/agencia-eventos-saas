@@ -19,7 +19,8 @@ import {
   LancamentoFinanceiro,
   TipoEvento,
   ItemEntregaFornecedor,
-  Sequencia
+  Sequencia,
+  CategoriaFinanceira
 } from '../../models';
 import { EventoCreationInterface } from '../../interfaces/Evento/EventoInterface';
 import { ItemEventoCreationInterface } from '../../interfaces/Evento/ItemEventoInterface';
@@ -29,6 +30,7 @@ import { LancamentoTipoEnum } from '../../enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
 import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
 import notificationService from '../../services/NotificationService';
+import { LancamentoStatusEnum } from '../../enum/LancamentoStatusEnum';
 
 type PaginationInfo = {
   totalItems: number;
@@ -372,6 +374,23 @@ class EventoController {
         include: [
           { model: Cliente, as: 'cliente' },
           { model: Usuario, as: 'usuario', attributes: { exclude: ['senha'] } },
+          
+          // --- NOVO: Traz os lançamentos e categorias ---
+          {
+            model: LancamentoFinanceiro,
+            as: 'lancamentos',
+            separate: true, // Otimização para não fazer um JOIN gigante
+            order: [['data_vencimento', 'ASC']],
+            include: [
+              { 
+                model: CategoriaFinanceira, 
+                as: 'categoria_financeira',
+                attributes: ['id', 'nome'] 
+              }
+            ]
+          },
+          // ----------------------------------------------
+
           { model: ItemEvento, as: 'itens' },
           { model: RegistroPonto, as: 'registros_ponto' },
           {
@@ -451,13 +470,40 @@ class EventoController {
       if (!evento) {
         return null;
       }
-      const eventoData = evento.toJSON();
+
+      // --- REFATORAÇÃO: Processamento de Status Atrasado ---
+      const eventoData = evento.toJSON() as any;
+      
+      if (eventoData.lancamentos && eventoData.lancamentos.length > 0) {
+        const hoje = new Date();
+        hoje.setHours(0, 0, 0, 0); // Zera hora para comparar apenas data
+
+        eventoData.lancamentos = eventoData.lancamentos.map((l: any) => {
+          if (l.data_vencimento) {
+            const dataVenc = new Date(l.data_vencimento);
+            
+            // Regra: É pendente E venceu antes de hoje?
+            const isAtrasado = l.status === LancamentoStatusEnum.Pendente && dataVenc < hoje;
+
+            if (isAtrasado) {
+              l.status = 'atrasado'; // Status Virtual para o Front (Visualmente laranja)
+              l.is_atrasado = true;
+            } else {
+              l.is_atrasado = false;
+            }
+          }
+          return l;
+        });
+      }
+      // -----------------------------------------------------
+
       const fotoPagination: PaginationInfo = {
         totalItems: totalFotos,
         totalPages: totalPages,
         currentPage: currentPage,
         pageSize: limit
       };
+      
       return {
         evento: eventoData,
         fotoPagination: fotoPagination

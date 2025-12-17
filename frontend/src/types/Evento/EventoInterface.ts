@@ -5,6 +5,7 @@ import { EventoStatusEnum } from '../../enum/EventoStatusEnum';
 import { type ClienteInterface } from '../Cliente/ClienteInterface'; 
 import { type UsuarioInterface } from '../Usuario/UsuarioInterface'; 
 import type { TipoEventoInterface } from './TipoEventoInterface';
+import type { LancamentoFinanceiroInterface } from '../Financeiro/LancamentoFinanceiroInterface';
 
 export interface CampoRespostaInterface {
   id: number;
@@ -125,6 +126,8 @@ export interface EventoInterface {
   
   registros_ponto?: any[];
   fotos?: any[];
+
+  lancamentos?: LancamentoFinanceiroInterface[];
 }
 
 export interface EventoAssociadoInterface {

@@ -45,6 +45,7 @@ import FornecedoresTab from './EventoForm/FornecedoresTab';
 import PromotorasTab from './EventoForm/PromotorasTab';
 import FotosTab from './EventoForm/FotosTab';
 import TipoEventoQuickModal from '../../TipoEvento/components/TipoEventoQuickModal';
+import FinanceiroTab from './EventoForm/FinanceiroTab';
 
 interface EventoFormProps {
   isEditing: boolean;
@@ -326,10 +327,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit, onValidationErrors)} className="space-y-6">
 
       <Tabs defaultValue="orcamento" className="w-full">
-        <TabsList className="grid w-full grid-cols-1 md:grid-cols-4 p-1 rounded-lg">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-5 p-1 rounded-lg">
           <TabsTrigger value="orcamento" className={tabTriggerClasses}>Orçamento</TabsTrigger>
           <TabsTrigger value="fornecedores" disabled={!showManagementTabs} className={tabTriggerClasses}>Fornecedores</TabsTrigger>
           <TabsTrigger value="promotoras" disabled={!showManagementTabs} className={tabTriggerClasses}>Promotoras</TabsTrigger>
+          <TabsTrigger value="financeiro" disabled={!isEditing} className={tabTriggerClasses}>Financeiro</TabsTrigger>
           <TabsTrigger value="fotos" disabled={!showManagementTabs} className={tabTriggerClasses}>Fotos</TabsTrigger>
         </TabsList>
 
@@ -365,6 +367,18 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             allPromotoras={allPromotoras} openPromotoraPickers={openPromotoraPickers} setOpenPromotoraPickers={setOpenPromotoraPickers}
             setPromotoraModal={setPromotoraModal}
             detalhesPromotoras={eventoData?.detalhesPromotoras}
+          />
+        </TabsContent>
+
+        <TabsContent value="financeiro">
+          <FinanceiroTab
+            lancamentos={eventoData?.lancamentos}
+            // Passe as listas que já existem no EventoForm:
+            clientes={clientes}
+            promotoras={allPromotoras}
+            fornecedores={allFornecedores}
+            eventoAtual={eventoData ? { id: eventoData.id, codigo: eventoData.codigo || '' } : undefined}
+            onRefresh={() => onRefresh(currentFotoPage)} // Reutiliza sua função de refresh
           />
         </TabsContent>
 
