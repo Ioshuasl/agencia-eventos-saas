@@ -14,28 +14,28 @@ import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { MaskedInput } from '@/components/ui/MaskedInput';
 
-interface AjusteFormProps { 
-  diaTrabalhoId: number; 
-  onAjusteSubmit: () => void; 
+interface AjusteFormProps {
+  diaTrabalhoId: number;
+  onAjusteSubmit: () => void;
 }
 
 const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSubmit }) => {
   const [comprovante, setComprovante] = useState<File | null>(null);
-  
-  const { 
-    register, 
-    handleSubmit, 
-    formState: { errors, isSubmitting }, 
-    reset, 
-    control, 
-    watch, 
-    setValue 
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    reset,
+    control,
+    watch,
+    setValue
   } = useForm<AjusteDiariaFormData>({
     resolver: zodResolver(ajusteDiariaSchema) as any,
-    defaultValues: { 
-      tipo: AjusteDiariaTipoEnum.GASTO_EXTRA, 
-      descricao: "", 
-      valor: undefined 
+    defaultValues: {
+      tipo: AjusteDiariaTipoEnum.GASTO_EXTRA,
+      descricao: "",
+      valor: undefined
     }
   });
 
@@ -65,7 +65,7 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
       toast.success("Lançamento salvo!");
       reset();
       setComprovante(null);
-      onAjusteSubmit(); 
+      onAjusteSubmit();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Erro ao salvar.");
     }
@@ -73,7 +73,7 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 p-4 bg-white rounded-xl shadow-sm border border-gray-100">
-      
+
       {/* MOBILE UX: Segmented Control em vez de Select Dropdown */}
       <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg">
         <Controller
@@ -86,8 +86,8 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
                 onClick={() => { field.onChange(AjusteDiariaTipoEnum.GASTO_EXTRA); }}
                 className={cn(
                   "flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-md transition-all",
-                  field.value === AjusteDiariaTipoEnum.GASTO_EXTRA 
-                    ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5" 
+                  field.value === AjusteDiariaTipoEnum.GASTO_EXTRA
+                    ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5"
                     : "text-gray-500 hover:text-gray-700"
                 )}
               >
@@ -98,8 +98,8 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
                 onClick={() => { field.onChange(AjusteDiariaTipoEnum.DESCONTO); setComprovante(null); }}
                 className={cn(
                   "flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-md transition-all",
-                  field.value === AjusteDiariaTipoEnum.DESCONTO 
-                    ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5" 
+                  field.value === AjusteDiariaTipoEnum.DESCONTO
+                    ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5"
                     : "text-gray-500 hover:text-gray-700"
                 )}
               >
@@ -111,41 +111,46 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
       </div>
 
       <div className="space-y-4">
-        <Input 
-          label="Descrição do Lançamento" 
+        <Input
+          label="Descrição do Lançamento"
           placeholder={
-            tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA 
-              ? "Ex: Gasto extra de compra de material" 
+            tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA
+              ? "Ex: Gasto extra de compra de material"
               : "Ex: Adiantamento"
           }
-          error={errors.descricao?.message} 
-          {...register('descricao')} 
+          error={errors.descricao?.message}
+          {...register('descricao')}
           className="h-12" // Touch target maior
         />
-        
+
         <Controller
-            name="valor"
-            control={control}
-            render={({ field: { onChange, value, ...restField } }) => (
-                <MaskedInput
-                    label="Valor (R$)"
-                    {...restField}
-                    value={value ? String(value) : ""} // Garante string para o input
-                    mask={Number}
-                    scale={2}
-                    thousandsSeparator="."
-                    padFractionalZeros={true}
-                    normalizeZeros={true}
-                    radix=","
-                    mapToRadix={['.']} // Permite digitar ponto e virar vírgula
-                    placeholder="0,00"
-                    className="h-12 font-mono text-lg"
-                    error={errors.valor?.message}
-                    onAccept={(mask: any) => {
-                        onChange(mask.typedValue); // Passa o número real para o React Hook Form
-                    }}
-                />
-            )}
+          name="valor"
+          control={control}
+          render={({ field: { onChange, value, ...restField } }) => (
+            <MaskedInput
+              label="Valor (R$)"
+              {...restField}
+              // Converte undefined/null para string vazia para o input não quebrar
+              value={value !== undefined && value !== null ? String(value) : ""}
+
+              mask={Number}
+              scale={2}
+              thousandsSeparator="."
+              padFractionalZeros={true}
+              normalizeZeros={true}
+              radix=","
+              mapToRadix={['.']}
+              placeholder="0,00"
+              className="h-12 font-mono text-lg"
+              error={errors.valor?.message}
+
+              //@ts-ignore
+              onAccept={(val, mask: any) => {
+                const numericValue = mask.unmaskedValue ? Number(mask.unmaskedValue) : undefined;
+                onChange(numericValue);
+              }}
+            />
+          )}
         />
 
         {tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA && (
@@ -162,10 +167,10 @@ const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSu
             ) : (
               <div className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-xl">
                 <div className="flex items-center gap-3 overflow-hidden">
-                    <div className="bg-white p-2 rounded-lg border border-green-100">
-                        <Receipt className="w-5 h-5 text-green-600"/>
-                    </div>
-                    <span className="text-sm font-medium text-green-900 truncate">{comprovante.name}</span>
+                  <div className="bg-white p-2 rounded-lg border border-green-100">
+                    <Receipt className="w-5 h-5 text-green-600" />
+                  </div>
+                  <span className="text-sm font-medium text-green-900 truncate">{comprovante.name}</span>
                 </div>
                 <Button type="button" variant="ghost" size="icon" onClick={handleRemoveFile} className="text-red-500 hover:bg-red-50">
                   <X className="w-5 h-5" />

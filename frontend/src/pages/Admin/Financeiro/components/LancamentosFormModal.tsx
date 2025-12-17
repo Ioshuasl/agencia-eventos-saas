@@ -64,6 +64,7 @@ interface LancamentosFormModalProps {
     promotorasList?: ListaEntidade[];
     fornecedoresList?: ListaEntidade[];
     eventosList?: ListaEntidade[];
+    defaultEventoId?: number;
 }
 
 interface UnifiedOption {
@@ -115,7 +116,8 @@ const LancamentosFormModal = ({
     clientesList = [],
     promotorasList = [],
     fornecedoresList = [],
-    eventosList = []
+    eventosList = [],
+    defaultEventoId
 }: LancamentosFormModalProps) => {
 
     const [apiError, setApiError] = useState<string | null>(null);
@@ -269,9 +271,14 @@ const LancamentosFormModal = ({
                     }
                 };
                 reset(formData);
-            } else { reset(defaultFormValues); }
+            } else { 
+                reset({
+                    ...defaultFormValues,
+                    evento_id: defaultEventoId
+                });
+            }
         }
-    }, [isOpen, isEditing, lancamentoToEdit, reset]);
+    }, [isOpen, isEditing, lancamentoToEdit, reset, defaultEventoId]);
 
     const onSubmit: SubmitHandler<CreateLancamentoFormData> = async (data) => {
         setApiError(null);
@@ -292,6 +299,11 @@ const LancamentosFormModal = ({
             }
 
             const payload = { ...data, data_liquidacao: data.data_liquidacao || null, evento_id: data.evento_id || null } as any;
+
+            if (defaultEventoId && !payload.evento_id) {
+                payload.evento_id = defaultEventoId;
+            }
+
             if (payload.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos) payload.entidade_id = null;
             else payload.categoria_financeira_id = null;
 
