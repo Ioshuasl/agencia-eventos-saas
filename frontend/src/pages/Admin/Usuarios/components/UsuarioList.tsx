@@ -1,5 +1,3 @@
-// src/pages/Admin/Usuarios/components/UsuarioList.tsx (Refatorado)
-
 import { type UsuarioInterface } from "../../../../types/Usuario/UsuarioInterface"; 
 import { PencilIcon, TrashIcon, MoreVertical } from "lucide-react"; 
 

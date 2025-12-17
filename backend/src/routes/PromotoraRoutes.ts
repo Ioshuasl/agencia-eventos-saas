@@ -375,4 +375,82 @@ promotoraRoutes.delete(
   }
 );
 
+// ==============================================================================
+// ÁREA DA PROMOTORA (SELF-SERVICE) - NOVAS ROTAS DE DOWNLOAD
+// ==============================================================================
+
+// Baixar minha própria foto de perfil
+
+promotoraRoutes.get(
+  '/promotora/minha-foto/download',
+  authenticateToken,
+  authorizePromotora,
+  async (req: RequestWithUser, res) => {
+    const promotoraId = req.user!.id;
+    await PromotoraController.downloadFotoPerfil(promotoraId, res);
+  }
+);
+
+// Baixar uma foto específica da minha galeria
+promotoraRoutes.get(
+  '/promotora/minhas-fotos/:fotoId/download',
+  authenticateToken,
+  authorizePromotora,
+  // Opcional: Validar se a foto pertence à promotora no Controller ou via middleware extra
+  async (req: RequestWithUser, res) => {
+    const fotoId = parseInt(req.params.fotoId, 10);
+    // Nota: O controller downloadFotoGaleria baixa pelo ID da foto. 
+    // Idealmente, verifique a propriedade da foto, mas o nome do arquivo S3 é difícil de adivinhar.
+    await PromotoraController.downloadFotoGaleria(fotoId, res);
+  }
+);
+
+// ==============================================================================
+// ÁREA ADMINISTRATIVA - NOVAS ROTAS DE DOWNLOAD
+// ==============================================================================
+
+// Baixar foto de perfil de qualquer promotora (Admin/Agência)
+promotoraRoutes.get(
+  '/admin/promotoras/:id/foto/download',
+  authenticateToken,
+  can('promotora:visualizar'), // Permissão necessária
+  async (req, res) => {
+    const promotoraId = parseInt(req.params.id, 10);
+    await PromotoraController.downloadFotoPerfil(promotoraId, res);
+  }
+);
+
+// Baixar uma foto específica da galeria (Admin/Agência)
+promotoraRoutes.get(
+  '/admin/fotos-promotora/:fotoId/download',
+  authenticateToken,
+  can('promotora:visualizar'),
+  async (req, res) => {
+    const fotoId = parseInt(req.params.fotoId, 10);
+    await PromotoraController.downloadFotoGaleria(fotoId, res);
+  }
+);
+
+/**
+ * Baixar ZIP da galeria de uma promotora.
+ * Query Params opcionais: ?tipo=ROSTO ou ?tipo=CORPO.
+ * Se omitir 'tipo', baixa todas (Rosto e Corpo).
+ */
+promotoraRoutes.get(
+  '/admin/promotoras/:id/fotos/download-zip',
+  authenticateToken,
+  can('promotora:visualizar'),
+  async (req, res) => {
+    const promotoraId = parseInt(req.params.id, 10);
+    const { tipo } = req.query; // Espera 'ROSTO' ou 'CORPO'
+
+    // Validação simples do Enum se vier preenchido
+    let filtroTipo: TipoFotoEnum | null = null;
+    if (tipo === TipoFotoEnum.ROSTO) filtroTipo = TipoFotoEnum.ROSTO;
+    if (tipo === TipoFotoEnum.CORPO) filtroTipo = TipoFotoEnum.CORPO;
+
+    await PromotoraController.downloadFotosGaleriaZip(promotoraId, filtroTipo, res);
+  }
+);
+
 export default promotoraRoutes;

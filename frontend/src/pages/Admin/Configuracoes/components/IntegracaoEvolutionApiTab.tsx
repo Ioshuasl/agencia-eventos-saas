@@ -154,19 +154,47 @@ const IntegracaoEvolutionApiTab = () => {
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-gray-700">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-gray-400 hover:text-gray-700"
+                      // 👇 Impede que clicar nos "três pontinhos" abra o card
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <MoreVertical className="w-4 h-4" />
                     </Button>
                   </DropdownMenuTrigger>
+
                   <DropdownMenuContent align="end" className='bg-white border-gray-300'>
-                    <DropdownMenuItem onClick={() => handleConnect(instancia)} className="cursor-pointer">
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation(); // 👇 Impede propagação para o card pai
+                        handleConnect(instancia);
+                      }}
+                      className="cursor-pointer"
+                    >
                       <QrCode className="w-4 h-4 mr-2 text-blue-600" /> Conectar / QR Code
                     </DropdownMenuItem>
+
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => handleEdit(instancia)} className="cursor-pointer">
+
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation(); // 👇 Impede propagação
+                        handleEdit(instancia);
+                      }}
+                      className="cursor-pointer"
+                    >
                       <Pencil className="w-4 h-4 mr-2" /> Editar
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleDelete(instancia)} className="text-red-600 cursor-pointer">
+
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation(); // 👇 Impede propagação
+                        handleDelete(instancia);
+                      }}
+                      className="text-red-600 cursor-pointer"
+                    >
                       <Trash className="w-4 h-4 mr-2" /> Excluir
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -201,97 +229,122 @@ const IntegracaoEvolutionApiTab = () => {
 
       {/* Lista */}
       {viewMode === 'list' && (
-      <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-        <Table>
-          <TableHeader className="bg-gray-50/50">
-            <TableRow>
-              <TableHead className="py-4 pl-6">Identificação</TableHead>
-              <TableHead>Responsabilidades</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right pr-6">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
+        <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <Table>
+            <TableHeader className="bg-gray-50/50">
               <TableRow>
-                <TableCell colSpan={4} className="h-24 text-center text-gray-500">
-                  Carregando instâncias...
-                </TableCell>
+                <TableHead className="py-4 pl-6">Identificação</TableHead>
+                <TableHead>Responsabilidades</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right pr-6">Ações</TableHead>
               </TableRow>
-            ) : instancias.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="h-32 text-center text-gray-500">
-                  Nenhuma instância configurada.
-                </TableCell>
-              </TableRow>
-            ) : (
-              instancias.map((instancia) => (
-                <TableRow key={instancia.id} className="group hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => handleEdit(instancia)}>
-                  <TableCell className="py-4 pl-6">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
-                        <Smartphone className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-gray-900">{instancia.nome_api}</p>
-                        <p className="text-xs text-gray-500 font-mono">{instancia.numero_telefone || 'Sem número'}</p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1 max-w-md">
-                      {instancia.funcoes_vinculadas && instancia.funcoes_vinculadas.length > 0 ? (
-                        instancia.funcoes_vinculadas.map((funcKey, idx) => (
-                          <Badge key={idx} variant="secondary" className="bg-gray-100 text-gray-600 hover:bg-gray-200 border-gray-200 font-normal">
-                            {NOTIFICACAO_OPCOES[funcKey] || funcKey}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-gray-400 italic">Nenhuma função vinculada</span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {instancia.ativa ? (
-                      <Badge className="bg-green-100 text-green-700 hover:bg-green-200 shadow-none border-0">
-                        Ativa
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-gray-500 border-gray-300">
-                        Inativa
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right pr-6">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-gray-700">
-                          <MoreVertical className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className='bg-white border-gray-300'>
-                        <DropdownMenuItem onClick={() => handleConnect(instancia)} className="cursor-pointer">
-                          <QrCode className="w-4 h-4 mr-2 text-blue-600" />
-                          Conectar / QR Code
-                        </DropdownMenuItem>
-
-                        <DropdownMenuSeparator />
-
-                        <DropdownMenuItem onClick={() => handleEdit(instancia)} className="cursor-pointer">
-                          <Pencil className="w-4 h-4 mr-2" /> Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleDelete(instancia)} className="text-red-600 focus:text-red-700 focus:bg-red-50 cursor-pointer">
-                          <Trash className="w-4 h-4 mr-2" /> Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-24 text-center text-gray-500">
+                    Carregando instâncias...
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              ) : instancias.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-32 text-center text-gray-500">
+                    Nenhuma instância configurada.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                instancias.map((instancia) => (
+                  <TableRow key={instancia.id} className="group hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => handleEdit(instancia)}>
+                    <TableCell className="py-4 pl-6">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
+                          <Smartphone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-gray-900">{instancia.nome_api}</p>
+                          <p className="text-xs text-gray-500 font-mono">{instancia.numero_telefone || 'Sem número'}</p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1 max-w-md">
+                        {instancia.funcoes_vinculadas && instancia.funcoes_vinculadas.length > 0 ? (
+                          instancia.funcoes_vinculadas.map((funcKey, idx) => (
+                            <Badge key={idx} variant="secondary" className="bg-gray-100 text-gray-600 hover:bg-gray-200 border-gray-200 font-normal">
+                              {NOTIFICACAO_OPCOES[funcKey] || funcKey}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">Nenhuma função vinculada</span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {instancia.ativa ? (
+                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200 shadow-none border-0">
+                          Ativa
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-gray-500 border-gray-300">
+                          Inativa
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right pr-6">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-gray-400 hover:text-gray-700"
+                            // 👇 Impede que clicar nos "três pontinhos" abra o card
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+
+                        <DropdownMenuContent align="end" className='bg-white border-gray-300'>
+                          <DropdownMenuItem
+                            onClick={(e) => {
+                              e.stopPropagation(); // 👇 Impede propagação para o card pai
+                              handleConnect(instancia);
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <QrCode className="w-4 h-4 mr-2 text-blue-600" /> Conectar / QR Code
+                          </DropdownMenuItem>
+
+                          <DropdownMenuSeparator />
+
+                          <DropdownMenuItem
+                            onClick={(e) => {
+                              e.stopPropagation(); // 👇 Impede propagação
+                              handleEdit(instancia);
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4 mr-2" /> Editar
+                          </DropdownMenuItem>
+
+                          <DropdownMenuItem
+                            onClick={(e) => {
+                              e.stopPropagation(); // 👇 Impede propagação
+                              handleDelete(instancia);
+                            }}
+                            className="text-red-600 cursor-pointer"
+                          >
+                            <Trash className="w-4 h-4 mr-2" /> Excluir
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
       )}
 
       <InstanciaFormModal

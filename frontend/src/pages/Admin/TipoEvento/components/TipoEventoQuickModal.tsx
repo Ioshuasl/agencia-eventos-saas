@@ -1,9 +1,7 @@
-// Localização: src/components/Modals/TipoEventoQuickModal.tsx
-
 import { useState, useEffect } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 import {
   getTiposEvento,
   createTipoEvento,

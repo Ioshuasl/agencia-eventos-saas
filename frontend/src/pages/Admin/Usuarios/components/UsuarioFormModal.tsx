@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 
 import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface';
 import { usuarioSchema, type UsuarioFormData } from '../../../../schemas/UsuarioSchema';

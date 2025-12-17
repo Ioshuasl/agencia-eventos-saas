@@ -24,6 +24,10 @@ import { s3 } from '../../config/s3';
 import { Op } from 'sequelize';
 import { PerfilPromotoraInterface } from '../../interfaces/Promotora/PerfilPromotoraInterface';
 
+import archiver from 'archiver';
+import path from 'path';
+import { Response } from 'express';
+
 const JWT_SECRET = String(process.env.JWT_SECRET);
 
 export interface PromotoraFilterParams {
@@ -644,6 +648,170 @@ class PromotoraController {
       await t.rollback();
       return { error: true, message: error.message };
     }
+  }
+
+  /**
+   * Download de UMA foto da Galeria (Rosto ou Corpo).
+   */
+  async downloadFotoGaleria(fotoId: number, res: Response) {
+    try {
+      const foto = await PromotoraFoto.findByPk(fotoId);
+      if (!foto) { 
+        return res.status(404).json({ error: true, message: 'Foto não encontrada.' }); 
+      }
+
+      const s3Key = extractS3KeyFromUrl(foto.url);
+      if (!s3Key) {
+        console.error(`Chave S3 não pôde ser extraída da URL inválida ${fotoId}: ${foto.url}`);
+        return res.status(500).json({ error: true, message: 'URL da foto inválida.' });
+      }
+
+      this.streamS3File(s3Key, res, `promotora-foto-${fotoId}`);
+
+    } catch (error: any) {
+      console.error(`Erro ao baixar foto galeria ${fotoId}:`, error);
+      if (!res.headersSent) { res.status(500).json({ error: true, message: error.message || "Erro desconhecido." }); }
+    }
+  }
+
+  /**
+   * Download da Foto de PERFIL atual.
+   */
+  async downloadFotoPerfil(promotoraId: number, res: Response) {
+    try {
+      const promotora = await Promotora.findByPk(promotoraId);
+      if (!promotora || !promotora.foto_url) { 
+        return res.status(404).json({ error: true, message: 'Promotora não possui foto de perfil.' }); 
+      }
+
+      const s3Key = extractS3KeyFromUrl(promotora.foto_url);
+      if (!s3Key) {
+        return res.status(500).json({ error: true, message: 'URL da foto de perfil inválida.' });
+      }
+
+      const nomeArquivo = `perfil-${promotora.nome.replace(/\s+/g, '_')}`;
+      this.streamS3File(s3Key, res, nomeArquivo);
+
+    } catch (error: any) {
+      console.error(`Erro ao baixar foto perfil promotora ${promotoraId}:`, error);
+      if (!res.headersSent) { res.status(500).json({ error: true, message: error.message || "Erro desconhecido." }); }
+    }
+  }
+
+  /**
+   * Download de MÚLTIPLAS fotos da galeria em ZIP.
+   * Pode filtrar por 'tipo' (ROSTO, CORPO) ou baixar tudo se tipo for null.
+   */
+  async downloadFotosGaleriaZip(promotoraId: number, tipo: TipoFotoEnum | null, res: Response) {
+    try {
+      const whereClause: any = { promotora_id: promotoraId };
+      if (tipo) {
+        whereClause.tipo = tipo;
+      }
+
+      const fotos = await PromotoraFoto.findAll({ where: whereClause });
+      const promotora = await Promotora.findByPk(promotoraId, { attributes: ['nome'] });
+
+      if (fotos.length === 0) { 
+        return res.status(404).json({ error: true, message: 'Nenhuma foto encontrada para os critérios selecionados.' }); 
+      }
+
+      const nomePromotora = promotora?.nome.replace(/[^a-zA-Z0-9]/g, '_') || `id${promotoraId}`;
+      const sulfixo = tipo ? `-${tipo.toLowerCase()}` : '-galeria-completa';
+      const archiveName = `${nomePromotora}${sulfixo}-${Date.now()}.zip`;
+
+      // Prepara objeto padronizado para o zipper
+      const arquivosParaZip = fotos.map(f => ({
+        id: f.id,
+        url: f.url,
+        prefixoNome: f.tipo // Usa o tipo (ROSTO/CORPO) como prefixo no nome do arquivo dentro do zip
+      }));
+
+      await this.streamArquivosComoZip(arquivosParaZip, archiveName, res);
+
+    } catch (error: any) {
+      console.error(`Erro ao gerar ZIP promotora ${promotoraId}:`, error);
+      if (!res.headersSent) { res.status(500).json({ error: true, message: error.message || "Erro desconhecido." }); }
+    }
+  }
+
+  // ==========================================
+  // MÉTODOS PRIVADOS AUXILIARES (HELPERS)
+  // ==========================================
+
+  /**
+   * Helper para fazer stream de um único arquivo S3 para o Response
+   */
+  private streamS3File(s3Key: string, res: Response, defaultName: string) {
+    const originalFilename = s3Key.split('/').pop() || defaultName;
+    const params = { Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key };
+
+    res.setHeader('Content-Disposition', `attachment; filename="${originalFilename}"`);
+    
+    // Define Content-Type básico baseado na extensão
+    const ext = path.extname(originalFilename).toLowerCase();
+    let contentType = 'application/octet-stream';
+    if (['.jpg', '.jpeg'].includes(ext)) contentType = 'image/jpeg';
+    else if (ext === '.png') contentType = 'image/png';
+    else if (ext === '.webp') contentType = 'image/webp';
+    
+    res.setHeader('Content-Type', contentType);
+
+    const s3Stream = s3.getObject(params).createReadStream();
+    s3Stream.on('error', (err) => {
+      console.error(`Erro S3 Stream (${s3Key}):`, err);
+      if (!res.headersSent) res.status(500).json({ error: true, message: 'Erro ao obter arquivo do S3.' });
+    });
+    s3Stream.pipe(res);
+  }
+
+  /**
+   * Helper genérico para criar ZIP a partir de lista de URLs S3
+   */
+  private async streamArquivosComoZip(
+    arquivos: { id: number, url: string, prefixoNome?: string }[], 
+    archiveName: string, 
+    res: Response
+  ): Promise<void> {
+    
+    const archive = archiver('zip', { zlib: { level: 9 } });
+    
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${archiveName}"`);
+
+    archive.on('error', (err) => {
+      console.error("Erro no Archiver:", err);
+      if (!res.headersSent) res.status(500).json({ error: true, message: 'Erro ao gerar ZIP.' });
+    });
+
+    archive.pipe(res);
+
+    for (const arq of arquivos) {
+      const s3Key = extractS3KeyFromUrl(arq.url);
+      if (s3Key) {
+        try {
+          const originalFilename = s3Key.split('/').pop() || `foto-${arq.id}`;
+          // Ex: ROSTO_123-foto.jpg
+          const zipFilename = arq.prefixoNome 
+            ? `${arq.prefixoNome}_${arq.id}-${originalFilename}`
+            : `${arq.id}-${originalFilename}`;
+
+          const s3Stream = s3.getObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).createReadStream();
+          
+          archive.append(s3Stream, { name: zipFilename });
+          
+          s3Stream.on('error', (err) => {
+            console.error(`Erro stream S3 no ZIP (${s3Key}):`, err);
+          });
+        } catch (streamError) {
+          console.error(`Erro ao preparar stream para ${s3Key}:`, streamError);
+        }
+      } else {
+        console.warn(`URL inválida no ZIP (ID ${arq.id}): ${arq.url}`);
+      }
+    }
+    
+    await archive.finalize();
   }
 }
 

@@ -1,9 +1,7 @@
-// src/pages/Admin/Usuarios/index.tsx (Refatorado)
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react'; // <-- 1. Importa useMemo
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 import { type UsuarioInterface } from '../../../types/Usuario/UsuarioInterface'; 
 import { getUsuarios, deleteUsuario } from '../../../api/Usuario/usuarioService'; 
 import UsuarioList from './components/UsuarioList';
