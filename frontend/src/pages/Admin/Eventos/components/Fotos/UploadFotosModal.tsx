@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { UploadCloudIcon } from 'lucide-react';
 
-// Schema e Tipos
 import { 
   uploadFotoSchema, 
   type UploadFotoFormData 
-} from '@/schemas/EventoFotoSchema'; //
-import { uploadFotosEvento } from '@/api/Evento/eventoFotoService'; //
+} from '@/schemas/EventoFotoSchema'; 
+import { uploadFotosEvento } from '@/api/Evento/eventoFotoService'; 
 
-// Componentes de UI
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/Button';
 
@@ -32,7 +30,7 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
     reset,
     formState: { errors, isSubmitting },
   } = useForm<UploadFotoFormData>({
-    resolver: zodResolver(uploadFotoSchema), //
+    resolver: zodResolver(uploadFotoSchema), 
     defaultValues: {
       fotos: [],
     }
@@ -40,7 +38,6 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
 
   const watchedFotos = watch('fotos');
 
-  // Efeito para criar/limpar as URLs de pré-visualização
   useEffect(() => {
     if (!watchedFotos || watchedFotos.length === 0) {
       setPreviews([]);
@@ -50,13 +47,11 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
     const newPreviews = watchedFotos.map(file => URL.createObjectURL(file));
     setPreviews(newPreviews);
 
-    // Função de limpeza para revogar as ObjectURLs e evitar vazamento de memória
     return () => {
       newPreviews.forEach(url => URL.revokeObjectURL(url));
     };
   }, [watchedFotos]);
 
-  // Handler para o <input type="file">
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : [];
     setValue("fotos", files, { shouldValidate: true });
@@ -64,21 +59,28 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
 
   const onSubmit: SubmitHandler<UploadFotoFormData> = async (data) => {
     try {
-      // O serviço de API já está configurado para criar o FormData
-      await uploadFotosEvento(eventoId, data.fotos); //
+      await uploadFotosEvento(eventoId, data.fotos); 
       
-      toast.success("Fotos enviadas com sucesso!");
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Upload concluído', {
+        description: 'As fotos foram enviadas com sucesso!'
+      });
+      
       reset();
       onSuccess();
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao enviar fotos.';
       console.log(error)
-      toast.error(errorMessage);
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Falha no envio', {
+        description: errorMessage
+      });
     }
   };
 
   const handleCloseModal = () => {
-    reset(); // Limpa o formulário ao fechar
+    reset(); 
     onClose();
   };
 
@@ -94,7 +96,6 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           
-          {/* Área de Input */}
           <div className="p-4 border-2 border-dashed border-gray-300 rounded-lg text-center">
             <UploadCloudIcon className="mx-auto h-12 w-12 text-gray-400" />
             <label
@@ -106,7 +107,7 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
                 id="file-upload" 
                 type="file" 
                 multiple 
-                accept="image/jpeg,image/png,image/webp,image/gif" //
+                accept="image/jpeg,image/png,image/webp,image/gif" 
                 className="sr-only"
                 onChange={handleFileChange}
               />
@@ -114,7 +115,6 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
             <p className="text-xs text-gray-500">ou arraste e solte</p>
           </div>
 
-          {/* Área de Pré-visualização */}
           {previews.length > 0 && (
             <div className="border p-4 rounded-md">
               <h4 className="text-sm font-medium text-gray-700 mb-2">Pré-visualização ({previews.length} de 10):</h4>
@@ -128,7 +128,6 @@ const UploadFotosModal = ({ isOpen, onClose, onSuccess, eventoId }: UploadFotosM
             </div>
           )}
           
-          {/* Exibição de Erros */}
           {errors.fotos && (
             <p className="text-sm text-red-600">{errors.fotos.message}</p>
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { QrCode, RefreshCcw, Loader2, CheckCircle } from 'lucide-react';
 
 import {
@@ -52,12 +52,14 @@ const ConnectInstanceModal = ({ isOpen, onClose, instancia }: ConnectInstanceMod
       }
 
       // 1. VERIFICAÇÃO: Instância já conectada
-      // Usamos 'in' para verificar se a propriedade existe no objeto (Type Guard)
       if ('instance' in data && (data as EvolutionConnectedResponse).instance) {
         const state = (data as EvolutionConnectedResponse).instance.state;
         
         if (state === 'open') {
-          toast.success(`A instância "${instancia.nome_api}" já está conectada e pronta!`);
+          // 👇 [MUDANÇA] Sonner
+          toast.success("Instância Conectada", {
+            description: `A instância "${instancia.nome_api}" já está pronta para uso!`
+          });
           onClose(); // Fecha o modal automaticamente
           return;
         }

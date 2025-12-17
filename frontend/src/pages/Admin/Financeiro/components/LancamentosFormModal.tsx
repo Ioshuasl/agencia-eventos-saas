@@ -1,27 +1,24 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import {
     Check, ChevronsUpDown, Plus,
     User, Building2, Briefcase, Tag, ArrowRight,
     ArrowDownCircle, ArrowUpCircle, Repeat
 } from 'lucide-react';
 
-// Tipos, Schemas e Serviços
 import { type LancamentoFinanceiroInterface } from '@/types/Financeiro/LancamentoFinanceiroInterface';
 import { type CategoriaFinanceiraInterface } from '@/types/Financeiro/CategoriaFinanceiraInterface';
 import { createLancamentoSchema, type CreateLancamentoFormData } from '@/schemas/LancamentoFinanceiroSchema';
 import { createLancamento, updateLancamento } from '@/api/Financeiro/lancamentoFinanceiroService';
 import { getCategoriasFinanceiras } from '@/api/Financeiro/categoriaFinanceiraService';
 
-// Enums
 import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
 import { CategoriaEntidadeEnum } from '@/enum/CategoriaEntidadeEnum';
 import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
 import { UnidadeTempoEnum } from '@/enum/UnidadeTempoEnum';
 
-// Componentes da UI
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { LoadingButton } from '@/components/ui/LoadingButton';
@@ -51,7 +48,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import CategoriaFinanceiraQuickModal from './CategoriaFinanceiraQuickModal';
 
-// Configuração de Modo de UX (Mantido conforme original)
 const UX_MODE: string = 'HYBRID';
 
 interface ListaEntidade {
@@ -103,7 +99,6 @@ const defaultFormValues: CreateLancamentoFormData = {
     entidade_id: null,
     categoria_financeira_id: null,
     evento_id: null,
-    // Default da recorrência (desativado inicialmente)
     recorrencia: {
         ativar: false,
         intervalo: 1,
@@ -126,7 +121,6 @@ const LancamentosFormModal = ({
     const [apiError, setApiError] = useState<string | null>(null);
     const [categoriasFinanceiras, setCategoriasFinanceiras] = useState<CategoriaFinanceiraInterface[]>([]);
 
-    // Estados de UI
     const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
     const [comboboxOpen, setComboboxOpen] = useState(false);
     const [entidadePopoverOpen, setEntidadePopoverOpen] = useState(false);
@@ -152,11 +146,8 @@ const LancamentosFormModal = ({
     const watchedEntidadeId = watch('entidade_id');
     const watchedCatFinanceiraId = watch('categoria_financeira_id');
     const watchedTipo = watch('tipo');
-    
-    // Monitora a recorrência para exibir/ocultar os campos extras
     const isRecorrente = watch('recorrencia.ativar');
 
-    // --- Lógica Unificada e Híbrida ---
     const unifiedOptions = useMemo(() => {
         if (UX_MODE !== 'UNIFIED') return [];
         const options: UnifiedOption[] = [];
@@ -270,8 +261,6 @@ const LancamentosFormModal = ({
                         ? Number(lancamentoToEdit.evento_id)
                         : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
                     
-                    // Na edição, geralmente não editamos a regra de recorrência aqui para simplificar a UX.
-                    // Carregamos desativado por padrão ao editar um lançamento filho.
                     recorrencia: {
                         ativar: false,
                         intervalo: 1,
@@ -288,36 +277,56 @@ const LancamentosFormModal = ({
         setApiError(null);
         try {
             if (data.categoria_entidade !== CategoriaEntidadeEnum.OutrosLancamentos && !data.entidade_id) {
-                toast.error(`Selecione um ${data.categoria_entidade} válido.`); return;
+                // 👇 [MUDANÇA] Sonner
+                toast.warning('Atenção', {
+                    description: `Selecione um ${data.categoria_entidade} válido.`
+                });
+                return;
             }
             if (data.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos && !data.categoria_financeira_id) {
-                toast.error("Selecione uma categoria financeira."); return;
+                // 👇 [MUDANÇA] Sonner
+                toast.warning('Atenção', {
+                    description: "Selecione uma categoria financeira."
+                });
+                return;
             }
 
             const payload = { ...data, data_liquidacao: data.data_liquidacao || null, evento_id: data.evento_id || null } as any;
             if (payload.categoria_entidade === CategoriaEntidadeEnum.OutrosLancamentos) payload.entidade_id = null;
             else payload.categoria_financeira_id = null;
 
-            // Limpeza: Se recorrencia.ativar for false, removemos o objeto para não enviar lixo ao backend
             if (!data.recorrencia?.ativar) {
                 delete payload.recorrencia;
             }
 
             if (isEditing && lancamentoToEdit) {
                 await updateLancamento(lancamentoToEdit.id, payload);
-                toast.success('Lançamento atualizado!');
+                // 👇 [MUDANÇA] Sonner
+                toast.success('Sucesso', {
+                    description: 'Lançamento atualizado!'
+                });
             } else {
                 await createLancamento(payload);
                 if (data.recorrencia?.ativar) {
-                    toast.success(`Recorrência criada com ${data.recorrencia.ocorrencias} lançamentos!`);
+                    // 👇 [MUDANÇA] Sonner
+                    toast.success('Sucesso', {
+                        description: `Recorrência criada com ${data.recorrencia.ocorrencias} lançamentos!`
+                    });
                 } else {
-                    toast.success('Lançamento criado!');
+                    // 👇 [MUDANÇA] Sonner
+                    toast.success('Sucesso', {
+                        description: 'Lançamento criado!'
+                    });
                 }
             }
             onSuccess(); onClose();
         } catch (error: any) {
-            setApiError(error.response?.data?.message || 'Erro ao salvar o lançamento.');
-            toast.error(error.response?.data?.message || 'Erro ao salvar.');
+            const msg = error.response?.data?.message || 'Erro ao salvar o lançamento.';
+            setApiError(msg);
+            // 👇 [MUDANÇA] Sonner
+            toast.error('Erro ao salvar', {
+                description: msg
+            });
         }
     };
 
@@ -337,7 +346,6 @@ const LancamentosFormModal = ({
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
 
-                {/* --- HEADER: TOGGLE PAGAR/RECEBER --- */}
                 <div className="flex w-full bg-gray-100 p-1">
                     <button
                         type="button"
@@ -379,7 +387,6 @@ const LancamentosFormModal = ({
                 <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
                     <div className="flex-1 overflow-y-auto p-6 pt-2 space-y-6">
 
-                        {/* --- PARTE 1: PRINCIPAL (DESCRIÇÃO E VALOR COM MÁSCARA) --- */}
                         <div className="grid grid-cols-1 md:grid-cols-[1fr_200px] gap-4">
                             <Input
                                 id="descricao"
@@ -416,9 +423,7 @@ const LancamentosFormModal = ({
                             />
                         </div>
 
-                        {/* --- PARTE 2: AGRUPAMENTO DE METADADOS (Datas e Status) --- */}
                         <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-4">
-                            {/* Vencimento */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Data Vencimento *</label>
                                 <div className="relative">
@@ -431,7 +436,6 @@ const LancamentosFormModal = ({
                                 </div>
                             </div>
 
-                            {/* Status */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Status *</label>
                                 <select
@@ -442,7 +446,6 @@ const LancamentosFormModal = ({
                                 </select>
                             </div>
 
-                            {/* Liquidação */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Data Pagamento</label>
                                 <input
@@ -453,7 +456,6 @@ const LancamentosFormModal = ({
                             </div>
                         </div>
 
-                        {/* --- NOVA SEÇÃO: RECORRÊNCIA (Apenas na Criação) --- */}
                         {!isEditing && (
                             <div className={cn("border rounded-xl transition-all duration-300", isRecorrente ? "border-gray-200" : "bg-white border-gray-200")}>
                                 <div className="p-4 flex items-center justify-between">
@@ -487,7 +489,6 @@ const LancamentosFormModal = ({
 
                                 {isRecorrente && (
                                     <div className="px-4 pb-4 pt-0 grid grid-cols-1 md:grid-cols-2 gap-4 animate-in slide-in-from-top-2">
-                                        {/* Intervalo e Unidade */}
                                         <div>
                                             <label className="block text-xs font-medium text-gray-600 mb-1">Repetir a cada</label>
                                             <div className="flex gap-2">
@@ -508,7 +509,6 @@ const LancamentosFormModal = ({
                                             </div>
                                         </div>
 
-                                        {/* Ocorrências */}
                                         <div>
                                             <label className="block text-xs font-medium text-gray-600 mb-1">Quantidade de Parcelas</label>
                                             <input
@@ -523,9 +523,7 @@ const LancamentosFormModal = ({
                             </div>
                         )}
 
-                        {/* --- PARTE 3: CLASSIFICAÇÃO (HÍBRIDA/UNIFICADA) --- */}
                         <div className="flex flex-col gap-3">
-
                             {UX_MODE === 'UNIFIED' ? (
                                 <div className="flex flex-col gap-1">
                                     <label className="block text-sm font-medium text-gray-700">Beneficiário ou Categoria *</label>

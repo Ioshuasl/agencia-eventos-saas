@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { Tag } from 'lucide-react';
 import {
   Dialog,
@@ -47,7 +47,6 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
     setIsSubmitting(true);
 
     try {
-      // Garante higienização dos dados (string vazia vira null)
       const payload = {
         nome: data.nome,
         descricao: data.descricao || null, 
@@ -56,13 +55,19 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
 
       const novaCat = await createCategoriaFinanceira(payload); 
       
-      toast.success('Categoria criada com sucesso!');
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Categoria criada', {
+        description: `A categoria "${novaCat.nome}" foi adicionada.`
+      });
+      
       reset();
       onSuccess(novaCat); 
     } catch (error: any) {
-      // Mensagem de erro amigável para o usuário
       const errorMessage = error.response?.data?.message || 'Ocorreu um erro ao criar a categoria.';
-      toast.error(errorMessage);
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro ao salvar', {
+        description: errorMessage
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -99,7 +104,6 @@ const CategoriaFinanceiraQuickModal = ({ isOpen, onClose, onSuccess }: Categoria
             error={errors.descricao?.message}
           />
 
-          {/* Campo oculto para manter a estrutura do schema */}
           <input type="hidden" {...register('ativa')} />
 
           <DialogFooter className="mt-4">

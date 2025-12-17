@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { LayoutGrid, List, BellRing, Wallet, FileText, Clock, Smartphone, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch"; // Certifique-se de ter este componente
+import { Switch } from "@/components/ui/switch"; 
 import { Label } from "@/components/ui/label";
 
 import { NOTIFICACAO_OPCOES } from '@/constants/notificacoes';
@@ -28,13 +28,11 @@ const getIconForType = (key: string) => {
   if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento')) 
     return <Wallet className="w-5 h-5 text-emerald-600" />;
   
-  // Agrupando 'ponto', 'cronograma' E 'escala'
   if (key.includes('ponto') || key.includes('cronograma')) 
     return <Clock className="w-5 h-5 text-blue-600" />;
 
-  // Ícone específico para alteração de escala (Alerta/Update)
   if (key.includes('escala_alterada'))
-    return <Clock className="w-5 h-5 text-purple-600" />; // Ou <RefreshCcw /> se importar
+    return <Clock className="w-5 h-5 text-purple-600" />;
 
   if (key.includes('relatorio')) 
     return <FileText className="w-5 h-5 text-orange-600" />;
@@ -45,7 +43,7 @@ const getIconForType = (key: string) => {
 const getBgForType = (key: string) => {
   if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento')) return 'bg-emerald-50';
   if (key.includes('ponto')) return 'bg-blue-50';
-  if (key.includes('escala_alterada')) return 'bg-purple-50'; // <--- Cor nova
+  if (key.includes('escala_alterada')) return 'bg-purple-50';
   if (key.includes('relatorio')) return 'bg-orange-50';
   return 'bg-gray-100';
 };
@@ -68,7 +66,10 @@ const NotificacoesTab = () => {
       setUsuarios(usersData);
       setInstancias(instanciasData);
     } catch (error) {
-      toast.error("Erro ao carregar dados.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro no carregamento", {
+        description: "Não foi possível buscar as configurações iniciais."
+      });
     } finally {
       setIsLoadingData(false);
     }
@@ -89,9 +90,16 @@ const NotificacoesTab = () => {
           [tipoNotificacao]: newSelectedIds.includes(u.id)
         }
       })));
-      toast.success("Destinatários atualizados!");
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.success("Destinatários atualizados", {
+        description: "A lista de recebimento foi salva com sucesso."
+      });
     } catch (error) {
-      toast.error("Erro ao salvar destinatários.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao salvar", {
+        description: "Não foi possível atualizar os destinatários."
+      });
     } finally {
       setSavingUsersKey(null);
     }
@@ -120,12 +128,24 @@ const NotificacoesTab = () => {
       await Promise.all(promises);
       await loadAll();
       
-      if (newInstanciaId === null) toast.info("Notificação desativada.");
-      else toast.success("Instância de envio atualizada!");
+      if (newInstanciaId === null) {
+        // 👇 [MUDANÇA] Sonner
+        toast.info("Notificação desativada", {
+            description: "Nenhuma instância enviará este tipo de alerta."
+        });
+      } else {
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Instância atualizada", {
+            description: "O canal de envio foi alterado com sucesso."
+        });
+      }
 
     } catch (error) {
       console.error(error);
-      toast.error("Erro ao alterar instância de envio.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao alterar instância", {
+        description: "Ocorreu um erro ao tentar mudar o canal de envio."
+      });
     } finally {
       setSavingInstanceKey(null);
     }
@@ -133,15 +153,16 @@ const NotificacoesTab = () => {
 
   const handleToggle = async (tipo: string, isEnabled: boolean) => {
     if (!isEnabled) {
-      // Desativar: Mudar instância para "none"
       await handleInstanceChange(tipo, "none");
     } else {
-      // Ativar: Tenta pegar a primeira instância ativa disponível
       const firstActive = instancias.find(i => i.ativa);
       if (firstActive) {
         await handleInstanceChange(tipo, String(firstActive.id));
       } else {
-        toast.warning("Nenhuma instância ativa disponível para habilitar.");
+        // 👇 [MUDANÇA] Sonner
+        toast.warning("Atenção", {
+            description: "Nenhuma instância ativa disponível para habilitar."
+        });
       }
     }
   };
@@ -169,7 +190,6 @@ const NotificacoesTab = () => {
     return (
       <div className="flex flex-col gap-2 w-full">
          
-         {/* Switch de Habilitar/Desabilitar */}
          <div className="flex items-center space-x-2 mb-1">
             <Switch 
                 id={`toggle-${tipo}`}
@@ -183,7 +203,6 @@ const NotificacoesTab = () => {
             </Label>
          </div>
 
-         {/* Select (Só aparece se estiver habilitado ou carregando) */}
          {(isEnabled || isLoading) && (
              <Select 
                 value={value} 

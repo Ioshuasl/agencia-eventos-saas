@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Troca do react-toastify pelo sonner
 import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
 import { 
   getClientes, 
@@ -115,7 +115,10 @@ const ClientesPage = () => {
 
     } catch (err) {
       setError('Erro ao carregar clientes.');
-      toast.error('Erro ao buscar dados.');
+      // 👇 [MUDANÇA] Toast do Sonner
+      toast.error('Erro de conexão', {
+        description: 'Não foi possível buscar a lista de clientes.'
+      });
     } finally {
       setIsLoading(false);
     }
@@ -179,7 +182,12 @@ const ClientesPage = () => {
         const data = await getClienteById(id) as ClienteCompleto; 
         setEditingCliente(data);
         setIsModalOpen(true);
-    } catch (error) { toast.error('Erro ao carregar detalhes.'); }
+    } catch (error) { 
+        // 👇 [MUDANÇA] Toast do Sonner
+        toast.error('Erro ao abrir', {
+            description: 'Não foi possível carregar os detalhes do cliente.'
+        }); 
+    }
   };
   const handleCloseModal = () => { setIsModalOpen(false); setEditingCliente(null); };
   
@@ -192,9 +200,19 @@ const ClientesPage = () => {
     if (!clienteToDelete) return;
     try {
       await deleteCliente(clienteToDelete.id);
-      toast.success('Cliente excluído!');
+      
+      // 👇 [MUDANÇA] Toast do Sonner
+      toast.success('Cliente excluído', {
+        description: `O cliente ${clienteToDelete.nome_fantasia} foi removido.`
+      });
+      
       fetchClientes();
-    } catch (err) { toast.error('Erro ao excluir.'); } 
+    } catch (err) { 
+        // 👇 [MUDANÇA] Toast do Sonner
+        toast.error('Erro ao excluir', {
+            description: 'Não foi possível remover o registro. Tente novamente.'
+        }); 
+    } 
     finally { setIsConfirmModalOpen(false); setClienteToDelete(null); }
   };
 

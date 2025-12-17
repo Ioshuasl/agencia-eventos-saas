@@ -7,7 +7,7 @@ import {
   TrendingDown,
   Receipt
 } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 
 import { type LancamentoFinanceiroInterface } from '@/types/Financeiro/LancamentoFinanceiroInterface';
 import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
@@ -19,7 +19,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import LancamentosList from '@/pages/Admin/Financeiro/components/LancamentosList';
 import LancamentosFormModal from '@/pages/Admin/Financeiro/components/LancamentosFormModal'; 
 
-// Interface corrigida para aceitar null (vinda do banco)
 interface EntidadeSimples { 
   id: number; 
   nome?: string | null; 
@@ -52,7 +51,6 @@ const FinanceiroTab = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [lancamentoSelecionado, setLancamentoSelecionado] = useState<LancamentoFinanceiroInterface | null>(null);
 
-  // --- Lógica de Negócio (Totais) ---
   const resumo = useMemo(() => {
     let totalReceber = 0;
     let totalPagar = 0;
@@ -89,7 +87,6 @@ const FinanceiroTab = ({
     };
   }, [lancamentos]);
 
-  // --- Preparação das Listas para o Modal ---
   const clientesList = useMemo(() => clientes.map(c => ({ 
     id: c.id, 
     nome: c.nome_fantasia || c.razao_social || c.nome || 'Cliente' 
@@ -106,8 +103,6 @@ const FinanceiroTab = ({
   })), [fornecedores]);
   
   const eventosList = useMemo(() => eventoAtual ? [{ id: eventoAtual.id, nome: eventoAtual.codigo }] : [], [eventoAtual]);
-
-  // --- Handlers ---
 
   const handleEdit = (id: number) => {
     const item = lancamentos.find(l => l.id === id);
@@ -126,21 +121,24 @@ const FinanceiroTab = ({
     if (onRefresh) onRefresh();
   };
 
-  // CORREÇÃO DOS ALERTAS:
-  // Adicionamos o prefixo '_' para indicar ao TypeScript que sabemos que o argumento existe,
-  // mas optamos por não usá-lo nesta implementação (apenas exibimos o toast).
   const handleDelete = (_id: number) => {
-    toast.warning("A exclusão deve ser feita no módulo Financeiro principal por segurança.");
+    // 👇 [MUDANÇA] Sonner
+    toast.warning("Ação Restrita", {
+      description: "A exclusão deve ser feita no módulo Financeiro principal por segurança."
+    });
   };
 
   const handleUpdateStatus = (_id: number, _status: LancamentoStatusEnum) => {
-    toast.info("Alteração rápida de status disponível em breve.");
+    // 👇 [MUDANÇA] Sonner
+    toast.info("Em breve", {
+      description: "A alteração rápida de status estará disponível na próxima atualização."
+    });
   };
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 mt-4">
       
-      {/* --- DASHBOARD CARDS --- */}
+      {/* --- DASHBOARD CARDS (MANTIDOS) --- */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
         {/* ENTRADAS */}
@@ -205,7 +203,6 @@ const FinanceiroTab = ({
         </Card>
       </div>
 
-      {/* --- TABELA DE LANÇAMENTOS --- */}
       <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-gray-50 bg-gray-50/50 flex items-center justify-between">
           <div>
@@ -225,7 +222,6 @@ const FinanceiroTab = ({
         </div>
       </section>
 
-      {/* --- MODAL DE EDIÇÃO --- */}
       {isModalOpen && (
         <LancamentosFormModal
           isOpen={isModalOpen}

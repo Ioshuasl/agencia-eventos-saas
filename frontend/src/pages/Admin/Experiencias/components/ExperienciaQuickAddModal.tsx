@@ -1,7 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 
 import { createExperiencia } from '@/api/Experiencia/experienciaService';
 import type { ExperienciaInterface } from '@/types/Experiencia/ExperienciaInterface';
@@ -40,11 +40,19 @@ const ExperienciaQuickAddModal = ({ isOpen, onClose, onSuccess }: ExperienciaQui
   const onSubmit = async (data: QuickAddFormData) => {
     try {
       const novaExperiencia = await createExperiencia(data); 
-      toast.success(`Experiência "${novaExperiencia.descricao}" criada!`);
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Experiência criada', {
+        description: `"${novaExperiencia.descricao}" foi adicionada com sucesso!`
+      });
+      
       onSuccess(novaExperiencia); 
       reset();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Erro ao criar experiência.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro ao criar', {
+        description: err.response?.data?.message || 'Não foi possível salvar a experiência.'
+      });
     }
   };
 
@@ -57,14 +65,13 @@ const ExperienciaQuickAddModal = ({ isOpen, onClose, onSuccess }: ExperienciaQui
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="max-w-md bg-white">
         <DialogHeader>
-          {/* ✅ Título com cor #2d2d2d */}
           <DialogTitle className="text-xl text-[#2d2d2d] pb-3">
             Cadastrar Nova Experiência
           </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)}>
-          <div className="p-0"> {/* O DialogContent já tem padding, mas o form precisa dele */}
+          <div className="p-0">
             <Input
               id="descricao"
               label="Descrição da Experiência *"

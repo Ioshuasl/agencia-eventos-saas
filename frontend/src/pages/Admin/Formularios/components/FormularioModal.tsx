@@ -1,32 +1,25 @@
-// FormularioModal.tsx (Refatorado)
-
 import { useEffect, useState } from 'react';
 import { useForm, useFieldArray, useWatch, type SubmitHandler, type Resolver, type Control, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { PlusCircleIcon, TrashIcon, CheckIcon, ChevronsUpDownIcon, PlusCircle } from 'lucide-react';
 
-// Schemas e Tipos
 import {
   formularioSchema,
   type FormularioFormData,
-} from '@/schemas/FormularioSchema'; // (Já deve estar atualizado da etapa anterior)
+} from '@/schemas/FormularioSchema';
 import {
   createFormulario,
   updateFormulario,
   getFormularioById,
   type FormularioCreateApiPayload,
   type FormularioUpdateApiPayload
-} from '@/api/Formulario/formularioService'; // (Já deve estar atualizado)
+} from '@/api/Formulario/formularioService';
 import { getTiposEvento } from '@/api/Evento/tipoEventoService';
 import { type FormularioInterface, type TipoEventoInterface } from '@/types/Formulario/FormularioInterface';
 import { TipoCampoEnum } from '@/enum/TipoCampoEnum';
+import { MomentoEnum } from '@/enum/MomentoEnum';
 
-// --- (1) IMPORTAÇÃO ATUALIZADA ---
-import { MomentoEnum } from '@/enum/MomentoEnum'; // Importa o novo Enum
-
-// Componentes de UI
-// ... (imports de UI mantidos)
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from '@/components/ui/Button';
@@ -55,7 +48,6 @@ import {
 } from "@/components/ui/command";
 import TipoEventoQuickModal from '../../TipoEvento/components/TipoEventoQuickModal';
 
-// --- (2) CONSTANTES DE TIPO DE CAMPO (Mantidas) ---
 const tipoCampoLabels: Record<TipoCampoEnum, string> = {
   [TipoCampoEnum.Texto]: "Texto",
   [TipoCampoEnum.Numero]: "Número",
@@ -70,22 +62,17 @@ const TIPOS_DE_CAMPO = Object.values(TipoCampoEnum).map(value => ({
   label: tipoCampoLabels[value] || value,
 }));
 
-// --- (3) CONSTANTES DE MOMENTO ATUALIZADAS ---
-// Helper para mapear valores do Enum para labels amigáveis
 const momentoLabels: Record<MomentoEnum, string> = {
   [MomentoEnum.ENTRADA]: "Entrada",
   [MomentoEnum.MEIO]: "Meio",
   [MomentoEnum.SAIDA]: "Saída",
 };
 
-// Gera a lista para o Select dinamicamente a partir do Enum
 const MOMENTOS_PREENCHIMENTO = Object.values(MomentoEnum).map(value => ({
   value: value,
   label: momentoLabels[value] || value,
 }));
 
-
-// ... (Componente OpcoesCampo mantido)
 const OpcoesCampo = ({ control, index, focusStyle }: {
   control: Control<FormularioFormData>,
   index: number,
@@ -114,8 +101,6 @@ const OpcoesCampo = ({ control, index, focusStyle }: {
   );
 };
 
-
-// ... (Props do Modal mantidas)
 interface FormularioModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -131,7 +116,6 @@ const FormularioModal = ({
 }: FormularioModalProps) => {
 
   const [isTipoEventoModalOpen, setIsTipoEventoModalOpen] = useState(false);
-
   const isEditing = !!formularioToEdit;
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
@@ -147,7 +131,6 @@ const FormularioModal = ({
     formState: { errors, isSubmitting },
   } = useForm<FormularioFormData>({
     resolver: zodResolver(formularioSchema) as Resolver<FormularioFormData>,
-    // Os defaultValues vêm do schema do Zod
   });
 
   const { fields: camposFields, append: appendCampo, remove: removeCampo } = useFieldArray({
@@ -157,37 +140,26 @@ const FormularioModal = ({
 
   const fetchTiposDeEvento = async () => {
     try {
-      const data = await getTiposEvento(false); // false = buscar apenas ativos
+      const data = await getTiposEvento(false);
       setTiposEvento(data);
     } catch (err) {
       console.error("Erro ao buscar tipos de evento:", err);
-      toast.error("Falha ao carregar tipos de evento.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro no carregamento", {
+        description: "Falha ao carregar tipos de evento."
+      });
     }
   };
 
-  // useEffect (Carregamento inicial)
   useEffect(() => {
     if (isOpen) {
-      // Busca os tipos de evento quando o modal principal abre
       fetchTiposDeEvento();
     }
   }, [isOpen]);
 
-  // ... (useEffect de busca de Tipos de Evento mantido)
-  useEffect(() => {
-    if (isOpen) {
-      getTiposEvento().then(setTiposEvento).catch(err => {
-        console.error("Erro ao buscar tipos de evento:", err);
-        toast.error("Falha ao carregar tipos de evento.");
-      });
-    }
-  }, [isOpen]);
-
-  // --- (4) useEffect DE RESET/LOAD ATUALIZADO ---
   useEffect(() => {
     if (isOpen) {
       if (isEditing && formularioToEdit) {
-        // MODO EDIÇÃO
         const fetchFormularioData = async () => {
           setIsLoadingData(true);
           try {
@@ -206,7 +178,10 @@ const FormularioModal = ({
             reset(dadosFormatados);
           } catch (error) {
             console.error("Erro ao buscar dados do formulário:", error);
-            toast.error("Falha ao carregar dados para edição.");
+            // 👇 [MUDANÇA] Sonner
+            toast.error("Erro no carregamento", {
+                description: "Falha ao carregar dados para edição."
+            });
             onClose();
           } finally {
             setIsLoadingData(false);
@@ -214,7 +189,6 @@ const FormularioModal = ({
         };
         fetchFormularioData();
       } else {
-        // MODO CRIAÇÃO
         reset({
           tipo_evento_id: 0,
           campos: [],
@@ -224,20 +198,17 @@ const FormularioModal = ({
     }
   }, [isOpen, isEditing, formularioToEdit, reset, onClose]);
 
-
-  // --- (5) onSubmit (JÁ ESTAVA CORRETO) ---
-  // Nenhuma mudança necessária aqui. O 'data' do react-hook-form já terá
-  // o 'momento_preenchimento' como array, e o 'formularioService'
-  // já espera esse array.
   const onSubmit: SubmitHandler<FormularioFormData> = async (data) => {
     try {
       if (!data.tipo_evento_id) {
-        toast.error("É necessário selecionar um Tipo de Evento.");
+        // 👇 [MUDANÇA] Sonner
+        toast.warning("Atenção", {
+            description: "É necessário selecionar um Tipo de Evento."
+        });
         return;
       }
 
       if (isEditing && formularioToEdit) {
-        // Payload de atualização
         const payload: FormularioUpdateApiPayload = {
           campos: data.campos.map((c, index) => ({
             id: c.id,
@@ -246,14 +217,17 @@ const FormularioModal = ({
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
             ordem: index,
-            momento_preenchimento: c.momento_preenchimento, // Já é um array
+            momento_preenchimento: c.momento_preenchimento,
           }))
         };
         await updateFormulario(formularioToEdit.id, payload);
-        toast.success("Formulário atualizado com sucesso!");
+        
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Formulário atualizado", {
+            description: "As alterações foram salvas com sucesso."
+        });
 
       } else {
-        // Payload de criação
         const payload: FormularioCreateApiPayload = {
           tipo_evento_id: data.tipo_evento_id,
           campos: data.campos.map((c, index) => ({
@@ -262,20 +236,26 @@ const FormularioModal = ({
             obrigatorio: c.obrigatorio,
             opcoes: c.opcoes_str ? c.opcoes_str.split('\n').filter(Boolean) : null,
             ordem: index,
-            momento_preenchimento: c.momento_preenchimento, // Já é um array
+            momento_preenchimento: c.momento_preenchimento,
           }))
         };
         await createFormulario(payload);
-        toast.success("Formulário criado com sucesso!");
+        
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Formulário criado", {
+            description: "Novo modelo de formulário adicionado."
+        });
       }
       onSuccess();
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || 'Erro ao salvar formulário.';
-      toast.error(errorMessage);
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao salvar", {
+        description: errorMessage
+      });
     }
   };
 
-  // --- (6) HELPER PARA O COMBOBOX MULTI-SELECT ---
   const getMomentoDisplayValue = (selectedValues: MomentoEnum[]): string => {
     if (!selectedValues || selectedValues.length === 0) {
       return "Nenhum selecionado";
@@ -284,42 +264,26 @@ const FormularioModal = ({
       return "Todos os momentos";
     }
     return selectedValues
-      .map(val => momentoLabels[val] || val) // Mapeia para os labels
+      .map(val => momentoLabels[val] || val)
       .join(', ');
   };
 
   const converterMomentoParaArray = (momento: any): MomentoEnum[] => {
-    // 1. Se já for um array (novo formato), apenas retorna
     if (Array.isArray(momento)) {
       return momento as MomentoEnum[];
     }
-
-    // 2. Se for uma string (formato antigo), converte
     if (typeof momento === 'string') {
       const str = momento.toLowerCase();
-
-      if (str === 'entrada') {
-        return [MomentoEnum.ENTRADA];
-      }
-      if (str === 'saida') {
-        return [MomentoEnum.SAIDA];
-      }
-      if (str === 'ambos') {
-        // A "mágica" acontece aqui:
-        return [MomentoEnum.ENTRADA, MomentoEnum.SAIDA];
-      }
+      if (str === 'entrada') return [MomentoEnum.ENTRADA];
+      if (str === 'saida') return [MomentoEnum.SAIDA];
+      if (str === 'ambos') return [MomentoEnum.ENTRADA, MomentoEnum.SAIDA];
     }
-
-    // 3. Fallback: se for nulo, undefined, ou string desconhecida,
-    // retorna o novo padrão (todos os 3 momentos)
     return [MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA];
   };
-
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white">
-        {/* ... (Header do Dialog mantido) ... */}
         <DialogHeader>
           <DialogTitle className="text-[#2d2d2d]">
             {isEditing ? "Editar Formulário" : "Novo Formulário"}
@@ -330,7 +294,6 @@ const FormularioModal = ({
         </DialogHeader>
 
         {isLoadingData ? (
-          // ... (Loading mantido)
           <div className="flex justify-center items-center h-64">
             <p>Carregando dados do formulário...</p>
           </div>
@@ -339,10 +302,7 @@ const FormularioModal = ({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
-              
               <div className="flex items-start gap-2">
-                
-                {/* Div wrapper para o combobox + erro */}
                 <div className="flex-1">
                   <Controller
                     control={control}
@@ -354,7 +314,7 @@ const FormularioModal = ({
                             variant="outline"
                             role="combobox"
                             className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
-                            disabled={isEditing} // Não pode mudar tipo de evento na edição
+                            disabled={isEditing} 
                           >
                             {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione..."}
                             <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -390,29 +350,25 @@ const FormularioModal = ({
                   {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
                 </div>
 
-                {/* --- BOTÃO PARA ABRIR O QUICK MODAL --- */}
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
                   onClick={() => setIsTipoEventoModalOpen(true)}
-                  disabled={isEditing} // Desabilitado se estiver editando
+                  disabled={isEditing} 
                   className={cn("border-gray-300", focusStyle)}
                 >
                   <PlusCircle className="h-4 w-4 text-[#e30613]" />
                 </Button>
-
               </div>
             </div>
 
-            {/* Gerenciador de Campos */}
             <div>
               <h4 className="text-lg font-medium text-[#2d2d2d] mb-3">Campos do Formulário</h4>
               <div className="space-y-4">
                 {camposFields.map((field, index) => (
                   <div key={field.id} className="grid grid-cols-12 gap-4 p-4 border border-gray-300 rounded-md relative items-end bg-gray-50/70">
 
-                    {/* Input 'label' (col-span-12 md:col-span-4) */}
                     <div className="col-span-12 md:col-span-4">
                       <Input
                         id={`campos.${index}.label`}
@@ -423,7 +379,6 @@ const FormularioModal = ({
                       />
                     </div>
 
-                    {/* Controller 'tipo_campo' (col-span-12 md:col-span-3) */}
                     <div className="col-span-12 md:col-span-3">
                       <label htmlFor={`campos.${index}.tipo_campo`} className="block text-sm font-medium text-gray-700">Tipo *</label>
                       <Controller
@@ -445,7 +400,6 @@ const FormularioModal = ({
                       {errors.campos?.[index]?.tipo_campo && <p className="mt-1 text-sm text-red-600">{errors.campos?.[index]?.tipo_campo?.message}</p>}
                     </div>
 
-                    {/* --- (7) CONTROLLER DO MOMENTO (COMBOBOX MULTI-SELECT) --- */}
                     <div className="col-span-12 md:col-span-3">
                       <label className="block text-sm font-medium text-gray-700">Momentos *</label>
                       <Controller
@@ -479,10 +433,8 @@ const FormularioModal = ({
                                           value={momento.label}
                                           onSelect={() => {
                                             if (isSelected) {
-                                              // Remove
                                               field.onChange(field.value.filter(v => v !== momento.value));
                                             } else {
-                                              // Adiciona
                                               field.onChange([...field.value, momento.value]);
                                             }
                                           }}
@@ -501,10 +453,7 @@ const FormularioModal = ({
                         )}
                       />
                     </div>
-                    {/* --- FIM DO CONTROLLER --- */}
 
-
-                    {/* Checkbox 'obrigatorio' (col-span-8 md:col-span-1) */}
                     <div className="col-span-8 md:col-span-1">
                       <Controller
                         name={`campos.${index}.obrigatorio`}
@@ -523,8 +472,6 @@ const FormularioModal = ({
                       />
                     </div>
 
-
-                    {/* Botão 'remover' (col-span-4 md:col-span-1) */}
                     <div className="col-span-4 md:col-span-1 flex justify-end">
                       <Button
                         type="button"
@@ -537,13 +484,11 @@ const FormularioModal = ({
                       </Button>
                     </div>
 
-                    {/* Componente 'OpcoesCampo' (col-span-12) */}
                     <OpcoesCampo control={control} index={index} focusStyle={focusStyle} />
 
                   </div>
                 ))}
 
-                {/* --- (8) BOTÃO 'ADICIONAR CAMPO' ATUALIZADO --- */}
                 <Button
                   type="button"
                   variant="outline"
@@ -553,7 +498,6 @@ const FormularioModal = ({
                     tipo_campo: TipoCampoEnum.Texto,
                     obrigatorio: false,
                     opcoes_str: null,
-                    // Novo valor padrão (array com tudo)
                     momento_preenchimento: [MomentoEnum.ENTRADA, MomentoEnum.MEIO, MomentoEnum.SAIDA]
                   })}
                 >
@@ -567,7 +511,6 @@ const FormularioModal = ({
             </div>
 
             <DialogFooter>
-              {/* ... (Botões de footer mantidos) ... */}
               <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
                 Cancelar
               </Button>
@@ -588,7 +531,7 @@ const FormularioModal = ({
             onClose={() => setIsTipoEventoModalOpen(false)}
             onSuccess={() => {
               setIsTipoEventoModalOpen(false);
-              fetchTiposDeEvento(); // Recarrega a lista!
+              fetchTiposDeEvento();
             }}
           />
         )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
-import { Plus, Smartphone, Signal, MoreVertical, Pencil, Trash, QrCode, LayoutGrid, List } from 'lucide-react'; // Import QrCode
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
+import { Plus, Smartphone, Signal, MoreVertical, Pencil, Trash, QrCode, LayoutGrid, List } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,7 @@ import {
 import { getInstancias, deleteInstancia } from '@/api/Whatsapp/instanciaWhatsappService';
 import { type InstanciaWhatsappInterface } from '@/types/Whatsapp/InstanciaWhatsappInterface';
 import InstanciaFormModal from './InstanciaFormModal';
-import ConnectInstanceModal from './ConnectInstanceModal'; // <--- IMPORT NOVO
+import ConnectInstanceModal from './ConnectInstanceModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { NOTIFICACAO_OPCOES } from '@/constants/notificacoes';
 
@@ -49,7 +49,10 @@ const IntegracaoEvolutionApiTab = () => {
       const data = await getInstancias();
       setInstancias(data);
     } catch (error) {
-      toast.error("Erro ao carregar instâncias.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro no carregamento", {
+        description: "Não foi possível buscar as instâncias cadastradas."
+      });
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +72,6 @@ const IntegracaoEvolutionApiTab = () => {
     setIsDeleteOpen(true);
   };
 
-  // Handler para abrir o Modal de Conexão
   const handleConnect = (instancia: InstanciaWhatsappInterface) => {
     setConnectingInstancia(instancia);
     setIsConnectOpen(true);
@@ -79,10 +81,16 @@ const IntegracaoEvolutionApiTab = () => {
     if (!deletingInstancia) return;
     try {
       await deleteInstancia(deletingInstancia.id);
-      toast.success("Instância removida.");
+      // 👇 [MUDANÇA] Sonner
+      toast.success("Instância removida", {
+        description: `A instância ${deletingInstancia.nome_api} foi excluída com sucesso.`
+      });
       fetchInstancias();
     } catch (error) {
-      toast.error("Erro ao remover instância.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao remover", {
+        description: "Não foi possível excluir a instância."
+      });
     } finally {
       setIsDeleteOpen(false);
       setDeletingInstancia(null);
@@ -105,7 +113,6 @@ const IntegracaoEvolutionApiTab = () => {
 
 
         <div className="flex items-center gap-2">
-          {/* Botão view GRID */}
           <Button
             variant="ghost"
             size="sm"
@@ -115,8 +122,6 @@ const IntegracaoEvolutionApiTab = () => {
             <LayoutGrid className="w-4 h-4 mr-2" /> Grid
           </Button>
 
-
-          {/* Botão view LIST */}
           <Button
             variant="ghost"
             size="sm"
@@ -125,7 +130,6 @@ const IntegracaoEvolutionApiTab = () => {
           >
             <List className="w-4 h-4 mr-2" /> Lista
           </Button>
-
 
           <Button
             onClick={() => { setEditingInstancia(null); setIsFormOpen(true); }}
@@ -290,7 +294,6 @@ const IntegracaoEvolutionApiTab = () => {
       </div>
       )}
 
-      {/* Modais */}
       <InstanciaFormModal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}

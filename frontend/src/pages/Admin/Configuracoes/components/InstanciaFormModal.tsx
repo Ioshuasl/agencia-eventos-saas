@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm, Controller, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { Smartphone } from 'lucide-react';
 
 import {
@@ -54,7 +54,6 @@ const InstanciaFormModal = ({ isOpen, onClose, onSuccess, instanciaToEdit }: Ins
     }
   });
 
-  // Watch para contar funções selecionadas em tempo real
   const selectedFunctions = watch('funcoes_vinculadas');
 
   useEffect(() => {
@@ -83,16 +82,25 @@ const InstanciaFormModal = ({ isOpen, onClose, onSuccess, instanciaToEdit }: Ins
     try {
       if (isEditing && instanciaToEdit) {
         await updateInstancia(instanciaToEdit.id, data);
-        toast.success("Instância atualizada com sucesso!");
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Instância atualizada", {
+          description: "As configurações foram salvas com sucesso!"
+        });
       } else {
         await createInstancia(data);
-        toast.success("Instância criada com sucesso!");
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Instância criada", {
+          description: "Nova conexão WhatsApp cadastrada."
+        });
       }
       onSuccess();
       onClose();
     } catch (error: any) {
       const msg = error.response?.data?.message || "Erro ao salvar instância.";
-      toast.error(msg);
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro na operação", {
+        description: msg
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -121,7 +129,7 @@ const InstanciaFormModal = ({ isOpen, onClose, onSuccess, instanciaToEdit }: Ins
               placeholder="ex: oppus_financeiro"
               {...register('nome_api')}
               error={errors.nome_api?.message}
-              disabled={isEditing} // Geralmente não mudamos o slug após criar para não quebrar links
+              disabled={isEditing} 
               className="bg-gray-50"
             />
 

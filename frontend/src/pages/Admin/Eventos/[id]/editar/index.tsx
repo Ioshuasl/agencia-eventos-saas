@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 
 import {
   aprovarEvento,
@@ -62,7 +62,6 @@ const getStatusStyles = (status: EventoStatusEnum | undefined) => {
   return { className, text };
 };
 
-// Helper para formatar moeda
 const formatCurrency = (value: number | null | undefined) => {
   if (value === null || value === undefined) return 'R$ 0,00';
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -95,7 +94,10 @@ const EditarEventoPage = () => {
 
   const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
-      toast.error('ID do evento inválido.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro de navegação', {
+        description: 'ID do evento inválido.'
+      });
       navigate(-1);
       return;
     }
@@ -112,7 +114,10 @@ const EditarEventoPage = () => {
       setInitialData(data);
     } catch (err: any) {
       setError('Erro ao carregar dados do evento.');
-      toast.error(err.response?.data?.message || 'Erro ao carregar dados do evento.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro ao carregar', {
+        description: err.response?.data?.message || 'Não foi possível buscar os dados do evento.'
+      });
       if (!initialData) {
         navigate(-1);
       }
@@ -130,7 +135,10 @@ const EditarEventoPage = () => {
     setIsSaving(true);
     try {
       const eventoAtualizado = await updateEvento(eventoId, formData);
-      toast.success('Evento atualizado com sucesso!');
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Evento atualizado', {
+        description: 'Todas as alterações foram salvas.'
+      });
       await fetchData(1);
       return eventoAtualizado;
     } catch (error: any) {
@@ -146,10 +154,16 @@ const EditarEventoPage = () => {
     setIsStatusChanging(true);
     try {
       await aprovarEvento(eventoId);
-      toast.success('Evento aprovado e Lançamento Financeiro A RECEBER gerado com sucesso!');
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Evento Aprovado', {
+        description: 'Lançamento financeiro "A RECEBER" gerado com sucesso!'
+      });
       await fetchData(1);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Erro ao aprovar o evento.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro ao aprovar', {
+        description: error.response?.data?.message || 'Falha ao mudar status para Aprovado.'
+      });
     } finally {
       setIsStatusChanging(false);
     }
@@ -169,10 +183,16 @@ const EditarEventoPage = () => {
     setIsStatusChanging(true);
     try {
       await finalizarEvento(eventoId);
-      toast.success('Evento finalizado e lançamentos a pagar gerados com sucesso!');
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Evento Finalizado', {
+        description: 'Lançamentos a pagar gerados e evento concluído!'
+      });
       await fetchData(1);
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Erro ao finalizar o evento.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro ao finalizar', {
+        description: error.response?.data?.message || 'Falha ao encerrar o evento.'
+      });
     } finally {
       setIsStatusChanging(false);
     }

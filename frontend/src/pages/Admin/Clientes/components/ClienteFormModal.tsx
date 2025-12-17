@@ -1,9 +1,9 @@
-// src/pages/Admin/Clientes/components/ClienteFormModal.tsx (Corrigido)
+// src/pages/Admin/Clientes/components/ClienteFormModal.tsx
 
 import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Troca do react-toastify pelo sonner
 import { format } from 'date-fns';
 import { Rating } from 'react-simple-star-rating';
 import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
@@ -37,6 +37,7 @@ import {
 import { buscarCEP } from '@/functions/buscarCep';
 import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
 import { useNavigate } from 'react-router-dom';
+
 interface ClienteFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -82,16 +83,21 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
     }
   }, [isOpen, isEditing, clienteToEdit, reset]);
 
-  // ... (onSubmit mantido) ...
   const onSubmit = async (data: any) => {
     setApiError(null);
     try {
       if (isEditing) {
         await updateCliente(clienteToEdit!.id, data);
-        toast.success('Cliente atualizado com sucesso!');
+        // 👇 [MUDANÇA] Sonner
+        toast.success('Cliente atualizado', {
+          description: 'Os dados foram salvos com sucesso.'
+        });
       } else {
         await createCliente(data);
-        toast.success('Cliente criado com sucesso!');
+        // 👇 [MUDANÇA] Sonner
+        toast.success('Cliente criado', {
+          description: 'Novo cliente cadastrado no sistema.'
+        });
       }
       onSuccess();
       onClose();
@@ -99,7 +105,11 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
       const errorMessage = error.response?.data?.errors?.body || 'Erro ao salvar o fornecedor. Tente novamente.';
       console.log(errorMessage)
       setApiError(errorMessage);
-      toast.error(errorMessage);
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro ao salvar', {
+        description: errorMessage
+      });
     }
   };
 
@@ -107,7 +117,10 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
     const cnpj = cnpjValue || watch('cnpj'); // Pega o valor passado ou o valor do form
     
     if (!cnpj || cnpj.length < 14) {
-      toast.error("Por favor, digite um CNPJ válido.");
+      // 👇 [MUDANÇA] Sonner
+      toast.warning('CNPJ Inválido', {
+        description: 'Por favor, digite um CNPJ completo.'
+      });
       return;
     }
 
@@ -131,11 +144,18 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
       setValue('endereco.cidade', data.municipio, { shouldValidate: true });
       setValue('endereco.estado', data.uf, { shouldValidate: true });
 
-      toast.success("Dados do cliente preenchidos via BrasilAPI!");
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Dados carregados', {
+        description: 'Informações preenchidas via BrasilAPI.'
+      });
     } catch (error: any) {
       const msg = error.message || "CNPJ não encontrado ou inválido.";
       setApiError(msg);
-      toast.error(msg);
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro na consulta', {
+        description: msg
+      });
     } finally {
       setIsConsultingCnpj(false);
     }
@@ -144,7 +164,10 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
   const handleConsultaCep = async (cepValue?: string) => {
       const cep = cepValue || watch('endereco.cep');
       if (!cep || cep.length < 8) { 
-        toast.error("Por favor, digite um CEP válido."); 
+        // 👇 [MUDANÇA] Sonner
+        toast.warning('CEP Inválido', {
+            description: 'O CEP deve conter 8 dígitos.'
+        });
         return; 
       }
   
@@ -156,11 +179,19 @@ const ClienteFormModal = ({ isOpen, onClose, onSuccess, clienteToEdit }: Cliente
         setValue('endereco.bairro', data.neighborhood, { shouldValidate: true }); 
         setValue('endereco.cidade', data.city, { shouldValidate: true });         
         setValue('endereco.estado', data.state as any, { shouldValidate: true }); // Faz o cast para a sigla       
-        toast.success("Endereço preenchido!");
+        
+        // 👇 [MUDANÇA] Sonner
+        toast.success('Endereço encontrado', {
+            description: 'Campos preenchidos automaticamente.'
+        });
       } catch (error: any) {
         const msg = error.message || "CEP não encontrado ou inválido.";
         setApiError(msg);
-        toast.error(msg);
+        
+        // 👇 [MUDANÇA] Sonner
+        toast.error('Erro no CEP', {
+            description: msg
+        });
       } finally {
         setIsConsultingCep(false);
       }

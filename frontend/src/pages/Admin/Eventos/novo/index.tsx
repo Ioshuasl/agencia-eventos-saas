@@ -1,27 +1,21 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 
-// TODO: Ajuste os caminhos de importação
 import EventoForm from '../components/EventoForm';
 import { createEvento, type EventoApiPayload } from '@/api/Evento/eventoService';
 import { type EventoInterface } from '@/types/Evento/EventoInterface';
 
-// Imports de UI
-// TODO: Ajuste os caminhos de importação
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { Button } from '@/components/ui/Button';
-import {ChevronLeftIcon } from 'lucide-react';
+import { ChevronLeftIcon } from 'lucide-react';
 
 const NovoEventoPage = () => {
   const navigate = useNavigate();
   const [isSaving, setIsSaving] = useState(false);
 
-  /**
-   * Função passada para o EventoForm, será chamada no submit.
-   */
   const handleSave = async (formData: EventoApiPayload): Promise<EventoInterface> => { 
-    console.log("data",formData)
+    console.log("data", formData);
     setIsSaving(true);
     try {
       const apiPayload: EventoApiPayload = {
@@ -31,20 +25,28 @@ const NovoEventoPage = () => {
         lucro: formData.lucro ?? null,
       };
 
-      // 2. Chama o service de criação com o payload corrigido
       const novoEvento = await createEvento(apiPayload); 
-      toast.success('Orçamento criado com sucesso! Redirecionando...');
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Orçamento criado', {
+        description: 'Redirecionando para a lista de eventos...'
+      });
+      
       navigate(`/eventos`); 
       return novoEvento;
     } catch (error: any) {
-      console.log(error)
+      console.log(error);
       setIsSaving(false);
+      // O erro geralmente é tratado dentro do EventoForm também, mas se borbulhar:
+      toast.error('Erro ao criar', {
+          description: 'Não foi possível iniciar o orçamento.'
+      });
       throw error; 
     }
   };
 
   const handleGoBack = () => {
-    navigate('/eventos'); // Volta para a lista principal
+    navigate('/eventos');
   };
 
   return (
@@ -53,12 +55,12 @@ const NovoEventoPage = () => {
       <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
         <div className="flex items-center gap-2"> 
           <Button 
-            variant="ghost" // Fica mais sutil
-            size="icon"     // Tamanho de ícone
+            variant="ghost"
+            size="icon"
             onClick={handleGoBack} 
-            aria-label="Voltar para Eventos" // Mantém acessibilidade
+            aria-label="Voltar para Eventos"
           >
-            <ChevronLeftIcon className="w-6 h-6" /> {/* Ícone Chevron */}
+            <ChevronLeftIcon className="w-6 h-6" />
           </Button>
           <h1 className="text-3xl font-bold text-gray-800">
             Novo Orçamento
@@ -66,7 +68,7 @@ const NovoEventoPage = () => {
         </div>
         <div className='flex gap-4'>
         <Button 
-            variant="default" // Fica mais sutil
+            variant="default"
             onClick={handleGoBack} 
             className='bg-[#e30613] text-white hover:bg-[#e30613]/90'
           >
@@ -74,7 +76,7 @@ const NovoEventoPage = () => {
           </Button>
         <LoadingButton
           type="submit"
-          form="evento-form" // ID do <form> dentro de EventoForm.tsx
+          form="evento-form"
           isLoading={isSaving}
           className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
         >
@@ -85,7 +87,6 @@ const NovoEventoPage = () => {
       </header>
 
       <main>
-        {/* Renderiza o formulário no modo de criação */}
         <EventoForm
           isEditing={false}
           onSave={handleSave}

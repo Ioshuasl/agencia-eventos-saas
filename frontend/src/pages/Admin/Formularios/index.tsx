@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { PlusCircleIcon } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 
 // Componentes
 import FormularioList from './components/FormularioList';
-import FormularioModal from './components/FormularioModal'; // (Caminho do modal que refatoramos)
+import FormularioModal from './components/FormularioModal';
 import { Button } from '@/components/ui/Button';
 
 // API e Tipos
@@ -17,7 +17,6 @@ type ModalState = {
   formularioToEdit: FormularioInterface | null;
 }
 
-// Este é o componente da página principal
 const FormularioPage = () => {
   const [formularios, setFormularios] = useState<FormularioInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -33,13 +32,15 @@ const FormularioPage = () => {
       setFormularios(data);
     } catch (error) {
       console.error("Erro ao buscar formulários:", error);
-      toast.error("Não foi possível carregar os formulários.");
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro de carregamento", {
+        description: "Não foi possível carregar a lista de formulários."
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Busca inicial
   useEffect(() => {
     fetchFormularios();
   }, []);
@@ -58,21 +59,29 @@ const FormularioPage = () => {
     setModalState({ isOpen: false, formularioToEdit: null });
   };
 
-  // Chamado quando o modal (criar/editar) é salvo com sucesso
   const handleModalSuccess = () => {
     handleCloseModal();
-    fetchFormularios(); // Recarrega a lista
+    fetchFormularios(); 
   };
 
   const handleDelete = async (id: number) => {
+    // Nota: Idealmente, substituir este window.confirm por um componente ConfirmModal do Shadcn futuramente
     if (window.confirm("Tem certeza que deseja excluir este formulário? Esta ação não pode ser desfeita.")) {
       try {
         await deleteFormulario(id);
-        toast.success("Formulário excluído com sucesso.");
-        fetchFormularios(); // Recarrega a lista
+        
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Formulário excluído", {
+          description: "O modelo foi removido com sucesso."
+        });
+        
+        fetchFormularios();
       } catch (error: any) {
         const errorMessage = error.response?.data?.message || 'Erro ao excluir formulário.';
-        toast.error(errorMessage);
+        // 👇 [MUDANÇA] Sonner
+        toast.error("Erro ao excluir", {
+          description: errorMessage
+        });
       }
     }
   };
@@ -80,7 +89,7 @@ const FormularioPage = () => {
   return (
     <div className="container mx-auto p-4 md:p-6 space-y-6">
       <title>Formulários</title>
-      {/* Cabeçalho da Página */}
+      
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-[#2d2d2d]">Gestão de Formulários</h1>
@@ -97,7 +106,6 @@ const FormularioPage = () => {
         </Button>
       </div>
 
-      {/* Lista de Formulários */}
       <FormularioList
         formularios={formularios}
         onEdit={handleOpenEditModal}
@@ -105,7 +113,6 @@ const FormularioPage = () => {
         isLoading={isLoading}
       />
 
-      {/* Modal de Criação/Edição */}
       {modalState.isOpen && (
         <FormularioModal
           isOpen={modalState.isOpen}

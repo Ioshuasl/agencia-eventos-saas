@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { type FornecedorInterface } from '../../../types/Fornecedor/FornecedorInterface';
 import { getFornecedores, deleteFornecedor, getFornecedorById } from '../../../api/Fornecedor/FornecedorService';
 import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
@@ -54,7 +54,6 @@ const FornecedoresPage = () => {
     estado: 'all',
     avaliacao: 'all',
   });
-
   const [debouncedFilters, setDebouncedFilters] = useState<FilterState>(filters);
 
   // Modais
@@ -67,12 +66,12 @@ const FornecedoresPage = () => {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedFilters(filters);
-      setPagination(prev => ({ ...prev, page: 1 })); // Reset pág 1
+      setPagination(prev => ({ ...prev, page: 1 }));
     }, 500);
     return () => clearTimeout(timer);
   }, [filters]);
 
-  // Busca de Dados
+  // Buscar Dados
   const fetchFornecedores = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -86,7 +85,6 @@ const FornecedoresPage = () => {
       };
 
       const response = await getFornecedores(params);
-      
       let data = response.data as FornecedorCompleto[];
 
       // Filtro de Avaliação (Client-Side)
@@ -112,7 +110,10 @@ const FornecedoresPage = () => {
 
     } catch (err) {
       setError('Erro ao carregar fornecedores.');
-      toast.error('Erro ao buscar dados.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error('Erro de conexão', {
+        description: 'Não foi possível buscar a lista de fornecedores.'
+      });
     } finally {
       setIsLoading(false);
     }
@@ -169,36 +170,56 @@ const FornecedoresPage = () => {
     });
   };
 
-  // CRUD Handlers
+  // CRUD
   const handleOpenCreateModal = () => { setEditingFornecedor(null); setIsModalOpen(true); };
+  
   const handleOpenEditModal = async (id: number) => {
     try {
         const data = await getFornecedorById(id) as FornecedorCompleto; 
         setEditingFornecedor(data);
         setIsModalOpen(true);
-    } catch (error) { toast.error('Erro ao carregar detalhes.'); }
+    } catch (error) { 
+        // 👇 [MUDANÇA] Sonner
+        toast.error('Erro ao abrir', {
+            description: 'Não foi possível carregar os detalhes do fornecedor.'
+        }); 
+    }
   };
+
   const handleCloseModal = () => { setIsModalOpen(false); setEditingFornecedor(null); };
   
   const confirmDelete = (id: number) => {
-    const f = fornecedores.find((c) => c.id === id);
-    if (f) { setFornecedorToDelete(f); setIsConfirmModalOpen(true); }
+    const fornecedor = fornecedores.find((f) => f.id === id);
+    if (fornecedor) { setFornecedorToDelete(fornecedor); setIsConfirmModalOpen(true); }
   };
 
   const handleDeleteFornecedor = async () => {
     if (!fornecedorToDelete) return;
     try {
       await deleteFornecedor(fornecedorToDelete.id);
-      toast.success('Fornecedor excluído!');
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.success('Fornecedor excluído', {
+        description: `O fornecedor ${fornecedorToDelete.nome} foi removido.`
+      });
+      
       fetchFornecedores();
-    } catch (err) { toast.error('Erro ao excluir.'); } 
+    } catch (err) { 
+        // 👇 [MUDANÇA] Sonner
+        toast.error('Erro ao excluir', {
+            description: 'Não foi possível remover o registro. Tente novamente.'
+        }); 
+    } 
     finally { setIsConfirmModalOpen(false); setFornecedorToDelete(null); }
   };
 
   return (
     <div className="container mx-auto p-4">
       <header className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Gestão de Fornecedores</h1>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Gestão de Fornecedores</h1>
+          <p className="text-sm text-gray-500 mt-1">Gerencie seus parceiros de serviço e produtos.</p>
+        </div>
         <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">Novo Fornecedor</Button>
       </header>
 
@@ -266,7 +287,7 @@ const FornecedoresPage = () => {
 
       <ConfirmModal
         isOpen={isConfirmModalOpen}
-        message="Tem certeza que deseja excluir? Esta ação é irreversível."
+        message="Tem certeza que deseja excluir este fornecedor? Esta ação é irreversível."
         onConfirm={handleDeleteFornecedor}
         onCancel={() => { setIsConfirmModalOpen(false); setFornecedorToDelete(null); }}
       />

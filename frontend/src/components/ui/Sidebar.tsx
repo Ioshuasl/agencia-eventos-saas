@@ -1,12 +1,34 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../hooks/Auth/useAuth";
 import { LayoutDashboard, Calendar, Users, Briefcase, Factory, DollarSign, LogOut, User, FileText, Settings } from "lucide-react";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 interface MenuItems {
   label: string;
   path: string;
   icon: any
 }
+
+const sidebarVariants = {
+  hidden: { x: -50, opacity: 0 },
+  visible: { 
+    x: 0, 
+    opacity: 1,
+    transition: { 
+      type: "spring" as const, 
+      stiffness: 100, 
+      damping: 20,
+      staggerChildren: 0.05, // Efeito Cascata: 50ms entre cada item
+      delayChildren: 0.1
+    }
+  }
+};
+
+const itemVariants = {
+  hidden: { x: -20, opacity: 0 },
+  visible: { x: 0, opacity: 1 }
+};
 
 const Sidebar = () => {
   const { logout } = useAuth();
@@ -24,57 +46,90 @@ const Sidebar = () => {
     { label: "Configuração do Sistema", path: "/config", icon: <Settings size={18}/>}
   ];
 
-  const linkBaseClasses = `
-    flex items-center gap-3 px-4 py-2 rounded-md transition-all duration-200 relative
-    after:content-[''] after:absolute after:left-4 after:right-4 after:bottom-1.5 
-    after:h-[1.5px] after:bg-[#e30613] after:origin-left 
-    after:transition-transform after:duration-300 after:ease-out
-  `;
-
   return (
-    <div className="">
-      <aside className="bg-white text-gray-700 flex flex-col h-screen border-r border-gray-200">
-
+    <motion.aside 
+      initial="hidden"
+      animate="visible"
+      variants={sidebarVariants}
+      className="bg-white text-gray-700 flex flex-col h-screen border-r border-gray-200 w-64 shrink-0 shadow-sm relative z-20"
+    >
+      {/* HEADER / LOGO */}
+      <motion.div 
+        variants={itemVariants}
+        className="p-6 border-b border-gray-100 flex items-center gap-2"
+      >
         <div className="p-4 text-2xl font-bold border-b border-gray-200 tracking-wide text-[#e30613]">
           Oppus Admin
         </div>
+      </motion.div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {menuItems.map((item) => (
+      {/* MENU DE NAVEGAÇÃO */}
+      <nav className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200">
+        {menuItems.map((item) => (
+          <motion.div key={item.path} variants={itemVariants}>
             <NavLink
-              key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `
-               ${linkBaseClasses}
-               ${isActive
-                  ? "text-[#e30613] font-semibold after:scale-x-100"
-                  : "text-gray-600 hover:text-[#e30613] after:scale-x-0 hover:after:scale-x-100"
-                }
-              `
+                cn(
+                  // Estilos Base
+                  "relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group",
+                  // Estado Inativo
+                  "text-gray-500 hover:bg-gray-50 hover:text-[#e30613]",
+                  // Estado Ativo (Moderno: Fundo sutil + Texto Forte)
+                  isActive && "bg-red-50 text-[#e30613] font-semibold shadow-sm ring-1 ring-red-100"
+                )
               }
             >
-              {item.icon}
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-        </nav>
+              {({ isActive }) => (
+                <>
+                  {/* Ícone Animado: Rotaciona levemente no hover */}
+                  <motion.span
+                    initial={false}
+                    animate={{ scale: isActive ? 1.1 : 1 }}
+                    className={cn(
+                      "transition-transform group-hover:scale-110",
+                      isActive ? "text-[#e30613]" : "text-gray-400 group-hover:text-[#e30613]"
+                    )}
+                  >
+                    {item.icon}
+                  </motion.span>
+                  
+                  <span>{item.label}</span>
 
-        <div className="p-4 border-t border-gray-200">
-          <button
-            onClick={logout}
-            className={`
-            ${linkBaseClasses} 
-            w-full text-left text-gray-600 hover:text-[#e30613] 
-            after:scale-x-0 hover:after:scale-x-100
-          `}
-          >
-            <LogOut size={18} />
-            <span>Sair</span>
-          </button>
+                  {/* Indicador Lateral (Pílula) para item ativo */}
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeTabIndicator"
+                      className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#e30613] rounded-r-full"
+                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    />
+                  )}
+                </>
+              )}
+            </NavLink>
+          </motion.div>
+        ))}
+      </nav>
+
+      {/* FOOTER / LOGOUT */}
+      <motion.div variants={itemVariants} className="p-4 border-t border-gray-100">
+        <motion.button
+          onClick={logout}
+          whileHover={{ x: 4 }} // Micro-interação: Move para direita
+          whileTap={{ scale: 0.96 }} // Micro-interação: Encolhe ao clicar
+          className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-gray-500 rounded-xl hover:bg-gray-50 hover:text-red-600 transition-colors group"
+        >
+          <LogOut size={18} className="text-gray-400 group-hover:text-red-600 transition-colors" />
+          <span>Sair do Sistema</span>
+        </motion.button>
+        
+        <div className="mt-4 text-center">
+          <p className="text-[10px] text-gray-300 uppercase font-semibold tracking-wider">
+            Versão 1.0.0
+          </p>
         </div>
-      </aside>
-    </div>
+      </motion.div>
+    </motion.aside>
   );
 };
 

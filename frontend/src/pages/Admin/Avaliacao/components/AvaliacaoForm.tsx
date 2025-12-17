@@ -1,5 +1,3 @@
-// src/components/avaliacao/AvaliacaoForm.tsx
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -52,7 +50,6 @@ export function AvaliacaoForm({
   onAvaliacaoSucesso,
 }: AvaliacaoFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // ❌ [MUDANÇA] const { toast } = useToast(); foi removido
 
   // 1. Definição do formulário
   const form = useForm<AvaliacaoFormData>({

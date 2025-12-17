@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 
 import { type SequenciaInterface } from '@/types/Sequencia/SequenciaInterface';
 import { type SequenciaFormData, sequenciaSchema } from '@/schemas/SequenciaSchema';
 import { createSequencia, updateSequencia, type SequenciaUpdatePayload } from '@/api/Sequencia/SequenciaService';
 
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// Importa os componentes de Diálogo do shadcn/ui
 import {
   Dialog,
   DialogContent,
@@ -17,7 +15,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-// --- (FIM DA REFATORAÇÃO) ---
 
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +22,7 @@ import { Button } from '@/components/ui/Button';
 interface SequenciaFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void; // Para recarregar a lista na página principal
+  onSuccess: () => void; 
   sequenciaToEdit: SequenciaInterface | null;
 }
 
@@ -51,7 +48,6 @@ const SequenciaFormModal = ({
     }
   });
 
-  // Carrega os dados no formulário quando 'sequenciaToEdit' muda
   useEffect(() => {
     if (isEditing) {
       reset({
@@ -70,30 +66,35 @@ const SequenciaFormModal = ({
     setIsSubmitting(true);
     try {
       if (isEditing) {
-        // No modo de edição, só enviamos o 'proximo_valor'
         const payload: SequenciaUpdatePayload = {
           proximo_valor: data.proximo_valor,
         };
         await updateSequencia(sequenciaToEdit.nome, payload);
-        toast.success(`Sequência '${sequenciaToEdit.nome}' atualizada com sucesso!`);
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Sequência atualizada", {
+          description: `Os dados da sequência '${sequenciaToEdit.nome}' foram salvos.`
+        });
       } else {
-        // Modo de criação
         await createSequencia(data);
-        toast.success(`Sequência '${data.nome}' criada com sucesso!`);
+        // 👇 [MUDANÇA] Sonner
+        toast.success("Sequência criada", {
+          description: `A nova sequência '${data.nome}' foi adicionada.`
+        });
       }
-      onSuccess(); // Chama a função de sucesso (para recarregar a lista)
-      onClose();   // Fecha o modal
+      onSuccess(); 
+      onClose();   
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || error.message || 'Erro desconhecido';
-      toast.error(`Erro: ${errorMessage}`);
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao salvar", {
+        description: errorMessage
+      });
       console.error("Erro ao salvar sequência:", error);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // --- (INÍCIO DA REFATORAÇÃO) ---
-  // Substitui o <Modal> pelo <Dialog> e seus sub-componentes
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[500px] bg-white">
@@ -108,16 +109,13 @@ const SequenciaFormModal = ({
           </DialogDescription>
         </DialogHeader>
 
-        {/* O <form> agora tem um 'id' para que o botão no <DialogFooter>
-          possa submetê-lo externamente.
-        */}
         <form id="sequencia-form" onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 py-4">
           <Input
             id="nome"
             label="Nome da Sequência (ex: evento, cliente)"
             {...register('nome')}
             error={errors.nome?.message}
-            disabled={isEditing} // Não permite editar o nome (PK)
+            disabled={isEditing} 
             className="focus-visible:ring-[#e30613]"
           />
           
@@ -143,7 +141,7 @@ const SequenciaFormModal = ({
           </Button>
           <Button
             type="submit"
-            form="sequencia-form" // <-- Submete o formulário pelo ID
+            form="sequencia-form" 
             variant="default"
             disabled={isSubmitting}
             className="bg-[#e30613] hover:bg-[#e30613]/90 focus-visible:ring-[#e30613]"
@@ -154,7 +152,6 @@ const SequenciaFormModal = ({
       </DialogContent>
     </Dialog>
   );
-  // --- (FIM DA REFATORAÇÃO) ---
 };
 
 export default SequenciaFormModal;

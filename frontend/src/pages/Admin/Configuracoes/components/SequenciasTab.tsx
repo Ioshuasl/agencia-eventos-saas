@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { Plus } from 'lucide-react';
 
 import { getSequencias, deleteSequencia } from '@/api/Sequencia/SequenciaService';
@@ -23,7 +23,10 @@ const SequenciasTab = () => {
       const data = await getSequencias();
       setSequencias(data);
     } catch (err) {
-      toast.error('Erro ao carregar sequências.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao carregar", {
+        description: "Não foi possível buscar as sequências do sistema."
+      });
     } finally {
       setIsLoading(false);
     }
@@ -51,9 +54,16 @@ const SequenciasTab = () => {
     try {
       await deleteSequencia(sequenciaToDelete.nome);
       setSequencias(prev => prev.filter(s => s.nome !== sequenciaToDelete.nome));
-      toast.success('Sequência excluída.');
+      
+      // 👇 [MUDANÇA] Sonner
+      toast.success("Sequência excluída", {
+        description: `A sequência ${sequenciaToDelete.nome} foi removida.`
+      });
     } catch {
-      toast.error('Erro ao excluir.');
+      // 👇 [MUDANÇA] Sonner
+      toast.error("Erro ao excluir", {
+        description: "Não foi possível remover o registro."
+      });
     } finally {
       setIsConfirmModalOpen(false);
       setSequenciaToDelete(null);

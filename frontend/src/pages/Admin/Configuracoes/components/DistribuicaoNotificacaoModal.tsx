@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
 import { Search, Check, User } from 'lucide-react';
 
 import {
@@ -24,7 +24,7 @@ import { NOTIFICACAO_OPCOES } from '@/constants/notificacoes';
 interface DistribuicaoNotificacaoModalProps {
     isOpen: boolean;
     onClose: () => void;
-    tipoNotificacao: string | null; // A chave do Enum (ex: 'orcamento_aprovado')
+    tipoNotificacao: string | null; 
 }
 
 const DistribuicaoNotificacaoModal = ({ isOpen, onClose, tipoNotificacao }: DistribuicaoNotificacaoModalProps) => {
@@ -34,7 +34,6 @@ const DistribuicaoNotificacaoModal = ({ isOpen, onClose, tipoNotificacao }: Dist
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
-    // Carrega usuários e define quais já possuem essa notificação ativa
     useEffect(() => {
         if (isOpen && tipoNotificacao) {
             const loadData = async () => {
@@ -43,21 +42,22 @@ const DistribuicaoNotificacaoModal = ({ isOpen, onClose, tipoNotificacao }: Dist
                     const data = await getUsuarios();
                     setUsuarios(data);
 
-                    // Filtra quem já tem essa flag como true no JSON
                     const preSelected = data
                         .filter(u => u.configuracao_notificacoes && u.configuracao_notificacoes[tipoNotificacao] === true)
                         .map(u => u.id);
 
                     setSelectedIds(preSelected);
                 } catch (error) {
-                    toast.error("Erro ao carregar usuários.");
+                    // 👇 [MUDANÇA] Sonner
+                    toast.error("Erro no carregamento", {
+                        description: "Não foi possível buscar a lista de usuários."
+                    });
                 } finally {
                     setIsLoading(false);
                 }
             };
             loadData();
         } else {
-            // Reset ao fechar
             setSearchTerm('');
             setSelectedIds([]);
         }
@@ -74,16 +74,22 @@ const DistribuicaoNotificacaoModal = ({ isOpen, onClose, tipoNotificacao }: Dist
         setIsSaving(true);
         try {
             await updateDistribuicaoNotificacao(tipoNotificacao, selectedIds);
-            toast.success("Distribuição atualizada com sucesso!");
+            
+            // 👇 [MUDANÇA] Sonner
+            toast.success("Distribuição atualizada", {
+                description: "Configurações salvas com sucesso!"
+            });
             onClose();
         } catch (error) {
-            toast.error("Erro ao salvar configurações.");
+            // 👇 [MUDANÇA] Sonner
+            toast.error("Erro ao salvar", {
+                description: "Ocorreu um problema ao atualizar as permissões."
+            });
         } finally {
             setIsSaving(false);
         }
     };
 
-    // Filtragem local
     const filteredUsers = usuarios.filter(u =>
         u.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.email.toLowerCase().includes(searchTerm.toLowerCase())
