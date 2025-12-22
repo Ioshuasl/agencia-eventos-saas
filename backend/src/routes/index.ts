@@ -24,6 +24,7 @@ import dashboardRoutes from './DashboardRoutes';
 import instanciaWhatsappRoutes from './instanciaWhatsappRoutes';
 import categoriaFinanceiraRoutes from './CategoriaFinanceiraRoutes';
 import perfilPromotoraRoutes from './PerfilPromotoraRoutes';
+import uniformeRoutes from './UniformeRoutes';
 
 const router = Router();
 
@@ -52,5 +53,6 @@ router.use(tipoEventoRoutes)
 router.use(sequenciaRoutes)
 router.use(dashboardRoutes)
 router.use(instanciaWhatsappRoutes)
+router.use(uniformeRoutes)
 
 export default router;

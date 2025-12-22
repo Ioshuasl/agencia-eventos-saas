@@ -10,6 +10,7 @@ class EventoPromotora extends Model<EventoPromotoraInterface, EventoPromotoraCre
   public id!: number;
   public evento_id!: number;
   public promotora_id!: number;
+  public uniforme_id!: number | null;
   public data_pagamento!: Date | null;
   public status_alocacao!: PromotoraStatusAlocacaoEnum;
   declare evento?: Evento;
@@ -40,6 +41,11 @@ EventoPromotora.init(
         key: 'id',
       },
     },
+    uniforme_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: { model: 'uniforme', key: 'id' }
+    },
     data_pagamento: {
       type: DataTypes.DATE,
       allowNull: true,
@@ -51,7 +57,7 @@ EventoPromotora.init(
         PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
       ),
       allowNull: false,
-      defaultValue: PromotoraStatusAlocacaoEnum.PENDING_CONFIRMATION 
+      defaultValue: PromotoraStatusAlocacaoEnum.PENDING_CONFIRMATION
     }
   },
   {

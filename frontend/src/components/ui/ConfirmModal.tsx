@@ -27,15 +27,15 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
         <div className="flex justify-end mt-6 space-x-4">
           <Button 
             onClick={onCancel} 
-            variant="outline" 
-            className="px-4 py-2"
+            variant="default" 
+            className="px-4 py-2 cursor-pointer border border-gray-300 hover:bg-gray-200 shadow-lg"
             type="button" // Garante que não submeta formulários
           >
             Cancelar
           </Button>
           <Button
             onClick={onConfirm}
-            className="px-4 py-2 bg-red-500 text-white hover:bg-red-600"
+            className="px-4 py-2 bg-red-500 text-white hover:bg-red-600 cursor-pointer"
             type="button"
           >
             Confirmar

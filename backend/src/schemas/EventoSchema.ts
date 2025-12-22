@@ -18,6 +18,7 @@ const itemEventoSchema = z.object({
   data: z.string({ message: 'A data do item é obrigatória.' }).nullable().optional(),
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
+  uniforme_id: z.number().optional().nullable(),
   quantidade: z.number().positive({ message: 'A quantidade deve ser maior que zero.' }),
   valor_unitario: z.number().nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
 });
@@ -40,6 +41,7 @@ const diariaSchema = z.object({
 // --- Schema de Associação de Promotora ---
 const promotoraSchema = z.object({
   promotora_id: z.number().positive({ message: 'O ID da promotora é obrigatório.' }),
+  uniforme_id: z.number().optional().nullable(),
   data_pagamento: z.coerce.date().nullable().optional(),
   diarias: z.array(diariaSchema).min(1, { message: 'É necessária pelo menos uma diária.' }),
 });

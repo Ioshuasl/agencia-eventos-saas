@@ -30,6 +30,7 @@ import Recorrencia from './Financeiro/RecorrenciaModels';
 import PromotoraFoto from './Promotora/PromotoraFotoModels';
 import PerfilPromotora from './Promotora/PerfilPromotoraModels';
 import PromotoraPerfil from './Promotora/PromotoraPerfilModels';
+import Uniforme from './Evento/UniformeModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -408,6 +409,13 @@ PerfilPromotora.belongsToMany(Promotora, {
   as: 'promotoras',
 });
 
+// Relações de Uniforme
+Uniforme.hasMany(ItemEvento, { foreignKey: 'uniforme_id', as: 'itens_evento' });
+ItemEvento.belongsTo(Uniforme, { foreignKey: 'uniforme_id', as: 'uniforme' });
+
+Uniforme.hasMany(EventoPromotora, { foreignKey: 'uniforme_id', as: 'alocacoes' });
+EventoPromotora.belongsTo(Uniforme, { foreignKey: 'uniforme_id', as: 'uniforme' });
+
 // Exportações
 export {
   Usuario,
@@ -441,5 +449,6 @@ export {
   Recorrencia,
   PromotoraFoto,
   PerfilPromotora,
-  PromotoraPerfil
+  PromotoraPerfil,
+  Uniforme
 };

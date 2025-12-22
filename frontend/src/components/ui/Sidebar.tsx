@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../hooks/Auth/useAuth";
-import { LayoutDashboard, Calendar, Users, Briefcase, Factory, DollarSign, LogOut, User, FileText, Settings } from "lucide-react";
+import { LayoutDashboard, Calendar, Users, Briefcase, Factory, DollarSign, LogOut, User, FileText, Settings, Shirt } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,7 @@ const Sidebar = () => {
     { label: "Eventos", path: "/eventos", icon: <Calendar size={18} /> },
     { label: "Clientes", path: "/clientes", icon: <Users size={18} /> },
     { label: "Promotoras", path: "/promotoras", icon: <Briefcase size={18} /> },
+    { label: "Uniformes", path: "/uniformes", icon: <Shirt size={18} /> },
     { label: "Fornecedores", path: "/fornecedores", icon: <Factory size={18} /> },
     { label: "Financeiro", path: "/financeiro", icon: <DollarSign size={18} /> },
     { label: "Formulários", path: "/formularios", icon: <FileText size={16}/>},

@@ -1,11 +1,12 @@
 import { DataTypes, Model } from 'sequelize';
 import sequelize from '../../config/database';
-import { ItemEventoInterface, ItemEventoCreationInterface } from '../../interfaces/Evento/ItemEventoInterface'; 
-import Evento from './EventoModels'; 
+import { ItemEventoInterface, ItemEventoCreationInterface } from '../../interfaces/Evento/ItemEventoInterface';
+import Evento from './EventoModels';
 
-class ItemEvento extends Model<ItemEventoInterface, ItemEventoCreationInterface> implements ItemEventoInterface { 
+class ItemEvento extends Model<ItemEventoInterface, ItemEventoCreationInterface> implements ItemEventoInterface {
   public id!: number;
-  public evento_id!: number; 
+  public evento_id!: number;
+  public uniforme_id!: number | null;
   public data!: Date | null;
   public descricao!: string;
   public tipo_unidade!: string;
@@ -21,11 +22,11 @@ ItemEvento.init(
       autoIncrement: true,
       primaryKey: true,
     },
-    evento_id: { 
+    evento_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
       references: {
-        model: Evento, 
+        model: Evento,
         key: 'id',
       },
     },
@@ -40,6 +41,11 @@ ItemEvento.init(
     tipo_unidade: {
       type: new DataTypes.STRING(500),
       allowNull: false,
+    },
+    uniforme_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: { model: 'uniforme', key: 'id' }
     },
     quantidade: {
       type: DataTypes.INTEGER,
@@ -56,7 +62,7 @@ ItemEvento.init(
   },
   {
     sequelize,
-    tableName: 'item_evento', 
+    tableName: 'item_evento',
     timestamps: false,
   }
 );

@@ -12,6 +12,7 @@ export interface EventoPromotoraInterface {
   relatorio: string | null;
   valor_pago: number;
   data_pagamento: string | null;
+  uniforme_id: number | null; // <-- ADICIONADO
 }
 
 export interface DiaTrabalhoPromotoraInterface {

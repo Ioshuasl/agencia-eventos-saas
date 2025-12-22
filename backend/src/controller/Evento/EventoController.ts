@@ -20,7 +20,8 @@ import {
   TipoEvento,
   ItemEntregaFornecedor,
   Sequencia,
-  CategoriaFinanceira
+  CategoriaFinanceira,
+  Uniforme
 } from '../../models';
 import { EventoCreationInterface } from '../../interfaces/Evento/EventoInterface';
 import { ItemEventoCreationInterface } from '../../interfaces/Evento/ItemEventoInterface';
@@ -44,7 +45,7 @@ type DadosDiaria = {
   id?: number;
   data_trabalho: Date;
   cache_dia: number;
-  
+
   // Novos campos de Planejamento (Obrigatórios ou opcionais conforme regra)
   horario_inicio_previsto: string; // "HH:mm:ss"
   horario_fim_previsto: string;    // "HH:mm:ss"
@@ -67,6 +68,7 @@ type DadosItemEntrega = {
 type AssociacaoPromotora = {
   promotora_id: number;
   data_pagamento?: Date | null;
+  uniforme_id?: number | null; // <--- ADICIONADO
   diarias: DadosDiaria[];
 };
 
@@ -80,7 +82,7 @@ type AssociacaoFornecedor = {
 interface AlocacaoComDetalhes extends EventoPromotora {
   diarias: (DiaTrabalhoPromotora & {
     ajustes: AjusteDiaria[];
-  })[]; 
+  })[];
 }
 
 // Interface que estende Evento e inclui as associações carregadas no include
@@ -111,11 +113,11 @@ const normalizeDateKey = (dateInput: Date | string): string => {
 const forceUTC = (val: any): any => {
   // Se não existir valor, retorna null/undefined
   if (!val) return val;
-  
+
   // Se for string, não estiver vazia e parecer uma data ISO sem fuso (sem Z, + ou - no fim)
   if (typeof val === 'string' && val.length > 10) {
     if (!val.endsWith('Z') && !val.includes('+') && !val.match(/-\d{2}:\d{2}$/)) {
-        return `${val}Z`; // Retorna string com Z. O Sequelize converte para Date depois.
+      return `${val}Z`; // Retorna string com Z. O Sequelize converte para Date depois.
     }
   }
   return val;
@@ -123,23 +125,23 @@ const forceUTC = (val: any): any => {
 
 // --- FUNÇÃO DE CÁLCULO DE PAGAMENTO DA PROMOTORA ---
 const calcularPagamentoPromotoraController = (alocacao: AlocacaoComDetalhes): number => {
-    let total = 0;
+  let total = 0;
 
-    (alocacao.diarias || []).forEach(diaria => {
-        total += parseFloat(diaria.cache_dia as any || '0'); 
-        
-        (diaria.ajustes || []).forEach((ajuste: AjusteDiaria) => {
-            const valorAjuste = parseFloat(ajuste.valor as any || '0');
+  (alocacao.diarias || []).forEach(diaria => {
+    total += parseFloat(diaria.cache_dia as any || '0');
 
-            if (ajuste.tipo === 'gasto_extra') {
-                total += valorAjuste;
-            } else if (ajuste.tipo === 'desconto') {
-                total -= valorAjuste;
-            }
-        });
+    (diaria.ajustes || []).forEach((ajuste: AjusteDiaria) => {
+      const valorAjuste = parseFloat(ajuste.valor as any || '0');
+
+      if (ajuste.tipo === 'gasto_extra') {
+        total += valorAjuste;
+      } else if (ajuste.tipo === 'desconto') {
+        total -= valorAjuste;
+      }
     });
-    
-    return Math.round(total * 100) / 100;
+  });
+
+  return Math.round(total * 100) / 100;
 };
 
 class EventoController {
@@ -220,20 +222,21 @@ class EventoController {
           const alocacao = await EventoPromotora.create({
             evento_id: novoEvento.id,
             promotora_id: p.promotora_id,
-            data_pagamento: p.data_pagamento || null
+            data_pagamento: p.data_pagamento || null,
+            uniforme_id: p.uniforme_id || null // <--- PERSISTÊNCIA DO UNIFORME
           }, { transaction: t });
 
           if (p.diarias && p.diarias.length > 0) {
             const diariasParaCriar = p.diarias.map(dia => ({
               data_trabalho: dia.data_trabalho,
               cache_dia: dia.cache_dia,
-              
+
               // --- NOVOS CAMPOS MAPEADOS ---
               horario_inicio_previsto: dia.horario_inicio_previsto,
               horario_fim_previsto: dia.horario_fim_previsto,
               permite_intervalo: dia.permite_intervalo,
               tempo_intervalo_minutos: dia.tempo_intervalo_minutos || null,
-              
+
               // Campos de execução iniciam nulos na criação
               horario_entrada: null,
               horario_saida: null,
@@ -303,7 +306,7 @@ class EventoController {
       }
 
       const eventos = await Evento.findAll({
-        where, 
+        where,
         include: [
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
@@ -325,7 +328,7 @@ class EventoController {
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
         ],
-        order: [['data_inicio', 'DESC']] 
+        order: [['data_inicio', 'DESC']]
       });
       return eventos;
     } catch (error: any) {
@@ -337,17 +340,17 @@ class EventoController {
   async findAllEventosList() {
     try {
       const eventos = await Evento.findAll({
-        attributes: ['id', 'codigo', 'data_inicio'], 
+        attributes: ['id', 'codigo', 'data_inicio'],
         include: [
           {
             model: Cliente,
             as: 'cliente',
-            attributes: ['id', 'nome_fantasia'] 
+            attributes: ['id', 'nome_fantasia']
           },
           {
             model: TipoEvento,
             as: 'tipo_evento',
-            attributes: ['id', 'nome'] 
+            attributes: ['id', 'nome']
           }
         ],
         order: [['data_inicio', 'DESC']]
@@ -374,7 +377,7 @@ class EventoController {
         include: [
           { model: Cliente, as: 'cliente' },
           { model: Usuario, as: 'usuario', attributes: { exclude: ['senha'] } },
-          
+
           // --- NOVO: Traz os lançamentos e categorias ---
           {
             model: LancamentoFinanceiro,
@@ -382,16 +385,20 @@ class EventoController {
             separate: true, // Otimização para não fazer um JOIN gigante
             order: [['data_vencimento', 'ASC']],
             include: [
-              { 
-                model: CategoriaFinanceira, 
+              {
+                model: CategoriaFinanceira,
                 as: 'categoria_financeira',
-                attributes: ['id', 'nome'] 
+                attributes: ['id', 'nome']
               }
             ]
           },
           // ----------------------------------------------
 
-          { model: ItemEvento, as: 'itens' },
+          { 
+            model: ItemEvento, 
+            as: 'itens',
+            include: [{ model: Uniforme, as: 'uniforme' }] 
+          },
           { model: RegistroPonto, as: 'registros_ponto' },
           {
             model: EventoFoto,
@@ -407,6 +414,8 @@ class EventoController {
             as: 'detalhesPromotoras',
             include: [
               { model: Promotora, as: 'promotora', attributes: { exclude: ['senha'] } },
+              // --- ATUALIZADO: Inclui uniforme individual da promotora ---
+              { model: Uniforme, as: 'uniforme' }, 
               {
                 model: DiaTrabalhoPromotora,
                 as: 'diarias',
@@ -442,7 +451,7 @@ class EventoController {
           {
             model: TipoEvento,
             as: 'tipo_evento',
-            include: [ 
+            include: [
               {
                 model: Formulario,
                 as: 'formularios',
@@ -473,7 +482,7 @@ class EventoController {
 
       // --- REFATORAÇÃO: Processamento de Status Atrasado ---
       const eventoData = evento.toJSON() as any;
-      
+
       if (eventoData.lancamentos && eventoData.lancamentos.length > 0) {
         const hoje = new Date();
         hoje.setHours(0, 0, 0, 0); // Zera hora para comparar apenas data
@@ -481,7 +490,7 @@ class EventoController {
         eventoData.lancamentos = eventoData.lancamentos.map((l: any) => {
           if (l.data_vencimento) {
             const dataVenc = new Date(l.data_vencimento);
-            
+
             // Regra: É pendente E venceu antes de hoje?
             const isAtrasado = l.status === LancamentoStatusEnum.Pendente && dataVenc < hoje;
 
@@ -503,7 +512,7 @@ class EventoController {
         currentPage: currentPage,
         pageSize: limit
       };
-      
+
       return {
         evento: eventoData,
         fotoPagination: fotoPagination
@@ -538,7 +547,7 @@ class EventoController {
         entidade_id: evento.cliente_id,
         descricao: `Recebimento do Evento: ${evento.codigo}`,
         valor: evento.valor,
-        data_vencimento: evento.previsao_recebimento, 
+        data_vencimento: evento.previsao_recebimento,
         usuario_lancamento: usuarioId,
         evento_id: evento.id,
       }, { transaction: t });
@@ -547,8 +556,8 @@ class EventoController {
       await notificationService.notificarOrcamentoAprovado(evento.id);
 
       await t.commit();
-      
-      return { 
+
+      return {
         message: "Evento aprovado e Lançamento Financeiro criado com sucesso.",
         evento: evento,
         lancamento: novoLancamento
@@ -576,10 +585,10 @@ class EventoController {
                 include: [
                   { model: AjusteDiaria, as: 'ajustes' }
                 ],
-                separate: true, 
+                separate: true,
               }
             ],
-            separate: true, 
+            separate: true,
           },
           {
             model: EventoFornecedor,
@@ -619,7 +628,7 @@ class EventoController {
             data_vencimento: alocacao.data_pagamento,
             usuario_lancamento: usuarioId,
             evento_id: evento.id,
-            evento_promotora_id: alocacao.id, 
+            evento_promotora_id: alocacao.id,
           });
         }
       }
@@ -636,10 +645,10 @@ class EventoController {
             entidade_id: associacao.fornecedor_id,
             descricao: `Pagamento por serviço - Evento ${evento.codigo}`,
             valor: valor,
-            data_vencimento: associacao.data_previsao_pagamento, 
+            data_vencimento: associacao.data_previsao_pagamento,
             usuario_lancamento: usuarioId,
             evento_id: evento.id,
-            evento_fornecedor_id: associacao.id, 
+            evento_fornecedor_id: associacao.id,
           });
         }
       }
@@ -650,7 +659,7 @@ class EventoController {
 
       const receitaTotal = parseFloat(evento.valor as any || '0');
       const custoTotal = totalPromotoras + totalFornecedores;
-      
+
       const lucroBruto = receitaTotal - custoTotal;
       const impostos = lucroBruto > 0 ? lucroBruto * 0.15 : 0;
       const lucroLiquido = lucroBruto - impostos;
@@ -661,12 +670,12 @@ class EventoController {
       }, { transaction: t });
 
       console.log("Gerando e enviando relatório de fechamento...");
-      
+
       await notificationService.notificarRelatorioFinalizacao(evento.id, { transaction: t });
 
       await t.commit();
-      
-      return { 
+
+      return {
         message: `Evento finalizado e ${lancamentosParaCriar.length} lançamentos a pagar criados com sucesso.`,
         totalPromotoras,
         totalFornecedores,
@@ -702,7 +711,7 @@ class EventoController {
 
       await alocacao.update({ status_alocacao: novoStatus });
 
-      return { 
+      return {
         message: `Convite ${novoStatus === PromotoraStatusAlocacaoEnum.CONFIRMED ? 'aceito' : 'recusado'} com sucesso.`,
         status_atual: novoStatus,
         evento_id: eventoId
@@ -782,12 +791,13 @@ class EventoController {
 
     // 3. CRIAR (Adiciona novas promotoras) -> Notifica Pré-seleção
     for (const p of novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id))) {
-      const novaAlocacao = await EventoPromotora.create({ 
-        evento_id, 
+      const novaAlocacao = await EventoPromotora.create({
+        evento_id,
         promotora_id: p.promotora_id,
-        data_pagamento: p.data_pagamento || null 
+        data_pagamento: p.data_pagamento || null,
+        uniforme_id: p.uniforme_id || null // <--- ADICIONADO NA CRIAÇÃO
       }, { transaction: t });
-      
+
       if (p.diarias && p.diarias.length > 0) {
         const diariasParaCriar = p.diarias.map(dia => ({
           data_trabalho: normalizeDateKey(dia.data_trabalho) as unknown as Date,
@@ -805,25 +815,28 @@ class EventoController {
       }
 
       await notificationService.notificarPromotoraPreSelecionada(
-        evento_id, 
-        p.promotora_id, 
+        evento_id,
+        p.promotora_id,
         { transaction: t }
       );
     }
 
-    // 4. ATUALIZAR (Sync de promotoras que já existiam) -> Verifica alterações e Notifica
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
-      let houveAlteracaoNaEscala = false; // Flag para controlar notificação
+      let houveAlteracaoNaEscala = false;
 
       // Atualiza data de pagamento se mudou
-      if (alocacaoExistente.data_pagamento !== p.data_pagamento) {
+      if (
+        alocacaoExistente.data_pagamento !== p.data_pagamento ||
+        alocacaoExistente.uniforme_id !== p.uniforme_id // <--- VERIFICAÇÃO DE MUDANÇA
+      ) {
         await alocacaoExistente.update({
-          data_pagamento: p.data_pagamento || null
+          data_pagamento: p.data_pagamento || null,
+          uniforme_id: p.uniforme_id || null // <--- ATUALIZAÇÃO NO BANCO
         }, { transaction: t });
         // Mudança de data de pagamento geralmente não exige alerta urgente, mas escala sim.
       }
-      
+
       const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [
         normalizeDateKey(d.data_trabalho),
         d
@@ -865,10 +878,10 @@ class EventoController {
         } else {
           // Atualiza dia existente. Verifica se mudou algo CRÍTICO (Horário ou Cachê)
           // Se mudar só o cachê, talvez queira avisar também. Aqui foca em horário.
-          const mudouHorario = 
-             diariaExistente.horario_inicio_previsto !== diariaNova.horario_inicio_previsto ||
-             diariaExistente.horario_fim_previsto !== diariaNova.horario_fim_previsto ||
-             Number(diariaExistente.cache_dia) !== Number(diariaNova.cache_dia);
+          const mudouHorario =
+            diariaExistente.horario_inicio_previsto !== diariaNova.horario_inicio_previsto ||
+            diariaExistente.horario_fim_previsto !== diariaNova.horario_fim_previsto ||
+            Number(diariaExistente.cache_dia) !== Number(diariaNova.cache_dia);
 
           await diariaExistente.update({
             cache_dia: diariaNova.cache_dia,
@@ -883,18 +896,18 @@ class EventoController {
           }, { transaction: t });
 
           if (mudouHorario) {
-             houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
+            houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
           }
         }
       }
 
       // Se ao final do processamento desta promotora houve qualquer mudança na escala:
       if (houveAlteracaoNaEscala) {
-         await notificationService.notificarAlteracaoEscalaPromotora(
-            evento_id,
-            p.promotora_id,
-            { transaction: t }
-         );
+        await notificationService.notificarAlteracaoEscalaPromotora(
+          evento_id,
+          p.promotora_id,
+          { transaction: t }
+        );
       }
     }
   }
@@ -921,7 +934,7 @@ class EventoController {
 
           if (f.itens_entrega && f.itens_entrega.length > 0) {
             const itensParaCriar = f.itens_entrega.map(item => ({
-              id: undefined, 
+              id: undefined,
               nome_produto: item.nome_produto,
               data_hora_entrega: item.data_hora_entrega,
               entregue: item.entregue || false,

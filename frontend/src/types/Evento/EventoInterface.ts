@@ -55,6 +55,8 @@ export interface DiariaPromotoraInterface {
 // ---------------------------------------------------------
 
 export interface EventoPromotoraDetalheInterface {
+  uniforme: any;
+  uniforme_id: null | number;
   id: number;
   evento_id: number;
   promotora_id: number;

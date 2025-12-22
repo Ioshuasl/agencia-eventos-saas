@@ -25,6 +25,7 @@ import ClienteAutoCadastroPage from '@/pages/Cliente/AutoCadastro/ClienteAutoCad
 import FornecedorAutoCadastroPage from '@/pages/Fornecedor/AutoCadastro/FornecedorAutoCadastroPage';
 import { DashboardPage } from '@/pages/Admin/Dashboard_Temp';
 import ConfiguracoesPage from '@/pages/Admin/Configuracoes';
+import UniformesPage from '@/pages/Admin/Uniforme';
 
 //const EmDesenvolvimentoPage = () => <div className='p-6 text-4x1 text-bold'><title>Página em Desenvolvimento</title><h1>Página em Desenvolvimento ou Manutenção</h1></div>
 const UnauthorizedPage = () => <div><h1>Acesso Negado</h1></div>;
@@ -94,6 +95,7 @@ const AppRoutes = () => {
             <Route path="/clientes" element={<ClientesPage />} />
             <Route path="/fornecedores" element={<FornecedoresPage />} />
             <Route path="/promotoras" element={<PromotorasPage />} />
+            <Route path='/uniformes' element={<UniformesPage/>} />
             <Route path="/financeiro" element={<LancamentosFinanceirosPage />} />
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/formularios" element={<FormularioPage />} />

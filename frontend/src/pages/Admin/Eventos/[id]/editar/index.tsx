@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
+import { toast } from 'sonner'; 
 
 import {
   aprovarEvento,

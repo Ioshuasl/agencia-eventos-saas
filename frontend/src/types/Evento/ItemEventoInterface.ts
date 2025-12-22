@@ -7,6 +7,7 @@ export interface ItemEventoInterface {
   quantidade: number; 
   valor_unitario: number;
   valor_total: string | null;
+  uniforme_id: number | null; // <-- ADICIONADO
 }
 
 export type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'>;

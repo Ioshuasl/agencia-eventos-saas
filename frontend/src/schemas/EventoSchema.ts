@@ -34,6 +34,7 @@ const itemEventoSchema = z.object({
       .nullable()
       .refine((val) => val !== null, { message: "O valor unitário é obrigatório." })
   ),
+  uniforme_id: z.number().nullable().optional(), // <-- ADICIONADO
 });
 
 const fornecedorSchema = z.object({
@@ -72,6 +73,7 @@ const diariaSchema = z.object({
 
 const promotoraSchema = z.object({
   promotora_id: z.number().positive({ message: "Selecione uma promotora." }),
+  uniforme_id: z.number().nullable().optional(), // <-- ADICIONADO
   data_pagamento: stringToNull.optional(),
   diarias: z.array(diariaSchema)
     .min(1, { message: "A promotora deve ter pelo menos uma diária." }),

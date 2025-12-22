@@ -18,7 +18,8 @@ import {
   FileTextIcon,
   ChevronDownIcon,
   CalculatorIcon,
-  ClockIcon
+  ClockIcon,
+  ShirtIcon // Ícone para Uniformes
 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -39,6 +40,7 @@ import {
   type DiariaPromotoraInterface,
   type RespostaFormularioInterface
 } from '@/types/Evento/EventoInterface';
+import { type UniformeInterface } from '@/types/Evento/UniformeInterface';
 
 // Componentes de UI
 import { cn } from "@/lib/utils";
@@ -56,7 +58,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command";
+} from "@/components/ui/command"; // Ajuste o caminho conforme seu projeto
 import {
   Accordion,
   AccordionContent,
@@ -99,7 +101,6 @@ const formatDate = (isoString: string | null | undefined): string | null => {
   if (!isoString) return null;
   try {
     const date = new Date(isoString);
-    // Formata a data em UTC para evitar problemas de fuso horário na visualização
     return new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
   } catch { return null; }
 };
@@ -109,7 +110,6 @@ const formatTime = (isoString: string | null | undefined): string | null => {
   try { return format(new Date(isoString), 'HH:mm'); } catch { return null; }
 };
 
-// Novo Helper para formatar HH:mm:ss -> HH:mm
 const formatSimpleTime = (timeStr: string | null | undefined): string => {
   if (!timeStr) return '--:--';
   return timeStr.substring(0, 5);
@@ -134,8 +134,11 @@ interface PromotorasTabProps {
   appendPromotora: UseFieldArrayAppend<EventoFormData, "promotoras">;
   removePromotora: UseFieldArrayRemove;
   allPromotoras: PromotoraInterface[];
+  allUniformes: UniformeInterface[]; // <--- NOVO
   openPromotoraPickers: Record<string, boolean>;
   setOpenPromotoraPickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  openUniformePickers: Record<string, boolean>; // <--- NOVO
+  setOpenUniformePickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>; // <--- NOVO
   setPromotoraModal: React.Dispatch<React.SetStateAction<ModalState<PromotoraInterface>>>;
   detalhesPromotoras?: EventoPromotoraDetalheInterface[];
 }
@@ -149,8 +152,11 @@ const PromotorasTab = ({
   appendPromotora,
   removePromotora,
   allPromotoras,
+  allUniformes,
   openPromotoraPickers,
   setOpenPromotoraPickers,
+  openUniformePickers,
+  setOpenUniformePickers,
   setPromotoraModal,
   detalhesPromotoras
 }: PromotorasTabProps) => {
@@ -196,9 +202,11 @@ const PromotorasTab = ({
         <Accordion type="single" collapsible className="w-full">
           {promotoraFields.map((field, index) => {
             const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
+            const watchedUniformeId = watch(`promotoras.${index}.uniforme_id`); // <--- NOVO
             const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
             const detalhePromotora = detalhesPromotoras?.find(d => d.promotora_id === watchedPromotoraId);
             const statusBadgeData = detalhePromotora ? getStatusBadge(detalhePromotora.status_alocacao) : null;
+            const uniformeSelecionado = allUniformes.find(u => u.id === watchedUniformeId); // <--- NOVO
 
             return (
               <AccordionItem value={`item-${index}`} key={field.id}>
@@ -220,11 +228,12 @@ const PromotorasTab = ({
                           <span>Tel: {detalhePromotora.promotora.telefone}</span>
                         </div>
                       )}
-
-                      {/* Atalho para visualizar fechamento rápido */}
-                      {detalhePromotora && (
-                        <div className="text-sm text-gray-400 mt-1 hover:text-gray-600 transition-colors" onClick={(e) => { e.stopPropagation(); handleCalcularFechamento(detalhePromotora); }}>
-                           Clique na calculadora para ver o fechamento
+                      
+                      {/* Visualização rápida do uniforme no Header */}
+                      {uniformeSelecionado && (
+                        <div className="flex items-center gap-1.5 text-xs text-[#e30613] mt-1 font-medium">
+                          <ShirtIcon size={12} />
+                          Uniforme: {uniformeSelecionado.nome}
                         </div>
                       )}
                     </div>
@@ -256,9 +265,9 @@ const PromotorasTab = ({
                 <AccordionContent className="p-4 pt-0 space-y-6 overflow-hidden">
                   
                   {/* SEÇÃO DE EDIÇÃO (Formulário) */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-b border-gray-100 pb-6">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-b border-gray-100 pb-6">
                     <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Promotora (Campo do Form) *</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Promotora *</label>
                       <Controller control={control} name={`promotoras.${index}.promotora_id`}
                         render={({ field: controllerField }) => (
                           <Popover open={!!openPromotoraPickers[field.id]} onOpenChange={(isOpen) => setOpenPromotoraPickers(prev => ({ ...prev, [field.id]: isOpen }))}>
@@ -291,8 +300,67 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
+                    {/* --- NOVO: COMBOBOX DE UNIFORME --- */}
                     <div className="md:col-span-1">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Previsão de Pagamento</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Uniforme Individual</label>
+                      <Controller
+                        control={control}
+                        name={`promotoras.${index}.uniforme_id`}
+                        render={({ field: controllerField }) => (
+                          <Popover 
+                            open={!!openUniformePickers[`promotora-${index}`]} 
+                            onOpenChange={(isOpen) => setOpenUniformePickers(prev => ({ ...prev, [`promotora-${index}`]: isOpen }))}
+                          >
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("w-full justify-between font-normal border-gray-300 text-xs", focusStyle)}
+                              >
+                                {uniformeSelecionado ? uniformeSelecionado.nome : "Padrão / Nenhum"}
+                                <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                              <Command>
+                                <CommandInput placeholder="Buscar uniforme..." className="text-xs" />
+                                <CommandList>
+                                  <CommandEmpty>Não encontrado.</CommandEmpty>
+                                  <CommandGroup>
+                                    <CommandItem
+                                      onSelect={() => {
+                                        controllerField.onChange(null);
+                                        setOpenUniformePickers(prev => ({ ...prev, [`promotora-${index}`]: false }));
+                                      }}
+                                      className="cursor-pointer text-xs italic text-gray-500"
+                                    >
+                                      Padrão do Evento
+                                    </CommandItem>
+                                    {allUniformes.map(u => (
+                                      <CommandItem
+                                        key={u.id}
+                                        value={u.nome}
+                                        onSelect={() => {
+                                          controllerField.onChange(u.id);
+                                          setOpenUniformePickers(prev => ({ ...prev, [`promotora-${index}`]: false }));
+                                        }}
+                                        className="text-xs cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
+                                      >
+                                        <CheckIcon className={cn("mr-2 h-4 w-4", controllerField.value === u.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                        {u.nome}
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                        )}
+                      />
+                    </div>
+
+                    <div className="md:col-span-1">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Previsão Pagto.</label>
                       <Controller control={control} name={`promotoras.${index}.data_pagamento`}
                         render={({ field: controllerField }) => (
                           <input type="date" className={cn("flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm", focusStyle)}
@@ -305,7 +373,9 @@ const PromotorasTab = ({
                     </div>
 
                     {/* Componente para Editar/Adicionar Diárias */}
-                    <PromotoraDiariasForm parentIndex={index} control={control} register={register} errors={errors} focusStyle={focusStyle} />
+                    <div className="md:col-span-4">
+                      <PromotoraDiariasForm parentIndex={index} control={control} register={register} errors={errors} focusStyle={focusStyle} />
+                    </div>
                   </div>
 
                   {/* SEÇÃO DE LEITURA (Dados do Banco) */}
@@ -315,12 +385,16 @@ const PromotorasTab = ({
                       {/* Dados Cadastrais Estáticos */}
                       <div className="bg-gray-50 p-3 rounded-md border border-gray-100">
                          <h5 className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
-                            <FileTextIcon size={14}/> Dados Cadastrais
+                            <FileTextIcon size={14}/> Detalhes da Alocação
                          </h5>
-                         <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-gray-600">
+                         <div className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs text-gray-600">
                              <div>PIX: <span className="font-medium text-gray-900">{detalhePromotora.promotora.chave_pix} ({detalhePromotora.promotora.tipo_chave_pix})</span></div>
                              <div>Transporte: <span className="font-medium text-gray-900">{detalhePromotora.promotora.possui_carro ? "Carro" : "Moto/Outro"}</span></div>
                              <div>Pagamento Previsto: <span className="font-medium text-gray-900">{renderFormatted(formatDate(detalhePromotora.data_pagamento))}</span></div>
+                             {/* --- EXIBIÇÃO DO UNIFORME --- */}
+                             <div className="flex items-center gap-1">
+                                Uniforme: <span className="font-medium text-[#e30613]">{detalhePromotora.uniforme?.nome || "Padrão"}</span>
+                             </div>
                          </div>
                       </div>
 
@@ -339,32 +413,27 @@ const PromotorasTab = ({
                               return (
                                 <li key={diaria.id} className="text-sm p-3 bg-white rounded-md border border-gray-300 shadow-sm relative overflow-hidden">
                                   
-                                  {/* Cabeçalho do Card da Diária */}
                                   <div className="flex justify-between items-center font-semibold pb-2 border-b border-gray-100 mb-2">
                                     <span className="text-gray-800 flex items-center gap-2">
                                         Data: {renderFormatted(formatDate(diaria.data_trabalho))}
                                     </span>
-                                    {/* Badge de Intervalo */}
                                     <Badge variant={diaria.permite_intervalo ? "outline" : "secondary"} className={cn("text-[10px] font-normal", !diaria.permite_intervalo && "bg-gray-100 text-gray-400")}>
                                         {diaria.permite_intervalo ? `Intervalo: ${diaria.tempo_intervalo_minutos}m` : "Sem Intervalo"}
                                     </Badge>
                                   </div>
 
-                                  {/* --- FAIXA DE PLANEJAMENTO (NOVO) --- */}
                                   <div className="flex items-center gap-2 text-blue-700 bg-blue-50/80 border border-blue-100 px-2 py-1.5 rounded text-xs mb-3">
                                      <ClockIcon size={12} className="text-blue-600"/>
                                      <span className="font-semibold">Planejado:</span>
                                      <span>{formatSimpleTime(diaria.horario_inicio_previsto)} às {formatSimpleTime(diaria.horario_fim_previsto)}</span>
                                   </div>
 
-                                  {/* Dados de Execução (Ponto Real) */}
                                   <div className="grid grid-cols-3 gap-2 text-center py-2 bg-gray-50/50 rounded mb-2">
                                     <div><span className="text-[10px] uppercase text-gray-400 block font-bold">Entrada Real</span><span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_entrada))}</span></div>
                                     <div><span className="text-[10px] uppercase text-gray-400 block font-bold">Saída Real</span><span className="font-medium text-gray-800">{renderFormatted(formatTime(diaria.horario_saida))}</span></div>
                                     <div><span className="text-[10px] uppercase text-gray-400 block font-bold">Horas Liq.</span><span className="font-medium text-gray-800">{diaria.horas_trabalhadas ? `${diaria.horas_trabalhadas}h` : '--'}</span></div>
                                   </div>
 
-                                  {/* Financeiro */}
                                   <div className="pt-1 text-xs space-y-1 border-t border-gray-100 mt-1">
                                     <div className="flex justify-between"><span className="text-gray-600">Cachê Base:</span><span className="font-medium">{formatCurrency(diaria.cache_dia)}</span></div>
                                     {diaria.ajustes.map((ajuste) => (
@@ -375,7 +444,6 @@ const PromotorasTab = ({
                                     <div className="flex justify-between pt-2 mt-1 border-t border-gray-100"><span className="font-bold text-gray-800">Total a Pagar:</span><span className="font-bold text-green-700">{formatCurrency(cacheBase + totalAjustes)}</span></div>
                                   </div>
 
-                                  {/* Respostas de Formulário */}
                                   {diaria.respostas_formulario.length > 0 && (
                                      <div className="pt-3 text-right">
                                          <Button variant="link" className="p-0 h-auto text-xs text-[#e30613] hover:no-underline" onClick={() => setRespostasModal({isOpen: true, data: diaria.respostas_formulario})}>
@@ -403,7 +471,7 @@ const PromotorasTab = ({
             <PlusCircleIcon className="w-4 h-4 mr-2" /> Adicionar Promotora
           </Button>
           <Button type="button" variant="link" onClick={() => setPromotoraModal({ isOpen: true, data: null })} className={cn("p-0 h-auto text-[#e30613]", focusStyle)}>
-            <PlusCircleIcon className="w-4 h-4 mr-2" /> Cadastrar Nova Promotora
+            <PlusCircleIcon className="w-4 h-4 mr-2" /> Cadastrar Nova Profissional
           </Button>
         </div>
       </div>

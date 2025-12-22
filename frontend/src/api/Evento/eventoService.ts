@@ -21,6 +21,7 @@ export type GetEventoByIdResponse = {
 
 type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'> & {
     valor_unitario: number; 
+    uniforme_id?: number | null; // <-- ADICIONADO
 };
 
 // --- REFATORADO: PAYLOAD DA DIÁRIA ---
@@ -38,6 +39,7 @@ type EventoDiariaPayload = {
 
 type EventoPromotoraPayload = {
   promotora_id: number;
+  uniforme_id?: number | null; // <-- ADICIONADO
   diarias: EventoDiariaPayload[]; 
 };
 
