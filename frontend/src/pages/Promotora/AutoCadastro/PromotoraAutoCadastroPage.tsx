@@ -362,7 +362,7 @@ const PromotoraAutoCadastroPage = () => {
 
   const handleGaleriaChange = (e: ChangeEvent<HTMLInputElement>, tipo: TipoFotoEnum) => {
     const files = Array.from(e.target.files || []);
-    const validFiles = files.filter(f => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) && f.size <= 5 * 1024 * 1024);
+    const validFiles = files.filter(f => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) && f.size <= 10 * 1024 * 1024);
     
     if (tipo === TipoFotoEnum.ROSTO) setFilesRosto(prev => [...prev, ...validFiles]);
     else setFilesCorpo(prev => [...prev, ...validFiles]);

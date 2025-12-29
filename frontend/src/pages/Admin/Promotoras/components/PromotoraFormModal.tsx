@@ -357,7 +357,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
     const file = e.target.files?.[0];
     if (file) {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return toast.error("Formato inválido.");
-      if (file.size > 5 * 1024 * 1024) return toast.error("Arquivo muito grande (Máx 5MB).");
+      if (file.size > 10 * 1024 * 1024) return toast.error("Arquivo muito grande (Máx 10MB).");
       setFotoFile(file);
       setFotoPreview(URL.createObjectURL(file));
     }
@@ -526,7 +526,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
                           )}
                         </div>
                         <input id="foto-upload" type="file" className="hidden" accept="image/*" onChange={handleFotoChange} disabled={isProcessing} />
-                        <span className="text-xs text-gray-500">Máx 5MB</span>
+                        <span className="text-xs text-gray-500">Máx 10MB</span>
                       </div>
                     </div>
 
