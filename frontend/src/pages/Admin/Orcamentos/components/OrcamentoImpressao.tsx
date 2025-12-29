@@ -3,7 +3,7 @@ import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
-import { type UniformeInterface } from '@/types/Evento/UniformeInterface'; // 1. Importar Interface
+import { type UniformeInterface } from '@/types/Evento/UniformeInterface';
 import { Loader2 } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 
@@ -56,7 +56,7 @@ interface OrcamentoImpressaoProps {
   cliente: ClienteInterface | undefined;
   usuario: UsuarioInterface | undefined;
   tipoEvento: TipoEventoInterface | undefined;
-  allUniformes: UniformeInterface[]; // 2. Adicionar allUniformes às Props
+  allUniformes: UniformeInterface[];
   onClose: () => void;
 }
 
@@ -65,7 +65,7 @@ const OrcamentoImpressao = ({
   cliente, 
   usuario, 
   tipoEvento, 
-  allUniformes, // Destruturar prop
+  allUniformes,
   onClose 
 }: OrcamentoImpressaoProps) => {
   
@@ -79,7 +79,7 @@ const OrcamentoImpressao = ({
       
       const opt = {
         margin:       [0, 0, 0, 0] as [number, number, number, number], 
-        filename:     `Orcamento_${cliente?.nome_fantasia}.pdf`,
+        filename:     `Orcamento_${cliente?.nome_fantasia || 'Cliente'}.pdf`,
         image:        { type: 'jpeg' as const, quality: 0.98 },
         html2canvas:  { scale: 2, useCORS: true },
         jsPDF:        { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
@@ -99,7 +99,7 @@ const OrcamentoImpressao = ({
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [data.codigo, onClose]);
+  }, [data.codigo, onClose, cliente?.nome_fantasia]);
 
   const totalItens = data.itens?.reduce((acc, item) => {
     return acc + (item.quantidade || 0) * (item.valor_unitario || 0);
@@ -107,13 +107,15 @@ const OrcamentoImpressao = ({
 
   const valorTotalOrcamento = data.valor ?? totalItens;
 
+  // Definição estrita de cores HEX para evitar erros "oklch" no html2canvas
   const styles = {
     bgWhite: { backgroundColor: '#ffffff' },
-    bgGrayLight: { backgroundColor: '#f3f4f6' },
-    textDark: { color: '#1f2937' },
-    textMedium: { color: '#4b5563' },
-    textGrayLight: { color: '#9ca3af' },
-    border: { borderColor: '#d1d5db' },
+    bgGrayLight: { backgroundColor: '#f3f4f6' }, // gray-100/50 approx
+    textDark: { color: '#1f2937' }, // gray-800
+    textMedium: { color: '#4b5563' }, // gray-600
+    textGrayLight: { color: '#9ca3af' }, // gray-400
+    border: { borderColor: '#d1d5db' }, // gray-300
+    borderLight: { borderBottom: '1px solid #e5e7eb' }, // gray-200 para linhas da tabela
     brandRed: { 
         backgroundColor: '#e30613', 
         color: '#ffffff',
@@ -121,6 +123,9 @@ const OrcamentoImpressao = ({
         textAlign: 'center' as const,
         whiteSpace: 'nowrap' as const,
         lineHeight: '1.2'
+    },
+    brandRedBorder: {
+        borderLeft: '4px solid #e30613'
     },
     textRed: { color: '#e30613' },
     lineHeightRelaxed: { lineHeight: '1.5' }
@@ -167,8 +172,9 @@ const OrcamentoImpressao = ({
               </header>
 
               <section className="mt-8">
-                <h3 className="text-lg font-bold px-4 py-2 w-full border-l-4 border-[#e30613]" 
-                    style={{ ...styles.bgGrayLight, ...styles.textDark }}>
+                {/* Removido border-l-4 classe e usado style direto */}
+                <h3 className="text-lg font-bold px-4 py-2 w-full" 
+                    style={{ ...styles.bgGrayLight, ...styles.textDark, ...styles.brandRedBorder }}>
                   INFORMAÇÕES DO CLIENTE
                 </h3>
                 <div className="mt-4 px-4 grid grid-cols-[140px_1fr] gap-y-1 text-sm">
@@ -195,39 +201,40 @@ const OrcamentoImpressao = ({
               </section>
 
               <section className="mt-8">
-                <h3 className="text-lg font-bold px-4 py-2 w-full border-l-4 border-[#e30613]"
-                    style={{ ...styles.bgGrayLight, ...styles.textDark }}>
+                <h3 className="text-lg font-bold px-4 py-2 w-full"
+                    style={{ ...styles.bgGrayLight, ...styles.textDark, ...styles.brandRedBorder }}>
                   SERVIÇOS INCLUÍDOS
                 </h3>
                 
                 <table className="w-full text-left mt-4 border-collapse">
                   <thead className="border-b-2" style={{ ...styles.bgGrayLight, ...styles.border }}>
                     <tr>
-                      <th className="p-2 text-xs font-bold w-24 align-top" style={styles.textMedium}>DATA</th>
-                      <th className="p-2 text-xs font-bold align-top" style={styles.textMedium}>DESCRIÇÃO</th>
-                      <th className="p-2 text-xs font-bold text-right align-top w-32" style={styles.textMedium}>DETALHES</th>
-                      <th className="p-2 text-xs font-bold text-right align-top w-16" style={styles.textMedium}>QTD.</th>
-                      <th className="p-2 text-xs font-bold text-right align-top w-24" style={styles.textMedium}>VLR. UNIT.</th>
-                      <th className="p-2 text-xs font-bold text-right align-top w-24" style={styles.textMedium}>TOTAL</th>
+                      <th className="p-2 text-xs font-bold w-24 align-center" style={styles.textMedium}>DATA</th>
+                      <th className="p-2 text-xs font-bold align-center" style={styles.textMedium}>DESCRIÇÃO</th>
+                      <th className="p-2 text-xs font-bold text-right align-center w-32" style={styles.textMedium}>DETALHES</th>
+                      <th className="p-2 text-xs font-bold text-right align-center w-16" style={styles.textMedium}>QTD.</th>
+                      <th className="p-2 text-xs font-bold text-right align-center w-24" style={styles.textMedium}>VLR. UNIT.</th>
+                      <th className="p-2 text-xs font-bold text-right align-center w-24" style={styles.textMedium}>TOTAL</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
+                  
+                  {/* Removido className 'divide-y divide-gray-200' que causava o erro oklch */}
+                  <tbody>
                     {data.itens && data.itens.length > 0 ? (
                       data.itens?.map((item, index) => {
-                        // 3. Buscar o nome do uniforme vinculado ao item
                         const uniforme = allUniformes.find(u => u.id === item.uniforme_id);
 
                         return (
-                          <tr key={index}>
-                            <td className="p-2 text-sm align-top" style={styles.textDark}>
+                          // Adicionado style borderBottom aqui manualmente
+                          <tr key={index} style={styles.borderLight}>
+                            <td className="p-2 text-sm align-center" style={styles.textDark}>
                                 {item.data ? formatDate(item.data) : '-'}
                             </td>
                             
-                            <td className="p-2 text-sm align-top whitespace-pre-line" 
+                            <td className="p-2 text-sm align-center whitespace-pre-line" 
                                 style={{...styles.textDark, ...styles.lineHeightRelaxed}}>
-                                <div className="font-bold">{item.descricao}</div>
+                                <div>{item.descricao}</div>
                                 
-                                {/* 4. Exibir o uniforme logo abaixo da descrição do item */}
                                 {uniforme && (
                                   <div className="text-[10px] mt-1 italic font-medium" style={styles.textRed}>
                                     Uniforme: {uniforme.nome}
@@ -235,18 +242,18 @@ const OrcamentoImpressao = ({
                                 )}
                             </td>
                             
-                            <td className="p-2 text-xs text-right align-top whitespace-pre-line" 
+                            <td className="p-2 text-xs text-right align-center whitespace-pre-line" 
                                 style={{...styles.textMedium, ...styles.lineHeightRelaxed}}>
                                 {item.tipo_unidade}
                             </td>
                             
-                            <td className="p-2 text-sm text-right align-top" style={styles.textMedium}>
+                            <td className="p-2 text-sm text-right align-center" style={styles.textMedium}>
                                 {item.quantidade}
                             </td>
-                            <td className="p-2 text-sm text-right align-top" style={styles.textMedium}>
+                            <td className="p-2 text-sm text-right align-center" style={styles.textMedium}>
                                 {formatCurrency(item.valor_unitario)}
                             </td>
-                            <td className="p-2 text-sm font-medium text-right align-top" style={styles.textDark}>
+                            <td className="p-2 text-sm font-medium text-right align-center" style={styles.textDark}>
                               {formatCurrency((item.quantidade || 0) * (item.valor_unitario || 0))}
                             </td>
                           </tr>
