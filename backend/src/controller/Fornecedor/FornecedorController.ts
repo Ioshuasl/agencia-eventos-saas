@@ -24,6 +24,7 @@ export interface FornecedorFilterParams {
   search?: string; // Busca unificada
   cidade?: string;
   estado?: string;
+  categoria_id?: number | string;
 }
 
 
@@ -96,7 +97,8 @@ class FornecedorController {
         limit = 10, 
         search, 
         cidade, 
-        estado 
+        estado,
+        categoria_id
       } = params;
 
       const offset = (page - 1) * limit;
@@ -118,6 +120,10 @@ class FornecedorController {
         }
 
         whereFornecedor[Op.or] = orConditions;
+      }
+
+      if (categoria_id && categoria_id !== 'all') {
+        whereFornecedor.categoriaFornecedor_id = categoria_id;
       }
 
       // 2. Filtro de Endereço

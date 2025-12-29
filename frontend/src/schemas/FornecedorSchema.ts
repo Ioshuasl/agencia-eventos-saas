@@ -12,9 +12,12 @@ export const fornecedorSchema = z.object({
     }),
   
   telefone: z.string().min(10, { message: 'O telefone do fornecedor é obrigatório.' }),
+
+  // Novo campo de validação
+  categoriaFornecedor_id: z.number().nullable().optional(),
   
   endereco: enderecoSchema,
 });
 
-// Este tipo será usado no formulário
+// Este tipo será usado no formulário e herda automaticamente o campo novo
 export type FornecedorFormData = z.infer<typeof fornecedorSchema>;

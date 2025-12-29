@@ -43,7 +43,7 @@ fornecedorRoutes.get(
   authenticateToken,
   can('fornecedor:listar'),
   async (req, res) => {
-    const { page, limit, search, cidade, estado } = req.query;
+    const { page, limit, search, cidade, estado, categoria_id } = req.query;
 
     const filters = {
       page: page ? parseInt(String(page), 10) : 1,
@@ -51,6 +51,7 @@ fornecedorRoutes.get(
       search: search ? String(search) : undefined,
       cidade: cidade ? String(cidade) : undefined,
       estado: estado ? String(estado) : undefined,
+      categoria_id: categoria_id ? String(categoria_id) : undefined,
     };
 
     const resultado = await FornecedorController.findAllFornecedores(filters);

@@ -35,7 +35,7 @@ const EventosPage = () => {
 
   // --- 3. Novo estado de filtros unificado ---
   const [filters, setFilters] = useState<EventoFilterState>({
-    status: EventoStatusEnum.Aprovado, // Mantém o default
+    status: '', // Mantém o default
     clienteId: 'all',
     tipoEventoId: 'all',
     dataInicio: '',

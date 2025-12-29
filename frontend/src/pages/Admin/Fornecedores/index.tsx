@@ -52,6 +52,7 @@ const FornecedoresPage = () => {
     search: '',
     cidade: '',
     estado: 'all',
+    categoria_id: 'all', // <--- Adicionado
     avaliacao: 'all',
   });
   const [debouncedFilters, setDebouncedFilters] = useState<FilterState>(filters);
@@ -82,6 +83,7 @@ const FornecedoresPage = () => {
         search: debouncedFilters.search || undefined,
         cidade: debouncedFilters.cidade || undefined,
         estado: debouncedFilters.estado !== 'all' ? debouncedFilters.estado : undefined,
+        categoria_id: debouncedFilters.categoria_id !== 'all' ? debouncedFilters.categoria_id : undefined,
       };
 
       const response = await getFornecedores(params);
@@ -129,7 +131,13 @@ const FornecedoresPage = () => {
   };
 
   const resetFilters = () => {
-    setFilters({ search: '', cidade: '', estado: 'all', avaliacao: 'all' });
+    setFilters({ 
+      search: '', 
+      cidade: '', 
+      estado: 'all', 
+      categoria_id: 'all', // <--- Resetar categoria também
+      avaliacao: 'all' 
+    });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
 

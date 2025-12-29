@@ -11,6 +11,7 @@ export interface FornecedorFilterParams {
   search?: string;
   cidade?: string;
   estado?: string;
+  categoria_id?: string;
 }
 
 export interface FornecedorPaginatedResponse {

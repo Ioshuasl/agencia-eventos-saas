@@ -196,7 +196,7 @@ const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => 
                                     <MoreVertical className="w-5 h-5" />
                                   </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-48">
+                                <DropdownMenuContent align="end" className="w-48 bg-white border border-gray-300 shadow-lg">
                                   <DropdownMenuItem 
                                     className="cursor-pointer"
                                     onSelect={() => onEdit(promotora.id)}

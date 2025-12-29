@@ -1,3 +1,6 @@
+// src/pages/Admin/Fornecedores/components/FornecedorFilters.tsx
+
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { XIcon, SearchIcon } from "lucide-react";
@@ -9,11 +12,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ufsBrasil } from "@/constants/ufsBrasil";
+import { getCategorias, type CategoriaFornecedor } from "@/api/Fornecedor/CategoriaService"; // Importe o service criado
 
 export interface FilterState {
-  search: string; // Unificado (Nome, CNPJ, Telefone)
+  search: string;
   cidade: string;
   estado: string;
+  categoria_id: string; // <--- Novo Estado
   avaliacao: string;
 }
 
@@ -24,7 +29,7 @@ interface FornecedorFiltersProps {
 }
 
 const ratingOptions = [
-  { value: "all", label: "Todas" },
+  { value: "all", label: "Todas Avaliações" },
   { value: "5", label: "5 estrelas" },
   { value: "4", label: "4+ estrelas" },
   { value: "3", label: "3+ estrelas" },
@@ -32,6 +37,20 @@ const ratingOptions = [
 ];
 
 const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: FornecedorFiltersProps) => {
+  const [categorias, setCategorias] = useState<CategoriaFornecedor[]>([]);
+
+  // Busca as categorias ao carregar o componente
+  useEffect(() => {
+    const fetchCategorias = async () => {
+      try {
+        const data = await getCategorias();
+        setCategorias(data);
+      } catch (error) {
+        console.error("Erro ao carregar categorias para o filtro", error);
+      }
+    };
+    fetchCategorias();
+  }, []);
   
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -62,8 +81,30 @@ const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: Forneced
             />
         </div>
 
+        {/* --- NOVO FILTRO: CATEGORIA --- */}
+        <div className="w-full lg:w-[180px]">
+          <label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+          <Select 
+            value={filters.categoria_id} 
+            onValueChange={(value) => handleSelectChange('categoria_id', value)}
+          >
+            <SelectTrigger className="w-full bg-white">
+              <SelectValue placeholder="Todas" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas</SelectItem>
+              {categorias.map((cat) => (
+                <SelectItem key={cat.id} value={String(cat.id)}>
+                  {cat.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {/* ----------------------------- */}
+
         {/* Cidade */}
-        <div className="w-full lg:w-[200px]">
+        <div className="w-full lg:w-[180px]">
             <Input
               label="Cidade"
               id="cidade"
@@ -76,17 +117,17 @@ const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: Forneced
         </div>
         
         {/* Estado */}
-        <div className="w-full lg:w-[100px]">
-          <label htmlFor="estado" className="block text-sm font-medium text-gray-700 mb-1">UF</label>
+        <div className="w-full lg:w-[90px]">
+          <label className="block text-sm font-medium text-gray-700 mb-1">UF</label>
           <Select 
             value={filters.estado} 
             onValueChange={(value) => handleSelectChange('estado', value)}
           >
-            <SelectTrigger id="estado" className="w-full bg-white">
+            <SelectTrigger className="w-full bg-white">
               <SelectValue placeholder="UF" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tod</SelectItem>
+              <SelectItem value="all">Todas</SelectItem>
               {ufsBrasil.map((uf) => (
                 <SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla}</SelectItem>
               ))}
@@ -96,12 +137,12 @@ const FornecedorFilters = ({ filters, onFilterChange, onResetFilters }: Forneced
 
         {/* Avaliação */}
         <div className="w-full lg:w-[160px]">
-          <label htmlFor="avaliacao" className="block text-sm font-medium text-gray-700 mb-1">Avaliação</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Avaliação</label>
           <Select 
             value={filters.avaliacao} 
             onValueChange={(value) => handleSelectChange('avaliacao', value)}
           >
-            <SelectTrigger id="avaliacao" className="w-full bg-white">
+            <SelectTrigger className="w-full bg-white">
               <SelectValue placeholder="Todas" />
             </SelectTrigger>
             <SelectContent>
