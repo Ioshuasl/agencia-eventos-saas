@@ -3,6 +3,7 @@ import {
   Evento, Cliente, TipoEvento, ItemEvento, Endereco, Promotora,
   EventoPromotora, DiaTrabalhoPromotora, RegistroPonto, AjusteDiaria,
   EventoFornecedor, Fornecedor, LancamentoFinanceiro, Usuario,
+  Uniforme,
 } from '../models';
 import { EvolutionService } from './EvolutionService';
 import pdfService from './PdfService';
@@ -128,8 +129,8 @@ class NotificationService {
 
       const mensagem =
         `*Orçamento aprovado*
-Cliente: ${evento.cliente?.nome_fantasia || 'N/A'}
-Evento: ${evento.codigo} – ${evento.tipo_evento?.nome || 'Geral'}
+Cliente: ${evento.cliente?.nome_fantasia}
+Evento: ${evento.codigo} – ${evento.tipo_evento?.nome}
 Datas: ${dataFormatada}
 Inclusos:
 ${listaItens}
@@ -188,6 +189,8 @@ ${listaItens}
             include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
           },
           { model: Promotora, as: 'promotora', attributes: ['nome', 'telefone'] },
+          { model: Uniforme, as: 'uniforme' },
+          { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
           {
             model: DiaTrabalhoPromotora,
             as: 'diarias',
@@ -201,7 +204,16 @@ ${listaItens}
 
       if (!alocacao || !alocacao.evento || !alocacao.promotora) return;
 
-      const { evento, promotora, diarias } = alocacao;
+      const { promotora, evento, uniforme, diarias } = alocacao;
+
+      let textoUniforme = "*👗 Uniforme:* Não definido ou próprio";
+      if (uniforme) {
+        textoUniforme = `*👗 Uniforme:* ${uniforme.nome}\n` +
+          (uniforme.parte_superior ? `   - Superior: ${uniforme.parte_superior}\n` : '') +
+          (uniforme.parte_inferior ? `   - Inferior: ${uniforme.parte_inferior}\n` : '') +
+          (uniforme.calcados ? `   - Calçados: ${uniforme.calcados}\n` : '') +
+          (uniforme.beleza_acessorios ? `   - Beleza/Acessórios: ${uniforme.beleza_acessorios}` : '');
+      }
 
       let listaDatas = "Datas a definir";
       if (diarias && diarias.length > 0) {
@@ -223,15 +235,27 @@ ${listaItens}
       const mensagem =
         `Olá ${promotora.nome}, você foi pré-selecionada!
 
-🎭 *Evento:* ${evento.codigo} – ${evento.tipo_evento?.nome || 'Evento'}
+🎭 *Evento:* ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome}
 📅 *Cronograma:*
 ${listaDatas}
+
+${textoUniforme}
 
 👇 *Acesse o link para confirmar sua presença:*
 ${linkConfirmacao}`;
 
       console.log(`[Notification] Enviando convite para Promotora ${promotora.nome} via ${nomeInstancia}`);
       await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
+
+      /*
+      if (uniforme?.foto_url) {
+      await this.whatsapp.sendMedia(promotora.telefone, {
+        mediatype: "image",
+        mimetype: "image/jpeg",
+        media: uniforme.foto_url,
+        caption: mensagem
+      });
+      */
 
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar promotora ${promotoraId}:`, error.message);
@@ -247,10 +271,10 @@ ${linkConfirmacao}`;
       // Usa a mesma instância configurada para "Pré Seleção" ou cria uma nova regra no banco se preferir
       // Por enquanto, vamos usar a mesma lógica de instância da pré-seleção ou definir uma nova se você criar no banco
       let nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ESCALA_ALTERADA);
-      
+
       // Fallback: Se não tiver instância configurada especificamente para alteração, tenta usar a de pré-seleção
       if (!nomeInstancia) {
-         nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
+        nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
       }
 
       if (!nomeInstancia) return;
@@ -266,11 +290,13 @@ ${linkConfirmacao}`;
             include: [{ model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }]
           },
           { model: Promotora, as: 'promotora', attributes: ['nome', 'telefone'] },
-          { 
-            model: DiaTrabalhoPromotora, 
-            as: 'diarias', 
-            attributes: ['data_trabalho', 'horario_inicio_previsto', 'horario_fim_previsto'], 
-            order: [['data_trabalho', 'ASC']] 
+          { model: Uniforme, as: 'uniforme' },
+          { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+          {
+            model: DiaTrabalhoPromotora,
+            as: 'diarias',
+            attributes: ['data_trabalho', 'horario_inicio_previsto', 'horario_fim_previsto'],
+            order: [['data_trabalho', 'ASC']]
           }
         ],
         transaction: options?.transaction
@@ -278,7 +304,16 @@ ${linkConfirmacao}`;
 
       if (!alocacao || !alocacao.evento || !alocacao.promotora) return;
 
-      const { evento, promotora, diarias } = alocacao;
+      const { evento, promotora, uniforme, diarias } = alocacao;
+
+      let textoUniforme = "*👗 Uniforme:* Não definido ou próprio";
+      if (uniforme) {
+        textoUniforme = `*👗 Uniforme:* ${uniforme.nome}\n` +
+          (uniforme.parte_superior ? `   - Superior: ${uniforme.parte_superior}\n` : '') +
+          (uniforme.parte_inferior ? `   - Inferior: ${uniforme.parte_inferior}\n` : '') +
+          (uniforme.calcados ? `   - Calçados: ${uniforme.calcados}\n` : '') +
+          (uniforme.beleza_acessorios ? `   - Beleza/Acessórios: ${uniforme.beleza_acessorios}` : '');
+      }
 
       let listaDatas = "Escala removida ou indefinida.";
       if (diarias && diarias.length > 0) {
@@ -298,10 +333,12 @@ ${linkConfirmacao}`;
         
 Olá ${promotora.nome}, houve uma mudança na sua agenda para o evento:
 
-🎭 *Evento:* ${evento.codigo} – ${evento.tipo_evento?.nome}
+🎭 *Evento:* ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome}
 
 📅 *NOVA ESCALA ATUALIZADA:*
 ${listaDatas}
+
+${textoUniforme}
 
 Por favor, verifique no app para garantir que está ciente dos novos horários.
 ${linkAcesso}`;
@@ -323,7 +360,7 @@ ${linkAcesso}`;
 
       const listaEventos = eventos.map(ev => {
         const hora = new Date(ev.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-        return `• [${ev.codigo}] – ${ev.tipo_evento?.nome} – ${hora}`;
+        return `• ${ev.cliente?.nome_fantasia} – ${ev.tipo_evento?.nome} – ${hora}`;
       }).join('\n');
 
       const mensagem =
@@ -350,7 +387,7 @@ ${listaEventos}`;
 
       // Link para confirmar o evento
       const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/eventos/${evento.id}`;
-      
+
       // Formata horas do planejamento
       const inicio = String(diaria.horario_inicio_previsto).substring(0, 5);
       const fim = String(diaria.horario_fim_previsto).substring(0, 5);
@@ -359,7 +396,7 @@ ${listaEventos}`;
         `*Lembrete de Escala* ⏰
 Olá ${promotora.nome}, lembrete para amanhã:
 
-Evento: *${evento.codigo}* – ${evento.tipo_evento?.nome}
+Evento: *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}
 Seu Turno: *${inicio} às ${fim}*
 
 Acesse o app para bater o ponto: 👇
@@ -382,20 +419,20 @@ ${linkConfirmacao}`;
       const hora = new Date(evento.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
       if (tipo === '6h') {
-        mensagemEquipe = `⏰ *Lembrete 6h*: O evento [${evento.codigo}] começa em 6 horas (às ${hora}).`;
+        mensagemEquipe = `⏰ *Lembrete 6h*: O evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome} começa em 6 horas (às ${hora}).`;
 
         if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
           for (const alocacao of evento.detalhesPromotoras) {
             if (alocacao.promotora) {
-              const msgPromotora = `⏰ Olá ${alocacao.promotora.nome}, faltam 6 horas para o evento *${evento.codigo}*. Prepare-se!`;
+              const msgPromotora = `⏰ Olá ${alocacao.promotora.nome}, faltam 6 horas para o evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}. Prepare-se!`;
               await this.whatsapp.sendText(nomeInstancia, alocacao.promotora.telefone, msgPromotora);
             }
           }
         }
       } else if (tipo === '1h') {
-        mensagemEquipe = `⚠️ *Lembrete 1h*: O evento [${evento.codigo}] começa em 1 hora!`;
+        mensagemEquipe = `⚠️ *Lembrete 1h*: O evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome} começa em 1 hora!`;
       } else if (tipo === 'agora') {
-        mensagemEquipe = `🔴 *AGORA*: O evento [${evento.codigo}] está começando. Bom trabalho a todos!`;
+        mensagemEquipe = `🔴 *AGORA*: O evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome} está começando. Bom trabalho a todos!`;
       }
 
       if (mensagemEquipe && destinatarios.length > 0) {
@@ -414,6 +451,15 @@ ${linkConfirmacao}`;
 
       const registro = await RegistroPonto.findByPk(registroId, {
         include: [
+          {
+            model: Evento,
+            as: 'evento',
+            attributes: ['id'],
+            include: [
+              { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+              { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
+            ]
+          },
           { model: Promotora, as: 'promotora', attributes: ['nome'] },
           { model: Evento, as: 'evento', attributes: ['codigo'] }
         ],
@@ -444,7 +490,7 @@ ${linkConfirmacao}`;
 
       const mensagem =
         `*${titulo}*
-Promotora *${registro.promotora.nome}* ${acaoDescricao} *${registro.evento.codigo}*.
+Promotora *${registro.promotora.nome}* ${acaoDescricao} ${registro.evento.cliente?.nome_fantasia}* – ${registro.evento.tipo_evento?.nome}.
 Registro realizado às *${hora}*.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
@@ -522,11 +568,11 @@ Registro realizado às *${hora}*.`;
       const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
       const mensagem =
-        `*Evento ${evento.codigo} Finalizado - Relatório de Fechamento* 📊
-Relatório do evento *${evento.codigo}* disponível.
+        `*Evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome} Finalizado - Relatório de Fechamento* 📊
+Relatório do evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}* disponível.
 
 📌 *Resumo:*
-- Código: ${evento.codigo}
+- Evento: *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}
 - Valor Recebido: ${fmt(valorRecebido)}
 
 👷‍♀️ *Promotoras:*

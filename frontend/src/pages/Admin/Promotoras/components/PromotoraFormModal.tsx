@@ -453,7 +453,7 @@ const PromotoraFormModal = ({ isOpen, onClose, onSuccess, promotoraToEdit }: Pro
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0 bg-white">
+        <DialogContent className="max-w-[90vw] lg:max-w-5xl bg-white p-0 overflow-hidden border-none shadow-2xl max-h-[90vh] flex flex-col">
 
           {isProcessing && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-20 rounded-lg">

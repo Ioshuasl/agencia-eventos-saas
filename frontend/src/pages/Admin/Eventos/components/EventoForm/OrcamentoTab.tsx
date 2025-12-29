@@ -117,7 +117,7 @@ const OrcamentoTab = ({
   const watchedDataInicio = watch('data_inicio');
   const watchedUsuarioId = watch('usuario_id');
   const watchedTipoEventoId = watch('tipo_evento_id');
-  
+
   const watchedItens = useWatch({
     control,
     name: 'itens',
@@ -144,9 +144,9 @@ const OrcamentoTab = ({
       return acc + (qtd * valorUnit);
     }, 0) || 0;
 
-    setValue('valor', totalCalculado, { 
-      shouldValidate: true, 
-      shouldDirty: true 
+    setValue('valor', totalCalculado, {
+      shouldValidate: true,
+      shouldDirty: true
     });
 
   }, [watchedItens, setValue, isValorLocked]);
@@ -397,16 +397,16 @@ const OrcamentoTab = ({
               <input
                 type="checkbox"
                 id="manter-manual"
-                {...register('manter_valor_manual')} 
+                {...register('manter_valor_manual')}
                 className="h-4 w-4 rounded border-gray-300 text-[#e30613] focus:ring-[#e30613] cursor-pointer"
                 disabled={isDisabled}
               />
-              <label 
-                htmlFor="manter-manual" 
+              <label
+                htmlFor="manter-manual"
                 className="text-sm text-gray-600 cursor-pointer select-none flex items-center gap-1"
               >
                 {isValorLocked ? (
-                  <LockIcon className="w-3 h-3 text-[#e30613]" /> 
+                  <LockIcon className="w-3 h-3 text-[#e30613]" />
                 ) : (
                   <UnlockIcon className="w-3 h-3 text-gray-400" />
                 )}
@@ -428,22 +428,22 @@ const OrcamentoTab = ({
 
           <div className="grid grid-cols-2 gap-2">
             <Input
-                id="data_inicio"
-                label="Início *"
-                type="datetime-local"
-                {...register('data_inicio')}
-                error={errors.data_inicio?.message}
-                className={focusStyle}
-                disabled={isDisabled}
+              id="data_inicio"
+              label="Início *"
+              type="datetime-local"
+              {...register('data_inicio')}
+              error={errors.data_inicio?.message}
+              className={focusStyle}
+              disabled={isDisabled}
             />
             <Input
-                id="data_fim"
-                label="Fim"
-                type="datetime-local"
-                {...register('data_fim')}
-                error={errors.data_fim?.message}
-                className={focusStyle}
-                disabled={isDisabled}
+              id="data_fim"
+              label="Fim"
+              type="datetime-local"
+              {...register('data_fim')}
+              error={errors.data_fim?.message}
+              className={focusStyle}
+              disabled={isDisabled}
             />
           </div>
 
@@ -479,7 +479,7 @@ const OrcamentoTab = ({
             const itemKey = `item-${index}`;
             return (
               <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 border border-gray-300 rounded-md relative items-start hover:border-[#e30613]/40 transition-colors">
-                
+
                 {/* 1. DATA (2/12) */}
                 <div className="md:col-span-2 self-end">
                   <Input
@@ -519,8 +519,8 @@ const OrcamentoTab = ({
                     render={({ field: controllerField }) => {
                       const selectedUniforme = allUniformes.find(u => u.id === controllerField.value);
                       return (
-                        <Popover 
-                          open={!!openUniformePickers[itemKey]} 
+                        <Popover
+                          open={!!openUniformePickers[itemKey]}
                           onOpenChange={(isOpen) => setOpenUniformePickers(prev => ({ ...prev, [itemKey]: isOpen }))}
                         >
                           <PopoverTrigger asChild>
@@ -531,7 +531,7 @@ const OrcamentoTab = ({
                               disabled={isDisabled}
                             >
                               <span className="truncate">
-                                {selectedUniforme ? selectedUniforme.nome : "Padrão / Nenhum"}
+                                {selectedUniforme ? selectedUniforme.nome : "Ainda não selecionado"}
                               </span>
                               <ChevronsUpDownIcon className="ml-1 h-3 w-3 shrink-0 opacity-50" />
                             </Button>
@@ -630,10 +630,10 @@ const OrcamentoTab = ({
                       />
                     )}
                   />
-                  
+
                   {/* Botão Remover Item */}
                   <div className="absolute top-0 right-0 -mr-2 -mt-8 md:mt-0 md:-mr-10 h-full flex items-center">
-                     <Button
+                    <Button
                       type="button"
                       variant="ghost"
                       size="icon"
@@ -666,7 +666,7 @@ const OrcamentoTab = ({
 
       {apiError && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-           <p className="text-sm text-red-600 text-center font-medium">{apiError}</p>
+          <p className="text-sm text-red-600 text-center font-medium">{apiError}</p>
         </div>
       )}
 
@@ -676,6 +676,7 @@ const OrcamentoTab = ({
           cliente={clientes.find(c => c.id === watchedClienteId)}
           usuario={usuarios.find(u => u.id === watchedUsuarioId)}
           tipoEvento={tipoEventoObj}
+          allUniformes={allUniformes} // <-- ADICIONAR ESTA LINHA
           onClose={() => setIsPrinting(false)}
         />
       )}

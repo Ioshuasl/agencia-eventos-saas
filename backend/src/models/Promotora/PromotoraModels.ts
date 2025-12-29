@@ -43,16 +43,16 @@ Promotora.init(
       allowNull: false,
     },
     cpf: {
-      type: new DataTypes.STRING(20),
+      type: new DataTypes.STRING(150),
       allowNull: false,
       unique: true,
     },
     telefone: {
-      type: new DataTypes.STRING(20),
+      type: new DataTypes.STRING(150),
       allowNull: false,
     },
     instagram: {
-      type: new DataTypes.STRING(20),
+      type: new DataTypes.STRING(150),
       allowNull: false,
       unique: true,
     },

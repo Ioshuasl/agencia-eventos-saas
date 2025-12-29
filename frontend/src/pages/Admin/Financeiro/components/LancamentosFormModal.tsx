@@ -356,7 +356,7 @@ const LancamentosFormModal = ({
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
+            <DialogContent className="max-w-[90vw] lg:max-w-4xl bg-white p-0 overflow-hidden border-none shadow-2xl max-h-[90vh] flex flex-col">
 
                 <div className="flex w-full bg-gray-100 p-1">
                     <button

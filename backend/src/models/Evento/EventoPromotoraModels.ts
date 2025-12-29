@@ -5,6 +5,7 @@ import Evento from './EventoModels';
 import Promotora from '../Promotora/PromotoraModels';
 import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
 import DiaTrabalhoPromotora from './DiaTrabalhoPromotoraModels';
+import Uniforme from './UniformeModels';
 
 class EventoPromotora extends Model<EventoPromotoraInterface, EventoPromotoraCreationInterface> implements EventoPromotoraInterface {
   public id!: number;
@@ -16,6 +17,7 @@ class EventoPromotora extends Model<EventoPromotoraInterface, EventoPromotoraCre
   declare evento?: Evento;
   declare promotora?: Promotora;
   declare diarias?: DiaTrabalhoPromotora[];
+  declare uniforme?: Uniforme;
 }
 
 EventoPromotora.init(

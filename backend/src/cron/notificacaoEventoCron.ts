@@ -32,6 +32,7 @@ export const initNotificacaoEventoCron = () => {
             as: 'alocacao', // Certifique-se que o alias no Model DiaTrabalhoPromotora é 'alocacao'
             include: [
               { model: Promotora, as: 'promotora' },
+              { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
               { 
                 model: Evento, 
                 as: 'evento',
@@ -243,6 +244,7 @@ async function buscarEventosNaJanela(start: Date, end: Date) {
     include: [
       { model: TipoEvento, as: 'tipo_evento' },
       // Precisamos das promotoras para o aviso de 6h
+      { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
       { 
         model: EventoPromotora, 
         as: 'detalhesPromotoras',

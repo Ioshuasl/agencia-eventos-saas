@@ -193,7 +193,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[90vh] flex flex-col p-0 bg-white">
+      <DialogContent className="max-w-[90vw] lg:max-w-5xl bg-white p-0 overflow-hidden border-none shadow-2xl max-h-[90vh] flex flex-col">
         <DialogHeader className="p-6 pb-4">
           <DialogTitle className="text-2xl text-[#2d2d2d]">
             {isEditing ? 'Editar Fornecedor' : 'Novo Fornecedor'}

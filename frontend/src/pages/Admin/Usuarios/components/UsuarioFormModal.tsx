@@ -195,7 +195,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 bg-white">
+      <DialogContent className="max-w-[90vw] lg:max-w-4xl bg-white p-0 overflow-hidden border-none shadow-2xl max-h-[90vh] flex flex-col">
         
         {isFetchingDetails && (
           <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10 rounded-lg">
@@ -229,7 +229,7 @@ const UsuarioFormModal = ({ isOpen, onClose, onSuccess, usuarioToEdit }: Usuario
                   )} />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input id="username" label="Username *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
+                  <Input id="username" label="Usuário *" {...register('username')} error={errors.username?.message} className={cn(focusStyle)} />
                   <Input id="senha" label={isEditing ? 'Nova Senha' : 'Senha *'} type="password" {...register('senha')} error={errors.senha?.message} className={cn(focusStyle)} />
                 </div>
               </div>

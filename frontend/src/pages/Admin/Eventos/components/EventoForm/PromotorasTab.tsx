@@ -317,7 +317,7 @@ const PromotorasTab = ({
                                 role="combobox"
                                 className={cn("w-full justify-between font-normal border-gray-300 text-xs", focusStyle)}
                               >
-                                {uniformeSelecionado ? uniformeSelecionado.nome : "Padrão / Nenhum"}
+                                {uniformeSelecionado ? uniformeSelecionado.nome : "Ainda não selecionado"}
                                 <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </PopoverTrigger>

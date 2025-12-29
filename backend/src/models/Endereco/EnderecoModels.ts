@@ -26,7 +26,7 @@ Endereco.init(
       allowNull: true,
     },
     numero: {
-      type: new DataTypes.STRING(10),
+      type: new DataTypes.STRING(150),
       allowNull: true,
     },
     complemento: {
@@ -42,11 +42,11 @@ Endereco.init(
       allowNull: false,
     },
     estado: {
-      type: new DataTypes.STRING(2),
+      type: new DataTypes.STRING(150),
       allowNull: false,
     },
     cep: {
-      type: new DataTypes.STRING(15),
+      type: new DataTypes.STRING(150),
       allowNull: true,
     },
   },

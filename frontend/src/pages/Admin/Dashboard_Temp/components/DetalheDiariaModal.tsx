@@ -29,7 +29,7 @@ export const DetalheDiariaModal: React.FC<DetalheDiariaModalProps> = ({ isOpen, 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden border-0 shadow-2xl rounded-2xl bg-white">
+      <DialogContent className="max-w-[90vw] lg:max-w-3xl bg-white p-0 overflow-hidden border-none shadow-2xl max-h-[90vh] flex flex-col">
         
         <div className="h-2 bg-[#e30613]" />
         

@@ -110,6 +110,26 @@ const normalizeDateKey = (dateInput: Date | string): string => {
   return dateInput.toISOString().substring(0, 10);
 };
 
+const normalizeTime = (time: string | null | undefined) => {
+  if (!time) return null;
+  return time.substring(0, 5);
+};
+
+// Agora aceita 'undefined' explicitamente na assinatura
+const isSameDay = (d1: Date | string | null | undefined, d2: Date | string | null | undefined): boolean => {
+  // Se ambos forem falsy (null ou undefined), consideramos que são iguais (não definidos)
+  if (!d1 && !d2) return true;
+  
+  // Se apenas um for falsy, houve mudança
+  if (!d1 || !d2) return false;
+
+  // Comparação segura convertendo para string YYYY-MM-DD
+  const date1 = typeof d1 === 'string' ? d1.substring(0, 10) : d1.toISOString().substring(0, 10);
+  const date2 = typeof d2 === 'string' ? d2.substring(0, 10) : d2.toISOString().substring(0, 10);
+  
+  return date1 === date2;
+};
+
 const forceUTC = (val: any): any => {
   // Se não existir valor, retorna null/undefined
   if (!val) return val;
@@ -394,10 +414,10 @@ class EventoController {
           },
           // ----------------------------------------------
 
-          { 
-            model: ItemEvento, 
+          {
+            model: ItemEvento,
             as: 'itens',
-            include: [{ model: Uniforme, as: 'uniforme' }] 
+            include: [{ model: Uniforme, as: 'uniforme' }]
           },
           { model: RegistroPonto, as: 'registros_ponto' },
           {
@@ -415,7 +435,7 @@ class EventoController {
             include: [
               { model: Promotora, as: 'promotora', attributes: { exclude: ['senha'] } },
               // --- ATUALIZADO: Inclui uniforme individual da promotora ---
-              { model: Uniforme, as: 'uniforme' }, 
+              { model: Uniforme, as: 'uniforme' },
               {
                 model: DiaTrabalhoPromotora,
                 as: 'diarias',
@@ -768,6 +788,7 @@ class EventoController {
   // Método dentro de EventoController
 
   private async sincronizarPromotoras(evento_id: number, novasPromotoras: AssociacaoPromotora[], t: Transaction) {
+    // 1. Busca as alocações atuais no banco para comparação
     const alocacoesAtuais = await EventoPromotora.findAll({
       where: { evento_id },
       include: [{ model: DiaTrabalhoPromotora, as: 'diarias' }],
@@ -777,7 +798,7 @@ class EventoController {
     const promotorasAtuaisIds = alocacoesAtuais.map(a => a.promotora_id);
     const promotorasNovasIds = novasPromotoras.map(p => p.promotora_id);
 
-    // 2. DELETAR (Remove promotoras que saíram do evento)
+    // --- 2. REMOÇÃO: Promotoras que saíram do evento ---
     for (const alocacao of alocacoesAtuais.filter(a => !promotorasNovasIds.includes(a.promotora_id))) {
       const diariaIds = alocacao.diarias.map(d => d.id);
       if (diariaIds.length > 0) {
@@ -786,16 +807,15 @@ class EventoController {
       }
       await DiaTrabalhoPromotora.destroy({ where: { evento_promotora_id: alocacao.id }, transaction: t });
       await alocacao.destroy({ transaction: t });
-      // Opcional: Notificar que ela foi removida do evento, se desejar.
     }
 
-    // 3. CRIAR (Adiciona novas promotoras) -> Notifica Pré-seleção
+    // --- 3. CRIAÇÃO: Novas promotoras adicionadas ---
     for (const p of novasPromotoras.filter(p => !promotorasAtuaisIds.includes(p.promotora_id))) {
       const novaAlocacao = await EventoPromotora.create({
         evento_id,
         promotora_id: p.promotora_id,
         data_pagamento: p.data_pagamento || null,
-        uniforme_id: p.uniforme_id || null // <--- ADICIONADO NA CRIAÇÃO
+        uniforme_id: p.uniforme_id || null
       }, { transaction: t });
 
       if (p.diarias && p.diarias.length > 0) {
@@ -806,62 +826,54 @@ class EventoController {
           horario_fim_previsto: dia.horario_fim_previsto,
           permite_intervalo: dia.permite_intervalo,
           tempo_intervalo_minutos: dia.tempo_intervalo_minutos || null,
-          horario_entrada: null,
-          horario_saida: null,
-          horas_trabalhadas: null,
           evento_promotora_id: novaAlocacao.id
         }));
         await DiaTrabalhoPromotora.bulkCreate(diariasParaCriar, { transaction: t });
       }
 
-      await notificationService.notificarPromotoraPreSelecionada(
-        evento_id,
-        p.promotora_id,
-        { transaction: t }
-      );
+      // Notifica que foi pré-selecionada
+      await notificationService.notificarPromotoraPreSelecionada(evento_id, p.promotora_id, { transaction: t });
     }
 
+    // --- 4. ATUALIZAÇÃO: Promotoras que já estavam e permanecem no evento ---
     for (const p of novasPromotoras.filter(p => promotorasAtuaisIds.includes(p.promotora_id))) {
       const alocacaoExistente = alocacoesAtuais.find(a => a.promotora_id === p.promotora_id)!;
       let houveAlteracaoNaEscala = false;
 
-      // Atualiza data de pagamento se mudou
-      if (
-        alocacaoExistente.data_pagamento !== p.data_pagamento ||
-        alocacaoExistente.uniforme_id !== p.uniforme_id // <--- VERIFICAÇÃO DE MUDANÇA
-      ) {
+      // A. Verifica mudanças na alocação (Uniforme ou Data de Pagamento)
+      const mudouUniforme = Number(alocacaoExistente.uniforme_id) !== Number(p.uniforme_id);
+      const mudouDataPagamento = !isSameDay(alocacaoExistente.data_pagamento, p.data_pagamento);
+
+      if (mudouUniforme || mudouDataPagamento) {
         await alocacaoExistente.update({
           data_pagamento: p.data_pagamento || null,
-          uniforme_id: p.uniforme_id || null // <--- ATUALIZAÇÃO NO BANCO
+          uniforme_id: p.uniforme_id || null
         }, { transaction: t });
-        // Mudança de data de pagamento geralmente não exige alerta urgente, mas escala sim.
+
+        // Se mudar o uniforme, consideramos alteração de escala/instruções
+        if (mudouUniforme) houveAlteracaoNaEscala = true;
       }
 
-      const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [
-        normalizeDateKey(d.data_trabalho),
-        d
-      ]));
-      const diariasNovasMap = new Map(p.diarias.map(d => [
-        normalizeDateKey(d.data_trabalho),
-        d
-      ]));
+      // B. Mapeamento de Diárias para Comparação Refinada
+      const diariasAtuaisMap = new Map(alocacaoExistente.diarias.map(d => [normalizeDateKey(d.data_trabalho), d]));
+      const diariasNovasMap = new Map(p.diarias.map(d => [normalizeDateKey(d.data_trabalho), d]));
 
-      // A. Remove diárias (Dia cancelado)
+      // C. Verifica diárias removidas (Dia cancelado)
       for (const [dataStr, diariaAtual] of diariasAtuaisMap.entries()) {
         if (!diariasNovasMap.has(dataStr)) {
           await RespostaFormulario.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
           await AjusteDiaria.destroy({ where: { dia_trabalho_id: diariaAtual.id }, transaction: t });
           await diariaAtual.destroy({ transaction: t });
-          houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
+          houveAlteracaoNaEscala = true;
         }
       }
 
-      // B. Adiciona ou Atualiza diárias
+      // D. Verifica diárias novas ou alteradas
       for (const [dataStr, diariaNova] of diariasNovasMap.entries()) {
         const diariaExistente = diariasAtuaisMap.get(dataStr);
 
         if (!diariaExistente) {
-          // Criou um novo dia para uma promotora que já estava no evento
+          // Novo dia adicionado à escala
           await DiaTrabalhoPromotora.create({
             data_trabalho: dataStr as unknown as Date,
             cache_dia: diariaNova.cache_dia,
@@ -869,45 +881,33 @@ class EventoController {
             horario_fim_previsto: diariaNova.horario_fim_previsto,
             permite_intervalo: diariaNova.permite_intervalo,
             tempo_intervalo_minutos: diariaNova.tempo_intervalo_minutos || null,
-            horario_entrada: null,
-            horario_saida: null,
-            horas_trabalhadas: null,
             evento_promotora_id: alocacaoExistente.id
           }, { transaction: t });
-          houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
+          houveAlteracaoNaEscala = true;
         } else {
-          // Atualiza dia existente. Verifica se mudou algo CRÍTICO (Horário ou Cachê)
-          // Se mudar só o cachê, talvez queira avisar também. Aqui foca em horário.
-          const mudouHorario =
-            diariaExistente.horario_inicio_previsto !== diariaNova.horario_inicio_previsto ||
-            diariaExistente.horario_fim_previsto !== diariaNova.horario_fim_previsto ||
-            Number(diariaExistente.cache_dia) !== Number(diariaNova.cache_dia);
+          // Compara campos críticos (Horários e Valor) com normalização
+          const mudouHorarioInicio = normalizeTime(diariaExistente.horario_inicio_previsto) !== normalizeTime(diariaNova.horario_inicio_previsto);
+          const mudouHorarioFim = normalizeTime(diariaExistente.horario_fim_previsto) !== normalizeTime(diariaNova.horario_fim_previsto);
+          const mudouValor = Number(diariaExistente.cache_dia) !== Number(diariaNova.cache_dia);
 
+          if (mudouHorarioInicio || mudouHorarioFim || mudouValor) {
+            houveAlteracaoNaEscala = true;
+          }
+
+          // Atualiza a diária no banco (o Sequelize só executará o SQL se houver mudança real de campos)
           await diariaExistente.update({
             cache_dia: diariaNova.cache_dia,
             horario_inicio_previsto: diariaNova.horario_inicio_previsto,
             horario_fim_previsto: diariaNova.horario_fim_previsto,
             permite_intervalo: diariaNova.permite_intervalo,
-            tempo_intervalo_minutos: diariaNova.tempo_intervalo_minutos || null,
-            // Mantém dados de execução se existirem
-            horario_entrada: diariaNova.horario_entrada || diariaExistente.horario_entrada,
-            horario_saida: diariaNova.horario_saida || diariaExistente.horario_saida,
-            horas_trabalhadas: diariaNova.horas_trabalhadas || diariaExistente.horas_trabalhadas
+            tempo_intervalo_minutos: diariaNova.tempo_intervalo_minutos || null
           }, { transaction: t });
-
-          if (mudouHorario) {
-            houveAlteracaoNaEscala = true; // <--- MARCA ALTERAÇÃO
-          }
         }
       }
 
-      // Se ao final do processamento desta promotora houve qualquer mudança na escala:
+      // E. Dispara notificação somente se algo relevante mudou
       if (houveAlteracaoNaEscala) {
-        await notificationService.notificarAlteracaoEscalaPromotora(
-          evento_id,
-          p.promotora_id,
-          { transaction: t }
-        );
+        await notificationService.notificarAlteracaoEscalaPromotora(evento_id, p.promotora_id, { transaction: t });
       }
     }
   }

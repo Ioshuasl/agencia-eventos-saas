@@ -3,6 +3,7 @@ import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '@/types/Usuario/UsuarioInterface';
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
+import { type UniformeInterface } from '@/types/Evento/UniformeInterface'; // 1. Importar Interface
 import { Loader2 } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 
@@ -32,13 +33,10 @@ const formatDate = (dateString: string | null | undefined) => {
 
 const formatDocumento = (val: string | undefined) => {
   if (!val) return 'N/A';
-  const v = val.replace(/\D/g, ''); // Remove tudo que não é dígito
-  
+  const v = val.replace(/\D/g, '');
   if (v.length > 11) {
-    // CNPJ: 00.000.000/0000-00
     return v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
   } else {
-    // CPF: 000.000.000-00
     return v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   }
 };
@@ -46,13 +44,9 @@ const formatDocumento = (val: string | undefined) => {
 const formatTelefone = (val: string | undefined) => {
   if (!val) return 'N/A';
   const v = val.replace(/\D/g, '');
-  
-  // Celular (11): (00) 00000-0000
   if (v.length === 11) return v.replace(/^(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
-  // Fixo (10): (00) 0000-0000
   if (v.length === 10) return v.replace(/^(\d{2})(\d{4})(\d{4})/, "($1) $2-$3");
-  
-  return val; // Retorna original se não casar com máscaras
+  return val;
 };
 
 // --- Props do Componente ---
@@ -62,6 +56,7 @@ interface OrcamentoImpressaoProps {
   cliente: ClienteInterface | undefined;
   usuario: UsuarioInterface | undefined;
   tipoEvento: TipoEventoInterface | undefined;
+  allUniformes: UniformeInterface[]; // 2. Adicionar allUniformes às Props
   onClose: () => void;
 }
 
@@ -70,12 +65,12 @@ const OrcamentoImpressao = ({
   cliente, 
   usuario, 
   tipoEvento, 
+  allUniformes, // Destruturar prop
   onClose 
 }: OrcamentoImpressaoProps) => {
   
   const contentRef = useRef<HTMLDivElement>(null);
 
-  // --- Efeito de Geração Automática ---
   useEffect(() => {
     const generatePDF = async () => {
       if (!contentRef.current) return;
@@ -83,17 +78,10 @@ const OrcamentoImpressao = ({
       const element = contentRef.current;
       
       const opt = {
-        // [TS FIX] Tupla explícita de 4 números
         margin:       [0, 0, 0, 0] as [number, number, number, number], 
-        
         filename:     `Orcamento_${cliente?.nome_fantasia}.pdf`,
-        
-        // [TS FIX] 'jpeg' como literal constante
         image:        { type: 'jpeg' as const, quality: 0.98 },
-        
         html2canvas:  { scale: 2, useCORS: true },
-        
-        // [TS FIX] Literais constantes para evitar erro de string genérica
         jsPDF:        { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }
       };
 
@@ -102,12 +90,10 @@ const OrcamentoImpressao = ({
       } catch (err) {
         console.error("Erro ao gerar PDF", err);
       } finally {
-        // Pequeno delay para garantir que o download iniciou antes de fechar
         setTimeout(() => onClose(), 100); 
       }
     };
 
-    // Delay inicial para renderização completa das fontes/imagens
     const timer = setTimeout(() => {
         generatePDF();
     }, 800);
@@ -115,35 +101,32 @@ const OrcamentoImpressao = ({
     return () => clearTimeout(timer);
   }, [data.codigo, onClose]);
 
-  // Cálculos de totais
   const totalItens = data.itens?.reduce((acc, item) => {
     return acc + (item.quantidade || 0) * (item.valor_unitario || 0);
   }, 0);
 
   const valorTotalOrcamento = data.valor ?? totalItens;
 
-  // --- ESTILOS HEX (Para evitar erros de 'oklch' e garantir fidelidade) ---
   const styles = {
     bgWhite: { backgroundColor: '#ffffff' },
-    bgGrayLight: { backgroundColor: '#f3f4f6' }, // gray-100
-    textDark: { color: '#1f2937' }, // gray-800
-    textMedium: { color: '#4b5563' }, // gray-600
-    textGrayLight: { color: '#9ca3af' }, // gray-400
-    border: { borderColor: '#d1d5db' }, // gray-300
+    bgGrayLight: { backgroundColor: '#f3f4f6' },
+    textDark: { color: '#1f2937' },
+    textMedium: { color: '#4b5563' },
+    textGrayLight: { color: '#9ca3af' },
+    border: { borderColor: '#d1d5db' },
     brandRed: { 
         backgroundColor: '#e30613', 
         color: '#ffffff',
-        display: 'inline-block', // Garante que se comporte como um bloco
-        textAlign: 'center' as const, // Centraliza o texto NA CAIXA
-        whiteSpace: 'nowrap' as const, // Impede quebra de linha
-        lineHeight: '1.2' // Aumenta levemente para não cortar letras como "Ç"
+        display: 'inline-block',
+        textAlign: 'center' as const,
+        whiteSpace: 'nowrap' as const,
+        lineHeight: '1.2'
     },
     textRed: { color: '#e30613' },
-    lineHeightRelaxed: { lineHeight: '1.5' } // Melhora leitura na tabela
+    lineHeightRelaxed: { lineHeight: '1.5' }
   };
 
   return (
-    // Overlay fixo para feedback visual "Gerando PDF..."
     <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white/95 backdrop-blur-sm">
       
       <div className="text-center mb-4">
@@ -151,18 +134,15 @@ const OrcamentoImpressao = ({
         <p className="text-gray-600 font-medium">Preparando arquivo PDF...</p>
       </div>
 
-      {/* Container Oculto - Fonte do PDF */}
       <div className="overflow-hidden h-0 w-0 opacity-0 pointer-events-none">
           <div 
             ref={contentRef}
             id="printable-budget"
-            // [FIX] Altura ajustada para 1120px (levemente menor que A4 full) para evitar página em branco
             className="w-[794px] min-h-[1120px] flex flex-col p-10 sm:p-14 relative"
             style={styles.bgWhite} 
           >
             
             <div className="flex-grow">
-              {/* Cabeçalho */}
               <header className="flex justify-between items-start pb-6">
                 <div>
                   <img src={logoOppus} alt="Logo Oppus" className="w-40" />
@@ -173,11 +153,6 @@ const OrcamentoImpressao = ({
                 </div>
                 
                 <div className="text-right">
-                  {/* Alterações aqui: 
-                      1. Aumentei px-6 para px-10 (mais largo)
-                      2. Aumentei py-2 para py-3 (mais alto, evita cortar texto)
-                      3. Adicionei rounded-sm para acabamento melhor
-                  */}
                   <div 
                     className="font-bold text-3xl px-10 py-3 shadow-sm rounded-sm" 
                     style={styles.brandRed}
@@ -191,7 +166,6 @@ const OrcamentoImpressao = ({
                 </div>
               </header>
 
-              {/* Informações do Cliente */}
               <section className="mt-8">
                 <h3 className="text-lg font-bold px-4 py-2 w-full border-l-4 border-[#e30613]" 
                     style={{ ...styles.bgGrayLight, ...styles.textDark }}>
@@ -220,7 +194,6 @@ const OrcamentoImpressao = ({
                 </div>
               </section>
 
-              {/* Tabela de Itens */}
               <section className="mt-8">
                 <h3 className="text-lg font-bold px-4 py-2 w-full border-l-4 border-[#e30613]"
                     style={{ ...styles.bgGrayLight, ...styles.textDark }}>
@@ -240,34 +213,45 @@ const OrcamentoImpressao = ({
                   </thead>
                   <tbody className="divide-y divide-gray-200">
                     {data.itens && data.itens.length > 0 ? (
-                      data.itens?.map((item, index) => (
-                        <tr key={index}>
-                          <td className="p-2 text-sm align-top" style={styles.textDark}>
-                              {item.data ? formatDate(item.data) : '-'}
-                          </td>
-                          
-                          {/* [FIX] lineHeightRelaxed melhora a leitura de textos longos */}
-                          <td className="p-2 text-sm align-top whitespace-pre-line" 
-                              style={{...styles.textDark, ...styles.lineHeightRelaxed}}>
-                              {item.descricao}
-                          </td>
-                          
-                          <td className="p-2 text-xs text-right align-top whitespace-pre-line" 
-                              style={{...styles.textMedium, ...styles.lineHeightRelaxed}}>
-                              {item.tipo_unidade}
-                          </td>
-                          
-                          <td className="p-2 text-sm text-right align-top" style={styles.textMedium}>
-                              {item.quantidade}
-                          </td>
-                          <td className="p-2 text-sm text-right align-top" style={styles.textMedium}>
-                              {formatCurrency(item.valor_unitario)}
-                          </td>
-                          <td className="p-2 text-sm font-medium text-right align-top" style={styles.textDark}>
-                            {formatCurrency((item.quantidade || 0) * (item.valor_unitario || 0))}
-                          </td>
-                        </tr>
-                      ))
+                      data.itens?.map((item, index) => {
+                        // 3. Buscar o nome do uniforme vinculado ao item
+                        const uniforme = allUniformes.find(u => u.id === item.uniforme_id);
+
+                        return (
+                          <tr key={index}>
+                            <td className="p-2 text-sm align-top" style={styles.textDark}>
+                                {item.data ? formatDate(item.data) : '-'}
+                            </td>
+                            
+                            <td className="p-2 text-sm align-top whitespace-pre-line" 
+                                style={{...styles.textDark, ...styles.lineHeightRelaxed}}>
+                                <div className="font-bold">{item.descricao}</div>
+                                
+                                {/* 4. Exibir o uniforme logo abaixo da descrição do item */}
+                                {uniforme && (
+                                  <div className="text-[10px] mt-1 italic font-medium" style={styles.textRed}>
+                                    Uniforme: {uniforme.nome}
+                                  </div>
+                                )}
+                            </td>
+                            
+                            <td className="p-2 text-xs text-right align-top whitespace-pre-line" 
+                                style={{...styles.textMedium, ...styles.lineHeightRelaxed}}>
+                                {item.tipo_unidade}
+                            </td>
+                            
+                            <td className="p-2 text-sm text-right align-top" style={styles.textMedium}>
+                                {item.quantidade}
+                            </td>
+                            <td className="p-2 text-sm text-right align-top" style={styles.textMedium}>
+                                {formatCurrency(item.valor_unitario)}
+                            </td>
+                            <td className="p-2 text-sm font-medium text-right align-top" style={styles.textDark}>
+                              {formatCurrency((item.quantidade || 0) * (item.valor_unitario || 0))}
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td colSpan={6} className="p-8 text-center text-sm italic" style={styles.textGrayLight}>
@@ -280,7 +264,6 @@ const OrcamentoImpressao = ({
               </section>
             </div> 
 
-            {/* Rodapé */}
             <footer className="flex justify-between items-end mt-12 pt-6 border-t-2" style={styles.border}>
               <div>
                 <p className="text-xs font-bold mb-1" style={styles.textGrayLight}>DATA DE EMISSÃO</p>

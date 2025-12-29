@@ -29,8 +29,8 @@ export class EvolutionService {
   private http: AxiosInstance;
 
   constructor(baseUrl?: string, apiKey?: string) {
-    const url = baseUrl || process.env.EVOLUTION_API_URL || "";
-    const key = apiKey || process.env.EVOLUTION_API_KEY || "";
+    const url = baseUrl || process.env.EVOLUTION_API_URL;
+    const key = apiKey || process.env.EVOLUTION_API_KEY;
 
     if (!url || !key) {
       console.warn("⚠️ [EvolutionService] URL ou API Key não definidas.");

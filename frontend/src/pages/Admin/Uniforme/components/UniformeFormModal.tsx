@@ -29,6 +29,8 @@ const UniformeFormModal = ({ isOpen, onClose, onSuccess, uniformeToEdit }: any) 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm<UniformeFormData>({
     resolver: zodResolver(uniformeSchema),
     defaultValues: { nome: '', parte_superior: '', parte_inferior: '', calcados: '', beleza_acessorios: '' }
@@ -238,9 +240,9 @@ const UniformeFormModal = ({ isOpen, onClose, onSuccess, uniformeToEdit }: any) 
           <DialogFooter className="mt-8 pt-5 border-t border-slate-100 gap-3 flex-shrink-0">
             <Button 
               type="button" 
-              variant="ghost" 
+              variant="outline"
               onClick={onClose} 
-              className="text-slate-500 font-medium hover:bg-slate-50 h-10 px-6"
+              className={cn(focusStyle)}
             >
               Cancelar
             </Button>
