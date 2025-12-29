@@ -1,6 +1,7 @@
+import { useState, useEffect } from 'react';
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { XIcon, SearchIcon } from "lucide-react"; 
+import { XIcon, SearchIcon } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -9,14 +10,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ufsBrasil } from "@/constants/ufsBrasil";
-import { SituacaoPromotoraEnum } from "../../../../enum/SituacaoPromotoraEnum"; 
+import { SituacaoPromotoraEnum } from "../../../../enum/SituacaoPromotoraEnum";
+import { getPerfisPromotora } from '@/api/Promotora/PerfilPromotoraService'; // Importe o novo serviço
+import { toast } from 'react-toastify';
 
 export interface FilterState {
-  search: string; 
+  search: string;
   cidade: string;
   estado: string;
   avaliacao: string;
   situacao: string;
+  perfilId: string; // <-- Novo campo no estado
 }
 
 interface PromotoraFiltersProps {
@@ -26,7 +30,7 @@ interface PromotoraFiltersProps {
 }
 
 const ratingOptions = [
-  { value: "all", label: "Todas" }, // Encurtei o label para caber melhor
+  { value: "all", label: "Todas" },
   { value: "5", label: "5 estrelas" },
   { value: "4", label: "4+ estrelas" },
   { value: "3", label: "3+ estrelas" },
@@ -34,7 +38,27 @@ const ratingOptions = [
 ];
 
 const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: PromotoraFiltersProps) => {
-  
+  const [perfis, setPerfis] = useState<{ id: number; nome: string }[]>([]);
+  const [isLoadingPerfis, setIsLoadingPerfis] = useState(false);
+
+  // Busca os perfis ao montar o componente
+  useEffect(() => {
+    const fetchPerfis = async () => {
+      setIsLoadingPerfis(true);
+      try {
+        const data = await getPerfisPromotora();
+        setPerfis(data);
+      } catch (error) {
+        console.error("Erro ao carregar perfis:", error);
+        toast.error("Erro ao carregar lista de perfis.");
+      } finally {
+        setIsLoadingPerfis(false);
+      }
+    };
+
+    fetchPerfis();
+  }, []);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     onFilterChange(name as keyof FilterState, value);
@@ -46,46 +70,64 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
 
   return (
     <div className="p-4 bg-white shadow-md rounded-lg mb-6 border border-gray-100">
-      {/* Alterado para FLEX para alinhar tudo em uma linha.
-          'items-end' alinha os inputs com o botão na base.
-          'flex-wrap' permite quebrar linha apenas se a tela for muito pequena (mobile).
-      */}
       <div className="flex flex-col lg:flex-row gap-3 items-end">
-        
-        {/* === BUSCA UNIFICADA (Expande para preencher o espaço: flex-1) === */}
+
+        {/* BUSCA UNIFICADA */}
         <div className="flex-1 w-full relative">
-            <div className="absolute left-3 top-[34px] text-gray-400 pointer-events-none">
-                <SearchIcon className="w-4 h-4" />
-            </div>
-            <Input
-              label="Pesquisar"
-              id="search"
-              name="search"
-              placeholder="Nome, CPF ou Telefone..."
-              value={filters.search}
-              onChange={handleInputChange}
-              className="pl-9 bg-white" 
-            />
+          <div className="absolute left-3 top-[34px] text-gray-400 pointer-events-none">
+            <SearchIcon className="w-4 h-4" />
+          </div>
+          <Input
+            label="Pesquisar"
+            id="search"
+            name="search"
+            placeholder="Nome, CPF ou Telefone..."
+            value={filters.search}
+            onChange={handleInputChange}
+            className="pl-9 bg-white"
+          />
         </div>
 
-        {/* Cidade (Largura fixa ou flex menor) */}
-        <div className="w-full lg:w-[180px]">
-            <Input
-              label="Cidade"
-              id="cidade"
-              name="cidade"
-              placeholder="Cidade..."
-              value={filters.cidade}
-              onChange={handleInputChange}
-              className="bg-white"
-            />
+        {/* CIDADE */}
+        <div className="w-full lg:w-[150px]">
+          <Input
+            label="Cidade"
+            id="cidade"
+            name="cidade"
+            placeholder="Cidade..."
+            value={filters.cidade}
+            onChange={handleInputChange}
+            className="bg-white"
+          />
         </div>
-        
-        {/* Estado (Largura pequena fixa) */}
-        <div className="w-full lg:w-[90px]">
+
+        {/* NOVO FILTRO: PERFIL (PUXADO DO BACKEND) */}
+        <div className="w-full lg:w-[180px]">
+          <label htmlFor="perfilId" className="block text-sm font-medium text-gray-700 mb-1 truncate">Perfil</label>
+          <Select
+            value={filters.perfilId}
+            onValueChange={(value) => handleSelectChange('perfilId', value)}
+            disabled={isLoadingPerfis}
+          >
+            <SelectTrigger id="perfilId" className="w-full bg-white">
+              <SelectValue placeholder={isLoadingPerfis ? "Carregando..." : "Todos os Perfis"} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os Perfis</SelectItem>
+              {perfis.map((perfil) => (
+                <SelectItem key={perfil.id} value={String(perfil.id)}>
+                  {perfil.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* UF */}
+        <div className="w-full lg:w-[80px]">
           <label htmlFor="estado" className="block text-sm font-medium text-gray-700 mb-1 truncate">UF</label>
-          <Select 
-            value={filters.estado} 
+          <Select
+            value={filters.estado}
             onValueChange={(value) => handleSelectChange('estado', value)}
           >
             <SelectTrigger id="estado" className="w-full bg-white">
@@ -102,11 +144,11 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
           </Select>
         </div>
 
-        {/* Situação (Largura média) */}
-        <div className="w-full lg:w-[160px]">
+        {/* SITUAÇÃO */}
+        <div className="w-full lg:w-[140px]">
           <label htmlFor="situacao" className="block text-sm font-medium text-gray-700 mb-1 truncate">Situação</label>
-          <Select 
-            value={filters.situacao} 
+          <Select
+            value={filters.situacao}
             onValueChange={(value) => handleSelectChange('situacao', value)}
           >
             <SelectTrigger id="situacao" className="w-full bg-white">
@@ -114,25 +156,17 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas</SelectItem>
-              <SelectItem value={SituacaoPromotoraEnum.ATIVO}>
-                <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-green-500" /> Ativas
-                </div>
-              </SelectItem>
-              <SelectItem value={SituacaoPromotoraEnum.INATIVO}>
-                <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-red-500" /> Inativas
-                </div>
-              </SelectItem>
+              <SelectItem value={SituacaoPromotoraEnum.ATIVO}>Ativas</SelectItem>
+              <SelectItem value={SituacaoPromotoraEnum.INATIVO}>Inativas</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
-        {/* Avaliação (Largura média) */}
-        <div className="w-full lg:w-[160px]">
+        {/* AVALIAÇÃO */}
+        <div className="w-full lg:w-[140px]">
           <label htmlFor="avaliacao" className="block text-sm font-medium text-gray-700 mb-1 truncate">Avaliação</label>
-          <Select 
-            value={filters.avaliacao} 
+          <Select
+            value={filters.avaliacao}
             onValueChange={(value) => handleSelectChange('avaliacao', value)}
           >
             <SelectTrigger id="avaliacao" className="w-full bg-white">
@@ -145,20 +179,20 @@ const PromotoraFilters = ({ filters, onFilterChange, onResetFilters }: Promotora
             </SelectContent>
           </Select>
         </div>
-        
-        {/* Botão Limpar (Agora na mesma linha) */}
-        <div className="pb-[2px]"> {/* Ajuste fino para alinhar com a altura do input */}
-            <Button
-                type="button"
-                variant="ghost"
-                onClick={onResetFilters}
-                className="text-gray-500 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100"
-                title="Limpar Filtros"
-            >
-                <XIcon className="w-4 h-4" />
-            </Button>
+
+        {/* BOTÃO LIMPAR */}
+        <div className="pb-[2px]">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onResetFilters}
+            className="text-gray-500 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100"
+            title="Limpar Filtros"
+          >
+            <XIcon className="w-4 h-4" />
+          </Button>
         </div>
-        
+
       </div>
     </div>
   );

@@ -1,19 +1,19 @@
 import sequelize from '../../config/database';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { 
-  Promotora, 
-  Endereco, 
-  Experiencia, 
-  PromotoraExperiencia, 
-  Avaliacao, 
-  Evento, 
-  EventoPromotora, 
-  Cliente, 
+import {
+  Promotora,
+  Endereco,
+  Experiencia,
+  PromotoraExperiencia,
+  Avaliacao,
+  Evento,
+  EventoPromotora,
+  Cliente,
   TipoEvento,
   PromotoraFoto,
   PerfilPromotora,
-  PromotoraPerfil 
+  PromotoraPerfil
 } from '../../models';
 import { PromotoraCreationInterface } from '../../interfaces/Promotora/PromotoraInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
@@ -33,10 +33,11 @@ const JWT_SECRET = String(process.env.JWT_SECRET);
 export interface PromotoraFilterParams {
   page?: number;
   limit?: number;
-  search?: string; 
+  search?: string;
   cidade?: string;
   estado?: string;
   situacao?: string;
+  perfilId?: string;
 }
 
 type ExperienciaPayload = {
@@ -47,19 +48,19 @@ type ExperienciaPayload = {
 type PromotoraCompletaCreation = PromotoraCreationInterface & {
   endereco: EnderecoCreationInterface;
   experiencias?: ExperienciaPayload[];
-  perfis?: number[] | PerfilPromotoraInterface[]; 
+  perfis?: number[] | PerfilPromotoraInterface[];
   situacao?: SituacaoPromotoraEnum;
 };
 
 function extractS3KeyFromUrl(urlString: string): string | null {
-    try {
-        const url = new URL(urlString);
-        const keyWithPath = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
-        return decodeURIComponent(keyWithPath);
-    } catch (e) {
-        console.error(`Erro ao parsear URL ou extrair chave: ${urlString}`, e);
-        return null;
-    }
+  try {
+    const url = new URL(urlString);
+    const keyWithPath = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+    return decodeURIComponent(keyWithPath);
+  } catch (e) {
+    console.error(`Erro ao parsear URL ou extrair chave: ${urlString}`, e);
+    return null;
+  }
 }
 
 class PromotoraController {
@@ -101,8 +102,8 @@ class PromotoraController {
       if (perfis && perfis.length > 0) {
         const perfisParaAssociar = perfis.map((perfil: number | PerfilPromotoraInterface) => {
           // Verifica se 'perfil' é um objeto (PerfilPromotoraInterface) ou um número (ID)
-          const perfilId = typeof perfil === 'object' && perfil !== null && 'id' in perfil 
-            ? perfil.id 
+          const perfilId = typeof perfil === 'object' && perfil !== null && 'id' in perfil
+            ? perfil.id
             : perfil as number;
 
           return {
@@ -128,62 +129,63 @@ class PromotoraController {
    */
   async findAllPromotoras(params: PromotoraFilterParams) {
     try {
-      const { 
-        page = 1, 
-        limit = 10, 
-        search, // <--- Novo parâmetro unificado
-        cidade, 
-        estado, 
-        situacao 
+      const {
+        page = 1,
+        limit = 10,
+        search,
+        cidade,
+        estado,
+        situacao,
+        perfilId // <-- Extrair o novo parâmetro
       } = params;
 
       const offset = (page - 1) * limit;
-
-      // CORREÇÃO: Usar 'any' aqui evita o erro "unique symbol cannot be used as index type"
-      const wherePromotora: any = {}; 
+      const wherePromotora: any = {};
 
       if (situacao && situacao !== 'all') {
         wherePromotora.situacao = situacao;
       }
 
       if (search) {
-        const searchDigits = search.replace(/\D/g, ''); 
-        
+        const searchDigits = search.replace(/\D/g, '');
         const orConditions: any[] = [
-           { nome: { [Op.iLike]: `%${search}%` } },
-           { username: { [Op.iLike]: `%${search}%` } }
+          { nome: { [Op.iLike]: `%${search}%` } },
+          { username: { [Op.iLike]: `%${search}%` } }
         ];
-
-        if (searchDigits.length > 0 || search.length > 0) {
-
-             orConditions.push({ cpf: { [Op.like]: `%${searchDigits || search}%` } });
-             orConditions.push({ telefone: { [Op.like]: `%${searchDigits || search}%` } });
+        if (searchDigits.length > 0) {
+          orConditions.push({ cpf: { [Op.like]: `%${searchDigits}%` } });
+          orConditions.push({ telefone: { [Op.like]: `%${searchDigits}%` } });
         }
-
         wherePromotora[Op.or] = orConditions;
       }
 
-      // CORREÇÃO: Usar 'any' aqui também
       const whereEndereco: any = {};
-      if (cidade) {
-        whereEndereco.cidade = { [Op.iLike]: `%${cidade}%` };
-      }
-      if (estado && estado !== 'all') {
-        whereEndereco.estado = estado;
+      if (cidade) whereEndereco.cidade = { [Op.iLike]: `%${cidade}%` };
+      if (estado && estado !== 'all') whereEndereco.estado = estado;
+
+      // Configuração do filtro de Perfil
+      const wherePerfil: any = {};
+      if (perfilId && perfilId !== 'all') {
+        wherePerfil.id = parseInt(perfilId, 10);
       }
 
-      // Executa a query paginada
       const { count, rows } = await Promotora.findAndCountAll({
         where: wherePromotora,
         include: [
-          { 
-            model: Endereco, 
+          {
+            model: Endereco,
             as: 'endereco',
             where: Object.keys(whereEndereco).length > 0 ? whereEndereco : undefined,
-            required: Object.keys(whereEndereco).length > 0 
+            required: Object.keys(whereEndereco).length > 0
+          },
+          {
+            model: PerfilPromotora,
+            as: 'perfis',
+            where: Object.keys(wherePerfil).length > 0 ? wherePerfil : undefined, // <-- Filtro aplicado aqui
+            required: Object.keys(wherePerfil).length > 0, // <-- Torna o INNER JOIN obrigatório se houver filtro
+            through: { attributes: [] }
           },
           { model: Experiencia, as: 'experiencias', through: { attributes: ['tempo_em_meses'] } },
-          { model: PerfilPromotora, as: 'perfis', through: { attributes: [] } },
           { model: Avaliacao, as: 'avaliacoes' },
         ],
         distinct: true,
@@ -245,14 +247,14 @@ class PromotoraController {
             through: { attributes: [] }
           },
           {
-              model: Evento,
-              as: 'eventos',
-              attributes: ['id','codigo', 'valor'],
-              through: { attributes: [] },
-              include: [
-                { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
-              ]
-            }
+            model: Evento,
+            as: 'eventos',
+            attributes: ['id', 'codigo', 'valor'],
+            through: { attributes: [] },
+            include: [
+              { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
+            ]
+          }
         ],
       });
       return promotora;
@@ -269,7 +271,7 @@ class PromotoraController {
     try {
       const eventos = await Evento.findAll({
         where: {
-          status: EventoStatusEnum.Aprovado 
+          status: EventoStatusEnum.Aprovado
         },
         include: [
           {
@@ -320,12 +322,12 @@ class PromotoraController {
       if (experiencias) {
         await PromotoraExperiencia.destroy({ where: { promotora_id: id }, transaction: t });
         if (experiencias.length > 0) {
-            const experienciasParaAssociar = experiencias.map(exp => ({
+          const experienciasParaAssociar = experiencias.map(exp => ({
             promotora_id: id,
             experiencia_id: exp.experiencia_id,
             tempo_em_meses: exp.tempo_em_meses,
-            }));
-            await PromotoraExperiencia.bulkCreate(experienciasParaAssociar, { transaction: t });
+          }));
+          await PromotoraExperiencia.bulkCreate(experienciasParaAssociar, { transaction: t });
         }
       }
 
@@ -333,27 +335,27 @@ class PromotoraController {
       if (perfis) {
         // Remove associações antigas
         await PromotoraPerfil.destroy({ where: { promotora_id: id }, transaction: t });
-        
+
         // Cria novas associações se houver IDs
         if (perfis) {
-        // Remove associações antigas
-        await PromotoraPerfil.destroy({ where: { promotora_id: id }, transaction: t });
-        
-        // Cria novas associações se houver IDs
-        if (perfis.length > 0) {
+          // Remove associações antigas
+          await PromotoraPerfil.destroy({ where: { promotora_id: id }, transaction: t });
+
+          // Cria novas associações se houver IDs
+          if (perfis.length > 0) {
             const perfisParaAssociar = perfis.map((perfil: number | PerfilPromotoraInterface) => {
-                const perfilId = typeof perfil === 'object' && perfil !== null && 'id' in perfil 
-                  ? perfil.id 
-                  : perfil as number;
-      
-                return {
-                  promotora_id: id,
-                  perfil_id: perfilId
-                };
+              const perfilId = typeof perfil === 'object' && perfil !== null && 'id' in perfil
+                ? perfil.id
+                : perfil as number;
+
+              return {
+                promotora_id: id,
+                perfil_id: perfilId
+              };
             });
             await PromotoraPerfil.bulkCreate(perfisParaAssociar, { transaction: t });
+          }
         }
-      }
       }
 
       await t.commit();
@@ -375,15 +377,15 @@ class PromotoraController {
       const promotora = await Promotora.findByPk(id, {
         include: [{ model: PromotoraFoto, as: 'fotos_galeria' }]
       });
-      
+
       if (!promotora) throw new Error('Promotora não encontrada.');
 
       const enderecoId = promotora.endereco_id;
-      
+
       // Coleta URLs para deleção posterior
       const urlsParaDeletar: string[] = [];
       if (promotora.foto_url) urlsParaDeletar.push(promotora.foto_url);
-      
+
       if (promotora.fotos_galeria && promotora.fotos_galeria.length > 0) {
         promotora.fotos_galeria.forEach(foto => urlsParaDeletar.push(foto.url));
       }
@@ -423,13 +425,13 @@ class PromotoraController {
 
       const identificadorNumerico = identificador.replace(/\D/g, '');
 
-      const promotora = await Promotora.findOne({ 
-        where: { 
+      const promotora = await Promotora.findOne({
+        where: {
           [Op.or]: [
             { username: identificador },
             { cpf: identificadorNumerico }
           ]
-        } 
+        }
       });
       if (!promotora) {
         return { error: true, message: 'Credenciais inválidas.' };
@@ -440,12 +442,12 @@ class PromotoraController {
         return { error: true, message: 'Credenciais inválidas.' };
       }
 
-      const payload = { 
-        id: promotora.id, 
-        nome: promotora.nome, 
-        tipo: 'promotora' as const 
+      const payload = {
+        id: promotora.id,
+        nome: promotora.nome,
+        tipo: 'promotora' as const
       };
-      
+
       const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
 
       const { senha, ...promotoraSemSenha } = promotora.get({ plain: true });
@@ -474,7 +476,7 @@ class PromotoraController {
     try {
       promotora = await Promotora.findByPk(promotora_id, { transaction: t, lock: true });
       if (!promotora) throw new Error('Promotora não encontrada.');
-      
+
       fotoUrlAntiga = promotora.foto_url;
 
       const nomeUnico = `promotora-perfil/${promotora.id}/${Date.now()}-${file.originalname.replace(/\s/g, '_')}`;
@@ -529,9 +531,9 @@ class PromotoraController {
 
       const s3Key = extractS3KeyFromUrl(fotoUrlAntiga);
       if (s3Key) {
-         try { await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise(); } catch (e) {}
+        try { await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise(); } catch (e) { }
       }
-      
+
       return { promotora: promotora };
     } catch (error: any) {
       await t.rollback();
@@ -552,7 +554,7 @@ class PromotoraController {
     }
 
     const t = await sequelize.transaction();
-    
+
     // Array para rastrear URLs geradas caso precise de rollback manual no S3
     const urlsGeradas: string[] = [];
 
@@ -564,7 +566,7 @@ class PromotoraController {
       const promisesUpload = files.map(async (file) => {
         // Caminho ex: promotora-galeria/10/rosto/1723123123-foto1.jpg
         const nomeUnico = `promotora-galeria/${promotora.id}/${tipo.toLowerCase()}/${Date.now()}-${file.originalname.replace(/\s/g, '_')}`;
-        
+
         const params = {
           Bucket: process.env.AWS_BUCKET_NAME!,
           Key: nomeUnico,
@@ -588,7 +590,7 @@ class PromotoraController {
       await Promise.all(promisesUpload);
 
       await t.commit();
-      
+
       // Retorna a galeria atualizada para este tipo
       const fotosAtualizadas = await PromotoraFoto.findAll({
         where: { promotora_id: promotora_id, tipo: tipo }
@@ -604,8 +606,8 @@ class PromotoraController {
       if (urlsGeradas.length > 0) {
         console.log("Realizando rollback de arquivos no S3...");
         const deletePromises = urlsGeradas.map(url => {
-            const s3Key = extractS3KeyFromUrl(url);
-            if(s3Key) return s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise();
+          const s3Key = extractS3KeyFromUrl(url);
+          if (s3Key) return s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).promise();
         });
         await Promise.allSettled(deletePromises);
       }
@@ -620,8 +622,8 @@ class PromotoraController {
   async deleteFotoGaleria(foto_id: number, promotora_id: number) {
     const t = await sequelize.transaction();
     try {
-      const foto = await PromotoraFoto.findOne({ 
-        where: { id: foto_id, promotora_id: promotora_id } 
+      const foto = await PromotoraFoto.findOne({
+        where: { id: foto_id, promotora_id: promotora_id }
       });
 
       if (!foto) throw new Error('Foto não encontrada ou não pertence a esta promotora.');
@@ -656,8 +658,8 @@ class PromotoraController {
   async downloadFotoGaleria(fotoId: number, res: Response) {
     try {
       const foto = await PromotoraFoto.findByPk(fotoId);
-      if (!foto) { 
-        return res.status(404).json({ error: true, message: 'Foto não encontrada.' }); 
+      if (!foto) {
+        return res.status(404).json({ error: true, message: 'Foto não encontrada.' });
       }
 
       const s3Key = extractS3KeyFromUrl(foto.url);
@@ -680,8 +682,8 @@ class PromotoraController {
   async downloadFotoPerfil(promotoraId: number, res: Response) {
     try {
       const promotora = await Promotora.findByPk(promotoraId);
-      if (!promotora || !promotora.foto_url) { 
-        return res.status(404).json({ error: true, message: 'Promotora não possui foto de perfil.' }); 
+      if (!promotora || !promotora.foto_url) {
+        return res.status(404).json({ error: true, message: 'Promotora não possui foto de perfil.' });
       }
 
       const s3Key = extractS3KeyFromUrl(promotora.foto_url);
@@ -712,8 +714,8 @@ class PromotoraController {
       const fotos = await PromotoraFoto.findAll({ where: whereClause });
       const promotora = await Promotora.findByPk(promotoraId, { attributes: ['nome'] });
 
-      if (fotos.length === 0) { 
-        return res.status(404).json({ error: true, message: 'Nenhuma foto encontrada para os critérios selecionados.' }); 
+      if (fotos.length === 0) {
+        return res.status(404).json({ error: true, message: 'Nenhuma foto encontrada para os critérios selecionados.' });
       }
 
       const nomePromotora = promotora?.nome.replace(/[^a-zA-Z0-9]/g, '_') || `id${promotoraId}`;
@@ -747,14 +749,14 @@ class PromotoraController {
     const params = { Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key };
 
     res.setHeader('Content-Disposition', `attachment; filename="${originalFilename}"`);
-    
+
     // Define Content-Type básico baseado na extensão
     const ext = path.extname(originalFilename).toLowerCase();
     let contentType = 'application/octet-stream';
     if (['.jpg', '.jpeg'].includes(ext)) contentType = 'image/jpeg';
     else if (ext === '.png') contentType = 'image/png';
     else if (ext === '.webp') contentType = 'image/webp';
-    
+
     res.setHeader('Content-Type', contentType);
 
     const s3Stream = s3.getObject(params).createReadStream();
@@ -769,13 +771,13 @@ class PromotoraController {
    * Helper genérico para criar ZIP a partir de lista de URLs S3
    */
   private async streamArquivosComoZip(
-    arquivos: { id: number, url: string, prefixoNome?: string }[], 
-    archiveName: string, 
+    arquivos: { id: number, url: string, prefixoNome?: string }[],
+    archiveName: string,
     res: Response
   ): Promise<void> {
-    
+
     const archive = archiver('zip', { zlib: { level: 9 } });
-    
+
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${archiveName}"`);
 
@@ -792,14 +794,14 @@ class PromotoraController {
         try {
           const originalFilename = s3Key.split('/').pop() || `foto-${arq.id}`;
           // Ex: ROSTO_123-foto.jpg
-          const zipFilename = arq.prefixoNome 
+          const zipFilename = arq.prefixoNome
             ? `${arq.prefixoNome}_${arq.id}-${originalFilename}`
             : `${arq.id}-${originalFilename}`;
 
           const s3Stream = s3.getObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: s3Key }).createReadStream();
-          
+
           archive.append(s3Stream, { name: zipFilename });
-          
+
           s3Stream.on('error', (err) => {
             console.error(`Erro stream S3 no ZIP (${s3Key}):`, err);
           });
@@ -810,7 +812,7 @@ class PromotoraController {
         console.warn(`URL inválida no ZIP (ID ${arq.id}): ${arq.url}`);
       }
     }
-    
+
     await archive.finalize();
   }
 }

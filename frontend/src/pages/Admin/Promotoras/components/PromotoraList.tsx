@@ -1,37 +1,26 @@
 import { useState } from 'react';
 import { type PromotoraInterface as BasePromotoraInterface } from "../../../../types/Promotora/PromotoraInterface";
 import { type AvaliacaoInterface } from "../../../../types/Avaliacao/AvaliacaoInterface";
-import { SituacaoPromotoraEnum } from "../../../../enum/SituacaoPromotoraEnum"; 
-import { Rating } from 'react-simple-star-rating';
-import { 
-  PencilIcon, 
-  TrashIcon, 
-  MoreVertical, 
-  LayoutGrid, 
-  List, 
-  User, 
-  MapPin 
-} from "lucide-react"; 
+import { SituacaoPromotoraEnum } from "../../../../enum/SituacaoPromotoraEnum";
+import { type PerfilPromotoraInterface } from '@/types/Promotora/PerfilPromotoraInterface';
+import {
+  PencilIcon, TrashIcon, MoreVertical, LayoutGrid, List, User, MapPin, Star, Check, Plus
+} from "lucide-react";
 
-// Imports do shadcn/ui e utils
 import { Button } from '../../../../components/ui/Button';
 import { cn } from "@/lib/utils";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 
-// Interfaces
+// Interfaces Auxiliares
 interface EnderecoInterface {
   cidade: string;
   estado: string;
@@ -41,344 +30,238 @@ type PromotoraComAvaliacoes = BasePromotoraInterface & {
   avaliacoes?: AvaliacaoInterface[];
   foto_url: string | null;
   endereco: EnderecoInterface;
-  // 'situacao' já vem de BasePromotoraInterface
 };
 
 interface PromotoraListProps {
   promotoras: PromotoraComAvaliacoes[];
+  todosPerfis: PerfilPromotoraInterface[]; // Perfis vindos do backend para o seletor
   onEdit: (id: number) => void;
   onDelete: (id: number) => void;
+  onQuickUpdate: (id: number, data: { situacao?: SituacaoPromotoraEnum, perfis?: number[] }) => void;
 }
 
-// Componente Helper para a Badge de Situação
-const SituacaoBadge = ({ situacao }: { situacao: SituacaoPromotoraEnum }) => {
-  const isAtivo = situacao === SituacaoPromotoraEnum.ATIVO;
-  
-  return (
-    <span className={cn(
-      "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border shadow-sm",
-      isAtivo 
-        ? "bg-green-50 text-green-700 border-green-200" 
-        : "bg-red-50 text-red-700 border-red-200"
-    )}>
-      <span className={cn("w-1.5 h-1.5 rounded-full mr-1.5", isAtivo ? "bg-green-500" : "bg-red-500")} />
-      {isAtivo ? "Ativo" : "Inativo"}
-    </span>
-  );
-};
-
-const PromotoraList = ({ promotoras, onEdit, onDelete }: PromotoraListProps) => { 
+const PromotoraList = ({ promotoras, todosPerfis, onEdit, onDelete, onQuickUpdate }: PromotoraListProps) => {
   const [view, setView] = useState<'list' | 'grid'>('list');
+
+  // Helper para renderizar o Seletor de Perfis (Reutilizável)
+  const ProfileQuickEdit = ({ promotora }: { promotora: PromotoraComAvaliacoes }) => {
+    const idsPerfisAtuais = promotora.perfis?.map(p => p.id) || [];
+
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <button className="flex flex-wrap gap-1.5 items-center p-1.5 hover:bg-slate-50 rounded-xl transition-all group border border-transparent hover:border-slate-200 max-w-full">
+            {promotora.perfis && promotora.perfis.length > 0 ? (
+              promotora.perfis.slice(0, 2).map(p => (
+                <Badge key={p.id} variant="secondary" className="bg-slate-100 text-slate-600 border-none px-2 py-0 text-[10px] uppercase font-bold">
+                  {p.nome}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-xs text-slate-400 px-2 italic font-medium">Definir perfil</span>
+            )}
+            {promotora.perfis && promotora.perfis.length > 2 && (
+              <span className="text-[10px] font-black text-slate-500 bg-slate-100 px-1.5 rounded-md">+{promotora.perfis.length - 2}</span>
+            )}
+            <div className="ml-auto p-1 rounded-full bg-slate-100 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
+              <Plus className="w-3 h-3" />
+            </div>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-64 bg-white p-1 shadow-xl border-gray-300 rounded-2xl" align="start">
+          <div className="flex flex-col gap-1.5">
+            {todosPerfis.map(perfil => {
+              const isSelected = idsPerfisAtuais.includes(perfil.id);
+              return (
+                <button
+                  key={perfil.id}
+                  className={cn(
+                    "flex items-center justify-between p-2.5 rounded-xl text-sm transition-all",
+                    isSelected ? "bg-red-50 text-red-700 font-bold" : "hover:bg-slate-50 text-slate-600"
+                  )}
+                  onClick={() => {
+                    const novosIds = isSelected
+                      ? idsPerfisAtuais.filter(id => id !== perfil.id)
+                      : [...idsPerfisAtuais, perfil.id];
+                    onQuickUpdate(promotora.id, { perfis: novosIds });
+                  }}
+                >
+                  {perfil.nome}
+                  {isSelected && <Check className="w-4 h-4 stroke-[3px]" />}
+                </button>
+              );
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
+    );
+  };
 
   return (
     <>
-      {/* Botões de alternância de visualização */}
-      <div className="flex justify-end mb-4">
-        <Button
-          variant={view === 'list' ? 'default' : 'ghost'}
-          size="icon"
-          onClick={() => setView('list')}
-          className={cn(view === 'list' && "bg-[#e30613] hover:bg-[#e30613]/90")}
-          aria-label="Ver em lista"
-        >
+      <div className="flex justify-end mb-4 gap-2">
+        <Button variant={view === 'list' ? 'default' : 'ghost'} size="icon" onClick={() => setView('list')} className={cn(view === 'list' && "bg-[#e30613] hover:bg-[#e30613]/90")}>
           <List className="w-5 h-5" />
         </Button>
-        <Button
-          variant={view === 'grid' ? 'default' : 'ghost'}
-          size="icon"
-          onClick={() => setView('grid')}
-          className={cn(view === 'grid' && "bg-[#e30613] hover:bg-[#e30613]/90")}
-          aria-label="Ver em grade"
-        >
+        <Button variant={view === 'grid' ? 'default' : 'ghost'} size="icon" onClick={() => setView('grid')} className={cn(view === 'grid' && "bg-[#e30613] hover:bg-[#e30613]/90")}>
           <LayoutGrid className="w-5 h-5" />
         </Button>
       </div>
 
-      {/* --- MODO LISTA (TABELA) --- */}
+      {/* --- MODO LISTA --- */}
       {view === 'list' && (
         <div className="bg-white shadow-lg rounded-lg overflow-hidden border border-gray-100">
           <div className="overflow-x-auto">
             <table className="min-w-full table-auto divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Foto</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Nome</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th> {/* Coluna Nova */}
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Telefone</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Localização</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Avaliação</th>
-                  <th className="relative px-6 py-3 text-right"> 
-                    <span className="sr-only">Ações</span>
-                  </th>
+                  <th className="px-4 py-3 text-left w-16"></th> {/* Avaliação (th null) */}
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Foto</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Nome</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Perfis (Quick Edit)</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Situação</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Localização</th>
+                  <th className="relative px-6 py-3 text-right"></th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {promotoras.length > 0 ? ( 
-                  promotoras.map((promotora) => { 
-                    const avaliacoes = promotora.avaliacoes || [];
-                    let mediaNotas: number | null = null;
-                    if (avaliacoes.length > 0) {
-                      const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
-                      mediaNotas = totalNotas / avaliacoes.length;
-                    }
+                {promotoras.map((promotora) => {
+                  const media = (promotora.avaliacoes?.reduce((a, b) => a + b.nota, 0) || 0) / (promotora.avaliacoes?.length || 1);
 
-                    return (
-                      <ContextMenu key={promotora.id}> 
-                        <ContextMenuTrigger asChild>
-                          <tr 
-                            className="hover:bg-gray-50 transition-colors duration-150 cursor-pointer group"
-                            onClick={() => onEdit(promotora.id)}
-                          > 
-                            {/* Foto */}
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center">
-                                {promotora.foto_url ? (
-                                  <img src={promotora.foto_url} alt={promotora.nome} className="w-full h-full object-cover" />
-                                ) : (
-                                  <User className="w-5 h-5 text-gray-400" />
-                                )}
-                              </div>
-                            </td>
-                            
-                            {/* Nome */}
-                            <td className="px-6 py-4 text-sm font-medium text-gray-900">{promotora.nome}</td> 
-                            
-                            {/* Status (Novo) */}
-                            <td className="px-6 py-4 whitespace-nowrap">
-                                <SituacaoBadge situacao={promotora.situacao} />
-                            </td>
+                  return (
+                    <tr key={promotora.id} className="hover:bg-gray-50 transition-colors group">
+                      {/* 1. Avaliação */}
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1 font-bold text-gray-700">
+                          <span>{promotora.avaliacoes?.length ? media.toFixed(1).replace('.', ',') : 'N/A'}</span>
+                          <Star className={cn("w-4 h-4", promotora.avaliacoes?.length ? "text-yellow-500 fill-yellow-500" : "text-gray-300")} />
+                        </div>
+                      </td>
 
-                            {/* Telefone */}
-                            <td className="px-6 py-4 text-sm text-gray-500">{promotora.telefone}</td> 
-                            
-                            {/* Localização */}
-                            <td className="px-6 py-4 text-sm text-gray-500">
-                              {promotora.endereco ? (
-                                <span className="flex items-center gap-1">
-                                    <MapPin className="w-3 h-3 text-gray-400" />
-                                    {promotora.endereco.cidade} - {promotora.endereco.estado}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-gray-400 italic">N/A</span>
-                              )}
-                            </td>
+                      {/* Foto */}
+                      <td className="px-4 py-3">
+                        <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 border flex items-center justify-center">
+                          {promotora.foto_url ? <img src={promotora.foto_url} className="w-full h-full object-cover" /> : <User className="w-5 h-5 text-gray-400" />}
+                        </div>
+                      </td>
 
-                            {/* Avaliação */}
-                            <td className="px-6 py-4 text-sm text-gray-500">
-                              {mediaNotas ? (
-                                <div className="flex items-center space-x-1" title={`Média: ${mediaNotas.toFixed(1)}`}>
-                                  <Rating
-                                    initialValue={mediaNotas}
-                                    readonly
-                                    size={16}
-                                    fillColor="#e30613"
-                                    emptyColor="#e5e7eb"
-                                    allowFraction
-                                    SVGclassName="inline-block"
-                                  />
-                                  <span className="text-xs font-semibold text-gray-700">
-                                    ({mediaNotas.toFixed(1).replace('.', ',')})
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-xs text-gray-400 italic">Não avaliada</span>
-                              )}
-                            </td>
-                            
-                            {/* Ações */}
-                            <td 
-                              className="px-6 py-4 text-sm text-right font-medium"
-                              onClick={(e) => e.stopPropagation()} 
-                            > 
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full">
-                                    <MoreVertical className="w-5 h-5" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-48 bg-white border border-gray-300 shadow-lg">
-                                  <DropdownMenuItem 
-                                    className="cursor-pointer"
-                                    onSelect={() => onEdit(promotora.id)}
-                                  >
-                                    <PencilIcon className="mr-2 h-4 w-4 text-gray-500" />
-                                    <span>Editar</span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem 
-                                    className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" 
-                                    onSelect={(e) => { e.preventDefault(); onDelete(promotora.id); }}
-                                  >
-                                    <TrashIcon className="mr-2 h-4 w-4" />
-                                    <span>Excluir</span>
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </td>
-                          </tr>
-                        </ContextMenuTrigger>
+                      {/* Nome */}
+                      <td className="px-6 py-4 text-sm font-semibold text-gray-900 cursor-pointer hover:underline" onClick={() => onEdit(promotora.id)}>
+                        {promotora.nome}
+                      </td>
 
-                        {/* Context Menu (Clique direito) */}
-                        <ContextMenuContent className="w-48"> 
-                          <ContextMenuItem className="cursor-pointer" onSelect={() => onEdit(promotora.id)}>
-                            <PencilIcon className="mr-2 h-4 w-4 text-gray-500" />
-                            <span>Editar</span>
-                          </ContextMenuItem>
-                          <ContextMenuSeparator />
-                          <ContextMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" onSelect={(e) => { e.preventDefault(); onDelete(promotora.id); }}>
-                            <TrashIcon className="mr-2 h-4 w-4" />
-                            <span>Excluir</span>
-                          </ContextMenuItem>
-                        </ContextMenuContent>
-                      </ContextMenu>
-                    )
-                  })
-                ) : (
-                  <tr> 
-                    <td colSpan={7} className="px-6 py-16 text-center text-sm text-gray-500"> 
-                      Nenhuma promotora encontrada com os filtros atuais.
-                    </td>
-                  </tr>
-                )}
+                      {/* Perfis Inline */}
+                      <td className="px-6 py-4">
+                        <ProfileQuickEdit promotora={promotora} />
+                      </td>
+
+                      {/* Situação Inline */}
+                      <td className="px-6 py-4">
+                        <Select
+                          value={promotora.situacao}
+                          onValueChange={(val) => onQuickUpdate(promotora.id, { situacao: val as SituacaoPromotoraEnum })}
+                        >
+                          <SelectTrigger className={cn(
+                            "h-8 w-28 text-[10px] font-bold uppercase",
+                            promotora.situacao === SituacaoPromotoraEnum.ATIVO ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-700 border-red-200"
+                          )}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={SituacaoPromotoraEnum.ATIVO}>Ativo</SelectItem>
+                            <SelectItem value={SituacaoPromotoraEnum.INATIVO}>Inativo</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </td>
+
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {promotora.endereco ? `${promotora.endereco.cidade}/${promotora.endereco.estado}` : <span className="italic text-gray-300">N/A</span>}
+                      </td>
+
+                      <td className="px-6 py-4 text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="rounded-full"><MoreVertical className="w-5 h-5" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => onEdit(promotora.id)}><PencilIcon className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-red-600 font-semibold" onClick={() => onDelete(promotora.id)}><TrashIcon className="mr-2 h-4 w-4" /> Excluir</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {/* --- MODO GRADE (GRID) --- */}
+      {/* --- MODO GRADE --- */}
       {view === 'grid' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {promotoras.length > 0 ? (
-            promotoras.map((promotora) => {
-              const avaliacoes = promotora.avaliacoes || [];
-              let mediaNotas: number | null = null;
-              if (avaliacoes.length > 0) {
-                const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
-                mediaNotas = totalNotas / avaliacoes.length;
-              }
+          {promotoras.map((promotora) => {
+            const media = (promotora.avaliacoes?.reduce((a, b) => a + b.nota, 0) || 0) / (promotora.avaliacoes?.length || 1);
 
-              return (
-                <ContextMenu key={promotora.id}>
-                  <ContextMenuTrigger asChild>
-                    <div 
-                      className="relative bg-white shadow-sm hover:shadow-lg border border-gray-200 rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 group"
-                      onClick={() => onEdit(promotora.id)}
+            return (
+              <div key={promotora.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
+                <div className="relative h-48 bg-gray-100">
+                  {/* Status Inline no Grid */}
+                  <div className="absolute top-2 left-2 z-10">
+                    <Select
+                      value={promotora.situacao}
+                      onValueChange={(val) => onQuickUpdate(promotora.id, { situacao: val as SituacaoPromotoraEnum })}
                     >
-                      
-                      {/* Badge de Status Flutuante */}
-                      <div className="absolute top-3 left-3 z-10">
-                        <SituacaoBadge situacao={promotora.situacao} />
-                      </div>
+                      <SelectTrigger className={cn(
+                        "h-7 text-[9px] font-bold uppercase backdrop-blur-sm",
+                        promotora.situacao === SituacaoPromotoraEnum.ATIVO ? "bg-green-500/90 text-white border-transparent" : "bg-red-500/90 text-white border-transparent"
+                      )}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={SituacaoPromotoraEnum.ATIVO}>Ativo</SelectItem>
+                        <SelectItem value={SituacaoPromotoraEnum.INATIVO}>Inativo</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                      {/* Menu de Ações Flutuante */}
-                      <div 
-                        className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full bg-white/90 text-gray-600 hover:text-gray-900 shadow-sm backdrop-blur-sm">
-                              <MoreVertical className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem className="cursor-pointer" onSelect={() => onEdit(promotora.id)}>
-                              <PencilIcon className="mr-2 h-4 w-4 text-gray-500" />
-                              <span>Editar</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" onSelect={(e) => { e.preventDefault(); onDelete(promotora.id); }}>
-                              <TrashIcon className="mr-2 h-4 w-4" />
-                              <span>Excluir</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+                  {/* Avaliação Floating */}
+                  <div className="absolute top-2 right-2 bg-white/90 px-2 py-1 rounded-lg flex items-center gap-1 shadow-sm font-bold text-xs text-gray-700">
+                    <span>{promotora.avaliacoes?.length ? media.toFixed(1) : '0.0'}</span>
+                    <Star className={cn("w-3 h-3", promotora.avaliacoes?.length ? "text-yellow-500 fill-yellow-500" : "text-gray-300")} />
+                  </div>
 
-                      {/* Imagem do Card */}
-                      <div className="h-56 w-full bg-gray-100 flex items-center justify-center border-b border-gray-100">
-                        {promotora.foto_url ? (
-                          <img src={promotora.foto_url} alt={promotora.nome} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                        ) : (
-                          <User className="w-16 h-16 text-gray-300" />
-                        )}
-                      </div>
+                  {promotora.foto_url ? (
+                    <img src={promotora.foto_url} className="w-full h-full object-cover" alt={promotora.nome} />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center"><User className="w-16 h-16 text-gray-200" /></div>
+                  )}
+                </div>
 
-                      {/* Conteúdo do Card */}
-                      <div className="p-5 flex-1 flex flex-col">
-                        <div className="mb-3">
-                            <h3 className="text-lg font-bold text-gray-900 truncate">{promotora.nome}</h3>
-                            <p className="text-sm text-gray-500">@{promotora.username}</p>
-                        </div>
-                        
-                        {/* Avaliação */}
-                        <div className="mb-4">
-                            {mediaNotas ? (
-                            <div className="flex items-center space-x-1" title={`Média: ${mediaNotas.toFixed(1)}`}>
-                                <Rating
-                                initialValue={mediaNotas}
-                                readonly
-                                size={18}
-                                fillColor="#e30613"
-                                emptyColor="#e5e7eb"
-                                allowFraction
-                                SVGclassName="inline-block"
-                                />
-                                <span className="text-xs font-semibold text-gray-700 ml-1">
-                                {mediaNotas.toFixed(1).replace('.', ',')}
-                                </span>
-                            </div>
-                            ) : (
-                            <span className="text-xs text-gray-400 italic flex items-center gap-1">
-                                <Rating initialValue={0} readonly size={18} emptyColor="#e5e7eb" />
-                                Sem avaliação
-                            </span>
-                            )}
-                        </div>
+                <div className="p-4 flex-1 flex flex-col gap-3">
+                  <div>
+                    <h3 className="font-bold text-gray-900 truncate">{promotora.nome}</h3>
+                    <p className="text-[10px] text-gray-400 font-medium">@{promotora.username}</p>
+                  </div>
 
-                        {/* Outras Infos (Rodapé do Card) */}
-                        <div className="mt-auto pt-4 border-t border-gray-100 space-y-2">
-                           <p className="flex items-center text-sm text-gray-600 truncate">
-                             <MapPin className="w-4 h-4 mr-2 text-gray-400 shrink-0" />
-                             {promotora.endereco ? (
-                                <span title={`${promotora.endereco.cidade} - ${promotora.endereco.estado}`}>
-                                    {promotora.endereco.cidade} - {promotora.endereco.estado}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-gray-400 italic">Endereço não informado</span>
-                              )}
-                           </p>
-                           <div className="flex justify-between items-center text-xs text-gray-500 mt-2">
-                                <span>CPF: {promotora.cpf}</span>
-                                <span>{promotora.telefone}</span>
-                           </div>
-                        </div>
-                      </div>
+                  {/* Perfis Inline no Grid */}
+                  <div>
+                    <ProfileQuickEdit promotora={promotora} />
+                  </div>
+
+                  <div className="mt-auto pt-3 border-t border-gray-50 flex flex-col gap-1 text-[11px] text-gray-500">
+                    <span className="flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0" /> {promotora.endereco?.cidade || '---'}</span>
+                    <div className="flex justify-between items-center mt-2">
+                      <span className="font-semibold text-gray-800">{promotora.telefone}</span>
+                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => onEdit(promotora.id)}>
+                        <PencilIcon className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
-                  </ContextMenuTrigger>
-                  
-                  {/* Context Menu (Clique Direito no Card) */}
-                  <ContextMenuContent className="w-48">
-                    <ContextMenuItem className="cursor-pointer" onSelect={() => onEdit(promotora.id)}>
-                      <PencilIcon className="mr-2 h-4 w-4 text-gray-500" />
-                      <span>Editar</span>
-                    </ContextMenuItem>
-                    <ContextMenuSeparator />
-                    <ContextMenuItem className="cursor-pointer text-red-600 focus:text-red-700 focus:bg-red-50" onSelect={(e) => { e.preventDefault(); onDelete(promotora.id); }}>
-                      <TrashIcon className="mr-2 h-4 w-4" />
-                      <span>Excluir</span>
-                    </ContextMenuItem>
-                  </ContextMenuContent>
-                </ContextMenu>
-              )
-            })
-          ) : (
-            <div className="col-span-full py-12 flex flex-col items-center justify-center text-gray-500 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                <User className="w-12 h-12 text-gray-300 mb-2" />
-                <p>Nenhuma promotora encontrada.</p>
-            </div>
-          )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </>

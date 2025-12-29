@@ -40,6 +40,7 @@ export interface PromotoraFilterParams {
   cidade?: string;
   estado?: string;
   situacao?: string;
+  perfilId?: string;
 }
 
 export interface PromotoraPaginatedResponse {

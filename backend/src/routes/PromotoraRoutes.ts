@@ -1,5 +1,3 @@
-// imports/PromotoraRoutes.ts
-
 import { Router } from 'express';
 import PromotoraController from '../controller/Promotora/PromotoraController';
 import { authenticateToken, authorizePromotora, RequestWithUser } from '../middlewares/authMiddleware';
@@ -294,27 +292,22 @@ promotoraRoutes.get(
     const { 
       page, 
       limit, 
-      search, // <--- Busca unificada 
-      cpfOuTelefone, // Mantido para compatibilidade se necessário
-      nome,          // Mantido para compatibilidade se necessário
+      search, 
       cidade, 
       estado, 
-      situacao 
+      situacao,
+      perfilId // <-- Adicionar aqui
     } = req.query;
 
     // Montagem do objeto de filtros para o Controller
     const filters = {
       page: page ? parseInt(String(page), 10) : 1,
       limit: limit ? parseInt(String(limit), 10) : 10,
-      
-      // Usa 'search' se existir, ou fallback para os específicos
       search: search ? String(search) : undefined,
-      nome: nome ? String(nome) : undefined,
-      cpfOuTelefone: cpfOuTelefone ? String(cpfOuTelefone) : undefined,
-      
       cidade: cidade ? String(cidade) : undefined,
       estado: estado ? String(estado) : undefined,
       situacao: situacao ? String(situacao) : undefined,
+      perfilId: perfilId ? String(perfilId) : undefined, // <-- Passar para o Controller
     };
 
     // Chamada ao Controller (que agora espera um objeto filters)
