@@ -108,8 +108,12 @@ export interface EventoInterface {
   cliente_id: number;
   usuario_id: number;
   data: string; 
-  data_inicio: string; 
-  data_fim: string | null; 
+  data_inicio: string; // Agora tratará apenas YYYY-MM-DD
+  data_fim: string | null; // Agora tratará apenas YYYY-MM-DD
+
+  local_evento?: string | null;
+  cidade_evento?: string | null;
+  uf_evento?: string | null;
 
   tipo_evento_id: number;
   tipo_evento?: TipoEventoInterface;

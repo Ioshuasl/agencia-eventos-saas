@@ -65,7 +65,11 @@ const formDefaultValues: EventoFormData = {
   usuario_id: 0,
   status: EventoStatusEnum.Orcamento,
   data: format(new Date(), 'yyyy-MM-dd'),
-  data_inicio: dateToDateTimeLocalString(new Date()),
+  data_inicio: format(new Date(), 'yyyy-MM-dd'), // Alterado para apenas data
+  data_fim: null,
+  local_evento: null,
+  cidade_evento: null,
+  uf_evento: null,
   tipo_evento_id: 0,
   manter_valor_manual: false,
   valor: null,
@@ -73,7 +77,6 @@ const formDefaultValues: EventoFormData = {
   promotoras: [],
   fornecedores: [],
   codigo: null,
-  data_fim: null,
   previsao_recebimento: null,
   lucro: null,
 };
@@ -174,8 +177,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         valor: parseApiNumber(eventoData.valor, undefined),
         lucro: parseApiNumberToNull(eventoData.lucro),
         data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'),
-        data_inicio: dateToDateTimeLocalString(eventoData.data_inicio),
-        data_fim: dateToDateTimeLocalString(eventoData.data_fim) || null,
+        data_inicio: eventoData.data_inicio.substring(0, 10), // Garante YYYY-MM-DD
+        data_fim: eventoData.data_fim ? eventoData.data_fim.substring(0, 10) : null,
+        local_evento: eventoData.local_evento || '',
+        cidade_evento: eventoData.cidade_evento || '',
+        uf_evento: eventoData.uf_evento || '',
         previsao_recebimento: dateToDateTimeLocalString(eventoData.previsao_recebimento) || null,
 
         itens: eventoData.itens?.map(item => ({
@@ -254,8 +260,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         cliente_id: data.cliente_id,
         usuario_id: data.usuario_id,
         data: dataUtc,
-        data_inicio: dataInicioFormatada,
-        data_fim: toLocalIsoString(data.data_fim),
+        data_inicio: data.data_inicio, // Envia YYYY-MM-DD diretamente
+        data_fim: data.data_fim ?? null,       // Envia YYYY-MM-DD diretamente
+        local_evento: data.local_evento,
+        cidade_evento: data.cidade_evento,
+        uf_evento: data.uf_evento,
         tipo_evento_id: data.tipo_evento_id,
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
         manter_valor_manual: data.manter_valor_manual,

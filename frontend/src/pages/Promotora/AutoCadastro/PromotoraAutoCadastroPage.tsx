@@ -76,16 +76,16 @@ import { PromotoraBottomNav } from '../components/PromotoraBottomNav';
 // --- SUB-COMPONENTES AUXILIARES ---
 
 // 1. Accordion para Mobile (Seção Expansível)
-const MobileSection = ({ 
-  title, 
-  icon: Icon, 
-  children, 
+const MobileSection = ({
+  title,
+  icon: Icon,
+  children,
   defaultOpen = false,
   hasError = false
-}: { 
-  title: string; 
-  icon?: any; 
-  children: ReactNode; 
+}: {
+  title: string;
+  icon?: any;
+  children: ReactNode;
   defaultOpen?: boolean;
   hasError?: boolean;
 }) => {
@@ -107,7 +107,7 @@ const MobileSection = ({
         </div>
         {isOpen ? <ChevronUpIcon className="w-5 h-5 text-gray-400" /> : <ChevronDownIcon className="w-5 h-5 text-gray-400" />}
       </button>
-      
+
       <div className={cn("transition-all duration-300 ease-in-out", isOpen ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0 overflow-hidden")}>
         <div className="p-4 pt-0 border-t border-gray-50">
           {children}
@@ -145,7 +145,7 @@ const PhotoWidget = ({
     <div className="mt-4 first:mt-0">
       <div className="flex justify-between items-center mb-3">
         <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-          {title} 
+          {title}
           <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border", isMissing ? "bg-red-50 text-red-600 border-red-100" : "bg-green-50 text-green-600 border-green-100")}>
             {total}/{minPhotos}
           </span>
@@ -164,9 +164,9 @@ const PhotoWidget = ({
         {existingPhotos.map((foto) => (
           <div key={foto.id} className="relative aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden border border-gray-200 shadow-sm">
             <img src={foto.url} className="w-full h-full object-cover" alt="Galeria" />
-            <button 
-              type="button" 
-              onClick={() => onDeleteExisting(foto.id)} 
+            <button
+              type="button"
+              onClick={() => onDeleteExisting(foto.id)}
               className="absolute top-1 right-1 bg-white/90 p-1.5 rounded-full text-red-600 shadow-sm active:scale-90 transition-transform z-10"
             >
               <TrashIcon className="w-3.5 h-3.5" />
@@ -178,9 +178,9 @@ const PhotoWidget = ({
         {newFiles.map((file, idx) => (
           <div key={`new-${idx}`} className="relative aspect-[3/4] bg-gray-100 rounded-lg overflow-hidden border-2 border-green-400 shadow-sm">
             <img src={URL.createObjectURL(file)} className="w-full h-full object-cover opacity-90" alt="Preview" />
-            <button 
-              type="button" 
-              onClick={() => onRemoveNew(idx)} 
+            <button
+              type="button"
+              onClick={() => onRemoveNew(idx)}
               className="absolute top-1 right-1 bg-white/90 p-1.5 rounded-full text-red-600 shadow-sm active:scale-90 transition-transform z-10"
             >
               <TrashIcon className="w-3.5 h-3.5" />
@@ -217,7 +217,7 @@ const PromotoraAutoCadastroPage = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { login, user } = useAuth();
-  
+
   const isEditing = location.pathname.includes('/perfil');
 
   // Estados Gerais
@@ -290,7 +290,7 @@ const PromotoraAutoCadastroPage = () => {
             telefone: data.telefone,
             data_nascimento: data.data_nascimento,
             username: data.username,
-            senha: '', 
+            senha: '',
             possui_carro: Boolean(data.possui_carro),
             possui_moto: Boolean(data.possui_moto),
             altura: Number(data.altura),
@@ -308,7 +308,7 @@ const PromotoraAutoCadastroPage = () => {
               complemento: data.endereco.complemento
             },
             experiencias: data.experiencias?.map(exp => ({
-              experiencia_id: exp.id, 
+              experiencia_id: exp.id,
               tempo_em_meses: null
             })) || []
           });
@@ -363,10 +363,10 @@ const PromotoraAutoCadastroPage = () => {
   const handleGaleriaChange = (e: ChangeEvent<HTMLInputElement>, tipo: TipoFotoEnum) => {
     const files = Array.from(e.target.files || []);
     const validFiles = files.filter(f => ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) && f.size <= 10 * 1024 * 1024);
-    
+
     if (tipo === TipoFotoEnum.ROSTO) setFilesRosto(prev => [...prev, ...validFiles]);
     else setFilesCorpo(prev => [...prev, ...validFiles]);
-    
+
     e.target.value = '';
   };
 
@@ -429,14 +429,14 @@ const PromotoraAutoCadastroPage = () => {
         const novaPromotora = await autoCadastroPromotora(data);
         promotoraId = novaPromotora.id;
         toast.success('Cadastro realizado!');
-        
+
         if (data.senha) {
-           // Login automático após cadastro
-           const credentials = await loginService({ login: data.username, senha: data.senha }, 'promotora');
-           login(credentials, 'promotora');
+          // Login automático após cadastro
+          const credentials = await loginService({ login: data.username, senha: data.senha }, 'promotora');
+          login(credentials, 'promotora');
         } else {
-           navigate('/promotora/login');
-           return;
+          navigate('/promotora/login');
+          return;
         }
       }
 
@@ -490,21 +490,21 @@ const PromotoraAutoCadastroPage = () => {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="p-4 space-y-4 max-w-lg mx-auto">
-          
+
           {/* --- FOTO DE PERFIL (DESTAQUE) --- */}
           <div className="flex flex-col items-center py-4">
             <div className="relative w-32 h-32 rounded-full border-4 border-white shadow-md overflow-hidden bg-gray-200">
-               {fotoPreview ? (
-                 <img src={fotoPreview} alt="Perfil" className="w-full h-full object-cover" />
-               ) : (
-                 <div className="flex items-center justify-center h-full text-gray-400">
-                   <ImageIcon className="w-10 h-10"/>
-                 </div>
-               )}
+              {fotoPreview ? (
+                <img src={fotoPreview} alt="Perfil" className="w-full h-full object-cover" />
+              ) : (
+                <div className="flex items-center justify-center h-full text-gray-400">
+                  <ImageIcon className="w-10 h-10" />
+                </div>
+              )}
             </div>
             <Button asChild variant="secondary" size="sm" className="mt-[-16px] z-10 bg-white rounded-full shadow-sm text-xs border border-gray-200 text-[#e30613] hover:bg-gray-50">
               <label className="cursor-pointer flex items-center gap-1 px-3 py-1">
-                <Camera className="w-3.5 h-3.5" /> 
+                <Camera className="w-3.5 h-3.5" />
                 {isEditing ? 'Alterar' : 'Adicionar Foto'}
                 <input type="file" className="hidden" accept="image/*" onChange={handleFotoChange} />
               </label>
@@ -515,24 +515,24 @@ const PromotoraAutoCadastroPage = () => {
           <MobileSection title="Dados Pessoais" icon={CheckIcon} defaultOpen={true} hasError={!!errors.nome || !!errors.cpf || !!errors.telefone}>
             <div className="space-y-4">
               <Input label="Nome Completo *" {...register('nome')} error={errors.nome?.message} className={focusStyle} />
-              
+
               <Controller name="cpf" control={control} render={({ field }) => (
                 <MaskedInput label="CPF *" mask="000.000.000-00" unmask value={field.value} onAccept={field.onChange} error={errors.cpf?.message} className={focusStyle} inputMode="numeric" />
               )} />
-              
+
               <div className="grid grid-cols-2 gap-3">
-                 <Input label="Nascimento *" type="date" {...register('data_nascimento')} error={errors.data_nascimento?.message} className={focusStyle} />
-                 
-                 <Controller name="telefone" control={control} render={({ field }) => (
+                <Input label="Nascimento *" type="date" {...register('data_nascimento')} error={errors.data_nascimento?.message} className={focusStyle} />
+
+                <Controller name="telefone" control={control} render={({ field }) => (
                   <MaskedInput label="WhatsApp *" mask="(00) 00000-0000" unmask value={field.value} onAccept={field.onChange} error={errors.telefone?.message} className={focusStyle} inputMode="tel" />
                 )} />
               </div>
-              
+
               <div className="grid grid-cols-2 gap-3">
-                 <Input label="Altura (cm)" type="number" placeholder="165" {...register('altura')} className={focusStyle} inputMode="numeric" />
-                 <Input label="Manequim" type="number" placeholder="38" {...register('manequim')} className={focusStyle} inputMode="numeric" />
+                <Input label="Altura (cm)" type="number" placeholder="165" {...register('altura')} className={focusStyle} inputMode="numeric" />
+                <Input label="Manequim" type="number" placeholder="38" {...register('manequim')} className={focusStyle} inputMode="numeric" />
               </div>
-              
+
               <Input label="Instagram (sem @)" {...register('instagram')} className={focusStyle} autoCapitalize="none" autoCorrect="off" />
             </div>
           </MobileSection>
@@ -542,25 +542,25 @@ const PromotoraAutoCadastroPage = () => {
             <div className="bg-blue-50 p-3 rounded-lg text-xs text-blue-800 mb-4 border border-blue-100 leading-relaxed">
               <strong>Dica:</strong> Envie fotos com boa iluminação. Evite óculos escuros e filtros pesados.
             </div>
-            
-            <PhotoWidget 
-              title="Fotos de Rosto" 
-              tipo={TipoFotoEnum.ROSTO} 
-              existingPhotos={existingFotosRosto} 
-              newFiles={filesRosto} 
+
+            <PhotoWidget
+              title="Fotos de Rosto"
+              tipo={TipoFotoEnum.ROSTO}
+              existingPhotos={existingFotosRosto}
+              newFiles={filesRosto}
               onAdd={(e) => handleGaleriaChange(e, TipoFotoEnum.ROSTO)}
               onRemoveNew={(i) => removeFileFromList(i, TipoFotoEnum.ROSTO)}
               onDeleteExisting={(id) => handleDeleteExisting(id, TipoFotoEnum.ROSTO)}
               isSubmitting={isSubmitting}
             />
-            
+
             <div className="my-6 border-t border-gray-100" />
-            
-            <PhotoWidget 
-              title="Fotos de Corpo Inteiro" 
-              tipo={TipoFotoEnum.CORPO} 
-              existingPhotos={existingFotosCorpo} 
-              newFiles={filesCorpo} 
+
+            <PhotoWidget
+              title="Fotos de Corpo Inteiro"
+              tipo={TipoFotoEnum.CORPO}
+              existingPhotos={existingFotosCorpo}
+              newFiles={filesCorpo}
               onAdd={(e) => handleGaleriaChange(e, TipoFotoEnum.CORPO)}
               onRemoveNew={(i) => removeFileFromList(i, TipoFotoEnum.CORPO)}
               onDeleteExisting={(id) => handleDeleteExisting(id, TipoFotoEnum.CORPO)}
@@ -573,33 +573,33 @@ const PromotoraAutoCadastroPage = () => {
             <div className="space-y-4">
               <div className="relative">
                 <Controller name="endereco.cep" control={control} render={({ field }) => (
-                  <MaskedInput label="CEP *" mask="00000-000" unmask value={field.value || ''} onAccept={(v) => { field.onChange(v); if(String(v).length===8) handleConsultaCep(String(v)); }} className={cn(focusStyle, "pr-10")} inputMode="numeric" />
+                  <MaskedInput label="CEP *" mask="00000-000" unmask value={field.value || ''} onAccept={(v) => { field.onChange(v); if (String(v).length === 8) handleConsultaCep(String(v)); }} className={cn(focusStyle, "pr-10")} inputMode="numeric" />
                 )} />
                 {isConsultingCep && <Loader2 className="absolute right-3 top-10 w-4 h-4 animate-spin text-gray-400" />}
               </div>
-              
+
               <div className="grid grid-cols-[2fr_1fr] gap-3">
-                 <Input label="Rua" {...register('endereco.logradouro')} className={focusStyle} readOnly />
-                 <Input label="Número" {...register('endereco.numero')} className={focusStyle} inputMode="numeric" />
+                <Input label="Rua" {...register('endereco.logradouro')} className={focusStyle} readOnly />
+                <Input label="Número" {...register('endereco.numero')} className={focusStyle} inputMode="numeric" />
               </div>
-              
+
               <Input label="Bairro" {...register('endereco.bairro')} className={focusStyle} />
-              
+
               <div className="grid grid-cols-[2fr_1fr] gap-3">
-                 <Input label="Cidade" {...register('endereco.cidade')} className={focusStyle} readOnly />
-                 <div>
-                    <label className="text-sm font-medium text-gray-700 block mb-1">UF</label>
-                    <Controller name="endereco.estado" control={control} render={({ field }) => (
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <SelectTrigger className="h-12"><SelectValue placeholder="UF" /></SelectTrigger>
-                        <SelectContent>
-                          {ufsBrasil.map((uf) => (<SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla}</SelectItem>))}
-                        </SelectContent>
-                      </Select>
-                    )} />
-                 </div>
+                <Input label="Cidade" {...register('endereco.cidade')} className={focusStyle} readOnly />
+                <div>
+                  <label className="text-sm font-medium text-gray-700 block mb-1">UF</label>
+                  <Controller name="endereco.estado" control={control} render={({ field }) => (
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <SelectTrigger className="h-12"><SelectValue placeholder="UF" /></SelectTrigger>
+                      <SelectContent>
+                        {ufsBrasil.map((uf) => (<SelectItem key={uf.sigla} value={uf.sigla}>{uf.sigla}</SelectItem>))}
+                      </SelectContent>
+                    </Select>
+                  )} />
+                </div>
               </div>
-              
+
               <div className="flex gap-4 pt-2">
                 <Controller control={control} name="possui_carro" render={({ field }) => (
                   <div className="flex items-center space-x-2 border border-gray-200 rounded-xl p-3 flex-1 justify-center bg-gray-50 active:bg-gray-100 transition-colors">
@@ -621,9 +621,9 @@ const PromotoraAutoCadastroPage = () => {
           <MobileSection title="Acesso & Financeiro" icon={CheckIcon}>
             <div className="space-y-4">
               <Input label="Usuário de Login *" {...register('username')} className={focusStyle} autoCapitalize="none" error={errors.username?.message} />
-              
+
               <Input label={isEditing ? 'Alterar Senha' : 'Criar Senha *'} type="password" {...register('senha')} className={focusStyle} error={errors.senha?.message} />
-              
+
               <div className="pt-4 border-t border-gray-50">
                 <label className="text-sm font-medium text-gray-700 block mb-1">Tipo de Chave Pix *</label>
                 <Controller name="tipo_chave_pix" control={control} render={({ field }) => (
@@ -642,99 +642,99 @@ const PromotoraAutoCadastroPage = () => {
             </div>
           </MobileSection>
 
-           {/* --- ACCORDION 5: EXPERIÊNCIAS --- */}
-           <MobileSection title="Experiências" icon={CheckIcon}>
-             <Popover open={isComboboxOpen} onOpenChange={setIsComboboxOpen}>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className="w-full justify-between h-12 text-gray-500 font-normal">
-                    Adicionar Experiência...
-                    <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[300px] p-0 bg-white" align="start">
-                  <Command>
-                    <CommandInput placeholder="Buscar..." />
-                    <CommandEmpty>
-                        <Button variant="ghost" className="w-full text-xs" onClick={() => { setIsComboboxOpen(false); setIsQuickAddModalOpen(true); }}>
-                            + Criar nova: "{availableExperiencias.length === 0 ? 'Nova' : '...'}"
-                        </Button>
-                    </CommandEmpty>
-                    <CommandGroup className="max-h-60 overflow-y-auto">
-                      {availableExperiencias.map((exp) => (
-                        <CommandItem key={exp.id} onSelect={() => {
-                          const exists = fields.findIndex(f => f.experiencia_id === exp.id);
-                          if(exists >= 0) remove(exists); else append({ experiencia_id: exp.id, tempo_em_meses: null });
-                        }}>
-                          <div className={cn("mr-2 flex h-4 w-4 items-center justify-center border rounded", fields.some(f => f.experiencia_id === exp.id) ? "bg-[#e30613] border-[#e30613] text-white" : "opacity-50")}>
-                            <CheckIcon className="h-3 w-3" />
-                          </div>
-                          {exp.descricao}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-
-              <div className="flex flex-wrap gap-2 mt-4">
-                {fields.map((field, idx) => (
-                  <Badge key={field.id} variant="secondary" className="pl-3 pr-1 py-1.5 text-sm bg-white border border-gray-200 shadow-sm flex items-center gap-1">
-                    {availableExperiencias.find(e => e.id === field.experiencia_id)?.descricao}
-                    <button type="button" onClick={() => remove(idx)} className="p-1 rounded-full hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors">
-                        <XIcon className="w-3.5 h-3.5" />
-                    </button>
-                  </Badge>
-                ))}
-                {fields.length === 0 && <span className="text-sm text-gray-400 italic px-2">Nenhuma selecionada</span>}
-              </div>
-           </MobileSection>
-
-           {/* Feedback de Erro Geral */}
-           {apiError && <div className="p-4 bg-red-50 text-red-600 text-center rounded-lg text-sm border border-red-100">{apiError}</div>}
-           
-           <div className="h-4" /> {/* Spacer Final */}
-
-           {isEditing && (
-             <div className="pt-4 pb-2 flex gap-3">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  className="flex-1 h-12 font-semibold border-gray-300"
-                  onClick={() => navigate('/promotora/dashboard')}
-                  disabled={isSubmitting}
-                >
-                  Cancelar
+          {/* --- ACCORDION 5: EXPERIÊNCIAS --- */}
+          <MobileSection title="Experiências" icon={CheckIcon}>
+            <Popover open={isComboboxOpen} onOpenChange={setIsComboboxOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="w-full justify-between h-12 text-gray-500 font-normal">
+                  Adicionar Experiência...
+                  <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
                 </Button>
-                <LoadingButton 
-                  onClick={handleSubmit(onSubmit)} 
-                  isLoading={isSubmitting} 
-                  className="flex-[2] h-12 bg-[#e30613] hover:bg-[#c40510] text-white font-bold text-lg shadow-sm"
-                >
-                  Salvar Alterações
-                </LoadingButton>
-             </div>
+              </PopoverTrigger>
+              <PopoverContent className="w-[300px] p-0 bg-white" align="start">
+                <Command>
+                  <CommandInput placeholder="Buscar..." />
+                  <CommandEmpty>
+                    <Button variant="ghost" className="w-full text-xs" onClick={() => { setIsComboboxOpen(false); setIsQuickAddModalOpen(true); }}>
+                      + Criar nova: "{availableExperiencias.length === 0 ? 'Nova' : '...'}"
+                    </Button>
+                  </CommandEmpty>
+                  <CommandGroup className="max-h-60 overflow-y-auto">
+                    {availableExperiencias.map((exp) => (
+                      <CommandItem key={exp.id} onSelect={() => {
+                        const exists = fields.findIndex(f => f.experiencia_id === exp.id);
+                        if (exists >= 0) remove(exists); else append({ experiencia_id: exp.id, tempo_em_meses: null });
+                      }}>
+                        <div className={cn("mr-2 flex h-4 w-4 items-center justify-center border rounded", fields.some(f => f.experiencia_id === exp.id) ? "bg-[#e30613] border-[#e30613] text-white" : "opacity-50")}>
+                          <CheckIcon className="h-3 w-3" />
+                        </div>
+                        {exp.descricao}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            <div className="flex flex-wrap gap-2 mt-4">
+              {fields.map((field, idx) => (
+                <Badge key={field.id} variant="secondary" className="pl-3 pr-1 py-1.5 text-sm bg-white border border-gray-200 shadow-sm flex items-center gap-1">
+                  {availableExperiencias.find(e => e.id === field.experiencia_id)?.descricao}
+                  <button type="button" onClick={() => remove(idx)} className="p-1 rounded-full hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors">
+                    <XIcon className="w-3.5 h-3.5" />
+                  </button>
+                </Badge>
+              ))}
+              {fields.length === 0 && <span className="text-sm text-gray-400 italic px-2">Nenhuma selecionada</span>}
+            </div>
+          </MobileSection>
+
+          {/* Feedback de Erro Geral */}
+          {apiError && <div className="p-4 bg-red-50 text-red-600 text-center rounded-lg text-sm border border-red-100">{apiError}</div>}
+
+          <div className="h-4" /> {/* Spacer Final */}
+
+          {isEditing && (
+            <div className="pt-4 pb-2 flex gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 h-12 font-semibold border-gray-300"
+                onClick={() => navigate('/promotora/dashboard')}
+                disabled={isSubmitting}
+              >
+                Cancelar
+              </Button>
+              <LoadingButton
+                onClick={handleSubmit(onSubmit)}
+                isLoading={isSubmitting}
+                className="flex-[2] h-12 bg-[#e30613] hover:bg-[#c40510] text-white font-bold text-lg shadow-sm"
+              >
+                Salvar Alterações
+              </LoadingButton>
+            </div>
           )}
 
           {/* Feedback de Erro Geral */}
           {apiError && <div className="p-4 bg-red-50 text-red-600 text-center rounded-lg text-sm border border-red-100">{apiError}</div>}
-           
+
           <div className="h-4" />
         </form>
 
         {!isEditing && (
           <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 p-4 px-6 z-50 flex gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] safe-area-bottom">
-            <Button 
-              type="button" 
-              variant="outline" 
+            <Button
+              type="button"
+              variant="outline"
               className="flex-1 h-12 font-semibold text-gray-600 border-gray-300"
               onClick={() => navigate('/promotora/login')}
               disabled={isSubmitting}
             >
               Cancelar
             </Button>
-            <LoadingButton 
-              onClick={handleSubmit(onSubmit)} 
-              isLoading={isSubmitting} 
+            <LoadingButton
+              onClick={handleSubmit(onSubmit)}
+              isLoading={isSubmitting}
               className="flex-[2] h-12 bg-[#e30613] hover:bg-[#c40510] text-white font-bold text-lg shadow-lg"
             >
               Finalizar
@@ -746,15 +746,15 @@ const PromotoraAutoCadastroPage = () => {
         {isEditing && <PromotoraBottomNav />}
 
       </main>
-      
-      <ExperienciaQuickAddModal 
-        isOpen={isQuickAddModalOpen} 
-        onClose={() => setIsQuickAddModalOpen(false)} 
-        onSuccess={(n) => { 
-            setAvailableExperiencias(p => [...p, n]); 
-            append({ experiencia_id: n.id, tempo_em_meses: null }); 
-            setIsQuickAddModalOpen(false); 
-        }} 
+
+      <ExperienciaQuickAddModal
+        isOpen={isQuickAddModalOpen}
+        onClose={() => setIsQuickAddModalOpen(false)}
+        onSuccess={(n) => {
+          setAvailableExperiencias(p => [...p, n]);
+          append({ experiencia_id: n.id, tempo_em_meses: null });
+          setIsQuickAddModalOpen(false);
+        }}
       />
     </>
   );

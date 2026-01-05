@@ -21,7 +21,6 @@ const itemEntregaFornecedorSchema = z.object({
 const itemEventoSchema = z.object({
   descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
   data: z.string({ message: 'A data do item é obrigatória.' })
-    .min(1, { message: 'A data é obrigatória.' }) // Validação simples de preenchimento
     .nullable()
     .optional(),
   tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
@@ -90,6 +89,13 @@ export const eventoSchema = z.object({
   data: z.string().min(1, { message: 'A data principal do evento é obrigatória.' }),
   data_inicio: z.string().min(1, { message: 'A data de início é obrigatória.' }),
   data_fim: stringToNull.optional(),
+
+  local_evento: stringToNull.optional(),
+  cidade_evento: stringToNull.optional(),
+  uf_evento: z.preprocess((val) => (val === "" ? null : String(val).toUpperCase()), 
+    z.string().length(2, { message: "UF deve ter 2 caracteres" }).nullable().optional()
+  ),
+
   tipo_evento_id: z.number({ message: 'Selecione um tipo de evento.' })
     .positive({ message: 'Selecione um tipo de evento.' }),
   
@@ -108,6 +114,14 @@ export const eventoSchema = z.object({
   lucro: numberToNull.optional(),
   promotoras: z.array(promotoraSchema).optional(),
   fornecedores: z.array(fornecedorSchema).optional(),
+}).refine((data) => {
+  if (data.data_inicio && data.data_fim) {
+    return new Date(data.data_inicio) <= new Date(data.data_fim);
+  }
+  return true;
+}, {
+  message: "A data final não pode ser anterior à data inicial",
+  path: ["data_fim"],
 });
 
 export type EventoFormData = z.infer<typeof eventoSchema>;

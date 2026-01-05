@@ -66,8 +66,8 @@ const createEventoBodySchema = z.object({
   usuario_id: z.number().positive(),
   status: z.nativeEnum(EventoStatusEnum).optional(),
   data: z.coerce.date(),
-  data_inicio: zodDateUTC,
-  data_fim: zodDateUTC.optional().nullable(),
+  data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de data inválido (AAAA-MM-DD)"),
+  data_fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   tipo_evento_id: z.number().positive(),
   valor: z.number().nonnegative(),
   
@@ -79,10 +79,13 @@ const createEventoBodySchema = z.object({
   previsao_recebimento: z.coerce.date().optional().nullable(),
   lucro: z.number().optional().nullable(),
 
-  // --- Novos campos adicionados ---
   manter_valor_manual: z.boolean().optional().default(false),
   
   link_localizacao: z.string().optional().nullable(),
+
+  local_evento: z.string().max(255).optional().nullable(),
+  cidade_evento: z.string().max(100).optional().nullable(),
+  uf_evento: z.string().length(2).optional().nullable(),
 });
 
 export const createEventoSchema = z.object({

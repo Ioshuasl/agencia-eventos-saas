@@ -119,14 +119,14 @@ const normalizeTime = (time: string | null | undefined) => {
 const isSameDay = (d1: Date | string | null | undefined, d2: Date | string | null | undefined): boolean => {
   // Se ambos forem falsy (null ou undefined), consideramos que são iguais (não definidos)
   if (!d1 && !d2) return true;
-  
+
   // Se apenas um for falsy, houve mudança
   if (!d1 || !d2) return false;
 
   // Comparação segura convertendo para string YYYY-MM-DD
   const date1 = typeof d1 === 'string' ? d1.substring(0, 10) : d1.toISOString().substring(0, 10);
   const date2 = typeof d2 === 'string' ? d2.substring(0, 10) : d2.toISOString().substring(0, 10);
-  
+
   return date1 === date2;
 };
 
@@ -171,9 +171,6 @@ class EventoController {
    */
   async createEvento(data: EventoCompletoCreation) {
     const { itens, promotoras, fornecedores, ...dadosEvento } = data;
-
-    if (dadosEvento.data_inicio) dadosEvento.data_inicio = forceUTC(dadosEvento.data_inicio);
-    if (dadosEvento.data_fim) dadosEvento.data_fim = forceUTC(dadosEvento.data_fim);
 
     // 1. Inicia a transação
     const t = await sequelize.transaction();
@@ -236,60 +233,6 @@ class EventoController {
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
-      // Cria Alocações de Promotoras e Diárias
-      if (promotoras && promotoras.length > 0) {
-        for (const p of promotoras) {
-          const alocacao = await EventoPromotora.create({
-            evento_id: novoEvento.id,
-            promotora_id: p.promotora_id,
-            data_pagamento: p.data_pagamento || null,
-            uniforme_id: p.uniforme_id || null // <--- PERSISTÊNCIA DO UNIFORME
-          }, { transaction: t });
-
-          if (p.diarias && p.diarias.length > 0) {
-            const diariasParaCriar = p.diarias.map(dia => ({
-              data_trabalho: dia.data_trabalho,
-              cache_dia: dia.cache_dia,
-
-              // --- NOVOS CAMPOS MAPEADOS ---
-              horario_inicio_previsto: dia.horario_inicio_previsto,
-              horario_fim_previsto: dia.horario_fim_previsto,
-              permite_intervalo: dia.permite_intervalo,
-              tempo_intervalo_minutos: dia.tempo_intervalo_minutos || null,
-
-              // Campos de execução iniciam nulos na criação
-              horario_entrada: null,
-              horario_saida: null,
-              horas_trabalhadas: null,
-              evento_promotora_id: alocacao.id
-            }));
-            await DiaTrabalhoPromotora.bulkCreate(diariasParaCriar, { transaction: t });
-          }
-        }
-      }
-
-      // Cria Associações de Fornecedores e Itens de Entrega
-      if (fornecedores && fornecedores.length > 0) {
-        for (const f of fornecedores) {
-          const novaAssociacao = await EventoFornecedor.create({
-            evento_id: novoEvento.id,
-            fornecedor_id: f.fornecedor_id,
-            valor: f.valor,
-            data_previsao_pagamento: f.data_previsao_pagamento || null,
-          }, { transaction: t });
-
-          if (f.itens_entrega && f.itens_entrega.length > 0) {
-            const itensParaCriar = f.itens_entrega.map(item => ({
-              nome_produto: item.nome_produto,
-              data_hora_entrega: item.data_hora_entrega,
-              entregue: item.entregue || false,
-              evento_fornecedor_id: novaAssociacao.id
-            }));
-            await ItemEntregaFornecedor.bulkCreate(itensParaCriar, { transaction: t });
-          }
-        }
-      }
-
       // --- 6. COMMIT ---
       await t.commit();
 
@@ -331,7 +274,7 @@ class EventoController {
           { model: Cliente, as: 'cliente', attributes: ['id', 'nome_fantasia'] },
           { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
         ],
-        order: [['data_inicio', 'DESC']]
+        order: [['id', 'DESC']]
       });
       return eventos;
     } catch (error: any) {
@@ -382,7 +325,7 @@ class EventoController {
     }
   }
 
-  async findEventoById(id: number, page: number = 1, pageSize: number = 10) {
+  async findEventoById(id: number, page: number = 1, pageSize: number = 10, lightMode: boolean = false) {
     try {
       const currentPage = Math.max(1, page);
       const limit = Math.max(1, pageSize);
@@ -743,45 +686,112 @@ class EventoController {
     }
   }
 
-  async updateEvento(id: number, data: Partial<EventoCompletoCreation>) {
+  async updateEvento(id: number, data: any) {
     const t = await sequelize.transaction();
     try {
-      const evento = await Evento.findByPk(id);
-      if (!evento) throw new Error('Evento não encontrado.');
+      const evento = await Evento.findByPk(id, { transaction: t });
+      if (!evento) return { error: true, message: 'Evento não encontrado.' };
 
       const { itens, promotoras, fornecedores, ...dadosEvento } = data;
 
-      if (dadosEvento.data_inicio) dadosEvento.data_inicio = forceUTC(dadosEvento.data_inicio);
-      if (dadosEvento.data_fim) dadosEvento.data_fim = forceUTC(dadosEvento.data_fim);
-
-      // 1. Atualiza dados do Evento
-      await evento.update(dadosEvento, { transaction: t });
-
-      // 2. Sincroniza Itens
-      if (itens) {
-        await ItemEvento.destroy({ where: { evento_id: id }, transaction: t });
-        if (itens.length > 0) {
-          const itensParaCriar = itens.map(item => ({ ...item, id: undefined, evento_id: id }));
-          await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
-        }
+      // 1. Atualização dos Dados Básicos do Evento
+      if (Object.keys(dadosEvento).length > 0) {
+        // Aplica normalização de datas se necessário (usando suas funções auxiliares)
+        await evento.update(dadosEvento, { transaction: t });
       }
 
-      // 3. Sincroniza Promotoras e Diárias (COM NOVOS CAMPOS)
-      if (promotoras) {
-        await this.sincronizarPromotoras(id, promotoras, t);
-      }
-
-      // 4. Sincroniza Fornecedores
-      if (fornecedores) {
-        await this.sincronizarFornecedores(id, fornecedores, t);
-      }
+      // 2. Sincronização Paralela de Entidades Filhas (Diff Logic)
+      // Executa apenas o que foi enviado no payload
+      await Promise.all([
+        itens ? this.sincronizarItens(id, itens, t) : Promise.resolve(),
+        promotoras ? this.sincronizarPromotoras(id, promotoras, t) : Promise.resolve(),
+        fornecedores ? this.sincronizarFornecedores(id, fornecedores, t) : Promise.resolve()
+      ]);
 
       await t.commit();
-      return this.findEventoById(id);
+      
+      // Retorna o evento atualizado em modo "light" para performance
+      return this.findEventoById(id, 1, 10, true);
     } catch (error: any) {
       await t.rollback();
-      console.error(`Erro ao atualizar evento com ID ${id}:`, error);
-      return { error: true, message: error.message || "Erro desconhecido." };
+      console.error(`Erro ao atualizar evento ${id}:`, error);
+      return { error: true, message: error.message || "Erro interno na atualização." };
+    }
+  }
+
+  /**
+   * Sincroniza Itens do Evento sem deletar tudo.
+   */
+  private async sincronizarItens(eventoId: number, itensNovos: any[], t: Transaction) {
+    const idsRecebidos = itensNovos.map(i => i.id).filter(Boolean);
+
+    // Remove itens que não estão no novo payload
+    await ItemEvento.destroy({
+      where: {
+        evento_id: eventoId,
+        id: { [Op.notIn]: idsRecebidos }
+      },
+      transaction: t
+    });
+
+    // Atualiza existentes ou cria novos (Upsert manual para controle fino)
+    for (const item of itensNovos) {
+      if (item.id) {
+        await ItemEvento.update(item, { where: { id: item.id, evento_id: eventoId }, transaction: t });
+      } else {
+        await ItemEvento.create({ ...item, evento_id: eventoId }, { transaction: t });
+      }
+    }
+  }
+
+  /**
+   * Sincroniza Fornecedores e seus Itens de Entrega.
+   */
+  private async sincronizarFornecedores(eventoId: number, fornecedoresNovos: any[], t: Transaction) {
+    const idsFornecedoresRecebidos = fornecedoresNovos.map(f => f.fornecedor_id);
+
+    // 1. Remove associações de fornecedores que saíram
+    await EventoFornecedor.destroy({
+      where: {
+        evento_id: eventoId,
+        fornecedor_id: { [Op.notIn]: idsFornecedoresRecebidos }
+      },
+      transaction: t
+    });
+
+    for (const f of fornecedoresNovos) {
+      // 2. Upsert na associação Evento-Fornecedor
+      const [assoc] = await EventoFornecedor.findOrCreate({
+        where: { evento_id: eventoId, fornecedor_id: f.fornecedor_id },
+        defaults: { 
+        evento_id: eventoId, // Corrigido: adicionado campo obrigatório
+        fornecedor_id: f.fornecedor_id, // Corrigido: adicionado campo obrigatório
+        valor: f.valor, 
+        data_previsao_pagamento: f.data_previsao_pagamento 
+      },
+        transaction: t
+      });
+
+      if (!assoc.isNewRecord) {
+        await assoc.update({ valor: f.valor, data_previsao_pagamento: f.data_previsao_pagamento }, { transaction: t });
+      }
+
+      // 3. Sincroniza Itens de Entrega deste fornecedor
+      if (f.itens_entrega) {
+        const idsItensEntrega = f.itens_entrega.map((i: any) => i.id).filter(Boolean);
+        await ItemEntregaFornecedor.destroy({
+          where: { evento_fornecedor_id: assoc.id, id: { [Op.notIn]: idsItensEntrega } },
+          transaction: t
+        });
+
+        for (const item of f.itens_entrega) {
+          if (item.id) {
+            await ItemEntregaFornecedor.update(item, { where: { id: item.id }, transaction: t });
+          } else {
+            await ItemEntregaFornecedor.create({ ...item, evento_fornecedor_id: assoc.id }, { transaction: t });
+          }
+        }
+      }
     }
   }
 
@@ -912,6 +922,7 @@ class EventoController {
     }
   }
 
+  /*
   private async sincronizarFornecedores(
     evento_id: number,
     novosFornecedores: AssociacaoFornecedor[],
@@ -949,6 +960,7 @@ class EventoController {
       throw new Error(`Falha ao sincronizar fornecedores: ${error.message}`);
     }
   }
+    */
 
   async deleteEvento(id: number) {
     const t = await sequelize.transaction();

@@ -1,13 +1,11 @@
-// src/api/Consulta/buscarCep.ts
-
+// src/functions/buscarCep.ts
 import axios from 'axios';
 
 /**
- * Busca dados de um CEP na BrasilAPI.
+ * Busca dados de um CEP na ViaCEP.
  * @param cep O número do CEP (pode conter máscara)
  */
 export const buscarCEP = async (cep: string) => {
-  // 1. Limpa o CEP para enviar apenas dígitos
   const cleanedCep = cep.replace(/[^\d]/g, '');
 
   if (cleanedCep.length !== 8) {
@@ -15,25 +13,27 @@ export const buscarCEP = async (cep: string) => {
   }
 
   try {
-    // 2. Faz a requisição para a BrasilAPI (v2)
-    const response = await axios.get(`https://brasilapi.com.br/api/cep/v2/${cleanedCep}`);
+    const response = await axios.get(`https://viacep.com.br/ws/${cleanedCep}/json/`);
 
-    // 3. Retorna os dados em caso de sucesso
-    if (response.data) {
-      // O JSON da BrasilAPI já corresponde ao que precisamos
-      return response.data;
-    } else {
-      throw new Error('Resposta inesperada da API de CEP.');
+    // A ViaCEP retorna 200 OK mesmo se o CEP não existir, mas com o campo erro: true
+    if (response.data.erro) {
+      throw new Error('CEP não encontrado.');
     }
-  } catch (error: any) {
-    console.error('Erro ao buscar o CEP na BrasilAPI:', error);
 
-    // 4. Trata erros específicos da API
-    if (error.response && error.response.status === 404) {
-      throw new Error('CEP não encontrado na BrasilAPI.');
+    // Normalizamos o retorno para manter a compatibilidade com os componentes existentes
+    return {
+      street: response.data.logradouro,
+      neighborhood: response.data.bairro,
+      city: response.data.localidade,
+      state: response.data.uf,
+    };
+  } catch (error: any) {
+    console.error('Erro ao buscar o CEP na ViaCEP:', error);
+    
+    if (error.message === 'CEP não encontrado.') {
+      throw error;
     }
     
-    // Erro genérico
     throw new Error('Erro ao buscar o CEP. Tente novamente.');
   }
 };

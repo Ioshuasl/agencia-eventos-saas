@@ -133,7 +133,8 @@ export const getEventoById = async (
   if (page) params.page = page;
   if (pageSize) params.pageSize = pageSize;
 
-  const response = await api.get(`/eventos/${id}`, { params: params }); 
+  const response = await api.get(`/eventos/${id}`, { params: params });
+  console.log('Resposta do getEventoById:', response.data);
   return response.data; 
 };
 

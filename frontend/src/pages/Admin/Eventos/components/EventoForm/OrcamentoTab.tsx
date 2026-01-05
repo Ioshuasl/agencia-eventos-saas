@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Controller,
   type Control,
@@ -20,8 +20,13 @@ import {
   PrinterIcon,
   LockIcon,
   UnlockIcon,
-  ShirtIcon // Ícone para uniformes
+  ShirtIcon,
+  CalendarIcon
 } from 'lucide-react';
+
+import { format, parse } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import { type DateRange } from "react-day-picker";
 
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type ClienteInterface } from '@/types/Cliente/ClienteInterface';
@@ -34,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/textarea';
+import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
   PopoverContent,
@@ -49,6 +55,18 @@ import {
 } from "@/components/ui/command";
 import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImpressao';
 import { MaskedInput } from '@/components/ui/MaskedInput';
+
+const ESTADOS_BRASIL = [
+  { label: "Acre", value: "AC" }, { label: "Alagoas", value: "AL" }, { label: "Amapá", value: "AP" },
+  { label: "Amazonas", value: "AM" }, { label: "Bahia", value: "BA" }, { label: "Ceará", value: "CE" },
+  { label: "Distrito Federal", value: "DF" }, { label: "Espírito Santo", value: "ES" }, { label: "Goiás", value: "GO" },
+  { label: "Maranhão", value: "MA" }, { label: "Mato Grosso", value: "MT" }, { label: "Mato Grosso do Sul", value: "MS" },
+  { label: "Minas Gerais", value: "MG" }, { label: "Pará", value: "PA" }, { label: "Paraíba", value: "PB" },
+  { label: "Paraná", value: "PR" }, { label: "Pernambuco", value: "PE" }, { label: "Piauí", value: "PI" },
+  { label: "Rio de Janeiro", value: "RJ" }, { label: "Rio Grande do Norte", value: "RN" }, { label: "Rio Grande do Sul", value: "RS" },
+  { label: "Rondônia", value: "RO" }, { label: "Roraima", value: "RR" }, { label: "Santa Catarina", value: "SC" },
+  { label: "São Paulo", value: "SP" }, { label: "Sergipe", value: "SE" }, { label: "Tocantins", value: "TO" }
+];
 
 interface OrcamentoTabProps {
   control: Control<EventoFormData>;
@@ -69,10 +87,8 @@ interface OrcamentoTabProps {
   setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   tipoEventoComboboxOpen: boolean;
   setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  // --- NOVOS ESTADOS PARA COMBOBOX DE UNIFORME ---
   openUniformePickers: Record<string, boolean>;
   setOpenUniformePickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  // -----------------------------------------------
   showValoresSection: boolean;
   apiError: string | null;
   watchedClienteId: number | undefined;
@@ -83,73 +99,46 @@ interface OrcamentoTabProps {
 }
 
 const OrcamentoTab = ({
-  control,
-  register,
-  errors,
-  watch,
-  setValue,
-  itemFields,
-  appendItem,
-  removeItem,
-  clientes,
-  allUniformes,
-  usuarios,
-  tiposEvento,
-  clienteComboboxOpen,
-  setClienteComboboxOpen,
-  usuarioComboboxOpen,
-  setUsuarioComboboxOpen,
-  tipoEventoComboboxOpen,
-  setTipoEventoComboboxOpen,
-  openUniformePickers,
-  setOpenUniformePickers,
-  apiError,
-  watchedClienteId,
-  setClienteModal,
-  isDisabled,
-  isEditing,
-  setIsTipoEventoModalOpen
+  control, register, errors, watch, setValue, itemFields, appendItem, removeItem,
+  clientes, allUniformes, usuarios, tiposEvento, clienteComboboxOpen, setClienteComboboxOpen,
+  usuarioComboboxOpen, setUsuarioComboboxOpen, tipoEventoComboboxOpen, setTipoEventoComboboxOpen,
+  openUniformePickers, setOpenUniformePickers, watchedClienteId, setClienteModal, isDisabled,
+  isEditing, setIsTipoEventoModalOpen
 }: OrcamentoTabProps) => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
   const [isPrinting, setIsPrinting] = useState(false);
 
   const isValorLocked = watch('manter_valor_manual');
   const watchedDataInicio = watch('data_inicio');
+  const watchedDataFim = watch('data_fim');
   const watchedUsuarioId = watch('usuario_id');
   const watchedTipoEventoId = watch('tipo_evento_id');
-
-  const watchedItens = useWatch({
-    control,
-    name: 'itens',
-  });
+  const watchedItens = useWatch({ control, name: 'itens' });
 
   const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId);
   const formData = watch();
 
+  const safeParseDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return undefined;
+    try { return parse(dateStr, 'yyyy-MM-dd', new Date()); } catch (e) { return undefined; }
+  };
+
   useEffect(() => {
-    if (watchedDataInicio) {
-      try {
-        const datePart = watchedDataInicio.split('T')[0];
-        setValue('data', datePart, { shouldValidate: true });
-      } catch (e) { }
-    }
+    if (watchedDataInicio) setValue('data', watchedDataInicio, { shouldValidate: true });
   }, [watchedDataInicio, setValue]);
 
   useEffect(() => {
     if (isValorLocked) return;
-
-    const totalCalculado = watchedItens?.reduce((acc, item) => {
-      const qtd = Number(item.quantidade) || 0;
-      const valorUnit = Number(item.valor_unitario) || 0;
-      return acc + (qtd * valorUnit);
-    }, 0) || 0;
-
-    setValue('valor', totalCalculado, {
-      shouldValidate: true,
-      shouldDirty: true
-    });
-
+    const total = watchedItens?.reduce((acc, item) =>
+      acc + ((Number(item.quantidade) || 0) * (Number(item.valor_unitario) || 0)), 0) || 0;
+    setValue('valor', total, { shouldValidate: true, shouldDirty: true });
   }, [watchedItens, setValue, isValorLocked]);
+
+  const safeDateRange = useMemo((): DateRange | undefined => {
+    const from = watchedDataInicio ? parse(watchedDataInicio, 'yyyy-MM-dd', new Date()) : undefined;
+    const to = watchedDataFim ? parse(watchedDataFim, 'yyyy-MM-dd', new Date()) : undefined;
+    return { from, to };
+  }, [watchedDataInicio, watchedDataFim]);
 
   return (
     <div className="space-y-6">
@@ -160,13 +149,9 @@ const OrcamentoTab = ({
             variant="outline"
             size="sm"
             onClick={() => setIsPrinting(true)}
-            className={cn(
-              "float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]",
-              focusStyle
-            )}
+            className={cn("float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]", focusStyle)}
           >
-            <PrinterIcon className="w-4 h-4 mr-2" />
-            Imprimir Orçamento
+            <PrinterIcon className="w-4 h-4 mr-2" /> Imprimir Orçamento
           </Button>
         )}
 
@@ -177,85 +162,81 @@ const OrcamentoTab = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
-          {/* Combobox Cliente */}
+          {/* Cliente: Lógica condicional de botão Adicionar/Editar */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
-            <Controller
-              control={control}
-              name="cliente_id"
-              render={({ field }) => (
-                <Popover open={clienteComboboxOpen} onOpenChange={setClienteComboboxOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
-                      disabled={isDisabled}
-                    >
-                      {field.value ? clientes.find(c => c.id === field.value)?.nome_fantasia : "Selecione um cliente..."}
-                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                    <Command>
-                      <CommandInput placeholder="Buscar cliente..." />
-                      <CommandList>
-                        <CommandEmpty>Nenhum cliente encontrado.</CommandEmpty>
-                        <CommandGroup>
-                          {clientes.map(cliente => (
-                            <CommandItem
-                              key={cliente.id}
-                              value={cliente.nome_fantasia}
-                              onSelect={() => {
-                                field.onChange(cliente.id);
-                                setClienteComboboxOpen(false);
-                              }}
-                              className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                            >
-                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === cliente.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                              {cliente.nome_fantasia}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
+            <div className="flex items-start gap-2">
+              <div className="flex-1">
+                <Controller
+                  control={control}
+                  name="cliente_id"
+                  render={({ field }) => (
+                    <Popover open={clienteComboboxOpen} onOpenChange={setClienteComboboxOpen}>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300", focusStyle)} disabled={isDisabled}>
+                          {field.value ? clientes.find(c => c.id === field.value)?.nome_fantasia : "Selecione um cliente..."}
+                          <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white shadow-md border-gray-200">
+                        <Command>
+                          <CommandInput placeholder="Buscar cliente..." />
+                          <CommandList>
+                            <CommandEmpty>Não encontrado.</CommandEmpty>
+                            <CommandGroup>
+                              {clientes.map(cliente => (
+                                <CommandItem
+                                  key={cliente.id}
+                                  value={cliente.nome_fantasia}
+                                  onSelect={() => { field.onChange(cliente.id); setClienteComboboxOpen(false); }}
+                                >
+                                  <CheckIcon className={cn("mr-2 h-4 w-4", field.value === cliente.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                  {cliente.nome_fantasia}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                />
+              </div>
+
+              {/* Botão Condicional: Editar se houver ID, Adicionar se não houver [NOVO] */}
+              {watchedClienteId ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={isDisabled}
+                  onClick={() => {
+                    const client = clientes.find(c => c.id === watchedClienteId);
+                    if (client) setClienteModal({ isOpen: true, data: client });
+                  }}
+                  className="border-gray-300 h-10 w-10 shrink-0"
+                  title="Editar Cliente Selecionado"
+                >
+                  <PencilIcon className="h-4 w-4 text-gray-600" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setClienteModal({ isOpen: true, data: null })}
+                  disabled={isDisabled}
+                  className="border-gray-300 h-10 w-10 shrink-0"
+                  title="Cadastrar Novo Cliente"
+                >
+                  <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
+                </Button>
               )}
-            />
-            {errors.cliente_id && <p className="mt-1 text-sm text-red-600">{errors.cliente_id.message}</p>}
-
-            <div className="flex space-x-2 mt-1">
-              <Button
-                type="button"
-                variant="link"
-                className="p-0 h-auto text-xs text-[#e30613] hover:text-[#e30613]/90"
-                onClick={() => setClienteModal({ isOpen: true, data: null })}
-                disabled={isDisabled}
-              >
-                <PlusCircleIcon className="w-3 h-3 mr-1" />
-                Cadastrar novo cliente
-              </Button>
-
-              <Button
-                type="button"
-                variant="link"
-                className="p-0 h-auto text-xs text-gray-600 hover:text-[#e30613] disabled:text-gray-400"
-                disabled={!watchedClienteId || isDisabled}
-                onClick={() => {
-                  const client = clientes.find(c => c.id === watchedClienteId);
-                  if (client) {
-                    setClienteModal({ isOpen: true, data: client });
-                  }
-                }}
-              >
-                <PencilIcon className="w-3 h-3 mr-1" />
-                Editar
-              </Button>
             </div>
+            {errors.cliente_id && <p className="mt-1 text-xs text-red-600">{errors.cliente_id.message}</p>}
           </div>
 
-          {/* Combobox Usuário */}
+          {/* Responsável */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Responsável *</label>
             <Controller
@@ -264,34 +245,20 @@ const OrcamentoTab = ({
               render={({ field }) => (
                 <Popover open={usuarioComboboxOpen} onOpenChange={setUsuarioComboboxOpen}>
                   <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
-                      disabled={isDisabled}
-                    >
+                    <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", focusStyle)} disabled={isDisabled}>
                       {field.value ? usuarios.find(u => u.id === field.value)?.nome : "Selecione um usuário..."}
-                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
                     <Command>
-                      <CommandInput placeholder="Buscar usuário..." />
+                      <CommandInput placeholder="Buscar..." />
                       <CommandList>
-                        <CommandEmpty>Nenhum usuário encontrado.</CommandEmpty>
                         <CommandGroup>
-                          {usuarios.map(usuario => (
-                            <CommandItem
-                              key={usuario.id}
-                              value={usuario.nome}
-                              onSelect={() => {
-                                field.onChange(usuario.id);
-                                setUsuarioComboboxOpen(false);
-                              }}
-                              className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                            >
-                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === usuario.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                              {usuario.nome}
+                          {usuarios.map(u => (
+                            <CommandItem key={u.id} value={u.nome} onSelect={() => { field.onChange(u.id); setUsuarioComboboxOpen(false); }}>
+                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === u.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                              {u.nome}
                             </CommandItem>
                           ))}
                         </CommandGroup>
@@ -301,13 +268,12 @@ const OrcamentoTab = ({
                 </Popover>
               )}
             />
-            {errors.usuario_id && <p className="mt-1 text-sm text-red-600">{errors.usuario_id.message}</p>}
           </div>
 
-          {/* Combobox Tipo de Evento */}
+          {/* Tipo de Evento */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
-            <div className="flex items-start gap-2">
+            <div className="flex gap-2">
               <div className="flex-1">
                 <Controller
                   control={control}
@@ -315,32 +281,18 @@ const OrcamentoTab = ({
                   render={({ field }) => (
                     <Popover open={tipoEventoComboboxOpen} onOpenChange={setTipoEventoComboboxOpen}>
                       <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          className={cn("w-full justify-between font-normal border-gray-300", focusStyle)}
-                          disabled={isDisabled}
-                        >
+                        <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", focusStyle)} disabled={isDisabled}>
                           {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione um tipo..."}
-                          <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
                         <Command>
                           <CommandInput placeholder="Buscar tipo..." />
                           <CommandList>
-                            <CommandEmpty>Nenhum tipo encontrado.</CommandEmpty>
                             <CommandGroup>
                               {tiposEvento.map(tipo => (
-                                <CommandItem
-                                  key={tipo.id}
-                                  value={tipo.nome}
-                                  onSelect={() => {
-                                    field.onChange(tipo.id);
-                                    setTipoEventoComboboxOpen(false);
-                                  }}
-                                  className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                                >
+                                <CommandItem key={tipo.id} value={tipo.nome} onSelect={() => { field.onChange(tipo.id); setTipoEventoComboboxOpen(false); }}>
                                   <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
                                   {tipo.nome}
                                 </CommandItem>
@@ -352,20 +304,76 @@ const OrcamentoTab = ({
                     </Popover>
                   )}
                 />
-                {errors.tipo_evento_id && <p className="mt-1 text-sm text-red-600">{errors.tipo_evento_id.message}</p>}
               </div>
-
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 onClick={() => setIsTipoEventoModalOpen(true)}
                 disabled={isDisabled}
-                className={cn("border-gray-300 mt-px", focusStyle)}
+                className="border-gray-300 h-10 w-10"
               >
                 <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
               </Button>
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-semibold text-gray-700">Período *</label>
+            <Controller
+              control={control}
+              name="data_inicio"
+              render={() => (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn("w-full justify-start text-left font-normal border-gray-200 bg-gray-50/50 h-10", focusStyle)}
+                      disabled={isDisabled}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4 text-gray-400" />
+                      {safeDateRange?.from ? (
+                        safeDateRange.to ? (
+                          <span className="text-gray-900">{format(safeDateRange.from, "dd/MM/yyyy")} - {format(safeDateRange.to, "dd/MM/yyyy")}</span>
+                        ) : (<span className="text-gray-900">{format(safeDateRange.from, "dd/MM/yyyy")}</span>)
+                      ) : (<span className="text-gray-400">Selecionar datas</span>)}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 bg-white shadow-2xl border-gray-100 rounded-lg" align="start">
+                    <Calendar
+                      mode="range"
+                      selected={safeDateRange}
+                      onSelect={(range) => {
+                        setValue('data_inicio', range?.from ? format(range.from, 'yyyy-MM-dd') : '', { shouldValidate: true });
+                        setValue('data_fim', range?.to ? format(range.to, 'yyyy-MM-dd') : null, { shouldValidate: true });
+                      }}
+                      numberOfMonths={2}
+                      locale={ptBR}
+                      classNames={{
+                        head_cell: "text-gray-400 font-medium text-[0.8rem] w-9",
+                        cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-transparent",
+                        day: "h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-gray-50 rounded-full transition-colors",
+                        day_selected: "!bg-[#e30613] !text-white hover:!bg-[#e30613] focus:!bg-[#e30613]",
+                        selected: "!bg-[#e30613] !text-white",
+                        today: "text-[#e30613] bg-red-100 font-bold",
+                        // Ajuste para centralizar os seletores caso necessário
+                        caption_dropdowns: "flex justify-center gap-1",
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+              )}
+            />
+          </div>
+
+          <div>
+            <Controller
+              control={control}
+              name="previsao_recebimento"
+              render={({ field: { value, onChange, ...field } }) => (
+                <Input {...field} id="previsao_recebimento" label="Previsão Recebimento" type="date" value={value ? String(value).split('T')[0] : ''} onChange={(e) => onChange(e.target.value)} error={errors.previsao_recebimento?.message} className={focusStyle} disabled={isDisabled} />
+              )}
+            />
           </div>
 
           <div>
@@ -373,105 +381,64 @@ const OrcamentoTab = ({
               name="valor"
               control={control}
               render={({ field: { onChange, onBlur, value, ref } }) => (
-                <MaskedInput
-                  id="valor"
-                  label="Valor Total *"
-                  mask={Number}
-                  thousandsSeparator="."
-                  radix=","
-                  scale={2}
-                  padFractionalZeros={true}
-                  prefix="R$ "
-                  unmask={true}
-                  value={String(value ?? '')}
-                  onAccept={(val) => onChange(val)}
-                  onBlur={onBlur}
-                  ref={ref}
-                  error={errors.valor?.message}
-                  className={focusStyle}
-                  disabled={isDisabled}
-                />
+                <MaskedInput id="valor" label="Valor Total *" mask={Number} thousandsSeparator="." radix="," scale={2} padFractionalZeros={true} prefix="R$ " unmask={true} value={String(value ?? '')} onAccept={(val) => onChange(val)} onBlur={onBlur} ref={ref} error={errors.valor?.message} className={focusStyle} disabled={isDisabled} />
               )}
             />
             <div className="flex items-center space-x-2 mt-2">
-              <input
-                type="checkbox"
-                id="manter-manual"
-                {...register('manter_valor_manual')}
-                className="h-4 w-4 rounded border-gray-300 text-[#e30613] focus:ring-[#e30613] cursor-pointer"
-                disabled={isDisabled}
-              />
-              <label
-                htmlFor="manter-manual"
-                className="text-sm text-gray-600 cursor-pointer select-none flex items-center gap-1"
-              >
-                {isValorLocked ? (
-                  <LockIcon className="w-3 h-3 text-[#e30613]" />
-                ) : (
-                  <UnlockIcon className="w-3 h-3 text-gray-400" />
-                )}
-                Inserir Manualmente? ({isValorLocked ? 'Sim' : 'Não, o valor é calculado'})
+              <input type="checkbox" id="manter-manual" {...register('manter_valor_manual')} className="h-4 w-4 rounded border-gray-300 text-[#e30613]" disabled={isDisabled} />
+              <label htmlFor="manter-manual" className="text-sm text-gray-600 cursor-pointer flex items-center gap-1">
+                {isValorLocked ? <LockIcon className="w-3 h-3 text-[#e30613]" /> : <UnlockIcon className="w-3 h-3 text-gray-400" />}
+                Manual?
               </label>
             </div>
           </div>
+        </div>
 
-          {isEditing && (
-            <Input
-              id="codigo"
-              label="Código"
-              {...register('codigo')}
-              error={errors.codigo?.message}
-              className={focusStyle}
-              disabled
-            />
-          )}
-
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              id="data_inicio"
-              label="Início *"
-              type="datetime-local"
-              {...register('data_inicio')}
-              error={errors.data_inicio?.message}
-              className={focusStyle}
-              disabled={isDisabled}
-            />
-            <Input
-              id="data_fim"
-              label="Fim"
-              type="datetime-local"
-              {...register('data_fim')}
-              error={errors.data_fim?.message}
-              className={focusStyle}
-              disabled={isDisabled}
+        {/* Localização do Evento */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-6 pt-4 border-t border-dashed border-gray-200">
+          <div className="md:col-span-6">
+            <Input id="local_evento" label="Local" {...register('local_evento')} className={focusStyle} disabled={isDisabled} />
+          </div>
+          <div className="md:col-span-4">
+            <Input id="cidade_evento" label="Cidade" {...register('cidade_evento')} className={focusStyle} disabled={isDisabled} />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1">UF</label>
+            <Controller
+              control={control}
+              name="uf_evento"
+              render={({ field }) => (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10 bg-white", !field.value && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
+                      {field.value || "UF"}
+                      <ChevronsUpDownIcon className="ml-1 h-3 w-3 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[200px] p-0 bg-white shadow-lg border-gray-200" align="end">
+                    <Command>
+                      <CommandInput placeholder="Buscar UF..." className="h-9" />
+                      <CommandList className="max-h-60">
+                        <CommandEmpty>Não encontrado.</CommandEmpty>
+                        <CommandGroup>
+                          {ESTADOS_BRASIL.map((estado) => (
+                            <CommandItem key={estado.value} value={estado.label} onSelect={() => field.onChange(estado.value)}>
+                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === estado.value ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                              {estado.value} - {estado.label}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              )}
             />
           </div>
-
-          <Controller
-            control={control}
-            name="previsao_recebimento"
-            render={({ field: { value, onChange, ...field } }) => {
-              const dateValue = value ? String(value).split('T')[0] : '';
-              return (
-                <Input
-                  {...field}
-                  id="previsao_recebimento"
-                  label="Previsão Recebimento"
-                  type="date"
-                  value={dateValue}
-                  onChange={(e) => onChange(e.target.value)}
-                  error={errors.previsao_recebimento?.message}
-                  className={focusStyle}
-                  disabled={isDisabled}
-                />
-              );
-            }}
-          />
-
         </div>
       </section>
 
-      {/* --- Seção: Itens do Orçamento --- */}
+      {/* Itens do Orçamento */}
       <section className="p-6 bg-white rounded-lg shadow-md">
         <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Itens do Orçamento</h3>
         <div className="space-y-4">
@@ -479,206 +446,72 @@ const OrcamentoTab = ({
             const itemKey = `item-${index}`;
             return (
               <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 border border-gray-300 rounded-md relative items-start hover:border-[#e30613]/40 transition-colors">
-
-                {/* 1. DATA (2/12) */}
                 <div className="md:col-span-2 self-end">
-                  <Input
-                    id={`itens.${index}.data`}
-                    label="Data *"
-                    type="date"
-                    {...register(`itens.${index}.data`)}
-                    error={errors.itens?.[index]?.data?.message}
-                    className={focusStyle}
-                    disabled={isDisabled}
-                  />
+                  <Input id={`itens.${index}.data`} label="Data *" type="date" {...register(`itens.${index}.data`)} className={focusStyle} disabled={isDisabled} />
                 </div>
-
-                {/* 2. DESCRIÇÃO (3/12) */}
                 <div className="md:col-span-3">
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-gray-700">Descrição do Item *</label>
-                    <Textarea
-                      id={`itens.${index}.descricao`}
-                      {...register(`itens.${index}.descricao`)}
-                      disabled={isDisabled}
-                      placeholder="Descreva o item..."
-                      className={cn("min-h-[42px] resize-y", focusStyle, errors.itens?.[index]?.descricao && "border-red-500 focus-visible:border-red-500")}
-                    />
-                    {errors.itens?.[index]?.descricao && <p className="text-sm text-red-600">{errors.itens?.[index]?.descricao?.message}</p>}
-                  </div>
+                  <label className="block text-sm font-medium text-gray-700">Descrição do Item *</label>
+                  <Textarea id={`itens.${index}.descricao`} {...register(`itens.${index}.descricao`)} disabled={isDisabled} className={cn("min-h-[42px] resize-y", focusStyle)} />
                 </div>
-
-                {/* --- 3. UNIFORME COMBOBOX (2/12) [NOVO] --- */}
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
-                    <ShirtIcon size={14} className="text-gray-500" /> Uniforme
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1"><ShirtIcon size={14} className="text-gray-500" /> Uniforme</label>
                   <Controller
                     control={control}
                     name={`itens.${index}.uniforme_id`}
-                    render={({ field: controllerField }) => {
-                      const selectedUniforme = allUniformes.find(u => u.id === controllerField.value);
-                      return (
-                        <Popover
-                          open={!!openUniformePickers[itemKey]}
-                          onOpenChange={(isOpen) => setOpenUniformePickers(prev => ({ ...prev, [itemKey]: isOpen }))}
-                        >
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              role="combobox"
-                              className={cn("w-full justify-between font-normal border-gray-300 text-xs bg-white h-[42px]", focusStyle)}
-                              disabled={isDisabled}
-                            >
-                              <span className="truncate">
-                                {selectedUniforme ? selectedUniforme.nome : "Ainda não selecionado"}
-                              </span>
-                              <ChevronsUpDownIcon className="ml-1 h-3 w-3 shrink-0 opacity-50" />
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white shadow-lg border-gray-200" align="start">
-                            <Command>
-                              <CommandInput placeholder="Buscar uniforme..." className="text-xs h-9" />
-                              <CommandList className="max-h-48">
-                                <CommandEmpty className="text-xs py-2 text-center">Não encontrado.</CommandEmpty>
-                                <CommandGroup>
-                                  <CommandItem
-                                    onSelect={() => {
-                                      controllerField.onChange(null);
-                                      setOpenUniformePickers(prev => ({ ...prev, [itemKey]: false }));
-                                    }}
-                                    className="cursor-pointer text-xs italic text-gray-500 hover:bg-gray-100"
-                                  >
-                                    Nenhum Uniforme
-                                  </CommandItem>
-                                  {allUniformes.map(u => (
-                                    <CommandItem
-                                      key={u.id}
-                                      value={u.nome}
-                                      onSelect={() => {
-                                        controllerField.onChange(u.id);
-                                        setOpenUniformePickers(prev => ({ ...prev, [itemKey]: false }));
-                                      }}
-                                      className="text-xs cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                                    >
-                                      <CheckIcon className={cn("mr-2 h-3 w-3", controllerField.value === u.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                                      {u.nome}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
-                      );
-                    }}
+                    render={({ field: controllerField }) => (
+                      <Popover open={!!openUniformePickers[itemKey]} onOpenChange={(isOpen) => setOpenUniformePickers(prev => ({ ...prev, [itemKey]: isOpen }))}>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 text-xs bg-white h-[42px]", focusStyle)} disabled={isDisabled}>
+                            <span className="truncate">{allUniformes.find(u => u.id === controllerField.value)?.nome || "Selecionar..."}</span>
+                            <ChevronsUpDownIcon className="ml-1 h-3 w-3 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                          <Command>
+                            <CommandInput placeholder="Buscar..." />
+                            <CommandList>
+                              <CommandItem onSelect={() => { controllerField.onChange(null); setOpenUniformePickers(prev => ({ ...prev, [itemKey]: false })); }} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
+                              {allUniformes.map(u => (
+                                <CommandItem key={u.id} value={u.nome} onSelect={() => { controllerField.onChange(u.id); setOpenUniformePickers(prev => ({ ...prev, [itemKey]: false })); }}>
+                                  <CheckIcon className={cn("mr-2 h-3 w-3", controllerField.value === u.id ? "opacity-100 text-[#e30613]" : "opacity-0")} /> {u.nome}
+                                </CommandItem>
+                              ))}
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    )}
                   />
                 </div>
-
-                {/* 4. DETALHES/TIPO UNIDADE (2/12) */}
                 <div className="md:col-span-2">
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-gray-700">Detalhes *</label>
-                    <Textarea
-                      id={`itens.${index}.tipo_unidade`}
-                      {...register(`itens.${index}.tipo_unidade`)}
-                      disabled={isDisabled}
-                      placeholder="Ex: Diária"
-                      className={cn("min-h-[42px] resize-y", focusStyle)}
-                    />
-                    {errors.itens?.[index]?.tipo_unidade && <p className="text-sm text-red-600">{errors.itens?.[index]?.tipo_unidade?.message}</p>}
-                  </div>
+                  <Input id={`itens.${index}.tipo_unidade`} label="Detalhes *" {...register(`itens.${index}.tipo_unidade`)} disabled={isDisabled} className={focusStyle} />
                 </div>
-
-                {/* 5. QUANTIDADE (1/12) */}
                 <div className="md:col-span-1 self-end">
-                  <Input
-                    id={`itens.${index}.quantidade`}
-                    label="Qtd *"
-                    type="number"
-                    step="1"
-                    {...register(`itens.${index}.quantidade`, { valueAsNumber: true })}
-                    error={errors.itens?.[index]?.quantidade?.message}
-                    className={cn("h-[42px]", focusStyle)}
-                    disabled={isDisabled}
-                  />
+                  <Input id={`itens.${index}.quantidade`} label="Qtd *" type="number" {...register(`itens.${index}.quantidade`, { valueAsNumber: true })} className={cn("h-[42px]", focusStyle)} disabled={isDisabled} />
                 </div>
-
-                {/* 6. VALOR UNITÁRIO (2/12) */}
                 <div className="md:col-span-2 relative self-end">
                   <Controller
                     name={`itens.${index}.valor_unitario`}
                     control={control}
-                    render={({ field: { onChange, onBlur, value, ref } }) => (
-                      <MaskedInput
-                        id={`itens.${index}.valor_unitario`}
-                        label="Valor Unit. *"
-                        mask={Number}
-                        thousandsSeparator="."
-                        radix=","
-                        scale={2}
-                        padFractionalZeros={true}
-                        prefix="R$ "
-                        unmask={true}
-                        value={String(value ?? '')}
-                        onAccept={(val) => { onChange(val); }}
-                        onBlur={onBlur}
-                        ref={ref}
-                        error={errors.itens?.[index]?.valor_unitario?.message}
-                        className={cn("h-[42px]", focusStyle)}
-                        disabled={isDisabled}
-                      />
+                    render={({ field: { onChange, value } }) => (
+                      <MaskedInput id={`itens.${index}.valor_unitario`} label="Unit. *" mask={Number} thousandsSeparator="." radix="," scale={2} padFractionalZeros={true} prefix="R$ " unmask={true} value={String(value ?? '')} onAccept={onChange} className={cn("h-[42px]", focusStyle)} disabled={isDisabled} />
                     )}
                   />
-
-                  {/* Botão Remover Item */}
-                  <div className="absolute top-0 right-0 -mr-2 -mt-8 md:mt-0 md:-mr-10 h-full flex items-center">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-red-400 hover:text-red-700 hover:bg-red-50 transition-colors"
-                      onClick={() => removeItem(index)}
-                      aria-label="Remover Item"
-                      disabled={isDisabled}
-                    >
-                      <TrashIcon size={18} />
-                    </Button>
+                  <div className="absolute top-0 right-0 -mr-10 h-full flex items-center">
+                    <Button type="button" variant="ghost" size="icon" className="text-red-400 hover:text-red-700" onClick={() => removeItem(index)} disabled={isDisabled}><TrashIcon size={18} /></Button>
                   </div>
                 </div>
-
               </div>
             );
           })}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => appendItem({ data: '', descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: null, uniforme_id: null })}
-            className={cn("mt-4 border-dashed border-2 border-gray-300 text-gray-500 hover:border-[#e30613] hover:text-[#e30613] hover:bg-[#e30613]/5 transition-all w-full md:w-auto", focusStyle)}
-            disabled={isDisabled}
-          >
-            <PlusCircleIcon className="w-4 h-4 mr-2" />
-            Adicionar Novo Item
+          <Button type="button" variant="outline" onClick={() => appendItem({ data: '', descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: null, uniforme_id: null })} className="mt-4 border-dashed border-2 w-full md:w-auto" disabled={isDisabled}>
+            <PlusCircleIcon className="w-4 h-4 mr-2" /> Adicionar Novo Item
           </Button>
         </div>
       </section>
 
-      {apiError && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-sm text-red-600 text-center font-medium">{apiError}</p>
-        </div>
-      )}
-
       {isPrinting && (
-        <OrcamentoImpressao
-          data={formData}
-          cliente={clientes.find(c => c.id === watchedClienteId)}
-          usuario={usuarios.find(u => u.id === watchedUsuarioId)}
-          tipoEvento={tipoEventoObj}
-          allUniformes={allUniformes} // <-- ADICIONAR ESTA LINHA
-          onClose={() => setIsPrinting(false)}
-        />
+        <OrcamentoImpressao data={formData} cliente={clientes.find(c => c.id === watchedClienteId)} usuario={usuarios.find(u => u.id === watchedUsuarioId)} tipoEvento={tipoEventoObj} allUniformes={allUniformes} onClose={() => setIsPrinting(false)} />
       )}
     </div>
   );

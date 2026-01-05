@@ -16,8 +16,8 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public cliente_id!: number;
   public usuario_id!: number;
   public data!: Date;
-  public data_inicio!: Date;
-  public data_fim!: Date | null;
+  public data_inicio!: string;
+  public data_fim!: string | null;
   public tipo_evento_id!: number;
   public valor!: number;
   public previsao_recebimento!: Date | null;
@@ -26,6 +26,10 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   // Novos campos declarados na classe
   public manter_valor_manual!: boolean;
   public link_localizacao!: string | null;
+
+  public local_evento!: string | null;
+  public cidade_evento!: string | null;
+  public uf_evento!: string | null;
 
   declare cliente?: Cliente;
   declare usuario?: Usuario;
@@ -67,11 +71,11 @@ Evento.init(
       allowNull: false,
     },
     data_inicio: {
-      type: DataTypes.DATE,
+      type: DataTypes.DATEONLY, // Alterado para apenas data
       allowNull: false,
     },
     data_fim: {
-      type: DataTypes.DATE,
+      type: DataTypes.DATEONLY, // Alterado para apenas data
       allowNull: true,
     },
     tipo_evento_id: { 
@@ -102,6 +106,18 @@ Evento.init(
       type: DataTypes.STRING(500), // 500 chars para links longos
       allowNull: true,
     },
+    local_evento: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    cidade_evento: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+    },
+    uf_evento: {
+      type: DataTypes.STRING(2),
+      allowNull: true,
+    }
   },
   {
     sequelize,
