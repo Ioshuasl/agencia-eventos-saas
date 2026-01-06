@@ -2,7 +2,6 @@
 
 import { type FornecedorInterface as BaseFornecedorInterface } from "../../../../types/Fornecedor/FornecedorInterface";
 import { type AvaliacaoInterface } from "../../../../types/Avaliacao/AvaliacaoInterface";
-import { Rating } from 'react-simple-star-rating';
 import { 
   PencilIcon, 
   TrashIcon, 
@@ -54,12 +53,7 @@ const FornecedorList = ({ fornecedores, onEdit, onDelete }: FornecedorListProps)
           <thead className="bg-gray-50">
             <tr>
               {/* --- 1. COLUNA AVALIAÇÃO (AGORA A PRIMEIRA) --- */}
-              <th className="px-6 py-3 text-left w-[100px]">
-                 {/* Ícone de estrela no cabeçalho */}
-                 <div className="flex items-center" title="Avaliação Média">
-                    <Star className="w-4 h-4 text-[#e30613]" fill="#e30613" />
-                 </div>
-              </th>
+              <th className="px-6 py-3"></th>
 
               <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nome</th>
               <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">CNPJ</th>
@@ -100,14 +94,9 @@ const FornecedorList = ({ fornecedores, onEdit, onDelete }: FornecedorListProps)
                                 {mediaNotas.toFixed(1).replace('.', ',')}
                               </span>
                               
-                              <Rating
-                                initialValue={mediaNotas}
-                                readonly
+                              <Star
                                 size={14}
-                                fillColor="#e30613" 
-                                emptyColor="#e5e7eb"
-                                allowFraction
-                                SVGclassName="inline-block"
+                                color="#e30613" 
                               />
                             </div>
                           ) : (

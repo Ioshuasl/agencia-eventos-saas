@@ -516,7 +516,9 @@ class EventoController {
       }, { transaction: t });
 
       console.log("Iniciando envio de notificação (transação aberta)...");
-      await notificationService.notificarOrcamentoAprovado(evento.id);
+      notificationService.notificarOrcamentoAprovado(evento.id)
+        .then(() => console.log("Notificação de aprovação enviada com sucesso."))
+        .catch(err => console.error("Erro ao enviar notificação de aprovação:", err.message));
 
       await t.commit();
 
@@ -634,7 +636,9 @@ class EventoController {
 
       console.log("Gerando e enviando relatório de fechamento...");
 
-      await notificationService.notificarRelatorioFinalizacao(evento.id, { transaction: t });
+      notificationService.notificarRelatorioFinalizacao(evento.id, { transaction: t })
+        .then(() => console.log("Relatório de finalização enviado com sucesso."))
+        .catch(err => console.error("Erro ao enviar relatório de finalização:", err.message));
 
       await t.commit();
 
@@ -842,7 +846,9 @@ class EventoController {
       }
 
       // Notifica que foi pré-selecionada
-      await notificationService.notificarPromotoraPreSelecionada(evento_id, p.promotora_id, { transaction: t });
+      notificationService.notificarPromotoraPreSelecionada(evento_id, p.promotora_id, { transaction: t })
+        .then(() => console.log(`[Success] Notificação de pré-seleção enviada para ${p.promotora_id}`))
+        .catch(err => console.error(`[Error] Falha ao notificar pré-seleção para ${p.promotora_id}:`, err.message));
     }
 
     // --- 4. ATUALIZAÇÃO: Promotoras que já estavam e permanecem no evento ---
@@ -917,8 +923,13 @@ class EventoController {
 
       // E. Dispara notificação somente se algo relevante mudou
       if (houveAlteracaoNaEscala) {
-        await notificationService.notificarAlteracaoEscalaPromotora(evento_id, p.promotora_id, { transaction: t });
-      }
+       console.log(`[Background] Agendando notificação para Promotora ${p.promotora_id}`);
+       
+       // Chamamos sem await. O catch é obrigatório para não derrubar o servidor se a API falhar.
+       notificationService.notificarAlteracaoEscalaPromotora(evento_id, p.promotora_id)
+         .then(() => console.log(`[Success] Notificação enviada para ${p.promotora_id}`))
+         .catch(err => console.error(`[Error] Falha ao notificar ${p.promotora_id}:`, err.message));
+     }
     }
   }
 
