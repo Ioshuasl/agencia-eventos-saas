@@ -406,10 +406,10 @@ class EventoController {
               {
                 model: ItemEntregaFornecedor,
                 as: 'itens_entrega',
-                order: [['data_hora_entrega', 'ASC']],
-                separate: true
+                separate: true, // 🚀 Busca em query separada para evitar lentidão de JOIN
+                order: [['data_hora_entrega', 'ASC']]
               }
-            ],
+            ]
           },
           {
             model: TipoEvento,
@@ -713,7 +713,7 @@ class EventoController {
       ]);
 
       await t.commit();
-      
+
       // Retorna o evento atualizado em modo "light" para performance
       return this.findEventoById(id, 1, 10, true);
     } catch (error: any) {
@@ -752,9 +752,11 @@ class EventoController {
    * Sincroniza Fornecedores e seus Itens de Entrega.
    */
   private async sincronizarFornecedores(eventoId: number, fornecedoresNovos: any[], t: Transaction) {
+    // 1. Identifica quais fornecedores permanecem (IDs recebidos)
     const idsFornecedoresRecebidos = fornecedoresNovos.map(f => f.fornecedor_id);
 
-    // 1. Remove associações de fornecedores que saíram
+    // 2. Remove apenas as associações que não vieram no payload (Diferença)
+    // Isso evita deletar fornecedores que não mudaram
     await EventoFornecedor.destroy({
       where: {
         evento_id: eventoId,
@@ -764,35 +766,53 @@ class EventoController {
     });
 
     for (const f of fornecedoresNovos) {
-      // 2. Upsert na associação Evento-Fornecedor
+      // 3. Upsert Cirúrgico na associação Evento-Fornecedor
+      // Corrigido: Incluindo evento_id e fornecedor_id no 'defaults' para evitar erro de TS
       const [assoc] = await EventoFornecedor.findOrCreate({
         where: { evento_id: eventoId, fornecedor_id: f.fornecedor_id },
-        defaults: { 
-        evento_id: eventoId, // Corrigido: adicionado campo obrigatório
-        fornecedor_id: f.fornecedor_id, // Corrigido: adicionado campo obrigatório
-        valor: f.valor, 
-        data_previsao_pagamento: f.data_previsao_pagamento 
-      },
+        defaults: {
+          evento_id: eventoId,
+          fornecedor_id: f.fornecedor_id,
+          valor: f.valor,
+          data_previsao_pagamento: f.data_previsao_pagamento
+        },
         transaction: t
       });
 
+      // Se já existia, atualizamos apenas se houver mudança de valor ou data
       if (!assoc.isNewRecord) {
-        await assoc.update({ valor: f.valor, data_previsao_pagamento: f.data_previsao_pagamento }, { transaction: t });
+        await assoc.update({
+          valor: f.valor,
+          data_previsao_pagamento: f.data_previsao_pagamento
+        }, { transaction: t });
       }
 
-      // 3. Sincroniza Itens de Entrega deste fornecedor
+      // 4. Sincronização de Itens de Entrega (Segundo Nível de Diff)
       if (f.itens_entrega) {
-        const idsItensEntrega = f.itens_entrega.map((i: any) => i.id).filter(Boolean);
+        const itensNovos = f.itens_entrega;
+        const idsItensNovos = itensNovos.map((i: any) => i.id).filter(Boolean);
+
+        // Remove apenas itens de entrega excluídos pelo usuário
         await ItemEntregaFornecedor.destroy({
-          where: { evento_fornecedor_id: assoc.id, id: { [Op.notIn]: idsItensEntrega } },
+          where: {
+            evento_fornecedor_id: assoc.id,
+            id: { [Op.notIn]: idsItensNovos }
+          },
           transaction: t
         });
 
-        for (const item of f.itens_entrega) {
+        // Atualiza ou Cria itens de entrega individualmente
+        for (const item of itensNovos) {
           if (item.id) {
-            await ItemEntregaFornecedor.update(item, { where: { id: item.id }, transaction: t });
+            await ItemEntregaFornecedor.update(item, {
+              where: { id: item.id, evento_fornecedor_id: assoc.id },
+              transaction: t
+            });
           } else {
-            await ItemEntregaFornecedor.create({ ...item, evento_fornecedor_id: assoc.id }, { transaction: t });
+            await ItemEntregaFornecedor.create({
+              ...item,
+              evento_fornecedor_id: assoc.id
+            }, { transaction: t });
           }
         }
       }
@@ -923,55 +943,15 @@ class EventoController {
 
       // E. Dispara notificação somente se algo relevante mudou
       if (houveAlteracaoNaEscala) {
-       console.log(`[Background] Agendando notificação para Promotora ${p.promotora_id}`);
-       
-       // Chamamos sem await. O catch é obrigatório para não derrubar o servidor se a API falhar.
-       notificationService.notificarAlteracaoEscalaPromotora(evento_id, p.promotora_id)
-         .then(() => console.log(`[Success] Notificação enviada para ${p.promotora_id}`))
-         .catch(err => console.error(`[Error] Falha ao notificar ${p.promotora_id}:`, err.message));
-     }
-    }
-  }
+        console.log(`[Background] Agendando notificação para Promotora ${p.promotora_id}`);
 
-  /*
-  private async sincronizarFornecedores(
-    evento_id: number,
-    novosFornecedores: AssociacaoFornecedor[],
-    t: Transaction
-  ) {
-    try {
-      await EventoFornecedor.destroy({
-        where: { evento_id: evento_id },
-        transaction: t
-      });
-
-      if (novosFornecedores && novosFornecedores.length > 0) {
-        for (const f of novosFornecedores) {
-          const novaAssociacao = await EventoFornecedor.create({
-            evento_id: evento_id,
-            fornecedor_id: f.fornecedor_id,
-            valor: f.valor,
-            data_previsao_pagamento: f.data_previsao_pagamento || null,
-          }, { transaction: t });
-
-          if (f.itens_entrega && f.itens_entrega.length > 0) {
-            const itensParaCriar = f.itens_entrega.map(item => ({
-              id: undefined,
-              nome_produto: item.nome_produto,
-              data_hora_entrega: item.data_hora_entrega,
-              entregue: item.entregue || false,
-              evento_fornecedor_id: novaAssociacao.id
-            }));
-            await ItemEntregaFornecedor.bulkCreate(itensParaCriar, { transaction: t });
-          }
-        }
+        // Chamamos sem await. O catch é obrigatório para não derrubar o servidor se a API falhar.
+        notificationService.notificarAlteracaoEscalaPromotora(evento_id, p.promotora_id)
+          .then(() => console.log(`[Success] Notificação enviada para ${p.promotora_id}`))
+          .catch(err => console.error(`[Error] Falha ao notificar ${p.promotora_id}:`, err.message));
       }
-    } catch (error: any) {
-      console.error(`Erro ao sincronizar fornecedores para o evento ${evento_id}:`, error);
-      throw new Error(`Falha ao sincronizar fornecedores: ${error.message}`);
     }
   }
-    */
 
   async deleteEvento(id: number) {
     const t = await sequelize.transaction();
