@@ -4,6 +4,7 @@ import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro, C
 import notificationService from '../services/NotificationService';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
+import sequelize from '../config/database'; // Importa a instância do Sequelize
 
 export const initNotificacaoEventoCron = () => {
   console.log('⏰ Inicializando CRON de notificações de eventos...');
@@ -13,7 +14,7 @@ export const initNotificacaoEventoCron = () => {
   // ===========================================================================
   cron.schedule('0 18 * * *', async () => {
     console.log('[CRON 18h] Verificando eventos e escalas de amanhã...');
-    
+
     try {
       // Data de "Amanhã" em string YYYY-MM-DD (compatível com DATEONLY do banco)
       const hoje = new Date();
@@ -33,8 +34,8 @@ export const initNotificacaoEventoCron = () => {
             include: [
               { model: Promotora, as: 'promotora' },
               { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
-              { 
-                model: Evento, 
+              {
+                model: Evento,
                 as: 'evento',
                 where: { status: EventoStatusEnum.Aprovado }, // Só notifica se evento aprovado
                 include: [{ model: TipoEvento, as: 'tipo_evento' }]
@@ -45,9 +46,9 @@ export const initNotificacaoEventoCron = () => {
       });
 
       // 2. Busca Eventos que INICIAM amanhã (para o resumo da equipe)
-      const inicioDia = new Date(amanha.setHours(0,0,0,0));
-      const fimDia = new Date(amanha.setHours(23,59,59,999));
-      
+      const inicioDia = new Date(amanha.setHours(0, 0, 0, 0));
+      const fimDia = new Date(amanha.setHours(23, 59, 59, 999));
+
       const eventosIniciandoAmanha = await Evento.findAll({
         where: {
           data_inicio: { [Op.between]: [inicioDia, fimDia] },
@@ -68,13 +69,13 @@ export const initNotificacaoEventoCron = () => {
       // B. Notifica Promotoras Individualmente (Escala Específica)
       if (diariasAmanha.length > 0) {
         console.log(`[CRON 18h] Enviando lembretes para ${diariasAmanha.length} escalas amanhã.`);
-        
+
         for (const diaria of diariasAmanha) {
           const alocacao = diaria.alocacao; // Disponível via include
           if (alocacao && alocacao.promotora && alocacao.evento) {
             // Passa a DIÁRIA ESPECÍFICA para que o serviço pegue o horário previsto
             await notificationService.notificarLembretePromotoraAmanha(
-              alocacao.evento, 
+              alocacao.evento,
               alocacao.promotora,
               diaria // Passamos a diária com horario_inicio_previsto
             );
@@ -95,34 +96,31 @@ export const initNotificacaoEventoCron = () => {
   // ===========================================================================
   // JOB 2: A cada minuto - Lembretes de Horário (6h, 1h, Agora)
   // ===========================================================================
-  // MANTIDO: Baseado no horário de início GLOBAL do evento. 
-  // Alterar para horário individual por promotora seria muito pesado para rodar a cada minuto.
   cron.schedule('* * * * *', async () => {
-    const now = new Date();
-    
-    const getWindow = (hoursToAdd: number) => {
-      const start = new Date(now.getTime() + (hoursToAdd * 60 * 60 * 1000));
-      start.setSeconds(0, 0); 
-      const end = new Date(start);
-      end.setSeconds(59, 999);
-      return { start, end };
-    };
-
     try {
-      const win6h = getWindow(6);
-      const eventos6h = await buscarEventosNaJanela(win6h.start, win6h.end);
-      for (const ev of eventos6h) await notificationService.notificarContagemRegressiva(ev, '6h');
+      const janelas: { tipo: '6h' | '1h' | 'agora'; offset: number }[] = [
+        { tipo: '6h', offset: 6 },
+        { tipo: '1h', offset: 1 },
+        { tipo: 'agora', offset: 0 }
+      ];
 
-      const win1h = getWindow(1);
-      const eventos1h = await buscarEventosNaJanela(win1h.start, win1h.end);
-      for (const ev of eventos1h) await notificationService.notificarContagemRegressiva(ev, '1h');
+      for (const janela of janelas) {
+        const diarias = await buscarDiariasNaJanela(janela.offset);
 
-      const winAgora = getWindow(0);
-      const eventosAgora = await buscarEventosNaJanela(winAgora.start, winAgora.end);
-      for (const ev of eventosAgora) await notificationService.notificarContagemRegressiva(ev, 'agora');
-
+        for (const d of diarias) {
+          const alocacao = d.alocacao;
+          if (alocacao?.evento && alocacao?.promotora) {
+            await notificationService.notificarContagemRegressiva(
+              alocacao.evento,
+              alocacao.promotora,
+              janela.tipo,
+              d.horario_inicio_previsto
+            );
+          }
+        }
+      }
     } catch (error) {
-      console.error('[CRON Minuto] Erro:', error);
+      console.error('[CRON Minuto] Erro ao processar contagem regressiva:', error);
     }
   });
 
@@ -161,7 +159,7 @@ export const initNotificacaoEventoCron = () => {
 
     try {
       const hoje = new Date();
-      
+
       // Calcular Segunda-feira (Amanhã) 00:00:00
       const inicioSemana = new Date(hoje);
       inicioSemana.setDate(hoje.getDate() + 1); // Domingo + 1 = Segunda
@@ -178,7 +176,7 @@ export const initNotificacaoEventoCron = () => {
           data_vencimento: {
             [Op.between]: [inicioSemana, fimSemana]
           },
-          status: LancamentoStatusEnum.Pendente 
+          status: LancamentoStatusEnum.Pendente
         },
         order: [['data_vencimento', 'ASC']] // Ordena por data (cronológico)
       });
@@ -209,7 +207,7 @@ export const initNotificacaoEventoCron = () => {
           data_vencimento: {
             [Op.lt]: hoje // lt = Less Than (Menor que hoje)
           },
-          status: LancamentoStatusEnum.Pendente 
+          status: LancamentoStatusEnum.Pendente
         },
         include: [
           // Trazemos os dados das entidades para mostrar o nome na mensagem
@@ -245,10 +243,54 @@ async function buscarEventosNaJanela(start: Date, end: Date) {
       { model: TipoEvento, as: 'tipo_evento' },
       // Precisamos das promotoras para o aviso de 6h
       { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
-      { 
-        model: EventoPromotora, 
+      {
+        model: EventoPromotora,
         as: 'detalhesPromotoras',
         include: [{ model: Promotora, as: 'promotora' }]
+      }
+    ]
+  });
+}
+
+async function buscarDiariasNaJanela(horasAdicionais: number) {
+  const agora = new Date();
+  const alvo = new Date(agora.getTime() + (horasAdicionais * 60 * 60 * 1000));
+  
+  const dataAlvoStr = alvo.toISOString().split('T')[0];
+  const horaAlvoStr = alvo.toLocaleTimeString('pt-BR', { 
+    hour: '2-digit', 
+    minute: '2-digit', 
+    hour12: false,
+    timeZone: 'America/Sao_Paulo' 
+  });
+
+  return await DiaTrabalhoPromotora.findAll({
+    where: {
+      data_trabalho: dataAlvoStr,
+      // CORREÇÃO: Realiza o CAST da coluna TIME para TEXT para permitir o uso do LIKE
+      [Op.and]: [
+        sequelize.where(
+          sequelize.cast(sequelize.col('horario_inicio_previsto'), 'TEXT'),
+          { [Op.like]: `${horaAlvoStr}%` }
+        )
+      ]
+    },
+    include: [
+      {
+        model: EventoPromotora,
+        as: 'alocacao',
+        include: [
+          { model: Promotora, as: 'promotora' },
+          { 
+            model: Evento, 
+            as: 'evento', 
+            where: { status: EventoStatusEnum.Aprovado },
+            include: [
+              { model: TipoEvento, as: 'tipo_evento' },
+              { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] }
+            ]
+          }
+        ]
       }
     ]
   });

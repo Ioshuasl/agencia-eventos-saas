@@ -6,7 +6,6 @@ import { toast } from 'react-toastify';
 
 import { type EventoInterface } from '../../../types/Evento/EventoInterface';
 import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
-import { EventoStatusEnum } from '../../../enum/EventoStatusEnum';
 
 import { getClientesList } from '../../../api/Cliente/ClienteService'; 
 import { getTiposEvento } from '../../../api/Evento/tipoEventoService'; 
@@ -128,7 +127,7 @@ const EventosPage = () => {
 
   const handleResetFilters = () => {
     setFilters({
-      status: EventoStatusEnum.Aprovado, // Volta ao default
+      status: '', // Volta ao default
       clienteId: 'all',
       tipoEventoId: 'all',
       dataInicio: '',

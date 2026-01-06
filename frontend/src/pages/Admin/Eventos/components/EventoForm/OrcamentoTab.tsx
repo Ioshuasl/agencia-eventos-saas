@@ -21,7 +21,9 @@ import {
   LockIcon,
   UnlockIcon,
   ShirtIcon,
-  CalendarIcon
+  CalendarIcon,
+  ExternalLink,
+  MapPinIcon
 } from 'lucide-react';
 
 import { format, parse } from 'date-fns';
@@ -118,10 +120,31 @@ const OrcamentoTab = ({
   const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId);
   const formData = watch();
 
+  const watchedLocal = watch('local_evento');
+  const watchedCidade = watch('cidade_evento');
+  const watchedUf = watch('uf_evento');
+
+  // Função para abrir o Google Maps em uma nova aba
+  const handleCheckLocation = () => {
+    const query = [watchedLocal, watchedCidade, watchedUf]
+      .filter(Boolean) // Remove campos vazios
+      .join(', ');
+
+    if (query) {
+      const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  // Verificar se há dados suficientes para uma pesquisa útil
+  const canSearchLocation = !!(watchedLocal || watchedCidade);
+
+  /*
   const safeParseDate = (dateStr: string | null | undefined) => {
     if (!dateStr) return undefined;
     try { return parse(dateStr, 'yyyy-MM-dd', new Date()); } catch (e) { return undefined; }
   };
+  */
 
   useEffect(() => {
     if (watchedDataInicio) setValue('data', watchedDataInicio, { shouldValidate: true });
@@ -395,9 +418,33 @@ const OrcamentoTab = ({
         </div>
 
         {/* Localização do Evento */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mt-6 pt-4 border-t border-dashed border-gray-200">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-gray-50/50 rounded-lg border border-gray-100 group">
+          <div className="md:col-span-12 flex items-center justify-between mb-1">
+            <div className="flex items-center gap-2">
+              <MapPinIcon className="w-4 h-4 text-[#e30613]" />
+              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Localização da Ação</span>
+            </div>
+
+            {/* Botão Senior de Conferência no Google Maps */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!canSearchLocation}
+              onClick={handleCheckLocation}
+              className={cn(
+                "h-7 text-[10px] font-bold uppercase tracking-tight transition-all",
+                canSearchLocation
+                  ? "text-[#e30613] hover:bg-red-50"
+                  : "text-gray-300 opacity-50 cursor-not-allowed"
+              )}
+            >
+              <ExternalLink className="w-3 h-3 mr-1.5" />
+              Conferir no Google Maps
+            </Button>
+          </div>
           <div className="md:col-span-6">
-            <Input id="local_evento" label="Local" {...register('local_evento')} className={focusStyle} disabled={isDisabled} />
+            <Input id="local_evento" label="Endereço" {...register('local_evento')} className={focusStyle} disabled={isDisabled} />
           </div>
           <div className="md:col-span-4">
             <Input id="cidade_evento" label="Cidade" {...register('cidade_evento')} className={focusStyle} disabled={isDisabled} />
