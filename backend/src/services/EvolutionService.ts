@@ -11,6 +11,42 @@ export interface IMediaOptions {
   linkPreview?: boolean;
 }
 
+export interface IPollOptions {
+  name: string;
+  selectableCount: number;
+  values: string[];
+}
+
+export interface IListSection {
+  title: string;
+  rows: {
+    title: string;
+    description?: string;
+    rowId: string;
+  }[];
+}
+
+export interface IListOptions {
+  title: string;
+  description: string;
+  buttonText: string;
+  footerText?: string;
+  sections: IListSection[];
+}
+
+export interface IButton {
+  type: "reply"; // A Evolution suporta outros tipos, mas o padrão é reply
+  displayText: string;
+  id: string;
+}
+
+export interface IButtonOptions {
+  title: string;
+  description: string;
+  footer?: string;
+  buttons: IButton[];
+}
+
 export interface ICreateInstanceOptions {
   instanceName: string;
   token: string;
@@ -45,11 +81,6 @@ export class EvolutionService {
     });
   }
 
-  // --- NOVO MÉTODO DE FORMATAÇÃO ---
-  /**
-   * Garante que o número esteja no formato 5562999999999
-   * Remove caracteres especiais e adiciona 55 se faltar.
-   */
   private formatNumber(numero: string): string {
     // 1. Remove tudo que não for dígito (ex: (62) 9.8888-8888 -> 62988888888)
     let limpo = numero.replace(/\D/g, '');
@@ -59,12 +90,6 @@ export class EvolutionService {
     if (limpo.length === 10 || limpo.length === 11) {
       limpo = `55${limpo}`;
     }
-
-    // 3. Se já tiver 12 ou 13 dígitos (já tem DDI), mantém.
-    // Ex: 5562988888888 -> Mantém
-
-    // 4. Retorna com o sufixo do whatsapp se necessário (algumas APIs pedem @s.whatsapp.net, 
-    // mas a Evolution geralmente aceita só o numero no body. Vamos mandar só o numero limpo).
     return limpo;
   }
 
@@ -229,6 +254,75 @@ export class EvolutionService {
     } catch (error: any) {
       console.error("❌ Erro ao buscar instâncias:", error.response?.data || error.message);
       throw error;
+    }
+  }
+
+  async sendPoll(
+    instanceName: string,
+    numeros: string | string[],
+    poll: IPollOptions,
+    delay: number = 0
+  ): Promise<void> {
+    const listaNumeros = Array.isArray(numeros) ? numeros : [numeros];
+    const endpoint = `/message/sendPoll/${instanceName}`;
+
+    for (const rawNumber of listaNumeros) {
+      const numeroFormatado = this.formatNumber(rawNumber);
+      try {
+        await this.http.post(endpoint, {
+          number: numeroFormatado,
+          ...poll
+        });
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      } catch (error: any) {
+        console.error(`❌ Erro sendPoll para ${numeroFormatado}:`, error.response?.data || error.message);
+      }
+    }
+  }
+
+  async sendList(
+    instanceName: string,
+    numeros: string | string[],
+    list: IListOptions,
+    delay: number = 0
+  ): Promise<void> {
+    const listaNumeros = Array.isArray(numeros) ? numeros : [numeros];
+    const endpoint = `/message/sendList/${instanceName}`;
+
+    for (const rawNumber of listaNumeros) {
+      const numeroFormatado = this.formatNumber(rawNumber);
+      try {
+        await this.http.post(endpoint, {
+          number: numeroFormatado,
+          ...list
+        });
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      } catch (error: any) {
+        console.error(`❌ Erro sendList para ${numeroFormatado}:`, error.response?.data || error.message);
+      }
+    }
+  }
+
+  async sendButtons(
+    instanceName: string,
+    numeros: string | string[],
+    buttonData: IButtonOptions,
+    delay: number = 0
+  ): Promise<void> {
+    const listaNumeros = Array.isArray(numeros) ? numeros : [numeros];
+    const endpoint = `/message/sendButtons/${instanceName}`;
+
+    for (const rawNumber of listaNumeros) {
+      const numeroFormatado = this.formatNumber(rawNumber);
+      try {
+        await this.http.post(endpoint, {
+          number: numeroFormatado,
+          ...buttonData
+        });
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      } catch (error: any) {
+        console.error(`❌ Erro sendButtons para ${numeroFormatado}:`, error.response?.data || error.message);
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import { Op } from 'sequelize';
 import archiver from 'archiver';
 import { Response } from 'express';
 import path from 'path';
+import NotificationService from '../../services/NotificationService';
 
 // ... (Função extractS3KeyFromUrl mantida) ...
 function extractS3KeyFromUrl(urlString: string): string | null {
@@ -52,6 +53,13 @@ class EventoFotoController {
         url_foto: resultado.Location,
       }));
       const novasFotos = await EventoFoto.bulkCreate(fotosParaSalvar);
+
+      const urlsParaNotificar = resultadosUpload.map(r => r.Location);
+
+      NotificationService.notificarFotosEnviadas(evento_id, usuario_id_upload, urlsParaNotificar)
+        .then(() => { console.log("Notificação de fotos enviadas disparada com sucesso."); })
+        .catch(err => { console.error("Erro ao notificar fotos enviadas:", err); });
+
       return novasFotos;
 
     } catch (error: any) {

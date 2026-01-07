@@ -294,6 +294,33 @@ class PromotoraController {
     }
   }
 
+  async findPromotoraByTelefone(telefone: string) {
+    try {
+      // Remove tudo que não for número (ex: +55 (62) 9... -> 55629...)
+      const numeroLimpo = telefone.replace(/\D/g, '');
+
+      const promotora = await Promotora.findOne({
+        where: {
+          // Busca usando LIKE para lidar com números que podem ou não ter o DDI/DDD formatado
+          telefone: { [Op.like]: `%${numeroLimpo}%` }
+        },
+        include: [
+          { model: Endereco, as: 'endereco' },
+          { 
+            model: PerfilPromotora, 
+            as: 'perfis', 
+            through: { attributes: [] } 
+          }
+        ]
+      });
+
+      return promotora;
+    } catch (error: any) {
+      console.error("Erro ao buscar promotora por telefone:", error);
+      return { error: true, message: error.message || "Erro ao buscar promotora." };
+    }
+  }
+
   /**
    * Atualiza dados da promotora, endereço, experiências e perfis.
    */

@@ -8,5 +8,7 @@ export enum TipoNotificacaoEnum {
   RELATORIO_FECHAMENTO = 'relatorio_fechamento',
   FINANCEIRO_DIARIO = 'financeiro_diario',
   FINANCEIRO_SEMANAL = 'financeiro_semanal',
-  CONTAS_VENCIDAS = 'contas_vencidas'
+  CONTAS_VENCIDAS = 'contas_vencidas',
+  AJUSTE_DIARIA = 'ajuste_diaria',
+  EVENTO_FOTOS_ENVIADAS = 'evento_fotos_enviadas',
 }

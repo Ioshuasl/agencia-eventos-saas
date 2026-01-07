@@ -142,6 +142,29 @@ class UsuarioController {
     }
   }
 
+  async findUsuarioByTelefone(telefone: string) {
+    try {
+      const numeroLimpo = telefone.replace(/\D/g, '');
+
+      const usuario = await Usuario.findOne({
+        where: {
+          numero_telefone: { [Op.like]: `%${numeroLimpo}%` }
+        },
+        attributes: { exclude: ['senha'] },
+        include: [{
+          model: Permissao,
+          as: 'permissoes',
+          through: { attributes: [] }
+        }]
+      });
+
+      return usuario;
+    } catch (error: any) {
+      console.error("Erro ao buscar usuário por telefone:", error);
+      return { error: true, message: error.message || "Erro ao buscar usuário." };
+    }
+  }
+
   /**
    * Atualiza um usuário.
    * @param id O ID do usuário a ser atualizado.

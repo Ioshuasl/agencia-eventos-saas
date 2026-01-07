@@ -15,6 +15,7 @@ import { FornecedorInterface } from '../interfaces/Fornecedor/FornecedorInterfac
 import { LancamentoTipoEnum } from '../enum/LancamentoTipoEnum';
 import { TipoNotificacaoEnum } from '../enum/TipoNotificacaoEnum';
 import InstanciaWhatsapp from '../models/Whatsapp/InstanciaWhatsappModels';
+import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 
 
 class NotificationService {
@@ -422,48 +423,48 @@ ${linkConfirmacao}`;
   }
 
   async notificarContagemRegressiva(
-  evento: Evento, 
-  promotora: Promotora, 
-  tipo: '6h' | '1h' | 'agora', 
-  horaInicio: string
-) {
-  try {
-    const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-    if (!nomeInstancia) return;
+    evento: Evento,
+    promotora: Promotora,
+    tipo: '6h' | '1h' | 'agora',
+    horaInicio: string
+  ) {
+    try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
+      if (!nomeInstancia) return;
 
-    const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-    const horaFormatada = horaInicio.substring(0, 5); // Garante formato HH:mm
-    const nomeEventoStr = `*${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}`;
-    
-    let tempoStr = "";
-    if (tipo === '6h') tempoStr = "6 horas";
-    else if (tipo === '1h') tempoStr = "1 hora";
-    else tempoStr = "agora";
+      const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
+      const horaFormatada = horaInicio.substring(0, 5); // Garante formato HH:mm
+      const nomeEventoStr = `*${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}`;
 
-    // --- MENSAGEM PARA A EQUIPE (ADMINISTRATIVO) ---
-    // Ex: "A promotora Maria vai começar a diaria do evento Cliente X em 1h (às 08:00)"
-    const mensagemEquipe = 
-      `⏰ *Aviso de Início*: A promotora *${promotora.nome}* vai começar a diária do evento ${nomeEventoStr} em ${tempoStr === 'agora' ? 'instantes' : tempoStr} (às ${horaFormatada}).`;
+      let tempoStr = "";
+      if (tipo === '6h') tempoStr = "6 horas";
+      else if (tipo === '1h') tempoStr = "1 hora";
+      else tempoStr = "agora";
 
-    // --- MENSAGEM PARA A PROMOTORA ---
-    const mensagemPromotora = tipo === 'agora'
-      ? `🔴 Olá *${promotora.nome}*, o seu turno no evento ${nomeEventoStr} começa agora! Bom trabalho!`
-      : `⏰ Olá *${promotora.nome}*, lembrete: seu turno no evento ${nomeEventoStr} começa em ${tempoStr} (às ${horaFormatada}). Prepare-se!`;
+      // --- MENSAGEM PARA A EQUIPE (ADMINISTRATIVO) ---
+      // Ex: "A promotora Maria vai começar a diaria do evento Cliente X em 1h (às 08:00)"
+      const mensagemEquipe =
+        `⏰ *Aviso de Início*: A promotora *${promotora.nome}* vai começar a diária do evento ${nomeEventoStr} em ${tempoStr === 'agora' ? 'instantes' : tempoStr} (às ${horaFormatada}).`;
 
-    // 1. Envia para a equipe
-    if (destinatariosEquipe.length > 0) {
-      await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, mensagemEquipe);
+      // --- MENSAGEM PARA A PROMOTORA ---
+      const mensagemPromotora = tipo === 'agora'
+        ? `🔴 Olá *${promotora.nome}*, o seu turno no evento ${nomeEventoStr} começa agora! Bom trabalho!`
+        : `⏰ Olá *${promotora.nome}*, lembrete: seu turno no evento ${nomeEventoStr} começa em ${tempoStr} (às ${horaFormatada}). Prepare-se!`;
+
+      // 1. Envia para a equipe
+      if (destinatariosEquipe.length > 0) {
+        await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, mensagemEquipe);
+      }
+
+      // 2. Envia para a promotora individualmente
+      if (promotora.telefone) {
+        await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagemPromotora);
+      }
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro no lembrete ${tipo} para ${promotora.nome}: ${error.message}`);
     }
-
-    // 2. Envia para a promotora individualmente
-    if (promotora.telefone) {
-      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagemPromotora);
-    }
-
-  } catch (error: any) {
-    console.error(`[Notification] Erro no lembrete ${tipo} para ${promotora.nome}: ${error.message}`);
   }
-}
 
   async notificarRegistroPonto(registroId: number, options?: { transaction?: Transaction }) {
     try {
@@ -764,6 +765,122 @@ Acesse o sistema para regularizar.`;
 
     } catch (error: any) {
       console.error(`[Notification] Erro contas vencidas: ${error.message}`);
+    }
+  }
+
+  async notificarNovoAjusteDiaria(ajusteId: number) {
+    try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.AJUSTE_DIARIA);
+      if (!nomeInstancia) return;
+
+      const ajuste = await AjusteDiaria.findByPk(ajusteId, {
+        include: [
+          {
+            model: DiaTrabalhoPromotora,
+            as: 'dia_trabalho',
+            include: [{
+              model: EventoPromotora,
+              as: 'alocacao',
+              include: [
+                { model: Promotora, as: 'promotora', attributes: ['nome'] },
+                {
+                  model: Evento,
+                  as: 'evento',
+                  include: [
+                    { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+                    { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
+                  ]
+                }
+              ]
+            }]
+          }
+        ]
+      });
+
+      if (!ajuste || !(ajuste as any).dia_trabalho?.alocacao) return;
+
+      const { promotora, evento } = (ajuste as any).dia_trabalho.alocacao;
+      const tipoFormatado = ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '💰 GASTO EXTRA' : '📉 DESCONTO';
+      const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(ajuste.valor));
+
+      const mensagem =
+        `*Novo Ajuste de Diária* 📝
+      
+👤 *Promotora:* ${promotora.nome}
+🎭 *Evento:* ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome}
+📌 *Tipo:* ${tipoFormatado}
+💵 *Valor:* ${valorFormatado}
+📝 *Descrição:* ${ajuste.descricao}
+
+${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue abaixo.*' : ''}`;
+
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+
+      if (destinatarios.length > 0) {
+        // 1. Envia o texto descritivo
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+
+        // 2. Se for gasto extra e tiver comprovante, envia a mídia
+        if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && ajuste.comprovante_url) {
+          await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
+            mediatype: "image",
+            mimetype: "image/jpeg",
+            media: ajuste.comprovante_url,
+            caption: `Comprovante: ${ajuste.descricao} (${promotora.nome})`
+          });
+        }
+      }
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao notificar ajuste ${ajusteId}: ${error.message}`);
+    }
+  }
+
+  async notificarFotosEnviadas(eventoId: number, promotoraId: number, fotoUrls: string[]) {
+    try {
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
+      if (!nomeInstancia) return;
+
+      // Busca os dados do Evento e da Promotora para a mensagem
+      const evento = await Evento.findByPk(eventoId, {
+        include: [
+          { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+          { model: TipoEvento, as: 'tipo_evento', attributes: ['nome'] }
+        ]
+      });
+
+      const promotora = await Promotora.findByPk(promotoraId, { attributes: ['nome'] });
+
+      if (!evento || !promotora) return;
+
+      const mensagem =
+        `📸 *Novas Fotos do Evento*
+      
+👤 *Promotora:* ${promotora.nome}
+🎭 *Evento:* ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome}
+🖼️ *Quantidade:* ${fotoUrls.length} foto(s) enviada(s).
+
+*As fotos seguem abaixo:*`;
+
+      const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
+
+      if (destinatarios.length > 0) {
+        // 1. Envia o texto de aviso
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+
+        // 2. Envia cada foto individualmente
+        for (const url of fotoUrls) {
+          await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
+            mediatype: "image",
+            mimetype: "image/jpeg",
+            media: url,
+            caption: `Foto do evento: ${evento.cliente?.nome_fantasia}`
+          });
+        }
+      }
+
+    } catch (error: any) {
+      console.error(`[Notification] Erro ao notificar fotos do evento ${eventoId}: ${error.message}`);
     }
   }
 }

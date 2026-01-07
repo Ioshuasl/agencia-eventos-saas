@@ -1,19 +1,20 @@
 import sequelize from '../../config/database';
-import { 
-  AjusteDiaria, 
-  DiaTrabalhoPromotora, 
-  EventoPromotora 
+import {
+  AjusteDiaria,
+  DiaTrabalhoPromotora,
+  EventoPromotora
 } from '../../models';
 import { AjusteDiariaCreationInterface } from '../../interfaces/Evento/AjusteDiariaInterface';
 import { AjusteDiariaTipoEnum } from '../../enum/AjusteDiariaTipoEnum';
 import { s3 } from '../../config/s3';
+import notificationService from '../../services/NotificationService';
 
 // Helper para extrair a chave do S3 da URL (para deleção)
 function extractS3KeyFromUrl(urlString: string): string | null {
   try {
-      const url = new URL(urlString);
-      const keyWithPath = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
-      return decodeURIComponent(keyWithPath);
+    const url = new URL(urlString);
+    const keyWithPath = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+    return decodeURIComponent(keyWithPath);
   } catch (e) { return null; }
 }
 
@@ -34,8 +35,8 @@ class AjusteDiariaController {
   }
 
   async createAjuste(
-    data: AjustePayload, 
-    dia_trabalho_id: number, 
+    data: AjustePayload,
+    dia_trabalho_id: number,
     promotora_id_logada: number,
     file?: Express.Multer.File
   ) {
@@ -45,7 +46,7 @@ class AjusteDiariaController {
 
       // --- VALIDAÇÃO DE COMPROVANTE ---
       if (data.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && !file) {
-         throw new Error('Para gastos extras, é obrigatório enviar uma foto do comprovante/nota.');
+        throw new Error('Para gastos extras, é obrigatório enviar uma foto do comprovante/nota.');
       }
 
       // --- UPLOAD DO COMPROVANTE ---
@@ -69,6 +70,12 @@ class AjusteDiariaController {
       }, { transaction: t });
 
       await t.commit();
+
+      // Disparar notificação (sem await para manter a performance do frontend)
+      notificationService.notificarNovoAjusteDiaria(novoAjuste.id)
+        .then(() => {console.log("Notificação de ajuste da diária da promotora enviada com sucesso.")})
+        .catch((err) => { console.error("Erro ao notificar novo ajuste:", err); });
+
       return novoAjuste;
     } catch (error: any) {
       await t.rollback();
@@ -119,7 +126,7 @@ class AjusteDiariaController {
       if (urlComprovante) {
         const key = extractS3KeyFromUrl(urlComprovante);
         if (key) {
-           try { await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: key }).promise(); } catch (e) {}
+          try { await s3.deleteObject({ Bucket: process.env.AWS_BUCKET_NAME!, Key: key }).promise(); } catch (e) { }
         }
       }
 
