@@ -79,15 +79,6 @@ const formDefaultValues: EventoFormData = {
   lucro: null,
 };
 
-const toLocalIsoString = (localDateTime: string | null | undefined): string | null => {
-  if (!localDateTime) return null;
-  try {
-    return format(new Date(localDateTime), "yyyy-MM-dd'T'HH:mm:ss");
-  } catch (e) {
-    return null;
-  }
-};
-
 const formatTimeForInput = (timeString: string | null | undefined): string => {
   if (!timeString) return '';
   return timeString.substring(0, 5);
