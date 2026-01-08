@@ -202,15 +202,31 @@ class EventoController {
       // --- 3. VERIFICAÇÕES DE CHAVES ESTRANGEIRAS ---
       try {
         const cliente = await Cliente.findByPk(dadosEvento.cliente_id);
-        if (!cliente) return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
+        if (!cliente) {
+          await t.rollback();
+          return { error: true, message: `Cliente com ID ${dadosEvento.cliente_id} não encontrado.` };
+        }
 
-        const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
-        if (!usuario) return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
+        // Verifica Usuario APENAS se foi informado
+        if (dadosEvento.usuario_id) {
+          const usuario = await Usuario.findByPk(dadosEvento.usuario_id);
+          if (!usuario) {
+            await t.rollback();
+            return { error: true, message: `Usuário com ID ${dadosEvento.usuario_id} não encontrado.` };
+          }
+        }
 
-        const tipoEvento = await TipoEvento.findByPk(dadosEvento.tipo_evento_id);
-        if (!tipoEvento) return { error: true, message: `Tipo de Evento com ID ${dadosEvento.tipo_evento_id} não encontrado.` };
+        // Verifica TipoEvento APENAS se foi informado
+        if (dadosEvento.tipo_evento_id) {
+          const tipoEvento = await TipoEvento.findByPk(dadosEvento.tipo_evento_id);
+          if (!tipoEvento) {
+            await t.rollback();
+            return { error: true, message: `Tipo de Evento com ID ${dadosEvento.tipo_evento_id} não encontrado.` };
+          }
+        }
 
       } catch (error: any) {
+        await t.rollback();
         return { error: true, message: "Erro ao verificar cliente/usuário/tipo de evento: " + error.message };
       }
 
@@ -221,7 +237,11 @@ class EventoController {
 
       const novoEvento = await Evento.create({
         ...dadosEvento,
-        codigo: novoCodigo
+        codigo: novoCodigo,
+        // Garante que campos opcionais vão como undefined/null se não existirem no payload
+        usuario_id: dadosEvento.usuario_id || null,
+        tipo_evento_id: dadosEvento.tipo_evento_id || null,
+        data_inicio: dadosEvento.data_inicio || null
       }, { transaction: t });
 
 
@@ -229,7 +249,14 @@ class EventoController {
 
       // Cria Itens
       if (itens && itens.length > 0) {
-        const itensParaCriar = itens.map(item => ({ ...item, evento_id: novoEvento.id }));
+        const itensParaCriar = itens.map(item => ({
+          ...item,
+          evento_id: novoEvento.id,
+          // Campos opcionais de Item
+          descricao: item.descricao || null,
+          tipo_unidade: item.tipo_unidade || null,
+          quantidade: item.quantidade || null
+        }));
         await ItemEvento.bulkCreate(itensParaCriar, { transaction: t });
       }
 
@@ -740,10 +767,18 @@ class EventoController {
 
     // Atualiza existentes ou cria novos (Upsert manual para controle fino)
     for (const item of itensNovos) {
+      const payload = {
+        ...item,
+        evento_id: eventoId,
+        descricao: item.descricao ?? null,
+        tipo_unidade: item.tipo_unidade ?? null,
+        quantidade: item.quantidade ?? null
+      };
+
       if (item.id) {
-        await ItemEvento.update(item, { where: { id: item.id, evento_id: eventoId }, transaction: t });
+        await ItemEvento.update(payload, { where: { id: item.id, evento_id: eventoId }, transaction: t });
       } else {
-        await ItemEvento.create({ ...item, evento_id: eventoId }, { transaction: t });
+        await ItemEvento.create(payload, { transaction: t });
       }
     }
   }

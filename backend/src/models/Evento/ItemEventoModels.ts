@@ -8,11 +8,11 @@ class ItemEvento extends Model<ItemEventoInterface, ItemEventoCreationInterface>
   public evento_id!: number;
   public uniforme_id!: number | null;
   public data!: Date | null;
-  public descricao!: string;
-  public tipo_unidade!: string;
-  public quantidade!: number;
-  public valor_unitario!: number;
-  public readonly valor_total!: number;
+  public descricao!: string | null; // Agora opcional
+  public tipo_unidade!: string | null; // Agora opcional
+  public quantidade!: number | null; // Agora opcional
+  public valor_unitario!: number; // Mantido obrigatório
+  public readonly valor_total!: number | null;
 }
 
 ItemEvento.init(
@@ -24,23 +24,23 @@ ItemEvento.init(
     },
     evento_id: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: false, // Obrigatório
       references: {
         model: Evento,
         key: 'id',
       },
     },
     data: {
-      type: DataTypes.DATEONLY, // Mapeia para YYYY-MM-DD
+      type: DataTypes.DATEONLY,
       allowNull: true,
     },
     descricao: {
       type: new DataTypes.STRING(500),
-      allowNull: false,
+      allowNull: true, // Agora permite null
     },
     tipo_unidade: {
       type: new DataTypes.STRING(500),
-      allowNull: false,
+      allowNull: true, // Agora permite null
     },
     uniforme_id: {
       type: DataTypes.INTEGER,
@@ -49,11 +49,11 @@ ItemEvento.init(
     },
     quantidade: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true, // Agora permite null
     },
     valor_unitario: {
       type: DataTypes.DECIMAL(12, 2),
-      allowNull: false,
+      allowNull: false, // Obrigatório
     },
     valor_total: {
       type: DataTypes.DECIMAL(12, 2),

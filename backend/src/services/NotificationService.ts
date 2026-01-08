@@ -39,15 +39,8 @@ class NotificationService {
     }
   }
 
-  /**
-   * Resolve dinamicamente qual instância do WhatsApp deve ser usada.
-   * RETORNA NULL se nenhuma instância estiver configurada para este tipo.
-   * Isso permite o funcionamento do botão "Desativar" no frontend.
-   */
   private async resolverInstancia(tipo: TipoNotificacaoEnum): Promise<string | null> {
     try {
-      // 1. Busca instância que contenha este tipo de notificação no array JSONB
-      // Verifica também se a instância está marcada como 'ativa'
       const instancia = await InstanciaWhatsapp.findOne({
         where: {
           ativa: true,
@@ -60,9 +53,6 @@ class NotificationService {
       if (instancia) {
         return instancia.nome_api;
       }
-
-      // 2. SEM FALLBACK: Se não houver instância vinculada explicitamente,
-      // consideramos que a notificação está DESABILITADA.
       return null;
 
     } catch (error) {
@@ -95,12 +85,9 @@ class NotificationService {
     let pdfPath = '';
 
     try {
-      // 1. Verifica se está habilitado (Tem instância vinculada?)
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
 
       if (!nomeInstancia) {
-        // Log opcional para debug, se quiser saber que foi ignorado
-        // console.log(`[Notification] 'Orçamento Aprovado' ignorado (Desabilitado).`);
         return;
       }
 
@@ -119,7 +106,10 @@ class NotificationService {
 
       if (!evento) return;
 
-      const dataFormatada = new Date(evento.data_inicio).toLocaleDateString('pt-BR');
+      // --- CORREÇÃO ERRO 3 (Parte 1): Check se data_inicio existe ---
+      const dataFormatada = evento.data_inicio 
+        ? new Date(evento.data_inicio).toLocaleDateString('pt-BR')
+        : 'Data a definir';
 
       let listaItens = "Nenhum item cadastrado.";
       if (evento.itens && evento.itens.length > 0) {
@@ -146,7 +136,6 @@ ${listaItens}
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
 
-      // Envia usando a instância resolvida
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
       await this.whatsapp.sendLocalFile(
@@ -197,7 +186,6 @@ ${listaItens}
           {
             model: DiaTrabalhoPromotora,
             as: 'diarias',
-            // Buscando os novos campos
             attributes: ['data_trabalho', 'cache_dia', 'horario_inicio_previsto', 'horario_fim_previsto'],
             order: [['data_trabalho', 'ASC']]
           }
@@ -225,7 +213,6 @@ ${listaItens}
           const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
           const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(dia.cache_dia));
 
-          // Formata hora "08:00:00" -> "08:00"
           const inicio = String(dia.horario_inicio_previsto).substring(0, 5);
           const fim = String(dia.horario_fim_previsto).substring(0, 5);
 
@@ -270,18 +257,14 @@ ${linkConfirmacao}`;
     options?: { transaction?: Transaction }
   ) {
     try {
-      // Usa a mesma instância configurada para "Pré Seleção" ou cria uma nova regra no banco se preferir
-      // Por enquanto, vamos usar a mesma lógica de instância da pré-seleção ou definir uma nova se você criar no banco
       let nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ESCALA_ALTERADA);
 
-      // Fallback: Se não tiver instância configurada especificamente para alteração, tenta usar a de pré-seleção
       if (!nomeInstancia) {
         nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
       }
 
       if (!nomeInstancia) return;
 
-      // Busca os dados ATUALIZADOS do banco
       const alocacao = await EventoPromotora.findOne({
         where: { evento_id: eventoId, promotora_id: promotoraId },
         include: [
@@ -373,7 +356,11 @@ ${linkAcesso}`;
       if (!nomeInstancia) return;
 
       const listaEventos = eventos.map(ev => {
-        const hora = new Date(ev.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+        // --- CORREÇÃO ERRO 3 (Parte 2): Check se data_inicio existe ---
+        const hora = ev.data_inicio 
+          ? new Date(ev.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
+          : '--:--';
+
         return `• ${ev.cliente?.nome_fantasia} – ${ev.tipo_evento?.nome} – ${hora}`;
       }).join('\n');
 
@@ -399,10 +386,8 @@ ${listaEventos}`;
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
       if (!nomeInstancia) return;
 
-      // Link para confirmar o evento
       const linkConfirmacao = `https://projeto-oppus-app.lwcbm0.easypanel.host/promotora/eventos/${evento.id}`;
 
-      // Formata horas do planejamento
       const inicio = String(diaria.horario_inicio_previsto).substring(0, 5);
       const fim = String(diaria.horario_fim_previsto).substring(0, 5);
 
@@ -433,7 +418,7 @@ ${linkConfirmacao}`;
       if (!nomeInstancia) return;
 
       const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-      const horaFormatada = horaInicio.substring(0, 5); // Garante formato HH:mm
+      const horaFormatada = horaInicio.substring(0, 5); 
       const nomeEventoStr = `*${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}`;
 
       let tempoStr = "";
@@ -441,22 +426,17 @@ ${linkConfirmacao}`;
       else if (tipo === '1h') tempoStr = "1 hora";
       else tempoStr = "agora";
 
-      // --- MENSAGEM PARA A EQUIPE (ADMINISTRATIVO) ---
-      // Ex: "A promotora Maria vai começar a diaria do evento Cliente X em 1h (às 08:00)"
       const mensagemEquipe =
         `⏰ *Aviso de Início*: A promotora *${promotora.nome}* vai começar a diária do evento ${nomeEventoStr} em ${tempoStr === 'agora' ? 'instantes' : tempoStr} (às ${horaFormatada}).`;
 
-      // --- MENSAGEM PARA A PROMOTORA ---
       const mensagemPromotora = tipo === 'agora'
         ? `🔴 Olá *${promotora.nome}*, o seu turno no evento ${nomeEventoStr} começa agora! Bom trabalho!`
         : `⏰ Olá *${promotora.nome}*, lembrete: seu turno no evento ${nomeEventoStr} começa em ${tempoStr} (às ${horaFormatada}). Prepare-se!`;
 
-      // 1. Envia para a equipe
       if (destinatariosEquipe.length > 0) {
         await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, mensagemEquipe);
       }
 
-      // 2. Envia para a promotora individualmente
       if (promotora.telefone) {
         await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagemPromotora);
       }
@@ -542,8 +522,6 @@ Registro realizado às *${hora}*.`;
 
       if (!evento) return;
 
-      // Cálculos mantidos (simplificados visualmente aqui, mas funcionais)
-      // --- Promotoras ---
       let textoPromotoras = "";
       let totalPagoPromotoras = 0;
       if (evento.detalhesPromotoras && evento.detalhesPromotoras.length > 0) {
@@ -569,7 +547,6 @@ Registro realizado às *${hora}*.`;
         }).join('\n');
       } else { textoPromotoras = "- Nenhuma promotora alocada."; }
 
-      // --- Fornecedores ---
       let textoFornecedores = "";
       let totalPagoFornecedores = 0;
       if (evento.detalhesFornecedores && evento.detalhesFornecedores.length > 0) {
@@ -817,10 +794,8 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
 
       if (destinatarios.length > 0) {
-        // 1. Envia o texto descritivo
         await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
-        // 2. Se for gasto extra e tiver comprovante, envia a mídia
         if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && ajuste.comprovante_url) {
           await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
             mediatype: "image",
@@ -841,7 +816,6 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
       if (!nomeInstancia) return;
 
-      // Busca os dados do Evento e da Promotora para a mensagem
       const evento = await Evento.findByPk(eventoId, {
         include: [
           { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
@@ -865,10 +839,8 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
 
       if (destinatarios.length > 0) {
-        // 1. Envia o texto de aviso
         await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
-        // 2. Envia cada foto individualmente
         for (const url of fotoUrls) {
           await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
             mediatype: "image",

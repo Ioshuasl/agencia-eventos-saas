@@ -58,6 +58,7 @@ import {
 import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImpressao';
 import { MaskedInput } from '@/components/ui/MaskedInput';
 
+// ... (Lista ESTADOS_BRASIL mantida igual)
 const ESTADOS_BRASIL = [
   { label: "Acre", value: "AC" }, { label: "Alagoas", value: "AL" }, { label: "Amapá", value: "AP" },
   { label: "Amazonas", value: "AM" }, { label: "Bahia", value: "BA" }, { label: "Ceará", value: "CE" },
@@ -124,29 +125,18 @@ const OrcamentoTab = ({
   const watchedCidade = watch('cidade_evento');
   const watchedUf = watch('uf_evento');
 
-  // Função para abrir o Google Maps em uma nova aba
   const handleCheckLocation = () => {
-    const query = [watchedLocal, watchedCidade, watchedUf]
-      .filter(Boolean) // Remove campos vazios
-      .join(', ');
-
+    const query = [watchedLocal, watchedCidade, watchedUf].filter(Boolean).join(', ');
     if (query) {
       const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
-  // Verificar se há dados suficientes para uma pesquisa útil
   const canSearchLocation = !!(watchedLocal || watchedCidade);
 
-  /*
-  const safeParseDate = (dateStr: string | null | undefined) => {
-    if (!dateStr) return undefined;
-    try { return parse(dateStr, 'yyyy-MM-dd', new Date()); } catch (e) { return undefined; }
-  };
-  */
-
   useEffect(() => {
+    // Se a data inicio for preenchida, atualiza a data principal, senão mantém
     if (watchedDataInicio) setValue('data', watchedDataInicio, { shouldValidate: true });
   }, [watchedDataInicio, setValue]);
 
@@ -167,13 +157,7 @@ const OrcamentoTab = ({
     <div className="space-y-6">
       <section className="p-6 bg-white rounded-lg shadow-md">
         {isEditing && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsPrinting(true)}
-            className={cn("float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]", focusStyle)}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => setIsPrinting(true)} className={cn("float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]", focusStyle)}>
             <PrinterIcon className="w-4 h-4 mr-2" /> Imprimir Orçamento
           </Button>
         )}
@@ -184,8 +168,8 @@ const OrcamentoTab = ({
         <input type="hidden" {...register('status')} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-
-          {/* Cliente: Lógica condicional de botão Adicionar/Editar */}
+          
+          {/* Cliente (Obrigatório) */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
             <div className="flex items-start gap-2">
@@ -208,11 +192,7 @@ const OrcamentoTab = ({
                             <CommandEmpty>Não encontrado.</CommandEmpty>
                             <CommandGroup>
                               {clientes.map(cliente => (
-                                <CommandItem
-                                  key={cliente.id}
-                                  value={cliente.nome_fantasia}
-                                  onSelect={() => { field.onChange(cliente.id); setClienteComboboxOpen(false); }}
-                                >
+                                <CommandItem key={cliente.id} value={cliente.nome_fantasia} onSelect={() => { field.onChange(cliente.id); setClienteComboboxOpen(false); }}>
                                   <CheckIcon className={cn("mr-2 h-4 w-4", field.value === cliente.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
                                   {cliente.nome_fantasia}
                                 </CommandItem>
@@ -225,33 +205,12 @@ const OrcamentoTab = ({
                   )}
                 />
               </div>
-
-              {/* Botão Condicional: Editar se houver ID, Adicionar se não houver [NOVO] */}
               {watchedClienteId ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  disabled={isDisabled}
-                  onClick={() => {
-                    const client = clientes.find(c => c.id === watchedClienteId);
-                    if (client) setClienteModal({ isOpen: true, data: client });
-                  }}
-                  className="border-gray-300 h-10 w-10 shrink-0"
-                  title="Editar Cliente Selecionado"
-                >
+                <Button type="button" variant="outline" size="icon" disabled={isDisabled} onClick={() => { const client = clientes.find(c => c.id === watchedClienteId); if (client) setClienteModal({ isOpen: true, data: client }); }} className="border-gray-300 h-10 w-10 shrink-0" title="Editar Cliente Selecionado">
                   <PencilIcon className="h-4 w-4 text-gray-600" />
                 </Button>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setClienteModal({ isOpen: true, data: null })}
-                  disabled={isDisabled}
-                  className="border-gray-300 h-10 w-10 shrink-0"
-                  title="Cadastrar Novo Cliente"
-                >
+                <Button type="button" variant="outline" size="icon" onClick={() => setClienteModal({ isOpen: true, data: null })} disabled={isDisabled} className="border-gray-300 h-10 w-10 shrink-0" title="Cadastrar Novo Cliente">
                   <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
                 </Button>
               )}
@@ -259,9 +218,9 @@ const OrcamentoTab = ({
             {errors.cliente_id && <p className="mt-1 text-xs text-red-600">{errors.cliente_id.message}</p>}
           </div>
 
-          {/* Responsável */}
+          {/* Responsável (Opcional) */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Responsável *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Responsável</label>
             <Controller
               control={control}
               name="usuario_id"
@@ -277,6 +236,7 @@ const OrcamentoTab = ({
                     <Command>
                       <CommandInput placeholder="Buscar..." />
                       <CommandList>
+                        <CommandItem onSelect={() => { field.onChange(null); setUsuarioComboboxOpen(false); }} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
                         <CommandGroup>
                           {usuarios.map(u => (
                             <CommandItem key={u.id} value={u.nome} onSelect={() => { field.onChange(u.id); setUsuarioComboboxOpen(false); }}>
@@ -293,9 +253,9 @@ const OrcamentoTab = ({
             />
           </div>
 
-          {/* Tipo de Evento */}
+          {/* Tipo de Evento (Opcional) */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento</label>
             <div className="flex gap-2">
               <div className="flex-1">
                 <Controller
@@ -313,6 +273,7 @@ const OrcamentoTab = ({
                         <Command>
                           <CommandInput placeholder="Buscar tipo..." />
                           <CommandList>
+                            <CommandItem onSelect={() => { field.onChange(null); setTipoEventoComboboxOpen(false); }} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
                             <CommandGroup>
                               {tiposEvento.map(tipo => (
                                 <CommandItem key={tipo.id} value={tipo.nome} onSelect={() => { field.onChange(tipo.id); setTipoEventoComboboxOpen(false); }}>
@@ -328,38 +289,28 @@ const OrcamentoTab = ({
                   )}
                 />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => setIsTipoEventoModalOpen(true)}
-                disabled={isDisabled}
-                className="border-gray-300 h-10 w-10"
-              >
+              <Button type="button" variant="outline" size="icon" onClick={() => setIsTipoEventoModalOpen(true)} disabled={isDisabled} className="border-gray-300 h-10 w-10">
                 <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
               </Button>
             </div>
           </div>
 
+          {/* Datas (Inicio Opcional) */}
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-gray-700">Período *</label>
+            <label className="text-sm font-semibold text-gray-700">Período</label>
             <Controller
               control={control}
               name="data_inicio"
               render={() => (
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn("w-full justify-start text-left font-normal border-gray-200 bg-gray-50/50 h-10", focusStyle)}
-                      disabled={isDisabled}
-                    >
+                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal border-gray-200 bg-gray-50/50 h-10", focusStyle)} disabled={isDisabled}>
                       <CalendarIcon className="mr-2 h-4 w-4 text-gray-400" />
                       {safeDateRange?.from ? (
                         safeDateRange.to ? (
                           <span className="text-gray-900">{format(safeDateRange.from, "dd/MM/yyyy")} - {format(safeDateRange.to, "dd/MM/yyyy")}</span>
                         ) : (<span className="text-gray-900">{format(safeDateRange.from, "dd/MM/yyyy")}</span>)
-                      ) : (<span className="text-gray-400">Selecionar datas</span>)}
+                      ) : (<span className="text-gray-400">Selecionar datas (Opcional)</span>)}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0 bg-white shadow-2xl border-gray-100 rounded-lg" align="start">
@@ -367,7 +318,7 @@ const OrcamentoTab = ({
                       mode="range"
                       selected={safeDateRange}
                       onSelect={(range) => {
-                        setValue('data_inicio', range?.from ? format(range.from, 'yyyy-MM-dd') : '', { shouldValidate: true });
+                        setValue('data_inicio', range?.from ? format(range.from, 'yyyy-MM-dd') : null, { shouldValidate: true });
                         setValue('data_fim', range?.to ? format(range.to, 'yyyy-MM-dd') : null, { shouldValidate: true });
                       }}
                       numberOfMonths={2}
@@ -379,7 +330,6 @@ const OrcamentoTab = ({
                         day_selected: "!bg-[#e30613] !text-white hover:!bg-[#e30613] focus:!bg-[#e30613]",
                         selected: "!bg-[#e30613] !text-white",
                         today: "text-[#e30613] bg-red-100 font-bold",
-                        // Ajuste para centralizar os seletores caso necessário
                         caption_dropdowns: "flex justify-center gap-1",
                       }}
                     />
@@ -418,27 +368,13 @@ const OrcamentoTab = ({
         </div>
 
         {/* Localização do Evento */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-gray-50/50 rounded-lg border border-gray-100 group">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-gray-50/50 rounded-lg border border-gray-100 group mt-4">
           <div className="md:col-span-12 flex items-center justify-between mb-1">
             <div className="flex items-center gap-2">
               <MapPinIcon className="w-4 h-4 text-[#e30613]" />
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Localização da Ação</span>
             </div>
-
-            {/* Botão Senior de Conferência no Google Maps */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={!canSearchLocation}
-              onClick={handleCheckLocation}
-              className={cn(
-                "h-7 text-[10px] font-bold uppercase tracking-tight transition-all",
-                canSearchLocation
-                  ? "text-[#e30613] hover:bg-red-50"
-                  : "text-gray-300 opacity-50 cursor-not-allowed"
-              )}
-            >
+            <Button type="button" variant="ghost" size="sm" disabled={!canSearchLocation} onClick={handleCheckLocation} className={cn("h-7 text-[10px] font-bold uppercase tracking-tight transition-all", canSearchLocation ? "text-[#e30613] hover:bg-red-50" : "text-gray-300 opacity-50 cursor-not-allowed")}>
               <ExternalLink className="w-3 h-3 mr-1.5" />
               Conferir no Google Maps
             </Button>
@@ -466,7 +402,7 @@ const OrcamentoTab = ({
                     <Command>
                       <CommandInput placeholder="Buscar UF..." className="h-9" />
                       <CommandList className="max-h-60">
-                        <CommandEmpty>Não encontrado.</CommandEmpty>
+                        <CommandItem onSelect={() => field.onChange(null)} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
                         <CommandGroup>
                           {ESTADOS_BRASIL.map((estado) => (
                             <CommandItem key={estado.value} value={estado.label} onSelect={() => field.onChange(estado.value)}>
@@ -494,10 +430,12 @@ const OrcamentoTab = ({
             return (
               <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 border border-gray-300 rounded-md relative items-start hover:border-[#e30613]/40 transition-colors">
                 <div className="md:col-span-2 self-end">
-                  <Input id={`itens.${index}.data`} label="Data *" type="date" {...register(`itens.${index}.data`)} className={focusStyle} disabled={isDisabled} />
+                  {/* Data agora é opcional */}
+                  <Input id={`itens.${index}.data`} label="Data" type="date" {...register(`itens.${index}.data`)} className={focusStyle} disabled={isDisabled} />
                 </div>
                 <div className="md:col-span-3">
-                  <label className="block text-sm font-medium text-gray-700">Descrição do Item *</label>
+                  {/* Descrição agora é opcional */}
+                  <label className="block text-sm font-medium text-gray-700">Descrição do Item</label>
                   <Textarea id={`itens.${index}.descricao`} {...register(`itens.${index}.descricao`)} disabled={isDisabled} className={cn("min-h-[42px] resize-y", focusStyle)} />
                 </div>
                 <div className="md:col-span-2">
@@ -531,12 +469,15 @@ const OrcamentoTab = ({
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <Input id={`itens.${index}.tipo_unidade`} label="Detalhes *" {...register(`itens.${index}.tipo_unidade`)} disabled={isDisabled} className={focusStyle} />
+                  {/* Detalhes/Unidade agora opcional */}
+                  <Input id={`itens.${index}.tipo_unidade`} label="Detalhes" {...register(`itens.${index}.tipo_unidade`)} disabled={isDisabled} className={focusStyle} />
                 </div>
                 <div className="md:col-span-1 self-end">
-                  <Input id={`itens.${index}.quantidade`} label="Qtd *" type="number" {...register(`itens.${index}.quantidade`, { valueAsNumber: true })} className={cn("h-[42px]", focusStyle)} disabled={isDisabled} />
+                  {/* Qtd agora opcional */}
+                  <Input id={`itens.${index}.quantidade`} label="Qtd" type="number" {...register(`itens.${index}.quantidade`, { valueAsNumber: true })} className={cn("h-[42px]", focusStyle)} disabled={isDisabled} />
                 </div>
                 <div className="md:col-span-2 relative self-end">
+                  {/* Valor Unitário ainda OBRIGATÓRIO */}
                   <Controller
                     name={`itens.${index}.valor_unitario`}
                     control={control}

@@ -14,16 +14,15 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public codigo!: string;
   public status!: EventoStatusEnum;
   public cliente_id!: number;
-  public usuario_id!: number;
+  public usuario_id!: number | null; // Agora opcional
   public data!: Date;
-  public data_inicio!: string;
+  public data_inicio!: string | null; // Agora opcional
   public data_fim!: string | null;
-  public tipo_evento_id!: number;
+  public tipo_evento_id!: number | null; // Agora opcional
   public valor!: number;
   public previsao_recebimento!: Date | null;
   public lucro!: number | null;
   
-  // Novos campos declarados na classe
   public manter_valor_manual!: boolean;
   public link_localizacao!: string | null;
 
@@ -49,49 +48,48 @@ Evento.init(
     codigo: {
       type: new DataTypes.STRING(50),
       unique: true,
-      allowNull: false,
+      allowNull: false, // Obrigatório
     },
     status: {
       type: DataTypes.ENUM(...Object.values(EventoStatusEnum)),
-      allowNull: false,
+      allowNull: false, // Obrigatório
       defaultValue: EventoStatusEnum.Orcamento,
     },
     cliente_id: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: false, // Obrigatório
       references: { model: Cliente, key: 'id' },
     },
     usuario_id: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true, // Agora permite null
       references: { model: Usuario, key: 'id' },
     },
     data: {
       type: DataTypes.DATE,
-      allowNull: false,
+      allowNull: false, // Obrigatório
     },
     data_inicio: {
-      type: DataTypes.DATEONLY, // Alterado para apenas data
-      allowNull: false,
+      type: DataTypes.DATEONLY,
+      allowNull: true, // Agora permite null
     },
     data_fim: {
-      type: DataTypes.DATEONLY, // Alterado para apenas data
+      type: DataTypes.DATEONLY,
       allowNull: true,
     },
     tipo_evento_id: { 
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true, // Agora permite null
       references: { model: TipoEvento, key: 'id' },
-      defaultValue: 1
+      // Removido defaultValue: 1, pois pode ser null agora
     },
     valor: {
       type: DataTypes.DECIMAL(12, 2),
-      allowNull: false,
+      allowNull: false, // Obrigatório
     },
-    // --- Campo de Controle Financeiro ---
     manter_valor_manual: {
       type: DataTypes.BOOLEAN,
-      allowNull: false,
+      allowNull: false, // Obrigatório
       defaultValue: false,
     },
     previsao_recebimento: {
@@ -103,7 +101,7 @@ Evento.init(
       allowNull: true,
     },
     link_localizacao: {
-      type: DataTypes.STRING(500), // 500 chars para links longos
+      type: DataTypes.STRING(500),
       allowNull: true,
     },
     local_evento: {

@@ -2,10 +2,7 @@
 
 import api from '../api';
 import { type EventoInterface } from '../../types/Evento/EventoInterface'; 
-import type { ItemEventoInterface } from '../../types/Evento/ItemEventoInterface';
 import { type EventoFilterState } from '@/pages/Admin/Eventos/components/EventoFilters';
-
-// ... (Tipos de Paginação mantidos) ...
 
 export type PaginationInfo = {
   totalItems: number;
@@ -19,31 +16,31 @@ export type GetEventoByIdResponse = {
   fotoPagination: PaginationInfo; 
 };
 
-type ItemEventoCreationPayload = Omit<ItemEventoInterface, 'id' | 'evento_id' | 'valor_total'> & {
+// Item agora tem campos opcionais
+type ItemEventoCreationPayload = {
+    id?: number;
+    descricao?: string | null;
+    tipo_unidade?: string | null;
+    quantidade?: number | null;
     valor_unitario: number; 
-    uniforme_id?: number | null; // <-- ADICIONADO
+    uniforme_id?: number | null;
+    data?: string | null;
 };
 
-// --- REFATORADO: PAYLOAD DA DIÁRIA ---
 type EventoDiariaPayload = {
   data_trabalho: string;
   cache_dia: number;
-  
-  // Novos campos adicionados
   horario_inicio_previsto: string;
   horario_fim_previsto: string;
   permite_intervalo: boolean;
   tempo_intervalo_minutos?: number | null;
 };
-// -------------------------------------
 
 type EventoPromotoraPayload = {
   promotora_id: number;
-  uniforme_id?: number | null; // <-- ADICIONADO
+  uniforme_id?: number | null;
   diarias: EventoDiariaPayload[]; 
 };
-
-// ... (Restante do arquivo permanece igual) ...
 
 type ItemEntregaPayload = {
   id?: number;
@@ -74,8 +71,6 @@ export type EventoApiPayload = Omit<EventoInterface,
   fornecedores?: EventoFornecedorPayload[];
 };
 
-// ... (Tipos de Listagem e Funções API mantidos) ...
-
 type EventoListCliente = { id: number; nome_fantasia: string; };
 type EventoListTipo = { id: number; nome: string; };
 type EventoListPromotora = { promotora: { id: number; nome: string; } };
@@ -84,9 +79,9 @@ type EventoListFornecedor = { fornecedor: { id: number; nome: string; } };
 export type EventoListItem = {
   id: number;
   codigo: string | null;
-  data_inicio: string;
+  data_inicio: string | null; // Pode vir nulo agora
   cliente: EventoListCliente;
-  tipo_evento: EventoListTipo;
+  tipo_evento?: EventoListTipo | null; // Pode vir nulo
   detalhesPromotoras: EventoListPromotora[];
   detalhesFornecedores: EventoListFornecedor[];
 };
@@ -134,7 +129,6 @@ export const getEventoById = async (
   if (pageSize) params.pageSize = pageSize;
 
   const response = await api.get(`/eventos/${id}`, { params: params });
-  console.log('Resposta do getEventoById:', response.data);
   return response.data; 
 };
 

@@ -15,11 +15,15 @@ const zodDateUTC = z.preprocess((val) => {
 
 const itemEventoSchema = z.object({
   id: z.number().optional(),
-  data: z.string({ message: 'A data do item é obrigatória.' }).nullable().optional(),
-  descricao: z.string().min(1, { message: 'A descrição do item é obrigatória.' }),
-  tipo_unidade: z.string().min(1, { message: 'O tipo de unidade é obrigatório.' }),
+  data: z.string().nullable().optional(),
+  // Descrição agora opcional
+  descricao: z.string().nullable().optional(),
+  // Tipo unidade agora opcional
+  tipo_unidade: z.string().nullable().optional(),
   uniforme_id: z.number().optional().nullable(),
-  quantidade: z.number().positive({ message: 'A quantidade deve ser maior que zero.' }),
+  // Quantidade agora opcional
+  quantidade: z.number().positive({ message: 'A quantidade deve ser maior que zero.' }).nullable().optional(),
+  // Valor unitário continua obrigatório e não negativo
   valor_unitario: z.number().nonnegative({ message: 'O valor unitário não pode ser negativo.' }),
 });
 
@@ -63,12 +67,15 @@ const fornecedorEventoSchema = z.object({
 // --- Schema Principal ---
 const createEventoBodySchema = z.object({
   cliente_id: z.number().positive(),
-  usuario_id: z.number().positive(),
+  // Usuario ID agora opcional
+  usuario_id: z.number().positive().nullable().optional(),
   status: z.nativeEnum(EventoStatusEnum).optional(),
   data: z.coerce.date(),
-  data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de data inválido (AAAA-MM-DD)"),
+  // Data inicio agora opcional
+  data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de data inválido (AAAA-MM-DD)").nullable().optional(),
   data_fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
-  tipo_evento_id: z.number().positive(),
+  // Tipo evento ID agora opcional
+  tipo_evento_id: z.number().positive().nullable().optional(),
   valor: z.number().nonnegative(),
   
   itens: z.array(itemEventoSchema).optional(),
@@ -82,7 +89,6 @@ const createEventoBodySchema = z.object({
   manter_valor_manual: z.boolean().optional().default(false),
   
   link_localizacao: z.string().optional().nullable(),
-
   local_evento: z.string().max(255).optional().nullable(),
   cidade_evento: z.string().max(100).optional().nullable(),
   uf_evento: z.string().length(2).optional().nullable(),

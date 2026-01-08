@@ -36,8 +36,8 @@ export interface DiariaPromotoraInterface {
   data_trabalho: string; 
   cache_dia: number; 
 
-  horario_inicio_previsto: string; // Formato HH:mm:ss
-  horario_fim_previsto: string;    // Formato HH:mm:ss
+  horario_inicio_previsto: string;
+  horario_fim_previsto: string;
   permite_intervalo: boolean;
   tempo_intervalo_minutos: number | null;
 
@@ -52,7 +52,6 @@ export interface DiariaPromotoraInterface {
   ajustes: AjusteDiariaInterface[];
   respostas_formulario: RespostaFormularioInterface[];
 }
-// ---------------------------------------------------------
 
 export interface EventoPromotoraDetalheInterface {
   uniforme: any;
@@ -106,17 +105,22 @@ export interface EventoInterface {
   codigo: string | null;
   status: EventoStatusEnum;
   cliente_id: number;
-  usuario_id: number;
-  data: string; 
-  data_inicio: string; // Agora tratará apenas YYYY-MM-DD
-  data_fim: string | null; // Agora tratará apenas YYYY-MM-DD
+  // Agora opcionais
+  usuario_id: number | null;
+  
+  data: string; // Data de referência (obrigatória no backend)
+  
+  // Agora opcionais
+  data_inicio: string | null; 
+  data_fim: string | null;
 
   local_evento?: string | null;
   cidade_evento?: string | null;
   uf_evento?: string | null;
 
-  tipo_evento_id: number;
-  tipo_evento?: TipoEventoInterface;
+  // Agora opcional
+  tipo_evento_id: number | null;
+  tipo_evento?: TipoEventoInterface | null;
 
   manter_valor_manual?: boolean;
   valor: number;
@@ -124,7 +128,7 @@ export interface EventoInterface {
   lucro: number | null;
 
   cliente?: ClienteInterface;
-  usuario?: UsuarioInterface;
+  usuario?: UsuarioInterface | null;
   itens?: ItemEventoInterface[];
   
   detalhesPromotoras?: EventoPromotoraDetalheInterface[];

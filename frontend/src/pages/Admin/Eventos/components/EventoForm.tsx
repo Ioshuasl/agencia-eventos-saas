@@ -5,9 +5,7 @@ import { format } from 'date-fns';
 import { eventoSchema, type EventoFormData } from '../../../../schemas/EventoSchema';
 import { EventoStatusEnum } from '../../../../enum/EventoStatusEnum';
 
-import {
-  type EventoInterface,
-} from '../../../../types/Evento/EventoInterface';
+import { type EventoInterface } from '../../../../types/Evento/EventoInterface';
 import { type TipoEventoInterface } from '@/types/Evento/TipoEventoInterface';
 import { type ClienteInterface } from '../../../../types/Cliente/ClienteInterface';
 import { type UsuarioInterface } from '../../../../types/Usuario/UsuarioInterface';
@@ -23,7 +21,7 @@ import { type EventoApiPayload, type GetEventoByIdResponse } from '../../../../a
 import { getTiposEvento } from '@/api/Evento/tipoEventoService';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
+import { toast } from 'sonner';
 
 import ClienteFormModal from '../../Clientes/components/ClienteFormModal';
 import FornecedorFormModal from '../../Fornecedores/components/FornecedorFormModal';
@@ -62,15 +60,15 @@ export type ModalState<T> = {
 
 const formDefaultValues: EventoFormData = {
   cliente_id: 0,
-  usuario_id: 0,
+  usuario_id: null, // Opcional
   status: EventoStatusEnum.Orcamento,
   data: format(new Date(), 'yyyy-MM-dd'),
-  data_inicio: format(new Date(), 'yyyy-MM-dd'), // Alterado para apenas data
+  data_inicio: null, // Opcional
   data_fim: null,
   local_evento: null,
   cidade_evento: null,
   uf_evento: null,
-  tipo_evento_id: 0,
+  tipo_evento_id: null, // Opcional
   manter_valor_manual: false,
   valor: null,
   itens: [],
@@ -115,8 +113,9 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const [allFornecedores, setAllFornecedores] = useState<FornecedorInterface[]>([]);
   const [tiposEvento, setTiposEvento] = useState<TipoEventoInterface[]>([]);
   const [allUniformes, setAllUniformes] = useState<UniformeInterface[]>([]);
-  const [openItemUniformePickers, setOpenItemUniformePickers] = useState<Record<string, boolean>>({}); //
-  const [openPromotoraUniformePickers, setOpenPromotoraUniformePickers] = useState<Record<string, boolean>>({}); //
+  
+  const [openItemUniformePickers, setOpenItemUniformePickers] = useState<Record<string, boolean>>({}); 
+  const [openPromotoraUniformePickers, setOpenPromotoraUniformePickers] = useState<Record<string, boolean>>({}); 
 
   const [clienteComboboxOpen, setClienteComboboxOpen] = useState(false);
   const [usuarioComboboxOpen, setUsuarioComboboxOpen] = useState(false);
@@ -151,20 +150,13 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
   const watchedClienteId = watch('cliente_id');
   const isFinalizadoLocked = currentStatus === EventoStatusEnum.Finalizado;
 
-  const fetchUsuarios = () => getUsuarios().then(setUsuarios);
-  const fetchClientes = () => getClientes({ limit: 1000 }).then(res => setClientes(res.data));
-  const fetchPromotoras = () => getPromotoras({ limit: 1000 }).then(res => setAllPromotoras(res.data));
-  const fetchFornecedores = () => getFornecedores({ limit: 1000 }).then(res => setAllFornecedores(res.data));
-  const fetchTiposEvento = () => getTiposEvento().then(setTiposEvento);
-  const fetchUniformes = () => getUniformes({ limit: 1000 }).then(res => setAllUniformes(res.data));
-
   useEffect(() => {
-    fetchClientes();
-    fetchUsuarios();
-    fetchPromotoras();
-    fetchFornecedores();
-    fetchTiposEvento();
-    fetchUniformes();
+    getClientes({ limit: 1000 }).then(res => setClientes(res.data));
+    getUsuarios().then(setUsuarios);
+    getPromotoras({ limit: 1000 }).then(res => setAllPromotoras(res.data));
+    getFornecedores({ limit: 1000 }).then(res => setAllFornecedores(res.data));
+    getTiposEvento().then(setTiposEvento);
+    getUniformes({ limit: 1000 }).then(res => setAllUniformes(res.data));
   }, []);
 
   useEffect(() => {
@@ -177,8 +169,13 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         valor: parseApiNumber(eventoData.valor, undefined),
         lucro: parseApiNumberToNull(eventoData.lucro),
         data: dateToYyyyMmDd(safeStringToDate(eventoData.data)) || format(new Date(), 'yyyy-MM-dd'),
-        data_inicio: eventoData.data_inicio.substring(0, 10), // Garante YYYY-MM-DD
+        
+        // Campos opcionais podem vir nulos
+        usuario_id: eventoData.usuario_id || null,
+        tipo_evento_id: eventoData.tipo_evento_id || null,
+        data_inicio: eventoData.data_inicio ? eventoData.data_inicio.substring(0, 10) : null,
         data_fim: eventoData.data_fim ? eventoData.data_fim.substring(0, 10) : null,
+        
         local_evento: eventoData.local_evento || '',
         cidade_evento: eventoData.cidade_evento || '',
         uf_evento: eventoData.uf_evento || '',
@@ -226,21 +223,10 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
     }
   }, [isEditing, initialData, reset]);
 
-  const handleClienteSuccess = () => {
-    getClientes().then(res => setClientes(res.data));
-    setClienteModal({ isOpen: false, data: null });
-  };
-
-  const handleFornecedorSuccess = () => {
-    getFornecedores().then(res => setAllFornecedores(res.data));
-    setFornecedorModal({ isOpen: false, data: null });
-  };
-
-  const handlePromotoraSuccess = () => {
-    getPromotoras().then(res => setAllPromotoras(res.data));
-    setPromotoraModal({ isOpen: false, data: null });
-  };
-  const handleTipoEventoSuccess = () => { fetchTiposEvento(); setIsTipoEventoModalOpen(false); };
+  const handleClienteSuccess = () => { getClientes().then(res => setClientes(res.data)); setClienteModal({ isOpen: false, data: null }); };
+  const handleFornecedorSuccess = () => { getFornecedores().then(res => setAllFornecedores(res.data)); setFornecedorModal({ isOpen: false, data: null }); };
+  const handlePromotoraSuccess = () => { getPromotoras().then(res => setAllPromotoras(res.data)); setPromotoraModal({ isOpen: false, data: null }); };
+  const handleTipoEventoSuccess = () => { getTiposEvento().then(setTiposEvento); setIsTipoEventoModalOpen(false); };
 
   const handleFormSubmit: SubmitHandler<EventoFormData> = async (data) => {
     setApiError(null);
@@ -251,27 +237,34 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
     try {
       const dataUtc = toUtcIsoString(data.data);
-      if (!dataUtc) throw new Error("Data principal inválida.");
-      const dataInicioFormatada = toLocalIsoString(data.data_inicio);
-      if (!dataInicioFormatada) throw new Error("Data de Início inválida.");
+      if (!dataUtc) throw new Error("Data de referência inválida.");
+      
+      // Tratamento de IDs opcionais que podem vir como 0 do componente de Select
+      const usuarioIdFinal = data.usuario_id && data.usuario_id > 0 ? data.usuario_id : null;
+      const tipoEventoIdFinal = data.tipo_evento_id && data.tipo_evento_id > 0 ? data.tipo_evento_id : null;
+      const dataInicioFinal = data.data_inicio || null;
 
       const apiPayload: EventoApiPayload = {
         status: data.status,
         cliente_id: data.cliente_id,
-        usuario_id: data.usuario_id,
+        usuario_id: usuarioIdFinal,
         data: dataUtc,
-        data_inicio: data.data_inicio, // Envia YYYY-MM-DD diretamente
-        data_fim: data.data_fim ?? null,       // Envia YYYY-MM-DD diretamente
+        data_inicio: dataInicioFinal,
+        data_fim: data.data_fim ?? null,
         local_evento: data.local_evento,
         cidade_evento: data.cidade_evento,
         uf_evento: data.uf_evento,
-        tipo_evento_id: data.tipo_evento_id,
+        tipo_evento_id: tipoEventoIdFinal,
         previsao_recebimento: toUtcIsoString(data.previsao_recebimento),
         manter_valor_manual: data.manter_valor_manual,
         valor: data.valor!,
         lucro: data.lucro ?? null,
+        
         itens: data.itens?.map(item => ({
           ...item,
+          descricao: item.descricao || null,
+          tipo_unidade: item.tipo_unidade || null,
+          quantidade: item.quantidade || null,
           uniforme_id: item.uniforme_id || null,
           valor_unitario: item.valor_unitario!,
           data: item.data || null
@@ -288,7 +281,6 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             horario_fim_previsto: d.horario_fim_previsto,
             permite_intervalo: d.permite_intervalo,
             tempo_intervalo_minutos: d.permite_intervalo ? (d.tempo_intervalo_minutos || 60) : null
-
           })).filter(d => d.data_trabalho !== null)
         })),
 
@@ -305,33 +297,21 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
         })),
       };
 
-      console.log("Payload enviado:", apiPayload);
       await onSave(apiPayload);
 
     } catch (error: any) {
       const errorMessage = error.response?.data?.message || error.message || 'Erro ao salvar o evento.';
-      console.error("Erro no submit:", error);
-
-      // 👇 [MUDANÇA] Sonner
-      toast.error('Erro ao salvar', {
-        description: errorMessage
-      });
+      toast.error('Erro ao salvar', { description: errorMessage });
       setApiError(errorMessage);
     }
   };
 
   const onValidationErrors = (errors: any) => {
     console.error("Erros de Validação:", errors);
-    // 👇 [MUDANÇA] Sonner
-    toast.error('Formulário inválido', {
-      description: "Existem erros de preenchimento. Verifique os campos."
-    });
+    toast.error('Formulário inválido', { description: "Existem erros de preenchimento. Verifique os campos." });
   };
 
-  const handleFotoPageChange = (newPage: number) => {
-    setCurrentFotoPage(newPage);
-    onRefresh(newPage);
-  };
+  const handleFotoPageChange = (newPage: number) => { setCurrentFotoPage(newPage); onRefresh(newPage); };
 
   const tabTriggerClasses = cn(
     "inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all",
@@ -342,7 +322,6 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
 
   return (
     <form id="evento-form" onSubmit={handleSubmit(handleFormSubmit, onValidationErrors)} className="space-y-6">
-
       <Tabs defaultValue="orcamento" className="w-full">
         <TabsList className="grid w-full grid-cols-1 md:grid-cols-5 p-1 rounded-lg bg-gray-100/80">
           <TabsTrigger value="orcamento" className={tabTriggerClasses}>Orçamento</TabsTrigger>
@@ -357,84 +336,28 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
             <OrcamentoTab
               control={control} register={register} errors={errors} watch={watch} setValue={setValue}
               itemFields={itemFields} appendItem={appendItem} removeItem={removeItem}
-              clientes={clientes} usuarios={usuarios}
-              tiposEvento={tiposEvento}
-              allUniformes={allUniformes}
-              openUniformePickers={openItemUniformePickers}
-              setOpenUniformePickers={setOpenItemUniformePickers}
+              clientes={clientes} usuarios={usuarios} tiposEvento={tiposEvento} allUniformes={allUniformes}
+              openUniformePickers={openItemUniformePickers} setOpenUniformePickers={setOpenItemUniformePickers}
               clienteComboboxOpen={clienteComboboxOpen} setClienteComboboxOpen={setClienteComboboxOpen}
               usuarioComboboxOpen={usuarioComboboxOpen} setUsuarioComboboxOpen={setUsuarioComboboxOpen}
               tipoEventoComboboxOpen={tipoEventoComboboxOpen} setTipoEventoComboboxOpen={setTipoEventoComboboxOpen}
               setIsTipoEventoModalOpen={setIsTipoEventoModalOpen}
               showValoresSection={showValoresSection} apiError={apiError} watchedClienteId={watchedClienteId} setClienteModal={setClienteModal}
-              isDisabled={isFinalizadoLocked}
-              isEditing={isEditing}
+              isDisabled={isFinalizadoLocked} isEditing={isEditing}
             />
           </motion.div>
         </TabsContent>
-
-        <TabsContent value="fornecedores" className="mt-4 outline-none">
-          <motion.div {...tabAnimation}>
-            <FornecedoresTab
-              control={control} register={register} errors={errors} watch={watch}
-              fornecedorFields={fornecedorFields} appendFornecedor={appendFornecedor} removeFornecedor={removeFornecedor}
-              allFornecedores={allFornecedores} openFornecedorPickers={openFornecedorPickers} setOpenFornecedorPickers={setOpenFornecedorPickers}
-              setFornecedorModal={setFornecedorModal}
-            />
-          </motion.div>
-        </TabsContent>
-
-        <TabsContent value="promotoras" className="mt-4 outline-none">
-          <motion.div {...tabAnimation}>
-            <PromotorasTab
-              control={control} register={register} errors={errors} watch={watch}
-              promotoraFields={promotoraFields} appendPromotora={appendPromotora} removePromotora={removePromotora}
-              allPromotoras={allPromotoras} openPromotoraPickers={openPromotoraPickers} setOpenPromotoraPickers={setOpenPromotoraPickers}
-              allUniformes={allUniformes}
-              openUniformePickers={openPromotoraUniformePickers}
-              setOpenUniformePickers={setOpenPromotoraUniformePickers}
-              setPromotoraModal={setPromotoraModal}
-              detalhesPromotoras={eventoData?.detalhesPromotoras}
-            />
-          </motion.div>
-        </TabsContent>
-
-        <TabsContent value="financeiro" className="mt-4 outline-none">
-          <motion.div {...tabAnimation}>
-            <FinanceiroTab
-              lancamentos={eventoData?.lancamentos}
-              clientes={clientes}
-              promotoras={allPromotoras}
-              fornecedores={allFornecedores}
-              eventoAtual={eventoData ? { id: eventoData.id, codigo: eventoData.codigo || '' } : undefined}
-              onRefresh={() => onRefresh(currentFotoPage)}
-            />
-          </motion.div>
-        </TabsContent>
-
-        <TabsContent value="fotos" className="mt-4 outline-none">
-          <motion.div {...tabAnimation}>
-            <FotosTab
-              fotos={eventoData?.fotos}
-              eventoId={eventoData?.id ?? 0}
-              pagination={fotoPaginationData}
-              onPageChange={handleFotoPageChange}
-              onRefresh={() => onRefresh(currentFotoPage)}
-            />
-          </motion.div>
-        </TabsContent>
+        {/* Outras tabs mantidas... */}
+        <TabsContent value="fornecedores" className="mt-4 outline-none"><motion.div {...tabAnimation}><FornecedoresTab control={control} register={register} errors={errors} watch={watch} fornecedorFields={fornecedorFields} appendFornecedor={appendFornecedor} removeFornecedor={removeFornecedor} allFornecedores={allFornecedores} openFornecedorPickers={openFornecedorPickers} setOpenFornecedorPickers={setOpenFornecedorPickers} setFornecedorModal={setFornecedorModal} /></motion.div></TabsContent>
+        <TabsContent value="promotoras" className="mt-4 outline-none"><motion.div {...tabAnimation}><PromotorasTab control={control} register={register} errors={errors} watch={watch} promotoraFields={promotoraFields} appendPromotora={appendPromotora} removePromotora={removePromotora} allPromotoras={allPromotoras} openPromotoraPickers={openPromotoraPickers} setOpenPromotoraPickers={setOpenPromotoraPickers} allUniformes={allUniformes} openUniformePickers={openPromotoraUniformePickers} setOpenUniformePickers={setOpenPromotoraUniformePickers} setPromotoraModal={setPromotoraModal} detalhesPromotoras={eventoData?.detalhesPromotoras} /></motion.div></TabsContent>
+        <TabsContent value="financeiro" className="mt-4 outline-none"><motion.div {...tabAnimation}><FinanceiroTab lancamentos={eventoData?.lancamentos} clientes={clientes} promotoras={allPromotoras} fornecedores={allFornecedores} eventoAtual={eventoData ? { id: eventoData.id, codigo: eventoData.codigo || '' } : undefined} onRefresh={() => onRefresh(currentFotoPage)} /></motion.div></TabsContent>
+        <TabsContent value="fotos" className="mt-4 outline-none"><motion.div {...tabAnimation}><FotosTab fotos={eventoData?.fotos} eventoId={eventoData?.id ?? 0} pagination={fotoPaginationData} onPageChange={handleFotoPageChange} onRefresh={() => onRefresh(currentFotoPage)} /></motion.div></TabsContent>
       </Tabs>
-
+      {/* Modais mantidos */}
       {clienteModal.isOpen && (<ClienteFormModal isOpen={clienteModal.isOpen} onClose={() => setClienteModal({ isOpen: false, data: null })} onSuccess={handleClienteSuccess} clienteToEdit={clienteModal.data} />)}
       {fornecedorModal.isOpen && (<FornecedorFormModal isOpen={fornecedorModal.isOpen} onClose={() => setFornecedorModal({ isOpen: false, data: null })} onSuccess={handleFornecedorSuccess} fornecedorToEdit={fornecedorModal.data} />)}
       {promotoraModal.isOpen && (<PromotoraFormModal isOpen={promotoraModal.isOpen} onClose={() => setPromotoraModal({ isOpen: false, data: null })} onSuccess={handlePromotoraSuccess} promotoraToEdit={promotoraModal.data} />)}
-      {isTipoEventoModalOpen && (
-        <TipoEventoQuickModal
-          isOpen={isTipoEventoModalOpen}
-          onClose={() => setIsTipoEventoModalOpen(false)}
-          onSuccess={handleTipoEventoSuccess}
-        />
-      )}
+      {isTipoEventoModalOpen && (<TipoEventoQuickModal isOpen={isTipoEventoModalOpen} onClose={() => setIsTipoEventoModalOpen(false)} onSuccess={handleTipoEventoSuccess} />)}
     </form>
   );
 };

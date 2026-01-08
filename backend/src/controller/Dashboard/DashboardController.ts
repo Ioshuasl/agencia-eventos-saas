@@ -88,7 +88,6 @@ class DashboardController {
                   {
                     model: AjusteDiaria, 
                     as: 'ajustes',
-                    // --- REFATORAÇÃO: Incluído comprovante_url ---
                     attributes: ['id', 'tipo', 'valor', 'descricao', 'comprovante_url']
                   }
                 ]
@@ -114,7 +113,6 @@ class DashboardController {
                 [Op.between]: [inicioDia, fimDia]
               }
             },
-            // --- REFATORAÇÃO: Incluído foto_url ---
             attributes: ['id', 'hora_registro', 'tipo_registro', 'localizacao', 'foto_url'],
             order: [['hora_registro', 'ASC']] 
           }
@@ -143,6 +141,10 @@ class DashboardController {
           
         totalReceber = totalReceber + totalExtras - totalDescontos;
 
+        // --- CORREÇÃO ERRO 2: Verifica se data_inicio existe antes de criar Date ---
+        const inicioStr = evento.data_inicio ? new Date(evento.data_inicio).toLocaleDateString() : 'S/D';
+        const fimStr = evento.data_fim ? new Date(evento.data_fim).toLocaleDateString() : '...';
+
         return {
           promotora: {
             id: p.id,
@@ -156,7 +158,7 @@ class DashboardController {
             codigo: evento.codigo,
             cliente: evento.cliente?.nome_fantasia,
             tipo: evento.tipo_evento?.nome, 
-            periodo: `${new Date(evento.data_inicio).toLocaleDateString()} até ${evento.data_fim ? new Date(evento.data_fim).toLocaleDateString() : '...'}`
+            periodo: `${inicioStr} até ${fimStr}`
           },
           
           escala_planejada: {
@@ -176,7 +178,7 @@ class DashboardController {
                 tipo: a.tipo,
                 valor: a.valor,
                 descricao: a.descricao,
-                comprovante: a.comprovante_url // <-- Mapeado aqui
+                comprovante: a.comprovante_url 
             }))
           },
           
@@ -185,7 +187,7 @@ class DashboardController {
             tipo: pto.tipo_registro,
             hora: pto.hora_registro,
             localizacao: pto.localizacao,
-            foto_evidencia: pto.foto_url // <-- Mapeado aqui
+            foto_evidencia: pto.foto_url 
           }))
         };
       });
@@ -203,15 +205,12 @@ class DashboardController {
    */
   async getLancamentosPorVencimento(req: Request, res: Response) {
     try {
-      // Data de hoje zerada (00:00:00) para comparação correta de datas
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
 
-      // Buscamos TUDO que está Pendente.
-      // Removemos o filtro de 'data >= dataInicio' para que os atrasados (antigos) apareçam.
       const lancamentos = await LancamentoFinanceiro.findAll({
         where: {
-          status: 'pendente' // Filtra apenas o que está aberto no banco
+          status: 'pendente' 
         },
         attributes: [
           'id', 'descricao', 'valor', 'data_vencimento', 'tipo', 'status', 'categoria_entidade'
@@ -222,15 +221,12 @@ class DashboardController {
           { model: Promotora, as: 'promotora', attributes: ['id', 'nome'] },
           { model: Fornecedor, as: 'fornecedor', attributes: ['id', 'nome'] }
         ],
-        // Ordena pela data: Os mais antigos (atrasados) aparecem primeiro no topo da lista
         order: [['data_vencimento', 'ASC']] 
       });
 
       const resultadoFormatado = lancamentos.map(lanc => {
-        // Tipagem 'any' temporária para acessar includes dinâmicos com segurança
         const item: any = lanc; 
         
-        // Resolve o nome da entidade (Cliente, Promotora ou Fornecedor)
         let nomeEntidade = 'N/A';
         if (item.cliente) {
             nomeEntidade = item.cliente.nome_fantasia || item.cliente.razao_social;
@@ -240,15 +236,13 @@ class DashboardController {
             nomeEntidade = item.fornecedor.nome;
         }
 
-        const dataVencimento = new Date(lanc.data_vencimento!);
+        const dataVencimento = lanc.data_vencimento ? new Date(lanc.data_vencimento) : null;
         
-        // --- LÓGICA DO STATUS CALCULADO (Opção 2) ---
-        // Se for pendente e a data for menor que hoje, visualmente é 'atrasado'.
         let statusVisual = lanc.status;
-        const isAtrasado = lanc.status === 'pendente' && dataVencimento < hoje;
+        const isAtrasado = lanc.status === 'pendente' && dataVencimento && dataVencimento < hoje;
 
         if (isAtrasado) {
-          statusVisual = 'atrasado' as any; // Altera o status apenas para o JSON de retorno
+          statusVisual = 'atrasado' as any; 
         }
 
         return {
@@ -257,13 +251,8 @@ class DashboardController {
           valor: lanc.valor,
           vencimento: lanc.data_vencimento,
           tipo: lanc.tipo,
-          
-          // Aqui entregamos o status "mentiroso" (calculado) para o front-end saber pintar de vermelho
           status: statusVisual, 
-          
-          // Flag extra útil para lógica de UI (ex: exibir ícone de alerta)
           is_atrasado: isAtrasado,
-
           evento: item.evento ? item.evento.codigo : null,
           entidade: { 
             tipo: lanc.categoria_entidade, 
