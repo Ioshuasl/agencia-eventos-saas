@@ -81,7 +81,7 @@ export const eventoSchema = z.object({
 
   local_evento: stringToNull.optional(),
   cidade_evento: stringToNull.optional(),
-  uf_evento: z.string().length(2, { message: "UF deve ter 2 caracteres" }).nullable().optional(),
+  uf_evento: z.string().nullable().optional(),
 
   // Tipo Evento agora opcional
   tipo_evento_id: z.number().nullable().optional(),

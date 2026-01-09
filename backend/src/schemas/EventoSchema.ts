@@ -91,7 +91,7 @@ const createEventoBodySchema = z.object({
   link_localizacao: z.string().optional().nullable(),
   local_evento: z.string().max(255).optional().nullable(),
   cidade_evento: z.string().max(100).optional().nullable(),
-  uf_evento: z.string().length(2).optional().nullable(),
+  uf_evento: z.string().optional().nullable(),
 });
 
 export const createEventoSchema = z.object({
