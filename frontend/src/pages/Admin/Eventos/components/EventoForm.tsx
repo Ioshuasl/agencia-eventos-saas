@@ -326,6 +326,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh }: EventoFormPro
           <motion.div {...tabAnimation}>
             <OrcamentoTab
               control={control} register={register} errors={errors} watch={watch} setValue={setValue}
+              eventoId={eventoData?.id}
               itemFields={itemFields} appendItem={appendItem} removeItem={removeItem}
               clientes={clientes} usuarios={usuarios} tiposEvento={tiposEvento} allUniformes={allUniformes}
               openUniformePickers={openItemUniformePickers} setOpenUniformePickers={setOpenItemUniformePickers}

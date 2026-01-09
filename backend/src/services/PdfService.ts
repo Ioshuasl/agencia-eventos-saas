@@ -1,227 +1,267 @@
-import puppeteer from 'puppeteer';
+
+import puppeteer, { Browser } from 'puppeteer';
 import fs from 'fs/promises';
 import path from 'path';
 
-const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
+// --- Helpers de Formatação ---
+const formatCurrency = (value: number | null | undefined) => {
+  const numericValue = Number(value || 0);
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(numericValue);
 };
 
 const formatDate = (dateInput: Date | string | null | undefined) => {
-  if (!dateInput) return 'N/A';
-  
+  if (!dateInput) return null;
   try {
-    let d: Date;
-
-    // Verifica se é uma string antes de chamar .includes()
-    if (typeof dateInput === 'string') {
-        // Se tem 'T' (ISO completo) usa direto, senão adiciona hora UTC
-        d = new Date(dateInput.includes('T') ? dateInput : `${dateInput}T00:00:00Z`);
-    } else {
-        // Se já é um objeto Date, usa direto
-        d = dateInput;
-    }
-
+    const d = typeof dateInput === 'string' 
+      ? new Date(dateInput.includes('T') ? dateInput : `${dateInput}T00:00:00Z`) 
+      : dateInput;
     return d.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-  } catch (e) {
-    return 'Data inválida';
-  }
+  } catch (e) { return null; }
+};
+
+const formatDocumento = (val: string | undefined | null) => {
+  if (!val) return null;
+  const v = val.replace(/\D/g, '');
+  return v.length > 11 
+    ? v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5") 
+    : v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+};
+
+const formatTelefone = (val: string | undefined | null) => {
+  if (!val) return null;
+  const v = val.replace(/\D/g, '');
+  if (v.length === 11) return v.replace(/^(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
+  if (v.length === 10) return v.replace(/^(\d{2})(\d{4})(\d{4})/, "($1) $2-$3");
+  return val;
+};
+
+const formatEnderecoCompleto = (endereco: any) => {
+    if (!endereco) return null;
+    const partes = [
+        endereco.logradouro,
+        endereco.bairro,
+        endereco.cidade && endereco.estado ? `${endereco.cidade}-${endereco.estado}` : (endereco.cidade || endereco.estado)
+    ].filter(parte => parte && parte.trim() !== '');
+    return partes.length > 0 ? partes.join(', ') : null;
 };
 
 class PdfService {
   
-  private async getLogoBase64(): Promise<string> {
-    try {
-      let logoPath = path.join(__dirname, '..', 'assets', 'oppus.png');
-      // Verifica se existe
-      try {
-        await fs.access(logoPath);
-      } catch {
-        console.warn(`[PdfService] Logo não encontrado em ${logoPath}, tentando caminho da raiz...`);
-        logoPath = path.join(process.cwd(), 'src', 'assets', 'oppus.png');
-      }
+  // Singleton para manter o navegador aberto
+  private browser: Browser | null = null;
+  private closeTimer: NodeJS.Timeout | null = null;
+  private logoCache: string | null = null;
+  private isInitializing: boolean = false;
 
-      console.log(`[PdfService] Carregando logo de: ${logoPath}`);
-      
-      const imageBuffer = await fs.readFile(logoPath);
-      return `data:image/png;base64,${imageBuffer.toString('base64')}`;
+  /**
+   * Método de Aquecimento (Chamado pelo server.ts)
+   */
+  public async warmUp() {
+    console.log("[PdfService] 🔥 Iniciando WarmUp...");
+    try {
+        const start = Date.now();
+        await this.getBrowserInstance();
+        console.log(`[PdfService] ✅ WarmUp concluído em ${Date.now() - start}ms! Navegador pronto.`);
     } catch (error) {
-      console.error("[PdfService] Erro crítico ao carregar logo:", error);
-      return ""; // Retorna vazio para não quebrar o PDF, mas loga o erro
+        console.error("[PdfService] ❌ Falha no WarmUp:", error);
     }
   }
 
-  public async gerarPdfOrcamento(evento: any, outputPath: string): Promise<void> {
-    const logoBase64 = await this.getLogoBase64();
-    
-    // Recalcula o total se o evento não tiver o valor salvo (fallback)
-    const totalItens = evento.itens?.reduce((acc: number, item: any) => {
-      return acc + (Number(item.quantidade || 0) * Number(item.valor_unitario || 0));
-    }, 0) || 0;
-    
-    const valorTotal = Number(evento.valor) || totalItens;
+  private async getBrowserInstance(): Promise<Browser> {
+    if (this.closeTimer) {
+      clearTimeout(this.closeTimer);
+      this.closeTimer = null;
+    }
 
-    // --- HTML ESTRUTURADO IGUAL AO REACT ---
+    if (this.browser && this.browser.isConnected()) {
+      return this.browser;
+    }
+
+    if (this.isInitializing) {
+        while (this.isInitializing) {
+            await new Promise(r => setTimeout(r, 100));
+        }
+        if (this.browser && this.browser.isConnected()) return this.browser;
+    }
+
+    this.isInitializing = true;
+    try {
+      console.log("[PdfService] 🚀 Lançando nova instância do Chrome...");
+      
+      this.browser = await puppeteer.launch({ 
+        headless: true,
+        pipe: true, // IMPORTANTE: Corrige o erro ECONNRESET e é mais rápido
+        args: [
+          '--no-sandbox', 
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu',
+          '--no-first-run'
+        ]
+      });
+      return this.browser;
+    } catch (error) {
+      console.error("[PdfService] Erro fatal ao iniciar Puppeteer:", error);
+      throw error;
+    } finally {
+      this.isInitializing = false;
+    }
+  }
+
+  private scheduleBrowserClose() {
+    if (this.closeTimer) clearTimeout(this.closeTimer);
+    // Fecha após 10 minutos de inatividade
+    this.closeTimer = setTimeout(async () => {
+      if (this.browser) {
+        console.log("[PdfService] 💤 Fechando navegador por inatividade...");
+        await this.browser.close();
+        this.browser = null;
+      }
+    }, 600 * 1000); 
+  }
+
+  private async getLogoBase64(): Promise<string> {
+    if (this.logoCache) return this.logoCache;
+    try {
+      let logoPath = path.join(__dirname, '..', 'assets', 'oppus.png');
+      try { await fs.access(logoPath); } catch { logoPath = path.join(process.cwd(), 'src', 'assets', 'oppus.png'); }
+      const imageBuffer = await fs.readFile(logoPath);
+      this.logoCache = `data:image/png;base64,${imageBuffer.toString('base64')}`;
+      return this.logoCache;
+    } catch (error) { return ""; }
+  }
+
+  public async gerarPdfOrcamento(evento: any): Promise<Buffer> {
+    // 1. Dados
+    const logoBase64 = await this.getLogoBase64();
+    const totalItens = evento.itens?.reduce((acc: number, item: any) => acc + (Number(item.quantidade || 0) * Number(item.valor_unitario || 0)), 0) || 0;
+    const valorTotalOrcamento = Number(evento.valor) || totalItens;
+    const clienteNome = evento.cliente?.nome_fantasia || evento.cliente?.razao_social || 'Cliente';
+    const clienteDoc = formatDocumento(evento.cliente?.cnpj);
+    const clienteEndereco = formatEnderecoCompleto(evento.cliente?.endereco);
+    const clienteTel = formatTelefone(evento.cliente?.telefone_empresa);
+    const responsavelNome = evento.usuario?.nome;
+    const tipoEventoNome = evento.tipo_evento?.nome;
+    const dataEmissao = formatDate(evento.data);
+
+    // 2. HTML Otimizado
     const htmlContent = `
     <!DOCTYPE html>
     <html lang="pt-br">
     <head>
       <meta charset="UTF-8">
-      <script src="https://cdn.tailwindcss.com"></script>
       <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
-        body { 
-            font-family: 'Inter', sans-serif; 
-            -webkit-print-color-adjust: exact; 
-            print-color-adjust: exact;
-            background-color: white;
-        }
-        /* Classe crucial para quebra de linha em Description/Details */
-        .whitespace-pre-line {
-            white-space: pre-line;
-        }
-        /* Ajuste de tabela para evitar quebras feias */
-        tr { page-break-inside: avoid; }
+        body { font-family: sans-serif; padding: 40px; color: #1f2937; margin: 0; }
+        .header { display: flex; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 20px; }
+        .brand-red { color: #e30613; }
+        .badge { background-color: #e30613; color: white; padding: 5px 20px; font-weight: bold; font-size: 24px; display: inline-block; }
+        .section-title { background-color: #f3f4f6; border-left: 4px solid #e30613; padding: 5px 15px; font-weight: bold; margin-top: 20px; text-transform: uppercase; font-size: 14px; }
+        .grid { display: grid; grid-template-columns: 140px 1fr; gap: 5px; margin-top: 10px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { text-align: left; font-size: 12px; color: #6b7280; padding: 8px; border-bottom: 1px solid #e5e7eb; }
+        td { padding: 8px; font-size: 14px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+        .text-right { text-align: right; }
+        .footer { display: flex; justify-content: space-between; margin-top: 20px; border-top: 1px solid #e5e7eb; padding-top: 10px; align-items: flex-end; }
+        .total-val { font-size: 30px; font-weight: bold; color: #e30613; line-height: 1; }
+        .assinatura { margin-top: 60px; text-align: center; }
+        .assinatura-line { border-top: 1px solid #9ca3af; width: 60%; margin: 0 auto; padding-top: 10px; }
+        .text-xs { font-size: 12px; color: #9ca3af; }
       </style>
     </head>
-    <body class="p-10">
-      
-      <div class="max-w-[794px] mx-auto flex flex-col min-h-[950px]">
-        
-        <header class="flex justify-between items-start pb-6">
-          <div>
-            ${logoBase64 ? `<img src="${logoBase64}" alt="Logo" class="w-40" />` : '<h1 class="text-2xl font-bold">OPPUS</h1>'}
-            <div class="mt-2 text-xs text-gray-600">
-              <p>Oppus Eventos e Marketing Promocional</p>
-              <p>Priscila Candida do Nascimento Batista</p>
-            </div>
-          </div>
-          <div class="text-right">
-            <div class="bg-[#e30613] text-white font-bold text-3xl px-6 py-2 shadow-sm inline-block">
-              ORÇAMENTO
-            </div>
-            <p class="text-sm text-gray-700 font-medium mt-2">
-              Nº DO ORÇAMENTO: ${evento.codigo || 'N/A'}
-            </p>
-          </div>
-        </header>
+    <body>
+      <div class="header">
+        <div>
+           ${logoBase64 ? `<img src="${logoBase64}" width="160" />` : '<h1 class="brand-red">OPPUS</h1>'}
+           <div style="font-size: 12px; color: #6b7280; margin-top:5px;">
+             <b>Oppus Eventos e Marketing Promocional</b><br>Priscila Candida do Nascimento Batista
+           </div>
+        </div>
+        <div class="text-right">
+          <div class="badge">ORÇAMENTO</div>
+          <p style="margin: 5px 0 0 0; font-size: 14px; color: #4b5563;">Nº: <b>${evento.codigo || '-'}</b></p>
+        </div>
+      </div>
 
-        <section class="mt-10">
-          <h3 class="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full border-l-4 border-[#e30613]">
-            INFORMAÇÕES DO CLIENTE
-          </h3>
-          <div class="mt-4 px-4 grid grid-cols-[140px_1fr] gap-y-1 text-sm">
-            <div class="flex gap-2">
-                <span class="font-bold text-gray-800 w-32">CLIENTE:</span>
-                <span class="text-gray-700">${evento.cliente?.nome_fantasia || 'N/A'}</span>
-            </div>
-            <div class="flex gap-2">
-                <span class="font-bold text-gray-800 w-32">CNPJ:</span>
-                <span class="text-gray-700">${evento.cliente?.cnpj || 'N/A'}</span>
-            </div>
-            <div class="flex gap-2">
-                <span class="font-bold text-gray-800 w-32">ENDEREÇO:</span>
-                <span class="text-gray-700">
-                    ${evento.cliente?.endereco ? `${evento.cliente.endereco.logradouro || ''}, ${evento.cliente.endereco.bairro || ''} ${evento.cliente.endereco.cidade || ''}-${evento.cliente.endereco.estado || ''}` : 'N/A'}
-                </span>
-            </div>
-            <div class="flex gap-2">
-                <span class="font-bold text-gray-800 w-32">TELEFONE:</span>
-                <span class="text-gray-700">${evento.cliente?.telefone_empresa || 'N/A'}</span>
-            </div>
-            <div class="flex gap-2">
-                <span class="font-bold text-gray-800 w-32">TIPO DE EVENTO:</span>
-                <span class="text-gray-700">${evento.tipo_evento?.nome || 'N/A'}</span>
-            </div>
-          </div>
-        </section>
+      <div class="section-title">Informações do Cliente</div>
+      <div class="grid">
+        <b>CLIENTE:</b> <span>${clienteNome}</span>
+        ${clienteDoc ? `<b>CNPJ/CPF:</b> <span>${clienteDoc}</span>` : ''}
+        ${clienteEndereco ? `<b>ENDEREÇO:</b> <span>${clienteEndereco}</span>` : ''}
+        ${clienteTel ? `<b>TELEFONE:</b> <span>${clienteTel}</span>` : ''}
+        ${responsavelNome ? `<b>RESPONSÁVEL:</b> <span>${responsavelNome}</span>` : ''}
+        ${tipoEventoNome ? `<b>TIPO EVENTO:</b> <span>${tipoEventoNome}</span>` : ''}
+      </div>
 
-        <section class="mt-10 flex-grow">
-          <h3 class="text-lg font-bold text-gray-800 bg-gray-200 px-4 py-2 w-full border-l-4 border-[#e30613]">
-            SERVIÇOS INCLUÍDOS
-          </h3>
-          <table class="w-full text-left mt-4 border-collapse">
-            <thead class="bg-gray-100 border-b-2 border-gray-300">
-              <tr>
-                <th class="p-2 text-xs font-bold text-gray-600 w-24 align-top">DATA</th>
-                <th class="p-2 text-xs font-bold text-gray-600 align-top">DESCRIÇÃO</th>
-                <th class="p-2 text-xs font-bold text-gray-600 text-right align-top w-32">DETALHES</th>
-                <th class="p-2 text-xs font-bold text-gray-600 text-right align-top w-16">QTD.</th>
-                <th class="p-2 text-xs font-bold text-gray-600 text-right align-top w-24">VLR. UNIT.</th>
-                <th class="p-2 text-xs font-bold text-gray-600 text-right align-top w-24">TOTAL</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200">
-              ${evento.itens && evento.itens.length > 0 ? evento.itens.map((item: any) => `
-                <tr>
-                  <td class="p-2 text-sm text-gray-800 align-top">
-                    ${formatDate(item.data)}
-                  </td>
-                  <td class="p-2 text-sm text-gray-800 align-top whitespace-pre-line">
-                    ${item.descricao}
-                  </td>
-                  <td class="p-2 text-xs text-gray-600 text-right align-top whitespace-pre-line">
-                    ${item.tipo_unidade}
-                  </td>
-                  <td class="p-2 text-sm text-gray-600 text-right align-top">
-                    ${item.quantidade}
-                  </td>
-                  <td class="p-2 text-sm text-gray-600 text-right align-top">
-                    ${formatCurrency(Number(item.valor_unitario))}
-                  </td>
-                  <td class="p-2 text-sm text-gray-800 font-medium text-right align-top">
-                    ${formatCurrency(Number(item.quantidade) * Number(item.valor_unitario))}
-                  </td>
-                </tr>
-              `).join('') : `
-                <tr><td colspan="6" class="p-8 text-center text-sm text-gray-500 italic">Nenhum item incluído neste orçamento.</td></tr>
-              `}
-            </tbody>
-          </table>
-        </section>
+      <div class="section-title">Serviços Incluídos</div>
+      <table>
+        <thead>
+          <tr>
+            <th style="padding-left: 15px;">DESCRIÇÃO</th>
+            <th class="text-right">QTD.</th>
+            <th class="text-right">UNIT.</th>
+            <th class="text-right" style="padding-right: 15px;">TOTAL</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${evento.itens?.map((item: any) => {
+             const titulo = [formatDate(item.data), item.descricao].filter(Boolean).join(' - ');
+             return `
+             <tr>
+               <td style="padding-left: 15px;">
+                 <b>${titulo || 'Item sem descrição'}</b>
+                 ${item.tipo_unidade ? `<div style="font-size: 12px; color: #6b7280;">${item.tipo_unidade}</div>` : ''}
+                 ${item.uniforme ? `<div style="font-size: 12px; color: #e30613;">Uniforme: ${item.uniforme.nome}</div>` : ''}
+               </td>
+               <td class="text-right">${item.quantidade || '-'}</td>
+               <td class="text-right">${formatCurrency(item.valor_unitario)}</td>
+               <td class="text-right" style="font-weight: bold; padding-right: 15px;">
+                 ${formatCurrency((item.quantidade||0)*(item.valor_unitario||0))}
+               </td>
+             </tr>`;
+          }).join('') || '<tr><td colspan="4" style="text-align:center; padding:20px; color:#9ca3af;">Nenhum item.</td></tr>'}
+        </tbody>
+      </table>
 
-        <footer class="flex justify-between items-end mt-16 pt-8 border-t-2 border-gray-300">
-          <div>
-            <p class="text-xs font-bold text-gray-500 mb-1">DATA DE EMISSÃO</p>
-            <p class="text-sm text-gray-800">${formatDate(evento.data)}</p>
-            <div class="mt-4 text-[10px] text-gray-400">
-              <p>Documento gerado eletronicamente.</p>
-            </div>
-          </div>
-          <div class="text-right">
-            <p class="text-lg font-medium text-gray-800 mb-1">TOTAL GERAL:</p>
-            <p class="text-4xl font-bold text-[#e30613]">
-              ${formatCurrency(valorTotal)}
-            </p>
-          </div>
-        </footer>
+      <div class="footer">
+        <div>
+          ${dataEmissao ? `<div style="font-size:10px; font-weight:bold; color:#9ca3af;">EMISSÃO</div><div style="font-size:14px;">${dataEmissao}</div>` : ''}
+        </div>
+        <div class="text-right">
+          <div style="font-size:14px; font-weight:500; color:#4b5563;">TOTAL GERAL</div>
+          <div class="total-val">${formatCurrency(valorTotalOrcamento)}</div>
+        </div>
+      </div>
 
+      <div class="assinatura">
+        <div class="assinatura-line">
+           <b>Priscila Cândida do Nascimento Batista</b><br>
+           <span class="text-xs">OPPUS EVENTOS & MARKETING PROMOCIONAL</span>
+        </div>
       </div>
     </body>
     </html>
     `;
 
-    const browser = await puppeteer.launch({ 
-      headless: true,
-      // Args recomendados para rodar em containers (Docker) sem problemas
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    });
-    
-    const page = await browser.newPage();
-    
-    // waitUntil: 'networkidle0' garante que imagens e fontes carreguem
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-    
-    await page.pdf({
-      path: outputPath,
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '20px', bottom: '20px', left: '20px', right: '20px' }
-    });
+    // 3. Renderização
+    const browser = await this.getBrowserInstance();
+    let page = null;
 
-    await browser.close();
+    try {
+      page = await browser.newPage();
+      await page.setContent(htmlContent, { waitUntil: 'load' }); // load é rápido aqui
+
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0', bottom: '0', left: '0', right: '0' }
+      });
+
+      return Buffer.from(pdfBuffer);
+
+    } finally {
+      if (page) await page.close();
+      this.scheduleBrowserClose();
+    }
   }
 }
 

@@ -1,15 +1,19 @@
+// src/app.ts
+
 import express from 'express';
 import dotenv from 'dotenv';
-import sequelize from './config/database';
 import allRoutes from './routes/index';
-import cors from 'cors'
+import cors from 'cors';
 
 dotenv.config();
 
 const app = express();
+
+// Configurações Básicas
 app.use(express.json());
 app.use(cors());
 
+// Rotas de Health Check
 app.get('/api', (req, res) => {
   res.status(200).send('Hello World');
 });
@@ -18,18 +22,10 @@ app.get('/api/health', (req, res) => {
   res.status(200).send('Servidor estável');
 });
 
+// Rotas da Aplicação
 app.use('/api', allRoutes);
 
-sequelize.authenticate()
-  .then(() => {
-    console.log('Banco conectado!');
-    return sequelize.sync({ alter: true });
-  })
-  .then(() => {
-    console.log('Modelos sincronizados com o banco de dados!');
-  })
-  .catch((err: any) => {
-    console.error('Erro ao conectar ou sincronizar o banco:', err);
-  });
+// REMOVIDO: A lógica de sequelize.authenticate() e sync() foi movida para o server.ts
+// para centralizar a inicialização em um único lugar.
 
 export default app;

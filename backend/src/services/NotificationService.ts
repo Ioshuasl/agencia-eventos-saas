@@ -107,7 +107,7 @@ class NotificationService {
       if (!evento) return;
 
       // --- CORREÇÃO ERRO 3 (Parte 1): Check se data_inicio existe ---
-      const dataFormatada = evento.data_inicio 
+      const dataFormatada = evento.data_inicio
         ? new Date(evento.data_inicio).toLocaleDateString('pt-BR')
         : 'Data a definir';
 
@@ -128,23 +128,28 @@ ${listaItens}
 
 📄 *Segue em anexo o PDF oficial do orçamento.*`;
 
-      const fileName = `orcamento_${evento.codigo}_${Date.now()}.pdf`;
-      pdfPath = path.join(this.tempDir, fileName);
+      const fileName = `Orçamento ${evento.cliente?.nome_fantasia}.pdf`;
+      console.log(`[Notification] Gerando PDF para aprovação (Buffer)...`);
+      const pdfBuffer = await pdfService.gerarPdfOrcamento(evento.toJSON());
 
-      console.log(`[Notification] Gerando PDF em: ${pdfPath}`);
-      await pdfService.gerarPdfOrcamento(evento.toJSON(), pdfPath);
+      // 2. Converte para Base64 string
+      const pdfBase64 = pdfBuffer.toString('base64');
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
 
+      // 3. Envia Texto
       await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
 
-      await this.whatsapp.sendLocalFile(
-        nomeInstancia,
-        destinatarios,
-        pdfPath,
-        "application/pdf",
-        fileName,
-        mensagem
+      // 4. Envia PDF (Direto via Base64, sem salvar em disco)
+      await this.whatsapp.sendMedia(
+        nomeInstancia, 
+        destinatarios, 
+        {
+            mediatype: "document",
+            mimetype: "application/pdf",
+            media: pdfBase64, // Base64 direto
+            fileName: fileName
+        }
       );
 
       console.log(`[Notification] Notificação enviada via ${nomeInstancia}.`);
@@ -167,7 +172,10 @@ ${listaItens}
   ) {
     try {
       const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
-      if (!nomeInstancia) return;
+      if (!nomeInstancia) {
+        console.error(`[DEBUG] Nenhuma instância encontrada para ${TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA}`);
+        return;
+      }
 
       const alocacao = await EventoPromotora.findOne({
         where: { evento_id: eventoId, promotora_id: promotoraId },
@@ -357,7 +365,7 @@ ${linkAcesso}`;
 
       const listaEventos = eventos.map(ev => {
         // --- CORREÇÃO ERRO 3 (Parte 2): Check se data_inicio existe ---
-        const hora = ev.data_inicio 
+        const hora = ev.data_inicio
           ? new Date(ev.data_inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
           : '--:--';
 
@@ -418,7 +426,7 @@ ${linkConfirmacao}`;
       if (!nomeInstancia) return;
 
       const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-      const horaFormatada = horaInicio.substring(0, 5); 
+      const horaFormatada = horaInicio.substring(0, 5);
       const nomeEventoStr = `*${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}`;
 
       let tempoStr = "";

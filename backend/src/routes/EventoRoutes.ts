@@ -147,5 +147,16 @@ eventoRoutes.delete(
   }
 );
 
+eventoRoutes.get(
+  '/eventos/:id/orcamento/pdf',
+  authenticateToken,
+  // can('evento:visualizar'), // Opcional: Se quiser restringir permissão
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    // Nota: Passamos 'res' para o controller lidar com o stream do arquivo
+    await EventoController.downloadOrcamentoPdf(id, res);
+  }
+);
+
 
 export default eventoRoutes;

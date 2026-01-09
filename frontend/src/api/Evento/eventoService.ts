@@ -156,3 +156,10 @@ export const deleteEvento = async (id: number): Promise<{ message: string }> => 
   const response = await api.delete(`/eventos/${id}`);
   return response.data;
 };
+
+export const downloadOrcamentoPdf = async (id: number): Promise<Blob> => {
+  const response = await api.get(`/eventos/${id}/orcamento/pdf`, {
+    responseType: 'blob' // Importante para receber arquivo binário
+  });
+  return response.data;
+};

@@ -23,7 +23,8 @@ import {
   ShirtIcon,
   CalendarIcon,
   ExternalLink,
-  MapPinIcon
+  MapPinIcon,
+  Loader2 // Importado Loader2
 } from 'lucide-react';
 
 import { format, parse } from 'date-fns';
@@ -55,10 +56,10 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import OrcamentoImpressao from '@/pages/Admin/Orcamentos/components/OrcamentoImpressao';
 import { MaskedInput } from '@/components/ui/MaskedInput';
+import { toast } from 'sonner'; // Assumindo uso do sonner ou similar para feedback
+import { downloadOrcamentoPdf } from '@/api/Evento/eventoService';
 
-// ... (Lista ESTADOS_BRASIL mantida igual)
 const ESTADOS_BRASIL = [
   { label: "Acre", value: "AC" }, { label: "Alagoas", value: "AL" }, { label: "Amapá", value: "AP" },
   { label: "Amazonas", value: "AM" }, { label: "Bahia", value: "BA" }, { label: "Ceará", value: "CE" },
@@ -73,6 +74,7 @@ const ESTADOS_BRASIL = [
 
 interface OrcamentoTabProps {
   control: Control<EventoFormData>;
+  eventoId: number | undefined;
   register: UseFormRegister<EventoFormData>;
   errors: FieldErrors<EventoFormData>;
   watch: UseFormWatch<EventoFormData>;
@@ -102,24 +104,21 @@ interface OrcamentoTabProps {
 }
 
 const OrcamentoTab = ({
-  control, register, errors, watch, setValue, itemFields, appendItem, removeItem,
+  control, eventoId, register, errors, watch, setValue, itemFields, appendItem, removeItem,
   clientes, allUniformes, usuarios, tiposEvento, clienteComboboxOpen, setClienteComboboxOpen,
   usuarioComboboxOpen, setUsuarioComboboxOpen, tipoEventoComboboxOpen, setTipoEventoComboboxOpen,
   openUniformePickers, setOpenUniformePickers, watchedClienteId, setClienteModal, isDisabled,
   isEditing, setIsTipoEventoModalOpen
 }: OrcamentoTabProps) => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
-  const [isPrinting, setIsPrinting] = useState(false);
+
+  // Estado para controlar o loading do botão de impressão
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const isValorLocked = watch('manter_valor_manual');
   const watchedDataInicio = watch('data_inicio');
   const watchedDataFim = watch('data_fim');
-  const watchedUsuarioId = watch('usuario_id');
-  const watchedTipoEventoId = watch('tipo_evento_id');
   const watchedItens = useWatch({ control, name: 'itens' });
-
-  const tipoEventoObj = tiposEvento.find(t => t.id === watchedTipoEventoId);
-  const formData = watch();
 
   const watchedLocal = watch('local_evento');
   const watchedCidade = watch('cidade_evento');
@@ -134,6 +133,49 @@ const OrcamentoTab = ({
   };
 
   const canSearchLocation = !!(watchedLocal || watchedCidade);
+
+  const handlePrint = async () => {
+    if (!eventoId) {
+      toast.error("Salve o evento antes de gerar o orçamento.");
+      return;
+    }
+
+    try {
+      setIsDownloading(true);
+      
+      // 1. Baixa o BLOB do backend
+      const blob = await downloadOrcamentoPdf(eventoId);
+      
+      // 2. Cria URL temporária
+      const url = window.URL.createObjectURL(blob);
+      
+      // 3. Define o nome do arquivo usando os dados do frontend (mais rápido/garantido)
+      const clienteSelecionado = clientes.find(c => c.id === watchedClienteId);
+      const nomeCliente = clienteSelecionado?.nome_fantasia || 'Cliente';
+      const nomeArquivo = `Orçamento - ${nomeCliente}.pdf`;
+
+      // 4. Criação do Link "Fake" para forçar o download
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', nomeArquivo); // Atributo mágico que força o download com nome
+      document.body.appendChild(link);
+      
+      // 5. Clica e Limpa
+      link.click();
+      
+      // Remove o elemento e revoga a URL para liberar memória
+      link.parentNode?.removeChild(link);
+      setTimeout(() => window.URL.revokeObjectURL(url), 100);
+      
+      toast.success("Download do orçamento iniciado!");
+
+    } catch (error) {
+      console.error("Erro ao baixar PDF", error);
+      toast.error("Erro ao gerar PDF do orçamento.");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   useEffect(() => {
     // Se a data inicio for preenchida, atualiza a data principal, senão mantém
@@ -156,9 +198,23 @@ const OrcamentoTab = ({
   return (
     <div className="space-y-6">
       <section className="p-6 bg-white rounded-lg shadow-md">
+
+        {/* Botão de Imprimir Refatorado */}
         {isEditing && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setIsPrinting(true)} className={cn("float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]", focusStyle)}>
-            <PrinterIcon className="w-4 h-4 mr-2" /> Imprimir Orçamento
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePrint}
+            disabled={isDownloading}
+            className={cn("float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]", focusStyle)}
+          >
+            {isDownloading ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <PrinterIcon className="w-4 h-4 mr-2" />
+            )}
+            {isDownloading ? "Gerando..." : "Imprimir Orçamento"}
           </Button>
         )}
 
@@ -168,7 +224,7 @@ const OrcamentoTab = ({
         <input type="hidden" {...register('status')} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          
+
           {/* Cliente (Obrigatório) */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
@@ -498,9 +554,7 @@ const OrcamentoTab = ({
         </div>
       </section>
 
-      {isPrinting && (
-        <OrcamentoImpressao data={formData} cliente={clientes.find(c => c.id === watchedClienteId)} usuario={usuarios.find(u => u.id === watchedUsuarioId)} tipoEvento={tipoEventoObj} allUniformes={allUniformes} onClose={() => setIsPrinting(false)} />
-      )}
+      {/* Componente OrcamentoImpressao removido daqui */}
     </div>
   );
 };

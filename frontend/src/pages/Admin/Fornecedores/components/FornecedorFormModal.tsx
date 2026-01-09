@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Rating } from 'react-simple-star-rating';
 import { useNavigate } from 'react-router-dom';
-import { Search, Settings2 } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { cn } from "@/lib/utils";
 
 // Tipos e Schemas
@@ -347,7 +347,7 @@ const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: F
                         title="Gerenciar Categorias"
                         onClick={() => setIsCategoriaModalOpen(true)}
                       >
-                        <Settings2 className="w-4 h-4 text-gray-600" />
+                        <Plus className="w-4 h-4 text-gray-600" />
                       </Button>
                     </div>
                     {errors.categoriaFornecedor_id && (

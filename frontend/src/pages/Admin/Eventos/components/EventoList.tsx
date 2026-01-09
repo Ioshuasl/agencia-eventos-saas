@@ -98,7 +98,7 @@ const EventoList = ({ eventos, onDelete }: EventoListProps) => {
                     <tr className="hover:bg-gray-50 transition-all duration-200 cursor-pointer" onClick={() => handleEdit(evento.id)}>
                       <td className="px-6 py-4 text-sm text-gray-500">{evento.codigo}</td>
                       <td className="px-6 py-4 text-sm text-gray-500">{evento.cliente?.nome_fantasia || 'N/A'}</td>
-                      <td className="px-6 py-4 text-sm text-gray-500">{evento.tipo_evento?.nome || 'N/A'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-500">{evento.tipo_evento?.nome || 'Não possui tipo de evento'}</td>
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {/* Tratamento para data nula ou data única */}
                         {evento.data_inicio ? formatDate(evento.data_inicio) : 'A definir'}

@@ -32,6 +32,7 @@ import { CategoriaEntidadeEnum } from '../../enum/CategoriaEntidadeEnum';
 import { PromotoraStatusAlocacaoEnum } from '../../enum/PromotoraStatusAlocacaoEnum';
 import notificationService from '../../services/NotificationService';
 import { LancamentoStatusEnum } from '../../enum/LancamentoStatusEnum';
+import PdfService from '../../services/PdfService';
 
 type PaginationInfo = {
   totalItems: number;
@@ -901,7 +902,7 @@ class EventoController {
       }
 
       // Notifica que foi pré-selecionada
-      notificationService.notificarPromotoraPreSelecionada(evento_id, p.promotora_id, { transaction: t })
+      notificationService.notificarPromotoraPreSelecionada(evento_id, p.promotora_id)
         .then(() => console.log(`[Success] Notificação de pré-seleção enviada para ${p.promotora_id}`))
         .catch(err => console.error(`[Error] Falha ao notificar pré-seleção para ${p.promotora_id}:`, err.message));
     }
@@ -1029,6 +1030,41 @@ class EventoController {
       console.error(`Erro ao deletar evento com ID ${id}:`, error);
       const errorMessage = error.name === 'SequelizeForeignKeyConstraintError' ? error.message : "Erro desconhecido.";
       return { error: true, message: errorMessage };
+    }
+  }
+
+  /**
+   * Gera e retorna o PDF do Orçamento para Download
+   */
+  async downloadOrcamentoPdf(id: number, res: any) {
+    try {
+      const resultado = await this.findEventoById(id);
+
+      if (!resultado || !resultado.evento) {
+        return res.status(404).json({ error: true, message: 'Evento não encontrado.' });
+      }
+
+      const evento = resultado.evento;
+      const pdfBuffer = await PdfService.gerarPdfOrcamento(evento);
+
+      // Definir nome do arquivo: "Orcamento - Nome do Cliente.pdf"
+      // Tratamento básico para evitar caracteres proibidos em nomes de arquivo
+      const nomeCliente = evento.cliente?.nome_fantasia || 'Cliente';
+      const nomeSanitizado = nomeCliente.replace(/[^\w\s\u00C0-\u00FF-]/g, '').trim();
+      const filename = `Orcamento - ${nomeSanitizado}.pdf`;
+
+      // Configura Headers para FORÇAR DOWNLOAD (attachment)
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${filename}"`, // 'attachment' força o download
+        'Content-Length': pdfBuffer.length
+      });
+
+      return res.send(pdfBuffer);
+
+    } catch (error: any) {
+      console.error(`Erro ao gerar PDF do evento ${id}:`, error);
+      return res.status(500).json({ error: true, message: 'Erro ao gerar arquivo PDF.' });
     }
   }
 }
