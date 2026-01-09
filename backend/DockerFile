@@ -7,7 +7,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-# Instala dependências
+# Instala todas as dependências (incluindo dev para compilar)
 RUN npm install
 
 COPY . .
@@ -19,8 +19,7 @@ RUN npm run build
 # ---------------------------------
 FROM node:22-alpine
 
-# --- CORREÇÃO IMPORTANTE PARA O PUPPETEER ---
-# 1. Instala o Chromium e dependências necessárias no Alpine
+# Instala dependências do Chromium para o Puppeteer rodar no Alpine
 RUN apk add --no-cache \
       chromium \
       nss \
@@ -29,8 +28,7 @@ RUN apk add --no-cache \
       ca-certificates \
       ttf-freefont
 
-# 2. Define variáveis de ambiente para o Puppeteer usar o Chromium do sistema
-# Isso impede que ele tente baixar ou usar uma versão incompatível
+# Configura variáveis de ambiente do Puppeteer
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
@@ -38,18 +36,31 @@ WORKDIR /app
 
 COPY --from=builder /app/package.json /app/package-lock.json ./
 
+# Instala apenas dependências de produção
 RUN npm install --omit=dev --production
 
+# Copia o código compilado
 COPY --from=builder /app/dist ./dist
 
-# Garante a criação das pastas necessárias
+# --- CORREÇÃO CRÍTICA: COPIAR ASSETS ---
+# O tsc não copia imagens para a dist, então copiamos manualmente
+# Copiamos para dois locais para garantir que o PdfService encontre
+# 1. Para ./src/assets (para o fallback do process.cwd())
+COPY --from=builder /app/src/assets ./src/assets
+# 2. Para ./dist/assets (para o caminho relativo __dirname)
+COPY --from=builder /app/src/assets ./dist/assets
+
+# Cria pastas necessárias
 RUN mkdir -p src/config && \
     mkdir -p src/migrations && \
     mkdir -p temp
 
-# Copia arquivos de configuração do Sequelize
+# Copia arquivos de configuração (Database/Sequelize)
 COPY --from=builder /app/.sequelizerc ./
 COPY --from=builder /app/src/config ./src/config
+
+# Permissão para a pasta temp (caso rode como usuário node, mas root é padrão)
+RUN chmod 777 temp
 
 EXPOSE 3000
 
