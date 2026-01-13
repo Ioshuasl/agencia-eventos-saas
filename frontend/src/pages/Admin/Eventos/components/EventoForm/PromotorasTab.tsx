@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Controller,
   type Control,
@@ -8,6 +8,7 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
+  type UseFormSetValue, // Importante para o novo modal
 } from 'react-hook-form';
 import {
   CheckIcon,
@@ -19,7 +20,9 @@ import {
   ChevronDownIcon,
   CalculatorIcon,
   ClockIcon,
-  ShirtIcon // Ícone para Uniformes
+  ShirtIcon,
+  UsersIcon,
+  CalendarDaysIcon // Ícone novo para o botão de agenda
 } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -58,7 +61,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"; // Ajuste o caminho conforme seu projeto
+} from "@/components/ui/command"; 
 import {
   Accordion,
   AccordionContent,
@@ -66,8 +69,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
+// Modais
 import RespostasFormularioModal from '@/pages/Admin/Formularios/components/RespostasFormularioModal';
-import PromotoraDiariasForm from '@/pages/Admin/Promotoras/components/PromotoraDiariasForm';
+import CastingPromotoraModal from './CastingPromotoraModal'; 
+import PromotoraAgendaModal from './PromotoraAgendaModal';
 
 // --- HELPERS E UTILITÁRIOS ---
 
@@ -130,15 +135,16 @@ interface PromotorasTabProps {
   register: UseFormRegister<EventoFormData>;
   errors: FieldErrors<EventoFormData>;
   watch: UseFormWatch<EventoFormData>;
+  setValue: UseFormSetValue<EventoFormData>; // Adicionado setValue
   promotoraFields: FieldArrayWithId<EventoFormData, "promotoras", "id">[];
   appendPromotora: UseFieldArrayAppend<EventoFormData, "promotoras">;
   removePromotora: UseFieldArrayRemove;
   allPromotoras: PromotoraInterface[];
-  allUniformes: UniformeInterface[]; // <--- NOVO
+  allUniformes: UniformeInterface[];
   openPromotoraPickers: Record<string, boolean>;
   setOpenPromotoraPickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  openUniformePickers: Record<string, boolean>; // <--- NOVO
-  setOpenUniformePickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>; // <--- NOVO
+  openUniformePickers: Record<string, boolean>;
+  setOpenUniformePickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setPromotoraModal: React.Dispatch<React.SetStateAction<ModalState<PromotoraInterface>>>;
   detalhesPromotoras?: EventoPromotoraDetalheInterface[];
 }
@@ -148,6 +154,7 @@ const PromotorasTab = ({
   register,
   errors,
   watch,
+  setValue,
   promotoraFields,
   appendPromotora,
   removePromotora,
@@ -163,8 +170,38 @@ const PromotorasTab = ({
 
   const [calculoModal, setCalculoModal] = useState<CalculoModalState | null>(null);
   const [respostasModal, setRespostasModal] = useState<{ isOpen: boolean; data: RespostaFormularioInterface[] }>({ isOpen: false, data: [] });
+  const [isCastingOpen, setIsCastingOpen] = useState(false);
+  
+  // Estado para controlar o novo modal de agenda
+  const [agendaModalState, setAgendaModalState] = useState<{
+     isOpen: boolean;
+     parentIndex: number;
+     promotoraName: string;
+     promotoraPhoto?: string;
+  }>({ isOpen: false, parentIndex: -1, promotoraName: '' });
   
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+
+  // Lógica para obter IDs já adicionados (evita duplicação no casting)
+  const promotorasFieldsValue = watch('promotoras'); 
+  
+  const existingPromotoraIds = useMemo(() => {
+    if (!promotorasFieldsValue) return [];
+    return promotorasFieldsValue
+      .map(p => Number(p.promotora_id))
+      .filter(id => id > 0);
+  }, [promotorasFieldsValue]);
+
+  const handleCastingConfirm = (selectedIds: number[]) => {
+    selectedIds.forEach(id => {
+      appendPromotora({ 
+        promotora_id: id,
+        data_pagamento: null,
+        uniforme_id: null,
+        diarias: [] 
+      });
+    });
+  };
 
   const renderFormatted = (value: string | null) => value ? value : <span className="text-gray-400 italic">N/A</span>;
 
@@ -202,11 +239,13 @@ const PromotorasTab = ({
         <Accordion type="single" collapsible className="w-full">
           {promotoraFields.map((field, index) => {
             const watchedPromotoraId = watch(`promotoras.${index}.promotora_id`);
-            const watchedUniformeId = watch(`promotoras.${index}.uniforme_id`); // <--- NOVO
+            const watchedUniformeId = watch(`promotoras.${index}.uniforme_id`);
+            const numDiarias = watch(`promotoras.${index}.diarias`)?.length || 0;
+
             const promotoraSelecionada = allPromotoras.find(p => p.id === watchedPromotoraId);
             const detalhePromotora = detalhesPromotoras?.find(d => d.promotora_id === watchedPromotoraId);
             const statusBadgeData = detalhePromotora ? getStatusBadge(detalhePromotora.status_alocacao) : null;
-            const uniformeSelecionado = allUniformes.find(u => u.id === watchedUniformeId); // <--- NOVO
+            const uniformeSelecionado = allUniformes.find(u => u.id === watchedUniformeId);
 
             return (
               <AccordionItem value={`item-${index}`} key={field.id}>
@@ -229,13 +268,21 @@ const PromotorasTab = ({
                         </div>
                       )}
                       
-                      {/* Visualização rápida do uniforme no Header */}
-                      {uniformeSelecionado && (
-                        <div className="flex items-center gap-1.5 text-xs text-[#e30613] mt-1 font-medium">
-                          <ShirtIcon size={12} />
-                          Uniforme: {uniformeSelecionado.nome}
-                        </div>
-                      )}
+                      {/* Visualização rápida de Uniforme e Dias */}
+                      <div className="flex items-center gap-4 mt-1">
+                        {uniformeSelecionado && (
+                            <div className="flex items-center gap-1.5 text-xs text-[#e30613] font-medium">
+                            <ShirtIcon size={12} />
+                            Uniforme: {uniformeSelecionado.nome}
+                            </div>
+                        )}
+                        {numDiarias > 0 && (
+                             <div className="flex items-center gap-1.5 text-xs text-gray-600 font-medium">
+                                <CalendarDaysIcon size={12} />
+                                {numDiarias} dia(s)
+                             </div>
+                        )}
+                      </div>
                     </div>
                   </AccordionTrigger>
 
@@ -300,7 +347,7 @@ const PromotorasTab = ({
                       {errors.promotoras?.[index]?.promotora_id && <p className="mt-1 text-sm text-red-600">{errors.promotoras?.[index]?.promotora_id?.message}</p>}
                     </div>
 
-                    {/* --- NOVO: COMBOBOX DE UNIFORME --- */}
+                    {/* COMBOBOX DE UNIFORME */}
                     <div className="md:col-span-1">
                       <label className="block text-sm font-medium text-gray-700 mb-1">Uniforme Individual</label>
                       <Controller
@@ -372,10 +419,39 @@ const PromotorasTab = ({
                         )} />
                     </div>
 
-                    {/* Componente para Editar/Adicionar Diárias */}
-                    <div className="md:col-span-4">
-                      <PromotoraDiariasForm parentIndex={index} control={control} register={register} errors={errors} focusStyle={focusStyle} />
+                    {/* --- ÁREA DE GESTÃO DE AGENDA (SUBSTITUI O ANTIGO FORM) --- */}
+                    <div className="md:col-span-4 mt-2">
+                         <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 flex items-center justify-between transition-all hover:border-[#e30613]/30 hover:shadow-sm">
+                            <div className="flex items-center gap-3">
+                               <div className="w-12 h-12 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#e30613]">
+                                  <CalendarDaysIcon size={24} />
+                               </div>
+                               <div>
+                                  <h5 className="text-sm font-bold text-slate-800">Agenda de Trabalho</h5>
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    {numDiarias > 0 
+                                      ? <span className="text-green-600 font-medium">{numDiarias} dias definidos na escala</span> 
+                                      : "Nenhuma diária cadastrada ainda"}
+                                  </p>
+                               </div>
+                            </div>
+                            
+                            <Button
+                               type="button"
+                               variant="outline"
+                               disabled={!watchedPromotoraId}
+                               onClick={() => setAgendaModalState({
+                                  isOpen: true,
+                                  parentIndex: index,
+                                  promotoraName: promotoraSelecionada?.nome || 'Promotora',
+                               })}
+                               className={cn("border-[#e30613] text-[#e30613] hover:bg-red-50 hover:text-[#c40510]", focusStyle)}
+                            >
+                               Gerenciar Escala / Diárias
+                            </Button>
+                         </div>
                     </div>
+
                   </div>
 
                   {/* SEÇÃO DE LEITURA (Dados do Banco) */}
@@ -391,7 +467,6 @@ const PromotorasTab = ({
                              <div>PIX: <span className="font-medium text-gray-900">{detalhePromotora.promotora.chave_pix} ({detalhePromotora.promotora.tipo_chave_pix})</span></div>
                              <div>Transporte: <span className="font-medium text-gray-900">{detalhePromotora.promotora.possui_carro ? "Carro" : "Moto/Outro"}</span></div>
                              <div>Pagamento Previsto: <span className="font-medium text-gray-900">{renderFormatted(formatDate(detalhePromotora.data_pagamento))}</span></div>
-                             {/* --- EXIBIÇÃO DO UNIFORME --- */}
                              <div className="flex items-center gap-1">
                                 Uniforme: <span className="font-medium text-[#e30613]">{detalhePromotora.uniforme?.nome || "Padrão"}</span>
                              </div>
@@ -466,12 +541,38 @@ const PromotorasTab = ({
         </Accordion>
 
         {/* Botões de Rodapé */}
-        <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 mt-6 pt-4 border-t border-gray-100">
-          <Button type="button" variant="default" onClick={() => appendPromotora({ promotora_id: 0, diarias: [] })} className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}>
-            <PlusCircleIcon className="w-4 h-4 mr-2" /> Adicionar Promotora
+        <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 mt-6 pt-4 border-t border-gray-100 items-center">
+          
+          <Button 
+            type="button" 
+            variant="default" 
+            onClick={() => appendPromotora({ promotora_id: 0, diarias: [] })} 
+            className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90 w-full sm:w-auto", focusStyle)}
+          >
+            <PlusCircleIcon className="w-4 h-4 mr-2" /> 
+            Adicionar Vazia
           </Button>
-          <Button type="button" variant="link" onClick={() => setPromotoraModal({ isOpen: true, data: null })} className={cn("p-0 h-auto text-[#e30613]", focusStyle)}>
-            <PlusCircleIcon className="w-4 h-4 mr-2" /> Cadastrar Nova Profissional
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsCastingOpen(true)}
+            className={cn("border-[#e30613] text-[#e30613] hover:bg-red-50 w-full sm:w-auto", focusStyle)}
+          >
+            <UsersIcon className="w-4 h-4 mr-2" />
+            Seleção em Massa (Casting)
+          </Button>
+
+          <div className="flex-1"></div>
+
+          <Button 
+            type="button" 
+            variant="link" 
+            onClick={() => setPromotoraModal({ isOpen: true, data: null })} 
+            className={cn("p-0 h-auto text-gray-500 hover:text-[#e30613]", focusStyle)}
+          >
+            <PlusCircleIcon className="w-4 h-4 mr-2" /> 
+            Cadastrar Nova Profissional no Sistema
           </Button>
         </div>
       </div>
@@ -493,6 +594,28 @@ const PromotorasTab = ({
           </DialogContent>
         </Dialog>
       )}
+
+      <CastingPromotoraModal 
+          isOpen={isCastingOpen}
+          onClose={() => setIsCastingOpen(false)}
+          allPromotoras={allPromotoras}
+          existingPromotoraIds={existingPromotoraIds}
+          onConfirm={handleCastingConfirm}
+       />
+
+       {/* Novo Modal de Agenda / Diárias */}
+       {agendaModalState.isOpen && (
+        <PromotoraAgendaModal 
+           isOpen={agendaModalState.isOpen}
+           onClose={() => setAgendaModalState(prev => ({ ...prev, isOpen: false }))}
+           control={control}
+           setValue={setValue}
+           parentIndex={agendaModalState.parentIndex}
+           promotoraName={agendaModalState.promotoraName}
+           promotoraPhoto={agendaModalState.promotoraPhoto}
+        />
+      )}
+
     </section>
   );
 };
