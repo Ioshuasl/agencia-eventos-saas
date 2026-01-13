@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import {
   aprovarEvento,
+  downloadRelatorioPdf,
   finalizarEvento,
   getEventoById,
   updateEvento,
@@ -27,7 +28,6 @@ import {
 } from "@/components/ui/dialog";
 import { AvaliacaoForm } from '@/pages/Admin/Avaliacao/components/AvaliacaoForm';
 import { AvaliacaoEntidadeEnum } from '@/enum/AvaliacaoEntidadeEnum';
-import { RelatorioEventoModal } from '../../components/RelatorioEventoModal';
 
 const FOTOS_PAGE_SIZE = 12;
 
@@ -90,7 +90,7 @@ const EditarEventoPage = () => {
 
   const isAvaliacaoModalOpen = avaliacaoQueue.length > 0;
   const currentAvaliacaoItem = avaliacaoQueue[currentAvaliacaoIndex];
-  const [isRelatorioModalOpen, setIsRelatorioModalOpen] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const fetchData = useCallback(async (page: number = 1) => {
     if (!eventoId) {
@@ -240,6 +240,40 @@ const EditarEventoPage = () => {
     }
   };
 
+  const handleDownloadRelatorio = async () => {
+    setIsDownloading(true);
+    try {
+      const blob = await downloadRelatorioPdf(eventoId);
+      
+      // Cria um link temporário para forçar o download no navegador
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      
+      // O nome do arquivo geralmente vem do Header do backend, mas definimos um fallback aqui
+      const nomeArquivo = `Relatorio_Evento_${initialData?.evento.codigo || eventoId}.pdf`;
+      link.setAttribute('download', nomeArquivo);
+      
+      document.body.appendChild(link);
+      link.click();
+      
+      // Limpeza
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast.success('Download concluído', {
+        description: 'O relatório foi baixado com sucesso.'
+      });
+    } catch (error) {
+      console.error(error);
+      toast.error('Erro no download', {
+        description: 'Não foi possível gerar o PDF do relatório.'
+      });
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   const handleGoBack = () => {
     navigate(-1);
   };
@@ -317,14 +351,16 @@ const EditarEventoPage = () => {
           )}
 
           {currentStatus === EventoStatusEnum.Finalizado && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsRelatorioModalOpen(true)}
-            >
-              Ver Relatório
-            </Button>
-          )}
+              <LoadingButton
+                type="button"
+                onClick={handleDownloadRelatorio}
+                isLoading={isDownloading}
+                disabled={isSaving || isRefreshing}
+                className="bg-gray-500 text-white hover:bg-gray-400"
+              >
+                {isDownloading ? 'Gerando PDF...' : 'Baixar Relatório'}
+              </LoadingButton>
+            )}
 
           {currentStatus === EventoStatusEnum.Aprovado && (
             <LoadingButton
@@ -385,12 +421,6 @@ const EditarEventoPage = () => {
           )}
         </DialogContent>
       </Dialog>
-
-      <RelatorioEventoModal
-        evento={initialData.evento}
-        open={isRelatorioModalOpen}
-        onOpenChange={setIsRelatorioModalOpen}
-      />
     </div>
   );
 };

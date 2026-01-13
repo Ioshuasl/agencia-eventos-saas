@@ -158,5 +158,16 @@ eventoRoutes.get(
   }
 );
 
+eventoRoutes.get(
+  '/eventos/:id/relatorio/pdf',
+  authenticateToken,
+  // can('evento:visualizar'), // Sugestão: Manter restrito, pois contém dados financeiros (Lucro)
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    // Passamos 'res' para o controller gerenciar o stream do PDF e os headers
+    await EventoController.downloadRelatorioPdf(id, res);
+  }
+);
+
 
 export default eventoRoutes;

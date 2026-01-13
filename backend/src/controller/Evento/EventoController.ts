@@ -1067,6 +1067,49 @@ class EventoController {
       return res.status(500).json({ error: true, message: 'Erro ao gerar arquivo PDF.' });
     }
   }
+
+  /**
+   * Gera e retorna o PDF do Relatório de Fechamento para Download
+   */
+  async downloadRelatorioPdf(id: number, res: any) {
+    try {
+      // Reutilizamos o findEventoById pois ele já carrega:
+      // - Detalhes das Promotoras (Diárias, Ajustes, Respostas)
+      // - Detalhes dos Fornecedores (Itens de Entrega)
+      // - Fotos (para contagem)
+      const resultado = await this.findEventoById(id);
+
+      if (!resultado || !resultado.evento) {
+        return res.status(404).json({ error: true, message: 'Evento não encontrado.' });
+      }
+
+      const evento = resultado.evento;
+
+      // Validação extra: geralmente relatórios são para eventos Aprovados ou Finalizados
+      // Mas deixarei aberto caso queira ver uma prévia. Se quiser restringir:
+      // if (evento.status === 'orcamento') { return res.status(400).json({ ... }) }
+
+      const pdfBuffer = await PdfService.gerarPdfRelatorio(evento);
+
+      // Definir nome do arquivo: "Relatorio - Codigo - NomeCliente.pdf"
+      const nomeCliente = evento.cliente?.nome_fantasia || 'Cliente';
+      const nomeSanitizado = nomeCliente.replace(/[^\w\s\u00C0-\u00FF-]/g, '').trim();
+      const filename = `Relatorio_${evento.codigo}_${nomeSanitizado}.pdf`;
+
+      // Configura Headers para FORÇAR DOWNLOAD
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Content-Length': pdfBuffer.length
+      });
+
+      return res.send(pdfBuffer);
+
+    } catch (error: any) {
+      console.error(`Erro ao gerar PDF de Relatório do evento ${id}:`, error);
+      return res.status(500).json({ error: true, message: 'Erro ao gerar arquivo PDF do relatório.' });
+    }
+  }
 }
 
 export default new EventoController();

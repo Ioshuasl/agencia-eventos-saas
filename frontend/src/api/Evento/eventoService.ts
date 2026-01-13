@@ -163,3 +163,10 @@ export const downloadOrcamentoPdf = async (id: number): Promise<Blob> => {
   });
   return response.data;
 };
+
+export const downloadRelatorioPdf = async (id: number): Promise<Blob> => {
+  const response = await api.get(`/eventos/${id}/relatorio/pdf`, {
+    responseType: 'blob' // Fundamental para o navegador entender que é um arquivo
+  });
+  return response.data;
+};

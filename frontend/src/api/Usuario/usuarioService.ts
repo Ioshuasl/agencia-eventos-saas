@@ -9,7 +9,6 @@ import { type UsuarioFormData } from '../../schemas/UsuarioSchema'; // TODO: Aju
  */
 export const getUsuarios = async (): Promise<UsuarioInterface[]> => {
   const response = await api.get('/usuarios');
-  console.log(response.data)
   return response.data;
 };
 
@@ -20,7 +19,6 @@ export const getUsuarios = async (): Promise<UsuarioInterface[]> => {
  */
 export const getUsuarioById = async (id: number): Promise<UsuarioInterface & { permissoes?: PermissaoInterface[] }> => {
   const response = await api.get(`/usuarios/${id}`);
-  console.log(response.data)
   return response.data;
 };
 

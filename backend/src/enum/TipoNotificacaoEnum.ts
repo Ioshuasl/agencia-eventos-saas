@@ -11,4 +11,5 @@ export enum TipoNotificacaoEnum {
   CONTAS_VENCIDAS = 'contas_vencidas',
   AJUSTE_DIARIA = 'ajuste_diaria',
   EVENTO_FOTOS_ENVIADAS = 'evento_fotos_enviadas',
+  ALERTA_ATRASO_PONTO = 'alerta_atraso_ponto',
 }

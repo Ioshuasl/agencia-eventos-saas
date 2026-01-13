@@ -27,6 +27,7 @@ export const RoteamentoNotificacoes: Record<TipoNotificacaoEnum, string> = {
   [TipoNotificacaoEnum.CONTAS_VENCIDAS]: InstanciasWhatsapp.FINANCEIRO,
   [TipoNotificacaoEnum.RELATORIO_FECHAMENTO]: InstanciasWhatsapp.FINANCEIRO,
   [TipoNotificacaoEnum.AJUSTE_DIARIA]: InstanciasWhatsapp.FINANCEIRO, // <-- ADICIONADO (Correção Erro 1 - Geralmente envolve dinheiro)
+  [TipoNotificacaoEnum.ALERTA_ATRASO_PONTO]: InstanciasWhatsapp.SELECAO // RH/Operacional
 };
 
 // Helper para descobrir a instância

@@ -1,10 +1,11 @@
 import cron from 'node-cron';
 import { Op } from 'sequelize';
-import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro, Cliente, Fornecedor, DiaTrabalhoPromotora } from '../models'; // Ajuste seus imports
+import { Evento, Promotora, TipoEvento, EventoPromotora, LancamentoFinanceiro, Cliente, Fornecedor, DiaTrabalhoPromotora, RegistroPonto } from '../models'; // Ajuste seus imports
 import notificationService from '../services/NotificationService';
 import { EventoStatusEnum } from '../enum/EventoStatusEnum';
 import { LancamentoStatusEnum } from '../enum/LancamentoStatusEnum';
 import sequelize from '../config/database'; // Importa a instância do Sequelize
+import { TipoRegistroEnum } from '../enum/TipoRegistroEnum';
 
 export const initNotificacaoEventoCron = () => {
   console.log('⏰ Inicializando CRON de notificações de eventos...');
@@ -96,31 +97,38 @@ export const initNotificacaoEventoCron = () => {
   // ===========================================================================
   // JOB 2: A cada minuto - Lembretes de Horário (6h, 1h, Agora)
   // ===========================================================================
+
   cron.schedule('* * * * *', async () => {
     try {
-      const janelas: { tipo: '6h' | '1h' | 'agora'; offset: number }[] = [
-        { tipo: '6h', offset: 6 },
-        { tipo: '1h', offset: 1 },
-        { tipo: 'agora', offset: 0 }
+      // 1. Lembretes de Início (Futuro - O que vai acontecer)
+      // (Mantido do seu código anterior)
+      const janelasFuturas: { tipo: '6h' | '1h' | 'agora'; offset: number }[] = [
+        { tipo: '6h', offset: 6 }, { tipo: '1h', offset: 1 }, { tipo: 'agora', offset: 0 }
       ];
 
-      for (const janela of janelas) {
-        const diarias = await buscarDiariasNaJanela(janela.offset);
-
+      for (const janela of janelasFuturas) {
+        const diarias = await buscarDiariasNaJanela(janela.offset); // Sua função existente
         for (const d of diarias) {
-          const alocacao = d.alocacao;
-          if (alocacao?.evento && alocacao?.promotora) {
-            await notificationService.notificarContagemRegressiva(
-              alocacao.evento,
-              alocacao.promotora,
-              janela.tipo,
-              d.horario_inicio_previsto
-            );
+          if (d.alocacao?.evento && d.alocacao?.promotora) {
+            await notificationService.notificarContagemRegressiva(d.alocacao.evento, d.alocacao.promotora, janela.tipo, d.horario_inicio_previsto);
           }
         }
       }
+
+      // 2. Auditoria de Atrasos (Passado - O que já deveria ter acontecido)
+      // Verifica atrasos de 10 e 30 minutos na Entrada e Saída
+      const janelasPassadas = [10, 30]; 
+
+      for (const minutos of janelasPassadas) {
+        // Verifica atraso na ENTRADA
+        await verificarAtrasosPonto(minutos, 'Entrada');
+        
+        // Verifica atraso na SAÍDA
+        await verificarAtrasosPonto(minutos, 'Saida');
+      }
+
     } catch (error) {
-      console.error('[CRON Minuto] Erro ao processar contagem regressiva:', error);
+      console.error('[CRON Minuto] Erro no processamento minuto a minuto:', error);
     }
   });
 
@@ -194,42 +202,86 @@ export const initNotificacaoEventoCron = () => {
     timezone: "America/Sao_Paulo"
   });
 
+  // ===========================================================================
+  // JOB FINANCEIRO UNIFICADO: 08:00 AM
+  // Executa: Relatório do Dia, Avisos Preventivos (Amanhã) e Cobrança de Atrasados
+  // ===========================================================================
   cron.schedule('0 8 * * *', async () => {
-    console.log('[CRON 08h] Verificando contas vencidas...');
+    console.log('[CRON 16:30] 🧪 TESTE: Iniciando rotinas financeiras...');
 
     try {
-      // Define "Hoje 00:00:00". Tudo que venceu ANTES disso está atrasado.
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
 
-      const contasVencidas = await LancamentoFinanceiro.findAll({
+      const amanha = new Date(hoje);
+      amanha.setDate(hoje.getDate() + 1);
+
+      const inicioHoje = new Date(hoje);
+      const fimHoje = new Date(hoje);
+      fimHoje.setHours(23, 59, 59, 999);
+
+      // --- CORREÇÃO AQUI ---
+      const includesFinanceiro = [
+        { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
+        // Agora busca apenas 'nome'
+        { model: Fornecedor, as: 'fornecedor', attributes: ['nome'] }, 
+        { model: Promotora, as: 'promotora', attributes: ['nome'] }
+      ];
+      // ---------------------
+
+      // 1. RELATÓRIO DO DIA
+      const contasDoDia = await LancamentoFinanceiro.findAll({
         where: {
-          data_vencimento: {
-            [Op.lt]: hoje // lt = Less Than (Menor que hoje)
-          },
+          data_vencimento: { [Op.between]: [inicioHoje, fimHoje] },
           status: LancamentoStatusEnum.Pendente
         },
-        include: [
-          // Trazemos os dados das entidades para mostrar o nome na mensagem
-          { model: Cliente, as: 'cliente', attributes: ['nome_fantasia'] },
-          { model: Fornecedor, as: 'fornecedor', attributes: ['nome_fantasia', 'razao_social'] },
-          { model: Promotora, as: 'promotora', attributes: ['nome'] }
-        ],
-        order: [['data_vencimento', 'ASC']] // As mais antigas primeiro (prioridade)
+        include: includesFinanceiro,
+        order: [['valor', 'DESC']]
       });
 
-      if (contasVencidas.length > 0) {
-        await notificationService.notificarContasVencidas(contasVencidas);
+      if (contasDoDia.length > 0) {
+        console.log(`[CRON 16:30] Relatório do dia: ${contasDoDia.length} contas.`);
+        await notificationService.notificarRelatorioDiarioFinanceiro(contasDoDia);
+      }
+
+      // 2. PREVENTIVO
+      const inicioAmanha = new Date(amanha); inicioAmanha.setHours(0,0,0,0);
+      const fimAmanha = new Date(amanha); fimAmanha.setHours(23,59,59,999);
+
+      const contasAmanha = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: { [Op.between]: [inicioAmanha, fimAmanha] },
+          status: LancamentoStatusEnum.Pendente
+        },
+        include: includesFinanceiro
+      });
+
+      if (contasAmanha.length > 0) {
+        console.log(`[CRON 16:30] Preventivo: ${contasAmanha.length} avisos.`);
+        await notificationService.notificarAvisosPreventivos(contasAmanha);
+      }
+
+      // 3. ATRASADOS
+      const contasAtrasadas = await LancamentoFinanceiro.findAll({
+        where: {
+          data_vencimento: { [Op.lt]: hoje },
+          status: LancamentoStatusEnum.Pendente
+        },
+        include: includesFinanceiro,
+        order: [['data_vencimento', 'ASC']]
+      });
+
+      if (contasAtrasadas.length > 0) {
+        console.log(`[CRON 16:30] Atrasados: ${contasAtrasadas.length} contas.`);
+        await notificationService.notificarContasAtrasadas(contasAtrasadas);
       } else {
-        console.log('[CRON 09h] Nenhuma conta vencida encontrada.');
+        console.log('[CRON 16:30] Nenhuma conta atrasada pendente.');
       }
 
     } catch (error) {
-      console.error('[CRON 09h] Erro ao buscar contas vencidas:', error);
+      console.error('[CRON 16:30] Erro crítico na rotina financeira:', error);
     }
-  }, {
-    timezone: "America/Sao_Paulo"
-  });
+  }, { timezone: "America/Sao_Paulo" });
 };
 
 // Função auxiliar para buscar eventos (evita repetição de código)
@@ -294,4 +346,79 @@ async function buscarDiariasNaJanela(horasAdicionais: number) {
       }
     ]
   });
+}
+
+async function verificarAtrasosPonto(minutosAtraso: number, tipo: 'Entrada' | 'Saida') {
+  // Define o momento exato que deveria ter ocorrido o ponto (Agora - X minutos)
+  const agora = new Date();
+  const momentoAlvo = new Date(agora.getTime() - (minutosAtraso * 60 * 1000));
+  
+  const dataHojeStr = momentoAlvo.toISOString().split('T')[0];
+  
+  // Formata hora para HH:mm (ex: se agora é 10:10 e busco atraso de 10m, busco agendamentos das 10:00)
+  const horaAlvoStr = momentoAlvo.toLocaleTimeString('pt-BR', { 
+    hour: '2-digit', 
+    minute: '2-digit', 
+    hour12: false,
+    timeZone: 'America/Sao_Paulo' 
+  });
+
+  // Define qual coluna do banco olhar baseada no tipo
+  const colunaHorario = tipo === 'Entrada' ? 'horario_inicio_previsto' : 'horario_fim_previsto';
+
+  // 1. Busca todas as escalas que deveriam ter acontecido nesse horário exato
+  const escalasAlvo = await DiaTrabalhoPromotora.findAll({
+    where: {
+      data_trabalho: dataHojeStr,
+      // Busca horarios que começam com a string HH:mm (ignorando segundos)
+      [Op.and]: [
+        sequelize.where(
+          sequelize.cast(sequelize.col(colunaHorario), 'TEXT'),
+          { [Op.like]: `${horaAlvoStr}%` }
+        )
+      ]
+    },
+    include: [
+      {
+        model: EventoPromotora,
+        as: 'alocacao',
+        include: [
+          { model: Promotora, as: 'promotora' },
+          { 
+            model: Evento, 
+            as: 'evento', 
+            where: { status: EventoStatusEnum.Aprovado },
+            include: [{ model: TipoEvento, as: 'tipo_evento' }, { model: Cliente, as: 'cliente' }] 
+          }
+        ]
+      }
+    ]
+  });
+
+  if (escalasAlvo.length === 0) return;
+
+  // 2. Para cada escala encontrada, verifica se EXISTE o registro de ponto correspondente
+  const inicioDia = new Date(momentoAlvo); inicioDia.setHours(0,0,0,0);
+  const fimDia = new Date(momentoAlvo); fimDia.setHours(23,59,59,999);
+
+  for (const diaria of escalasAlvo) {
+    if (!diaria.alocacao || !diaria.alocacao.promotora || !diaria.alocacao.evento) continue;
+
+    const tipoRegistroBusca = tipo === 'Entrada' ? TipoRegistroEnum.Entrada : TipoRegistroEnum.Saida;
+
+    const pontoExiste = await RegistroPonto.findOne({
+      where: {
+        promotora_id: diaria.alocacao.promotora.id,
+        evento_id: diaria.alocacao.evento.id,
+        tipo_registro: tipoRegistroBusca,
+        // Garante que o ponto foi batido HOJE
+        hora_registro: { [Op.between]: [inicioDia, fimDia] }
+      }
+    });
+
+    // SE NÃO EXISTE PONTO -> Envia Alerta
+    if (!pontoExiste) {
+      await notificationService.notificarAtrasoPonto(diaria.alocacao, tipo, minutosAtraso);
+    }
+  }
 }

@@ -34,7 +34,6 @@ export const getClientes = async (filters?: ClienteFilterParams): Promise<Client
 
 export const getClienteById = async (id: number): Promise<ClienteInterface> => {
   const response = await api.get(`/clientes/${id}`);
-  console.log("retorno da função getClienteById",response.data)
   return response.data;
 };
 
