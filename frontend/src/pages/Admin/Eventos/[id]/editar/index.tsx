@@ -368,7 +368,7 @@ const EditarEventoPage = () => {
               onClick={handleIniciarFinalizacao}
               isLoading={isStatusChanging}
               disabled={isSaving || isRefreshing || isAvaliacaoModalOpen}
-              className="bg-blue-600 text-white hover:bg-blue-700"
+              className="bg-gray-500 text-white hover:bg-gray-400"
             >
               Finalizar Evento
             </LoadingButton>

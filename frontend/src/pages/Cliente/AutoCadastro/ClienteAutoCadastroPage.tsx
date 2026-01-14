@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; 
 import { clienteSchema, type ClienteFormData } from '../../../schemas/ClienteSchema';
 import { autoCadastroCliente } from '../../../api/Cliente/ClienteService';
 import { Input } from '../../../components/ui/Input';

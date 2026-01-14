@@ -226,7 +226,7 @@ class NotificationService {
       const blocoUniforme = textoUniforme ? `\n\n${textoUniforme}` : '';
 
       const mensagem =
-        `Olá ${promotora.nome}, você foi selecionada para participar do evento ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome} nos dias
+        `Olá ${promotora.nome}, você foi selecionada para participar do evento *${(evento.cliente?.nome_fantasia)?.toLowerCase()} – ${(evento.tipo_evento?.nome)?.toLowerCase()}* nos dias
 
 ${listaDatas}${blocoUniforme}
 
@@ -280,7 +280,7 @@ confirme sua presença no link: ${linkConfirmacao}`;
           {
             model: DiaTrabalhoPromotora,
             as: 'diarias',
-            attributes: ['data_trabalho', 'horario_inicio_previsto', 'horario_fim_previsto'],
+            attributes: ['data_trabalho', 'cache_dia', 'horario_inicio_previsto', 'horario_fim_previsto'],
             order: [['data_trabalho', 'ASC']]
           }
         ],
@@ -313,8 +313,9 @@ confirme sua presença no link: ${linkConfirmacao}`;
           const diaFormatado = dataObj.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
           const inicio = String(dia.horario_inicio_previsto || '00:00').substring(0, 5);
           const fim = String(dia.horario_fim_previsto || '00:00').substring(0, 5);
+          const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(dia.cache_dia));
 
-          return `• ${diaFormatado}: ${inicio} às ${fim}`;
+          return `• ${diaFormatado} (${inicio} - ${fim}): ${valorFormatado}`;
         }).join('\n');
       }
 
@@ -323,7 +324,7 @@ confirme sua presença no link: ${linkConfirmacao}`;
       const blocoUniforme = textoUniforme ? `\n\n${textoUniforme}` : '';
 
       const mensagem =
-        `Teve uma alteração na sua escala do evento ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome}. Essas são as novas datas:
+        `Teve uma alteração na sua escala do evento *${(evento.cliente?.nome_fantasia)?.toLowerCase()} – ${(evento.tipo_evento?.nome)?.toLowerCase()}*. Essas são as novas datas:
         
 ${listaDatas}${blocoUniforme}`;
 

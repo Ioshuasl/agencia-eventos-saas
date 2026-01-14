@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema } from '../../schemas/AuthSchema';
 import type { LoginFormData } from '../../types/Auth/AuthInterface';
 import { loginService } from '../../api/Auth/AuthService';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner'; 
 import { LoadingButton } from '@/components/ui/LoadingButton';
 import { motion } from 'framer-motion';
 //@ts-ignore

@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   Controller,
   type Control,
@@ -7,27 +8,26 @@ import {
   type FieldArrayWithId,
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
-  useFieldArray, // Continua sendo importado aqui
 } from 'react-hook-form';
 import {
   CheckIcon,
   ChevronsUpDownIcon,
-  PlusCircleIcon,
   TrashIcon,
-  PencilIcon,
-  ChevronDownIcon,
   PackageIcon,
+  UsersIcon,
+  Settings2Icon,
+  TruckIcon,
+  DollarSignIcon
 } from 'lucide-react';
 
-// Tipos
 import { type EventoFormData } from '@/schemas/EventoSchema';
 import { type FornecedorInterface } from '@/types/Fornecedor/FornecedorInterface';
 import { type ModalState } from '../EventoForm';
+import CastingFornecedorModal from './CastingFornecedorModal';
+import { FornecedorDetalhesModal } from './FornecedorDetalhesModal';
 
-// Componentes de UI
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import {
   Popover,
   PopoverContent,
@@ -41,156 +41,9 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
-import { MaskedInput } from '@/components/ui/MaskedInput';
 
-interface FornecedorItemContentProps {
-  control: Control<EventoFormData>;
-  register: UseFormRegister<EventoFormData>;
-  errors: FieldErrors<EventoFormData>;
-  parentIndex: number; // O 'index' do fornecedor pai
-  focusStyle: string;
-}
+// Removi o import do Card, pois vamos criar o nosso próprio
 
-const FornecedorItemContent: React.FC<FornecedorItemContentProps> = ({
-  control,
-  register,
-  errors,
-  parentIndex,
-  focusStyle,
-}) => {
-  // ✅ Hook é chamado no topo do componente, usando o 'parentIndex'
-  const {
-    fields: itemFields,
-    append: appendItem,
-    remove: removeItem,
-  } = useFieldArray({
-    control,
-    name: `fornecedores.${parentIndex}.itens_entrega` as const,
-  });
-
-  return (
-    <div className="pt-4 space-y-4">
-      <h5 className="text-md font-semibold text-gray-800 flex items-center">
-        <PackageIcon className="w-5 h-5 mr-2 text-[#e30613]" />
-        Itens de Entrega
-      </h5>
-
-      <div className="space-y-3">
-        {itemFields.map((itemField, itemIndex) => (
-          <div
-            key={itemField.id}
-            className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 p-3 bg-gray-50 rounded-md border border-gray-300"
-          >
-            {/* Nome do Produto */}
-            <div className="md:col-span-5">
-              <Input
-                id={`item-nome-${itemField.id}`}
-                label="Nome do Produto"
-                {...register(
-                  `fornecedores.${parentIndex}.itens_entrega.${itemIndex}.nome_produto`
-                )}
-                error={
-                  errors.fornecedores?.[parentIndex]?.itens_entrega?.[
-                    itemIndex
-                  ]?.nome_produto?.message
-                }
-                className={focusStyle}
-              />
-            </div>
-
-            {/* Data/Hora Entrega */}
-            <div className="md:col-span-4">
-              <Input
-                id={`item-data-${itemField.id}`}
-                label="Data/Hora da Entrega"
-                type="datetime-local"
-                {...register(
-                  `fornecedores.${parentIndex}.itens_entrega.${itemIndex}.data_hora_entrega`
-                )}
-                error={
-                  errors.fornecedores?.[parentIndex]?.itens_entrega?.[
-                    itemIndex
-                  ]?.data_hora_entrega?.message
-                }
-                className={focusStyle}
-              />
-            </div>
-
-            {/* Checkbox "Entregue" */}
-            <div className="md:col-span-2 flex items-end pb-2">
-              <Controller
-                control={control}
-                name={`fornecedores.${parentIndex}.itens_entrega.${itemIndex}.entregue`}
-                render={({ field }) => (
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id={`item-entregue-${itemField.id}`}
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      className="data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]"
-                    />
-                    <Label
-                      htmlFor={`item-entregue-${itemField.id}`}
-                      className="text-sm font-medium text-gray-700"
-                    >
-                      Entregue
-                    </Label>
-                  </div>
-                )}
-              />
-            </div>
-
-            {/* Botão Remover Item */}
-            <div className="md:col-span-1 flex items-end pb-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  'text-red-500 hover:text-red-700 hover:bg-red-50 h-9 w-9',
-                  focusStyle
-                )}
-                onClick={() => removeItem(itemIndex)}
-                aria-label="Remover Item"
-              >
-                <TrashIcon size={16} />
-              </Button>
-            </div>
-          </div>
-        ))}
-
-        {/* Botão Adicionar Item */}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            appendItem({
-              nome_produto: '',
-              data_hora_entrega: '',
-              entregue: false,
-            })
-          }
-          className={cn(
-            'text-[#e30613] border-[#e30613]/50 hover:bg-[#e30613]/10 hover:text-[#e30613]',
-            focusStyle
-          )}
-        >
-          <PlusCircleIcon className="w-4 h-4 mr-2" />
-          Adicionar Item de Entrega
-        </Button>
-      </div>
-    </div>
-  );
-};
 interface FornecedoresTabProps {
   control: Control<EventoFormData>;
   register: UseFormRegister<EventoFormData>;
@@ -205,7 +58,6 @@ interface FornecedoresTabProps {
   setFornecedorModal: React.Dispatch<React.SetStateAction<ModalState<FornecedorInterface>>>;
 }
 
-// Componente Principal 'FornecedoresTab'
 const FornecedoresTab = ({
   control,
   register,
@@ -219,268 +71,229 @@ const FornecedoresTab = ({
   setOpenFornecedorPickers,
   setFornecedorModal,
 }: FornecedoresTabProps) => {
+
+  const [isCastingOpen, setIsCastingOpen] = useState(false);
+  const [editingSupplierIndex, setEditingSupplierIndex] = useState<number | null>(null);
+
   const focusStyle = 'focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none';
 
+  const fornecedoresValues = watch('fornecedores');
+  const existingFornecedorIds = useMemo(() => {
+    if (!fornecedoresValues) return [];
+    return fornecedoresValues
+      .map(f => Number(f.fornecedor_id))
+      .filter(id => id > 0);
+  }, [fornecedoresValues]);
+  
+  const handleCastingConfirm = (selectedIds: number[]) => {
+    selectedIds.forEach(id => {
+      appendFornecedor({
+        fornecedor_id: id,
+        valor: null,
+        data_previsao_pagamento: null,
+        itens_entrega: [] 
+      });
+    });
+  };
+
+  const getSupplierName = (index: number) => {
+    const id = fornecedoresValues?.[index]?.fornecedor_id;
+    const fornecedor = allFornecedores.find(f => f.id === id);
+    return fornecedor?.nome || 'Novo Fornecedor';
+  }
+  
   return (
-    <section className="p-6 bg-white rounded-lg shadow-md">
-      <div className="space-y-4">
-        <Accordion type="single" collapsible className="w-full">
-          {fornecedorFields.map((field, index) => {
-            const watchedFornecedorId = watch(`fornecedores.${index}.fornecedor_id`);
-            const fornecedorSelecionado = allFornecedores.find(
-              f => f.id === watchedFornecedorId
-            );
-
-            return (
-              <AccordionItem
-                value={`item-${index}`}
-                key={field.id}
-              >
-                {/* Cabeçalho do Accordion (Trigger e Botões) - Sem alterações */}
-                <div className="flex items-center justify-between w-full p-4">
-                  <AccordionTrigger
-                    className={cn(
-                      'group flex-1 text-left p-0 hover:no-underline mr-4 rounded-sm',
-                      'focus-visible:ring-2 focus-visible:ring-[#e30613] focus-visible:ring-offset-2 focus-visible:outline-none'
-                    )}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <h4 className="text-lg font-semibold text-[#2d2d2d] group-hover:text-[#e30613] transition-colors">
-                        {fornecedorSelecionado
-                          ? fornecedorSelecionado.nome
-                          : 'Selecione um fornecedor'}
-                      </h4>
-                      <ChevronDownIcon className="h-5 w-5 shrink-0 text-gray-500 transition-transform duration-300 group-data-[state=open]:rotate-180" />
-                    </div>
-                  </AccordionTrigger>
-                  <div
-                    className="flex items-center space-x-2 pl-4"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className={cn(
-                        'text-gray-600 hover:text-[#e30613] hover:bg-[#e30613]/10',
-                        focusStyle
-                      )}
-                      aria-label="Editar Fornecedor"
-                      disabled={!watchedFornecedorId}
-                      onClick={() => {
-                        if (fornecedorSelecionado) {
-                          setFornecedorModal({
-                            isOpen: true,
-                            data: fornecedorSelecionado,
-                          });
-                        }
-                      }}
-                    >
-                      <PencilIcon size={16} />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className={cn(
-                        'text-red-500 hover:text-red-700 hover:bg-red-50',
-                        focusStyle
-                      )}
-                      onClick={() => removeFornecedor(index)}
-                      aria-label="Remover Fornecedor"
-                    >
-                      <TrashIcon size={16} />
-                    </Button>
-                  </div>
-                </div>
-
-                <AccordionContent
-                  className={cn(
-                    'p-4 pt-0 space-y-6 overflow-hidden',
-                    'data-[state=closed]:animate-accordion-up',
-                    'data-[state=open]:animate-accordion-down'
-                  )}
-                >
-                  {/* SEÇÃO 1: Dados do Fornecedor - Sem alterações */}
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Fornecedor *
-                      </label>
-                      <Controller
-                        control={control}
-                        name={`fornecedores.${index}.fornecedor_id`}
-                        render={({ field: controllerField }) => (
-                          <Popover
-                            open={!!openFornecedorPickers[field.id]}
-                            onOpenChange={isOpen =>
-                              setOpenFornecedorPickers(prev => ({
-                                ...prev,
-                                [field.id]: isOpen,
-                              }))
-                            }
-                          >
-                            <PopoverTrigger asChild>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                className={cn(
-                                  'w-full justify-between font-normal border-gray-300',
-                                  focusStyle
-                                )}
-                              >
-                                {fornecedorSelecionado
-                                  ? fornecedorSelecionado.nome
-                                  : 'Selecione...'}
-                                <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                              <Command>
-                                <CommandInput placeholder="Buscar fornecedor..." />
-                                <CommandList>
-                                  <CommandEmpty>
-                                    Nenhum fornecedor encontrado.
-                                  </CommandEmpty>
-                                  <CommandGroup>
-                                    {allFornecedores.map(fornecedor => (
-                                      <CommandItem
-                                        key={fornecedor.id}
-                                        value={fornecedor.nome}
-                                        onSelect={() => {
-                                          controllerField.onChange(
-                                            fornecedor.id
-                                          );
-                                          setOpenFornecedorPickers(prev => ({
-                                            ...prev,
-                                            [field.id]: false,
-                                          }));
-                                        }}
-                                        className="cursor-pointer aria-selected:bg-[#e30613]/10 aria-selected:text-[#e30613]"
-                                      >
-                                        <CheckIcon
-                                          className={cn(
-                                            'mr-2 h-4 w-4',
-                                            controllerField.value ===
-                                              fornecedor.id
-                                              ? 'opacity-100 text-[#e30613]'
-                                              : 'opacity-0'
-                                          )}
-                                        />
-                                        {fornecedor.nome}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
-                                </CommandList>
-                              </Command>
-                            </PopoverContent>
-                          </Popover>
-                        )}
-                      />
-                      {errors.fornecedores?.[index]?.fornecedor_id && (
-                        <p className="mt-1 text-sm text-red-600">
-                          {
-                            errors.fornecedores?.[index]?.fornecedor_id
-                              ?.message
-                          }
-                        </p>
-                      )}
-                    </div>
-
-                    <Controller
-                      name={`fornecedores.${index}.valor`}
-                      control={control}
-                      render={({ field: { onChange, onBlur, value, ref } }) => (
-                        <MaskedInput
-                          id={`fornecedores.${index}.valor`}
-                          label="Valor (Custo)"
-                          mask={Number}
-                          thousandsSeparator="."
-                          radix=","
-
-                          scale={2}
-                          padFractionalZeros={true}
-                          prefix="R$ "
-                          unmask={true}
-
-                          value={String(value ?? '')} // 'value' pode ser number ou string limpa do RHF/Zod
-                          onAccept={(val) => onChange(val)} // Envia string numérica limpa para o RHF
-                          onBlur={onBlur}
-                          ref={ref}
-
-                          error={errors.fornecedores?.[index]?.valor?.message}
-                          className={focusStyle}
-                        />
-                      )}
-                    />
-
-                    <Input
-                      id={`fornecedores.${index}.data_previsao_pagamento`}
-                      label="Previsão Pagamento"
-                      type="date"
-                      {...register(
-                        `fornecedores.${index}.data_previsao_pagamento`
-                      )}
-                      error={
-                        errors.fornecedores?.[index]?.data_previsao_pagamento
-                          ?.message
-                      }
-                      className={focusStyle}
-                    />
-                  </div>
-
-                  {/* --- INÍCIO DA CORREÇÃO --- */}
-                  {/* 2. Renderiza o novo sub-componente */}
-                  <FornecedorItemContent
-                    control={control}
-                    register={register}
-                    errors={errors}
-                    parentIndex={index}
-                    focusStyle={focusStyle}
-                  />
-                  {/* --- FIM DA CORREÇÃO --- */}
-                </AccordionContent>
-              </AccordionItem>
-            );
-          })}
-        </Accordion>
-
-        {/* Botão "Adicionar Fornecedor" (Original, mas com 'itens_entrega' adicionado) */}
-        <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 mt-6">
-          <Button
-            type="button"
-            variant="default"
-            onClick={() =>
-              appendFornecedor({
-                fornecedor_id: 0,
-                valor: null,
-                data_previsao_pagamento: null,
-                itens_entrega: [], // Mantém a inicialização do array
-              })
-            }
-            className={cn(
-              'bg-[#e30613] text-white hover:bg-[#e30613]/90',
-              focusStyle
-            )}
-          >
-            <PlusCircleIcon className="w-4 h-4 mr-2" />
-            Adicionar Fornecedor
-          </Button>
-
-          <Button
-            type="button"
-            variant="link"
-            onClick={() => setFornecedorModal({ isOpen: true, data: null })}
-            className={cn(
-              'p-0 h-auto text-[#e30613] hover:text-[#e30613]/90 justify-start sm:justify-center',
-              focusStyle
-            )}
-          >
-            <PlusCircleIcon className="w-4 h-4 mr-2" />
-            Cadastrar Novo Fornecedor
-          </Button>
+    <section className="p-6 bg-white rounded-lg shadow-md min-h-[500px] flex flex-col">
+      {/* HEADER DA TAB */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
+        <div>
+            <h3 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                <TruckIcon className="text-[#e30613]" size={24} />
+                Gestão de Fornecedores
+            </h3>
+            <p className="text-sm text-gray-500 mt-1">Gerencie parceiros, entregas e fluxo financeiro do evento.</p>
+        </div>
+        <div className="flex gap-3 w-full sm:w-auto">
+            <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsCastingOpen(true)}
+                className="border-[#e30613] text-[#e30613] hover:bg-red-50"
+            >
+                <UsersIcon className="w-4 h-4 mr-2" />
+                Selecionar Fornecedore(s)
+            </Button>
         </div>
       </div>
+
+      {/* LISTA DE CARDS CUSTOMIZADOS */}
+      <div className="flex-1 space-y-4">
+          {fornecedorFields.length === 0 ? (
+               <div className="border-2 border-dashed border-gray-200 rounded-2xl p-16 flex flex-col items-center justify-center text-gray-400 bg-gray-50/50">
+                    <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
+                        <TruckIcon size={32} className="opacity-20 text-gray-900" />
+                    </div>
+                    <p className="font-medium text-lg">Nenhum fornecedor vinculado</p>
+                    <p className="text-sm opacity-70">Adicione parceiros para gerenciar custos e entregas.</p>
+               </div>
+          ) : (
+            fornecedorFields.map((field, index) => {
+                const watchedFornecedorId = watch(`fornecedores.${index}.fornecedor_id`);
+                const fornecedorSelecionado = allFornecedores.find(f => f.id === watchedFornecedorId);
+                const qtdItens = watch(`fornecedores.${index}.itens_entrega`)?.length || 0;
+                const valorAtual = watch(`fornecedores.${index}.valor`);
+
+                return (
+                    // === INÍCIO DO CARD CUSTOMIZADO ===
+                    <div 
+                        key={field.id} 
+                        className={cn(
+                            "group relative flex flex-col md:flex-row items-start md:items-center gap-5 p-5",
+                            "rounded-xl bg-white border border-gray-200 shadow-sm",
+                            "transition-all duration-200 ease-in-out",
+                            "hover:shadow-md hover:border-red-200", // Efeito Hover
+                            "border-l-4 border-l-[#e30613]" // Marca visual lateral
+                        )}
+                    >
+                        
+                        {/* 1. SELEÇÃO DO FORNECEDOR */}
+                        <div className="flex-1 w-full md:w-auto min-w-[250px]">
+                            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">
+                                Parceiro / Fornecedor
+                            </label>
+                            <Controller
+                                control={control}
+                                name={`fornecedores.${index}.fornecedor_id`}
+                                render={({ field: controllerField }) => (
+                                    <Popover
+                                        open={!!openFornecedorPickers[field.id]}
+                                        onOpenChange={isOpen => setOpenFornecedorPickers(prev => ({ ...prev, [field.id]: isOpen }))}
+                                    >
+                                        <PopoverTrigger asChild>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn(
+                                                    "w-full justify-between h-10 px-3 bg-gray-50/50 border-gray-200 text-gray-700 font-medium",
+                                                    "hover:bg-white hover:border-[#e30613]/50",
+                                                    focusStyle
+                                                )}
+                                            >
+                                                {fornecedorSelecionado ? (
+                                                    <span className="truncate">{fornecedorSelecionado.nome}</span>
+                                                ) : (
+                                                    <span className="text-gray-400 font-normal">Selecione...</span>
+                                                )}
+                                                <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-40" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[300px] p-0 bg-white" align="start">
+                                            <Command>
+                                                <CommandInput placeholder="Buscar fornecedor..." />
+                                                <CommandList>
+                                                    <CommandEmpty>
+                                                        <div className="p-4 text-center">
+                                                            <p className="text-sm text-gray-500 mb-2">Não encontrado.</p>
+                                                            <Button 
+                                                                variant="link" 
+                                                                className="text-[#e30613] h-auto p-0"
+                                                                onClick={() => setFornecedorModal({ isOpen: true, data: null })}
+                                                            >
+                                                                Cadastrar Novo
+                                                            </Button>
+                                                        </div>
+                                                    </CommandEmpty>
+                                                    <CommandGroup>
+                                                        {allFornecedores.map(fornecedor => (
+                                                            <CommandItem
+                                                                key={fornecedor.id}
+                                                                value={fornecedor.nome}
+                                                                onSelect={() => {
+                                                                    controllerField.onChange(fornecedor.id);
+                                                                    setOpenFornecedorPickers(prev => ({ ...prev, [field.id]: false }));
+                                                                }}
+                                                            >
+                                                                <CheckIcon className={cn("mr-2 h-4 w-4", controllerField.value === fornecedor.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
+                                                                {fornecedor.nome}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                )}
+                            />
+                        </div>
+
+                        {/* 2. INFO CARDS (Resumo) */}
+                        <div className="flex items-center gap-6 px-2 w-full md:w-auto">
+                            <div className="flex flex-col">
+                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Entregas</span>
+                                <div className="flex items-center gap-2 text-gray-700 font-semibold bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
+                                    <PackageIcon size={14} className="text-blue-500" />
+                                    <span>{qtdItens}</span>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col">
+                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Custo</span>
+                                <div className="flex items-center gap-2 text-gray-700 font-semibold bg-gray-50 px-2 py-1 rounded-md border border-gray-100">
+                                    <DollarSignIcon size={14} className="text-green-600" />
+                                    <span>{valorAtual ? `R$ ${valorAtual}` : '-'}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 3. AÇÕES */}
+                        <div className="flex items-center gap-3 w-full md:w-auto md:ml-auto pt-2 md:pt-0 border-t md:border-t-0 border-gray-100 mt-2 md:mt-0 justify-end">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setEditingSupplierIndex(index)}
+                                disabled={!watchedFornecedorId}
+                                className="text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            >
+                                <Settings2Icon className="w-4 h-4 mr-2" />
+                            </Button>
+                            
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeFornecedor(index)}
+                                className="text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            >
+                                <TrashIcon size={18} />
+                            </Button>
+                        </div>
+                    </div>
+                    // === FIM DO CARD CUSTOMIZADO ===
+                );
+            })
+          )}
+      </div>
+
+      <CastingFornecedorModal 
+         isOpen={isCastingOpen}
+         onClose={() => setIsCastingOpen(false)}
+         allFornecedores={allFornecedores}
+         existingFornecedorIds={existingFornecedorIds}
+         onConfirm={handleCastingConfirm}
+      />
+
+      {editingSupplierIndex !== null && (
+          <FornecedorDetalhesModal 
+            isOpen={editingSupplierIndex !== null}
+            onClose={() => setEditingSupplierIndex(null)}
+            supplierIndex={editingSupplierIndex}
+            supplierName={getSupplierName(editingSupplierIndex)}
+            control={control}
+            register={register}
+            errors={errors}
+          />
+      )}
     </section>
   );
 };

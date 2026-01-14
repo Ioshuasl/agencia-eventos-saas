@@ -1,16 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   X, 
   Search, 
   UserPlus, 
   Check, 
   Users,
-  MapPinIcon
+  AlertCircle
 } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
 
@@ -32,16 +30,31 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
+  // Fechar com ESC
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    if (isOpen) window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
+
+  // Bloquear scroll do body
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [isOpen]);
+
   // Filtra promotoras: busca por nome E remove as que já estão no evento
   const filteredPromotoras = useMemo(() => {
     return allPromotoras.filter(p => {
       const nome = p.nome || '';
       const matchesSearch = nome.toLowerCase().includes(search.toLowerCase());
       const notInEvent = !existingPromotoraIds.includes(p.id);
-      
-      // Opcional: filtrar apenas ativas se houver status
-      // const isActive = p.status === 'Ativo'; 
-      
       return matchesSearch && notInEvent;
     });
   }, [search, allPromotoras, existingPromotoraIds]);
@@ -59,56 +72,66 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
     onClose();
   };
 
-  const handleClose = () => {
-    setSelectedIds([]);
-    setSearch('');
-    onClose();
-  };
+  if (!isOpen) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="max-w-4xl p-0 gap-0 bg-gray-50 overflow-hidden h-[80vh] flex flex-col">
+    // 1. OVERLAY (Fundo escuro)
+    <div 
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      {/* 2. CONTAINER (Modal Nativo) */}
+      <div 
+        className="bg-white w-full max-w-5xl h-[85vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
         
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 bg-white flex items-center justify-between">
+        {/* HEADER */}
+        <div className="px-6 py-4 border-b border-gray-100 bg-[#1a1a1a] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#e30613]/10 text-[#e30613] rounded-xl flex items-center justify-center">
+            <div className="w-10 h-10 bg-white/10 text-[#e30613] rounded-xl flex items-center justify-center border border-white/10">
               <Users size={20} />
             </div>
             <div>
-              <DialogTitle className="text-lg font-bold text-gray-800">Casting de Promotoras</DialogTitle>
-              <p className="text-xs text-gray-500">Selecione múltiplas profissionais para o evento</p>
+              <h2 className="text-lg font-bold text-white">Casting de Promotoras</h2>
+              <p className="text-xs text-gray-400">Seleção múltipla para o evento</p>
             </div>
           </div>
-          {/* O botão X padrão do Dialog já existe, mas podemos customizar se quiser */}
+          <button 
+            type="button"
+            onClick={onClose} 
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-gray-400 hover:text-white transition-colors"
+          >
+            <X size={18} />
+          </button>
         </div>
 
-        {/* Barra de Ferramentas */}
-        <div className="px-6 py-3 bg-white border-b border-gray-100 flex gap-4 items-center">
+        {/* BARRA DE BUSCA */}
+        <div className="px-6 py-4 bg-white border-b border-gray-100 flex gap-4 items-center shrink-0">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input 
               type="text" 
-              placeholder="Buscar por nome, cidade..." 
+              placeholder="Buscar promotora..." 
               value={search} 
               onChange={(e) => setSearch(e.target.value)} 
-              className="w-full pl-10 pr-4 py-2 bg-gray-100 border-none rounded-lg text-sm focus:ring-2 focus:ring-[#e30613]/50 outline-none transition-all" 
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#e30613]/20 focus:border-[#e30613] outline-none transition-all placeholder:text-gray-400" 
             />
           </div>
-          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+          <div className="text-xs font-bold text-gray-500 uppercase tracking-wide bg-gray-100 px-3 py-1.5 rounded-lg">
             {filteredPromotoras.length} Disponíveis
           </div>
         </div>
 
-        {/* Lista de Cards (Grid) */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50">
+        {/* LISTA DE CARDS (Grid) */}
+        <div className="flex-1 overflow-y-auto p-6 bg-slate-50 custom-scrollbar">
           {filteredPromotoras.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-400 opacity-60">
-              <Users size={48} className="mb-2" />
-              <p>Nenhuma promotora encontrada.</p>
+              <AlertCircle size={48} className="mb-2" />
+              <p className="font-medium">Nenhuma promotora encontrada.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredPromotoras.map(promotora => {
                 const isSelected = selectedIds.includes(promotora.id);
                 
@@ -117,31 +140,32 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
                     key={promotora.id} 
                     onClick={() => toggleSelection(promotora.id)} 
                     className={cn(
-                      "cursor-pointer group relative flex items-center p-3 rounded-xl border transition-all duration-200",
+                      "cursor-pointer relative flex items-center p-3 rounded-2xl border transition-all duration-200 select-none",
                       isSelected 
-                        ? "bg-white border-[#e30613] shadow-[0_0_0_1px_#e30613] shadow-red-100" 
-                        : "bg-white border-gray-200 hover:border-gray-300 hover:shadow-sm"
+                        ? "bg-white border-[#e30613] shadow-[0_0_0_1px_#e30613] shadow-red-100/50" 
+                        : "bg-white border-gray-200 hover:border-gray-300 hover:shadow-md"
                     )}
                   >
+                    
 
-                    {/* Dados */}
-                    <div className="flex-1 min-w-0">
+                    {/* APENAS O NOME */}
+                    <div className="flex-1 min-w-0 pr-6">
                       <h4 className={cn(
                         "text-sm font-bold truncate transition-colors",
-                        isSelected ? "text-[#e30613]" : "text-gray-800"
+                        isSelected ? "text-[#e30613]" : "text-gray-700"
                       )}>
                         {promotora.nome}
                       </h4>
                     </div>
 
-                    {/* Checkbox Visual */}
+                    {/* Checkbox Visual Absoluto */}
                     <div className={cn(
-                      "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ml-2",
+                      "absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center transition-all",
                       isSelected 
                         ? "bg-[#e30613] border-[#e30613] text-white" 
-                        : "border-gray-200 text-transparent group-hover:border-gray-300"
+                        : "border-gray-300 text-transparent bg-gray-50"
                     )}>
-                      <Check size={14} strokeWidth={3} />
+                      <Check size={12} strokeWidth={4} />
                     </div>
                   </div>
                 );
@@ -150,28 +174,34 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-4 bg-white border-t border-gray-200 flex justify-between items-center">
-          <div className="text-sm text-gray-500">
-            <span className="font-bold text-[#e30613]">{selectedIds.length}</span> selecionadas
+        {/* FOOTER */}
+        <div className="px-6 py-5 bg-white border-t border-gray-100 flex justify-between items-center shrink-0">
+          <div className="text-sm text-gray-500 font-medium">
+            <span className="font-bold text-[#e30613] text-lg">{selectedIds.length}</span> selecionadas
           </div>
           <div className="flex gap-3">
-            <Button variant="ghost" onClick={handleClose}>
+            <Button 
+                type="button"
+                variant="ghost" 
+                onClick={onClose}
+                className="text-gray-500 hover:text-gray-900"
+            >
               Cancelar
             </Button>
             <Button 
+              type="button"
               onClick={handleConfirm} 
               disabled={selectedIds.length === 0}
-              className="bg-[#e30613] hover:bg-[#e30613]/90 text-white min-w-[140px]"
+              className="bg-[#e30613] hover:bg-[#e30613]/90 text-white min-w-[160px] rounded-xl font-bold uppercase tracking-wide text-xs h-10 shadow-lg shadow-red-100"
             >
               <UserPlus size={16} className="mr-2" />
-              Adicionar ao Evento
+              Adicionar
             </Button>
           </div>
         </div>
 
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 };
 

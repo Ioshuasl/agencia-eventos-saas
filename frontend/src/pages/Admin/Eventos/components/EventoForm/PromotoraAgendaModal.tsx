@@ -17,7 +17,7 @@ import type { EventoFormData } from "@/schemas/EventoSchema";
 import { MaskedInput } from "@/components/ui/MaskedInput";
 import { Button } from '@/components/ui/Button';
 
-// Definindo uma interface para o item de diária para facilitar a tipagem no estado local
+// Definindo a interface para o item de diária
 interface DiariaItem {
   data_trabalho: string;
   cache_dia: number | null;
@@ -48,13 +48,12 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
     name: `promotoras.${parentIndex}.diarias`
   }) || [];
 
-  // 2. Estado Local (Rascunho) - Desacoplado do formulário principal
+  // 2. Estado Local (Rascunho)
   const [localDiarias, setLocalDiarias] = useState<DiariaItem[]>([]);
 
   // Sincroniza o estado local quando o modal abre
   useEffect(() => {
     if (isOpen) {
-      // Clona o array para evitar referência direta
       setLocalDiarias(JSON.parse(JSON.stringify(initialDiarias)));
     }
   }, [isOpen]);
@@ -76,7 +75,6 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
   };
 
   const handleSaveToForm = () => {
-    // 3. Commit: Só agora atualizamos o formulário principal
     setValue(`promotoras.${parentIndex}.diarias`, localDiarias, { 
       shouldDirty: true, 
       shouldValidate: true 
@@ -103,7 +101,6 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
     if (existingIndex >= 0) {
       removeDiaria(existingIndex);
     } else {
-      // Copia dados da última diária ou usa padrão
       const lastDiaria = localDiarias.length > 0 ? localDiarias[localDiarias.length - 1] : null;
 
       const newItem: DiariaItem = {
@@ -136,7 +133,6 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
     }));
   };
 
-  // Ordenação visual por data
   const sortedDiariasMap = localDiarias.map((item, index) => {
      let dateObj: Date | null = null;
      try {
@@ -168,7 +164,8 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
               <p className="text-[#e30613] text-[10px] font-black uppercase tracking-widest mt-1">Gestão de Escala Individual (Rascunho)</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 bg-white/10 hover:bg-white/20 rounded-full transition-all text-white">
+          {/* CORREÇÃO: type="button" adicionado */}
+          <button type="button" onClick={onClose} className="p-2 bg-white/10 hover:bg-white/20 rounded-full transition-all text-white">
             <X size={20} />
           </button>
         </div>
@@ -183,11 +180,12 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
                 <Calendar size={16} /> Seleção de Datas
               </h4>
               <div className="flex items-center gap-1 bg-white p-1 rounded-lg shadow-sm border border-slate-200">
-                <button onClick={handlePrevMonth} className="p-1.5 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-md transition-colors"><ChevronLeft size={16} /></button>
+                {/* CORREÇÃO: type="button" adicionado nas setas */}
+                <button type="button" onClick={handlePrevMonth} className="p-1.5 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-md transition-colors"><ChevronLeft size={16} /></button>
                 <span className="text-xs font-black uppercase px-3 w-32 text-center text-slate-700 select-none">
                   {format(currentDate, 'MMMM yyyy', { locale: ptBR })}
                 </span>
-                <button onClick={handleNextMonth} className="p-1.5 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-md transition-colors"><ChevronRight size={16} /></button>
+                <button type="button" onClick={handleNextMonth} className="p-1.5 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-md transition-colors"><ChevronRight size={16} /></button>
               </div>
             </div>
 
@@ -207,7 +205,9 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
                 const isSelected = !!diariaFound;
 
                 return (
+                  // CORREÇÃO: type="button" adicionado aqui! Este era o principal causador do bug.
                   <button 
+                    type="button" 
                     key={day} 
                     onClick={() => toggleDate(day)} 
                     className={cn(
@@ -272,10 +272,11 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
                                </div>
                             </div>
                             <div className="flex gap-1">
-                               <Button variant="ghost" size="icon" onClick={() => handleReplicate(index)} title="Replicar valores" className="h-8 w-8 text-slate-300 hover:text-blue-600 hover:bg-blue-50">
+                               {/* CORREÇÃO: type="button" não é estritamente necessário no Button do shadcn se variant="ghost", mas é boa prática */}
+                               <Button type="button" variant="ghost" size="icon" onClick={() => handleReplicate(index)} title="Replicar valores" className="h-8 w-8 text-slate-300 hover:text-blue-600 hover:bg-blue-50">
                                   <Copy size={14} />
                                </Button>
-                               <Button variant="ghost" size="icon" onClick={() => removeDiaria(index)} className="h-8 w-8 text-slate-300 hover:text-red-600 hover:bg-red-50">
+                               <Button type="button" variant="ghost" size="icon" onClick={() => removeDiaria(index)} className="h-8 w-8 text-slate-300 hover:text-red-600 hover:bg-red-50">
                                   <Trash2 size={14} />
                                </Button>
                             </div>
@@ -359,14 +360,18 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
 
         {/* FOOTER */}
         <div className="px-8 py-5 bg-white border-t border-slate-100 flex justify-end shrink-0">
+           {/* CORREÇÃO: type="button" no cancelar */}
            <Button 
+             type="button" 
              variant="ghost" 
              onClick={onClose} 
              className="mr-4 text-slate-500 hover:text-slate-800"
            >
              Cancelar
            </Button>
+           {/* CORREÇÃO: type="button" no concluir para evitar submit duplo, embora aqui ele executa uma ação manual */}
            <button 
+             type="button"
              onClick={handleSaveToForm} 
              className="px-8 py-3 bg-[#e30613] text-white rounded-full text-xs font-black uppercase tracking-widest shadow-lg shadow-red-200 hover:bg-[#c40510] hover:shadow-xl transition-all flex items-center gap-2 active:scale-95"
            >
