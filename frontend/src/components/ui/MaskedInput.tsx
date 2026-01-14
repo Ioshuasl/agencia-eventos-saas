@@ -8,7 +8,7 @@ import { IMaskInput, type IMaskInputProps } from 'react-imask'; // Importa o com
 // 1. Usa um 'type' alias em vez de 'interface extends'
 //    Combina as props do IMask com as props do seu Input (label, error, etc.)
 export type MaskedInputProps = IMaskInputProps<HTMLInputElement> & {
-  label: string | null;
+  label?: string | null;
   error?: string;
   className?: string; // Adiciona className
   id?: string;        // Adiciona id

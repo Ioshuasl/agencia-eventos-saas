@@ -198,7 +198,7 @@ export const DashboardPage: React.FC = () => {
 
     // --- RENDER ---
     return (
-        <div className="p-4 space-y-8 max-w-[1600px] mx-auto bg-white min-h-screen">
+        <div className="w-full p-6 space-y-8 pb-20 animate-in fade-in duration-500">
 
             <title>Dashboard</title>
 

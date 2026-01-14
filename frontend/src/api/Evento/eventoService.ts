@@ -116,6 +116,7 @@ export const getOrcamentos = async (): Promise<EventoInterface[]> => {
 
 export const getEventosList = async (): Promise<EventoListItem[]> => {
   const response = await api.get('/eventos/list');
+  console.log('Eventos List Response:', response.data);
   return response.data;
 };
 

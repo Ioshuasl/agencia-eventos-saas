@@ -1,25 +1,16 @@
 import { useMemo } from 'react';
-import { type LancamentoFinanceiroInterface } from "../../../../types/Financeiro/LancamentoFinanceiroInterface";
-import { LancamentoTipoEnum } from "../../../../enum/LancamentoTipoEnum";
-import { LancamentoStatusEnum } from "../../../../enum/LancamentoStatusEnum";
+import { type LancamentoFinanceiroInterface } from "@/types/Financeiro/LancamentoFinanceiroInterface";
+import { LancamentoTipoEnum } from "@/enum/LancamentoTipoEnum";
+import { LancamentoStatusEnum } from "@/enum/LancamentoStatusEnum";
 import {
-  PencilIcon, TrashIcon, MoreVertical, ArrowUpCircle, ArrowDownCircle,
-  CheckCircle2, Clock, CalendarClock, Hash, AlertCircle, AlertTriangle, Repeat
+  Edit2, Trash2, ArrowUpRight, ArrowDownRight,
+  CheckCircle2, Clock, Calendar, AlertTriangle, Repeat, Hash, Users, Tag
 } from "lucide-react";
 import { format, isSameDay } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
 
-import { Button } from '@/components/ui/Button';
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Accordion,
   AccordionContent,
@@ -53,50 +44,17 @@ const LancamentosList = ({ lancamentos, onEdit, onDelete, onUpdateStatus }: Lanc
     return isSameDay(new Date(dataString), new Date());
   };
 
-  const getStatusBadge = (status: LancamentoStatusEnum, isAtrasado?: boolean) => {
-    if (status === LancamentoStatusEnum.Atrasado || isAtrasado) {
-      return (
-        <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-bold hover:bg-orange-200 shadow-none flex items-center justify-center gap-1 w-fit mx-auto">
-          <AlertTriangle size={12} /> Atrasado
-        </Badge>
-      );
-    }
-    switch (status) {
-      case LancamentoStatusEnum.Pago:
-      case LancamentoStatusEnum.Recebido:
-        return <Badge className="bg-gray-100 text-gray-600 hover:bg-gray-200 border-0 font-normal shadow-none">Concluído</Badge>;
-      case LancamentoStatusEnum.Cancelado:
-        return <Badge variant="destructive" className="opacity-80 shadow-none">Cancelado</Badge>;
-      default:
-        return <Badge variant="outline" className="text-yellow-700 border-yellow-300 bg-yellow-50 font-normal shadow-none">Pendente</Badge>;
-    }
-  };
-
-  const getTypeBadge = (tipo: LancamentoTipoEnum) => {
-    const isReceber = tipo === LancamentoTipoEnum.Receber;
-    return (
-      <Badge className={`${isReceber ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'} border-0 uppercase text-[10px] tracking-wide font-bold px-2 py-0.5 shadow-none`}>
-        {isReceber ? 'A Receber' : 'A Pagar'}
-      </Badge>
-    );
-  };
-
-  // --- Separação de Dados ---
+  // Separação de Dados
   const { atrasados, normais } = useMemo(() => {
     const _atrasados: LancamentoFinanceiroInterface[] = [];
     const _normais: LancamentoFinanceiroInterface[] = [];
 
     lancamentos.forEach(l => {
-      // Verifica se é atrasado (pela flag do backend ou status visual)
       const isAtrasado = l.is_atrasado || l.status === LancamentoStatusEnum.Atrasado;
-      if (isAtrasado) {
-        _atrasados.push(l);
-      } else {
-        _normais.push(l);
-      }
+      if (isAtrasado) _atrasados.push(l);
+      else _normais.push(l);
     });
 
-    // Ordena os normais (Vencendo hoje primeiro, depois data)
     _normais.sort((a, b) => {
       const aHoje = isVencendoHoje(a.data_vencimento);
       const bHoje = isVencendoHoje(b.data_vencimento);
@@ -109,92 +67,119 @@ const LancamentosList = ({ lancamentos, onEdit, onDelete, onUpdateStatus }: Lanc
   }, [lancamentos]);
 
 
-  // Componente de Linha (Extraído para evitar duplicação em duas tabelas)
-  const LancamentoRow = ({ item, rowStyle = "" }: { item: LancamentoFinanceiroInterface, rowStyle?: string }) => {
+  // --- Subcomponente: Card do Lançamento ---
+  const LancamentoCard = ({ item, isOverdueContext = false }: { item: LancamentoFinanceiroInterface, isOverdueContext?: boolean }) => {
     const entidadeInfo = getEntidadeInfo(item);
     const dataVencimento = item.data_vencimento ? new Date(item.data_vencimento) : null;
     const venceHoje = isVencendoHoje(item.data_vencimento) && item.status === LancamentoStatusEnum.Pendente;
-    const isAtrasado = item.is_atrasado || item.status === LancamentoStatusEnum.Atrasado;
-
-    // Estilos dinâmicos
-    let finalClass = `transition-colors cursor-pointer border-gray-100 ${rowStyle} `;
-    if (!rowStyle) { // Se não foi forçado um estilo (como no accordion), calcula o padrão
-        if (venceHoje) finalClass += "bg-amber-50/70 hover:bg-amber-100/80 border-l-4 border-l-amber-500";
-        else finalClass += "hover:bg-gray-50/80";
-    }
+    const isIncome = item.tipo === LancamentoTipoEnum.Receber;
+    const isPaid = item.status === LancamentoStatusEnum.Pago || item.status === LancamentoStatusEnum.Recebido;
+    
+    // Define se é visualmente atrasado (seja pelo contexto do accordion ou flag do item)
+    const visualOverdue = isOverdueContext || item.is_atrasado || item.status === LancamentoStatusEnum.Atrasado;
 
     return (
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <TableRow className={finalClass} onClick={() => onEdit(item.id)}>
-            <TableCell className="pl-6 py-4">
-              {dataVencimento ? (
-                <div className="flex flex-col gap-1">
-                  {venceHoje && (
-                    <Badge className="w-fit bg-amber-500 hover:bg-amber-600 text-[10px] px-1.5 py-0 h-5 flex items-center gap-1 shadow-none border-0 text-white">
-                      <AlertCircle size={10} /> HOJE
-                    </Badge>
+          <div 
+            className={`
+              flex items-center justify-between p-4 bg-white rounded-2xl border transition-all group mb-3
+              ${visualOverdue 
+                ? 'border-rose-200 bg-rose-50/10 hover:border-rose-300' 
+                : (venceHoje ? 'border-amber-200 bg-amber-50/20 hover:border-amber-300' : 'border-slate-100 hover:border-indigo-200 hover:shadow-sm')
+              }
+            `}
+          >
+            {/* Esquerda: Ícone + Infos */}
+            <div className="flex items-center gap-4 overflow-hidden">
+              {/* Ícone do Tipo */}
+              <div className={`p-2.5 rounded-xl shrink-0 ${isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                {isIncome ? <ArrowUpRight size={20} strokeWidth={2.5} /> : <ArrowDownRight size={20} strokeWidth={2.5} />}
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <h4 className="font-bold text-slate-800 text-sm truncate group-hover:text-indigo-600 transition-colors">
+                    {item.descricao}
+                  </h4>
+                  
+                  {/* Badges Pequenas */}
+                  {visualOverdue && (
+                    <span className="shrink-0 flex items-center gap-1 px-1.5 py-0.5 bg-rose-100 text-rose-600 rounded text-[9px] font-black uppercase tracking-tighter">
+                      <AlertTriangle size={8} /> Atrasado
+                    </span>
                   )}
-                  <span className={`text-sm font-semibold flex items-center gap-2 ${venceHoje ? 'text-amber-700' : (isAtrasado ? 'text-orange-700' : 'text-gray-700')}`}>
-                    {!venceHoje && <CalendarClock size={14} className="text-gray-400" />}
-                    {format(dataVencimento, 'dd/MM/yyyy')}
-                  </span>
-                  <span className="text-[10px] text-gray-400 capitalize">
-                    {format(dataVencimento, 'EEEE', { locale: ptBR })}
-                  </span>
+                  {venceHoje && !visualOverdue && !isPaid && (
+                    <span className="shrink-0 flex items-center gap-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-[9px] font-black uppercase tracking-tighter">
+                      <Clock size={8} /> Hoje
+                    </span>
+                  )}
+                  {item.recorrencia_id && (
+                    <div className="p-0.5 bg-indigo-50 text-indigo-600 rounded" title="Recorrente">
+                      <Repeat size={10} />
+                    </div>
+                  )}
                 </div>
-              ) : <span className="text-gray-300 text-xs">-</span>}
-            </TableCell>
 
-            <TableCell>
-              <div className="flex flex-col max-w-[280px]">
-                <span className="text-sm font-medium text-gray-900 truncate flex items-center gap-1">
-                  {item.recorrencia_id && <Repeat size={12} className="text-blue-500 flex-shrink-0" />}
-                  {item.descricao}
-                </span>
-                <span className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] uppercase font-bold text-gray-500 border border-gray-200">
-                    {entidadeInfo.tipo}
-                  </span>
-                  <span className="truncate max-w-[180px] font-medium text-gray-700">{entidadeInfo.nome}</span>
+                {/* Sub-infos (Entidade, Data, Evento) */}
+                <div className="flex items-center gap-2 text-slate-400">
+                  <p className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 truncate max-w-[120px]">
+                    <Users size={10} /> {entidadeInfo.nome}
+                  </p>
+                  
+                  <span className="w-1 h-1 bg-slate-200 rounded-full shrink-0"></span>
+                  
+                  <p className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 shrink-0">
+                    <Calendar size={10} /> {dataVencimento ? format(dataVencimento, 'dd/MM/yyyy') : '-'}
+                  </p>
+
+                  {(item.evento || item.codigo_evento) && (
+                     <>
+                       <span className="w-1 h-1 bg-slate-200 rounded-full shrink-0"></span>
+                       <p className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 text-slate-500 bg-slate-100 px-1 rounded shrink-0">
+                         <Hash size={9} /> {item.evento?.codigo || item.codigo_evento}
+                       </p>
+                     </>
+                  )}
+                </div>
+              </div>
+            </div>
+            
+            {/* Direita: Valor + Status + Ações */}
+            <div className="flex items-center gap-6 shrink-0 ml-4">
+              <div className="text-right">
+                <p className={`font-bold text-sm ${isIncome ? 'text-emerald-600' : 'text-slate-800'}`}>
+                  {isIncome ? '+' : '-'} {formatMoney(Number(item.valor))}
+                </p>
+                <span className={`text-[10px] font-bold uppercase tracking-wide
+                  ${isPaid ? 'text-emerald-500' : (visualOverdue ? 'text-rose-600' : 'text-amber-600')}
+                `}>
+                  {isPaid ? 'Liquidado' : (visualOverdue ? 'Vencido' : 'Pendente')}
                 </span>
               </div>
-            </TableCell>
-
-            <TableCell>{getTypeBadge(item.tipo)}</TableCell>
-
-            <TableCell>
-              {(item.evento || item.codigo_evento) ? (
-                <div className="flex items-center gap-1 bg-gray-50 w-fit px-2 py-1 rounded border border-gray-100">
-                  <Hash size={10} className="text-gray-400" />
-                  <span className="text-xs font-mono text-gray-600">{item.evento?.codigo || item.codigo_evento}</span>
-                </div>
-              ) : <span className="text-gray-300 text-xs">-</span>}
-            </TableCell>
-
-            <TableCell className="text-center">{getStatusBadge(item.status, item.is_atrasado)}</TableCell>
-
-            <TableCell className="text-right">
-              <div className={`font-bold flex items-center justify-end gap-1 ${item.tipo === LancamentoTipoEnum.Pagar ? 'text-red-600' : 'text-emerald-600'}`}>
-                {item.tipo === LancamentoTipoEnum.Pagar ? <ArrowDownCircle size={14} /> : <ArrowUpCircle size={14} />}
-                {formatMoney(Number(item.valor))}
+              
+              {/* Botões de Ação (Aparecem no Hover) */}
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0">
+                <button 
+                  onClick={() => onEdit(item.id)}
+                  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                  title="Editar"
+                >
+                  <Edit2 size={16} />
+                </button>
+                <button 
+                  onClick={() => onDelete(item.id)}
+                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  title="Excluir"
+                >
+                  <Trash2 size={16} />
+                </button>
               </div>
-            </TableCell>
-
-            <TableCell className="pr-6 text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-gray-600" onClick={(e) => e.stopPropagation()}>
-                    <MoreVertical className="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <ActionMenuItems lancamento={item} ItemComponent={DropdownMenuItem} />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </TableCell>
-          </TableRow>
+            </div>
+          </div>
         </ContextMenuTrigger>
+        
+        {/* Menu de Contexto (Botão Direito) */}
         <ContextMenuContent className="w-56">
           <ActionMenuItems lancamento={item} ItemComponent={ContextMenuItem} />
         </ContextMenuContent>
@@ -202,140 +187,129 @@ const LancamentosList = ({ lancamentos, onEdit, onDelete, onUpdateStatus }: Lanc
     );
   };
 
-  // Menu de Ações (Reutilizável)
+  // Menu de Ações (Compartilhado entre Dropdown e ContextMenu)
   const ActionMenuItems = ({ lancamento, ItemComponent }: { lancamento: LancamentoFinanceiroInterface, ItemComponent: any }) => {
     const { id, status, tipo, is_atrasado } = lancamento;
     const isAberto = status === LancamentoStatusEnum.Pendente || status === LancamentoStatusEnum.Atrasado || is_atrasado;
 
     return (
       <>
-        <ItemComponent className="cursor-pointer group" onSelect={() => onEdit(id)}>
-          <PencilIcon className="mr-2 h-4 w-4 text-gray-500" /> Editar
+        <div className="px-2 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">Ações</div>
+        <ItemComponent className="cursor-pointer group text-slate-700" onSelect={() => onEdit(id)}>
+          <Edit2 className="mr-2 h-4 w-4 text-slate-400 group-hover:text-indigo-500" /> Editar
         </ItemComponent>
-        <ContextMenuSeparator className="my-1 bg-gray-100" />
+        
+        <ContextMenuSeparator className="my-1 bg-slate-100" />
+        
         {isAberto && (
           <>
             {tipo === LancamentoTipoEnum.Receber ? (
-              <ItemComponent className="cursor-pointer" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Recebido)}>
-                <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" /> Marcar Recebido
+              <ItemComponent className="cursor-pointer text-emerald-700 focus:text-emerald-800 focus:bg-emerald-50" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Recebido)}>
+                <CheckCircle2 className="mr-2 h-4 w-4" /> Marcar Recebido
               </ItemComponent>
             ) : (
-              <ItemComponent className="cursor-pointer" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Pago)}>
-                <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" /> Marcar Pago
+              <ItemComponent className="cursor-pointer text-emerald-700 focus:text-emerald-800 focus:bg-emerald-50" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Pago)}>
+                <CheckCircle2 className="mr-2 h-4 w-4" /> Marcar Pago
               </ItemComponent>
             )}
-             {/* Ação manual de Atrasado */}
              {status !== LancamentoStatusEnum.Atrasado && (
-              <ItemComponent className="cursor-pointer" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Atrasado)}>
-                <AlertTriangle className="mr-2 h-4 w-4 text-orange-500" /> Marcar Atrasado
+              <ItemComponent className="cursor-pointer text-orange-700 focus:text-orange-800 focus:bg-orange-50" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Atrasado)}>
+                <AlertTriangle className="mr-2 h-4 w-4" /> Marcar Atrasado
               </ItemComponent>
             )}
           </>
         )}
+        
         {!isAberto && (
-          <ItemComponent className="cursor-pointer" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Pendente)}>
-            <Clock className="mr-2 h-4 w-4 text-yellow-500" /> Reabrir
+          <ItemComponent className="cursor-pointer text-amber-700 focus:text-amber-800 focus:bg-amber-50" onSelect={() => onUpdateStatus(id, LancamentoStatusEnum.Pendente)}>
+            <Clock className="mr-2 h-4 w-4" /> Reabrir (Pendente)
           </ItemComponent>
         )}
-        <ContextMenuSeparator className="my-1 bg-gray-100" />
-        <ItemComponent className="cursor-pointer text-red-600" onSelect={() => onDelete(id)}>
-          <TrashIcon className="mr-2 h-4 w-4" /> Excluir
+        
+        <ContextMenuSeparator className="my-1 bg-slate-100" />
+        
+        <ItemComponent className="cursor-pointer text-rose-600 focus:text-rose-700 focus:bg-rose-50" onSelect={() => onDelete(id)}>
+          <Trash2 className="mr-2 h-4 w-4" /> Excluir Lançamento
         </ItemComponent>
       </>
     );
   };
 
-  // Header da Tabela (Reutilizável)
-  const TableHeaderRow = () => (
-    <TableHeader className="bg-gray-50/50">
-      <TableRow className="hover:bg-transparent border-gray-100">
-        <TableHead className="w-[140px] text-xs font-bold text-gray-400 uppercase tracking-wider pl-6">Vencimento</TableHead>
-        <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Descrição / Entidade</TableHead>
-        <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Operação</TableHead>
-        <TableHead className="text-xs font-bold text-gray-400 uppercase tracking-wider">Evento</TableHead>
-        <TableHead className="text-center text-xs font-bold text-gray-400 uppercase tracking-wider">Status</TableHead>
-        <TableHead className="text-right text-xs font-bold text-gray-400 uppercase tracking-wider">Valor</TableHead>
-        <TableHead className="w-[50px]"></TableHead>
-      </TableRow>
-    </TableHeader>
-  );
-
   return (
-    <div className="space-y-4">
+    <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
       
-      {/* 1. SEÇÃO DE ATRASADOS (ACCORDION) */}
+      {/* Header Geral da Lista */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-bold text-slate-800 text-lg">Movimentações</h3>
+          <p className="text-slate-400 text-sm">Visualize e gerencie suas receitas e despesas.</p>
+        </div>
+        
+        <div className="flex gap-2">
+           {/* Aqui você pode adicionar filtros ou botão de exportar no futuro */}
+        </div>
+      </div>
+      
+      {/* 1. SEÇÃO DE ATRASADOS (Accordion Estilizado) */}
       {atrasados.length > 0 && (
-        <Accordion type="single" collapsible className="w-full bg-white rounded-xl border border-orange-200 shadow-sm overflow-hidden">
+        <Accordion type="single" collapsible className="w-full bg-orange-50/50 rounded-2xl border border-orange-100 overflow-hidden">
           <AccordionItem value="atrasados" className="border-0">
-            <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-orange-50/50 data-[state=open]:bg-orange-50 transition-colors group">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-100 text-orange-600 group-data-[state=open]:bg-orange-200 group-data-[state=open]:text-orange-700 transition-colors">
+            <AccordionTrigger className="px-6 py-4 hover:no-underline group">
+              <div className="flex items-center gap-3 w-full">
+                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-100 text-orange-600 transition-colors shadow-sm">
                    <AlertTriangle size={16} />
                 </div>
                 <div className="flex flex-col items-start">
-                  <span className="font-bold text-orange-900 text-sm">Atenção: {atrasados.length} Lançamentos Atrasados</span>
-                  <span className="text-xs text-orange-600/80 font-medium">
-                    Total: {formatMoney(atrasados.reduce((acc, curr) => acc + Number(curr.valor), 0))}
+                  <span className="font-bold text-orange-900 text-sm">Atenção Necessária</span>
+                  <span className="text-xs text-orange-700/80 font-medium">
+                    {atrasados.length} lançamentos atrasados totalizando {formatMoney(atrasados.reduce((acc, curr) => acc + Number(curr.valor), 0))}
                   </span>
                 </div>
               </div>
             </AccordionTrigger>
             
-            <AccordionContent className="p-0 border-t border-orange-100">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeaderRow />
-                  <TableBody>
-                    {atrasados.map((lancamento) => (
-                      // Forçamos o estilo laranja/roxo aqui para manter consistência dentro do accordion
-                      <LancamentoRow 
-                        key={lancamento.id} 
-                        item={lancamento} 
-                        rowStyle="bg-orange-50/30 hover:bg-orange-50/60 border-l-4 border-l-orange-500" 
-                      />
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+            <AccordionContent className="px-4 pb-4 pt-0">
+               <div className="pt-2 flex flex-col gap-1">
+                 {atrasados.map((lancamento) => (
+                   <LancamentoCard 
+                     key={lancamento.id} 
+                     item={lancamento} 
+                     isOverdueContext={true} // Força visual de atrasado
+                   />
+                 ))}
+               </div>
             </AccordionContent>
           </AccordionItem>
         </Accordion>
       )}
 
-      {/* 2. TABELA PRINCIPAL (NORMAIS) */}
-      <div className="rounded-xl border border-gray-100 bg-white shadow-sm overflow-hidden">
-        <Table>
-          <TableHeaderRow />
-          <TableBody>
-            {normais.length > 0 ? (
-              normais.map((lancamento) => (
-                <LancamentoRow key={lancamento.id} item={lancamento} />
-              ))
-            ) : (
-              // Se não tiver normais, mas tiver atrasados, mostra aviso diferente
-              normais.length === 0 && atrasados.length > 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-gray-400 text-sm">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <CheckCircle2 className="h-6 w-6 text-green-400" />
-                      <span>Tudo em dia para o período selecionado!</span>
-                      <span className="text-xs text-gray-300">(Verifique os atrasados acima)</span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-gray-400 text-sm">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <AlertCircle className="h-6 w-6 text-gray-300" />
-                      <span>Nenhum lançamento encontrado.</span>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )
-            )}
-          </TableBody>
-        </Table>
+      {/* 2. LISTA PRINCIPAL (Normais) */}
+      <div>
+        {normais.length > 0 ? (
+           <div className="space-y-1">
+             {normais.map((lancamento) => (
+                <LancamentoCard key={lancamento.id} item={lancamento} />
+             ))}
+           </div>
+        ) : (
+           // Estado Vazio (ou somente atrasados)
+           normais.length === 0 && atrasados.length === 0 ? (
+              <div className="text-center py-12 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                <div className="flex flex-col items-center justify-center gap-2">
+                  <div className="p-3 bg-slate-100 rounded-full text-slate-300 mb-2">
+                    <Tag size={24} />
+                  </div>
+                  <p className="text-slate-500 font-medium text-sm">Nenhum lançamento encontrado.</p>
+                  <p className="text-slate-400 text-xs">Ajuste os filtros ou crie um novo lançamento.</p>
+                </div>
+              </div>
+           ) : (
+              // Tem atrasados mas não normais
+              <div className="text-center py-8">
+                <p className="text-slate-400 text-sm italic">Todos os outros lançamentos estão em dia!</p>
+              </div>
+           )
+        )}
       </div>
     </div>
   );

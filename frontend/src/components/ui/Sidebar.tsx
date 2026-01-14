@@ -1,135 +1,164 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../hooks/Auth/useAuth";
-import { LayoutDashboard, Calendar, Users, Briefcase, Factory, DollarSign, LogOut, User, FileText, Settings, Shirt } from "lucide-react";
-import { motion } from "framer-motion";
+import { 
+  LayoutDashboard, Calendar, Users, Briefcase, Factory, 
+  DollarSign, LogOut, User, FileText, Settings, Shirt, 
+  ChevronLeft, ChevronRight 
+} from "lucide-react";
+import { motion, type Variants } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-interface MenuItems {
-  label: string;
-  path: string;
-  icon: any
+// Interface para as Props (Estado vem do Pai)
+interface SidebarProps {
+  isCollapsed: boolean;
+  toggleSidebar: () => void;
 }
 
-const sidebarVariants = {
-  hidden: { x: -50, opacity: 0 },
-  visible: { 
-    x: 0, 
-    opacity: 1,
-    transition: { 
-      type: "spring" as const, 
-      stiffness: 100, 
-      damping: 20,
-      staggerChildren: 0.05, // Efeito Cascata: 50ms entre cada item
-      delayChildren: 0.1
-    }
+interface MenuItem {
+  label: string;
+  path: string;
+  icon: React.ElementType; 
+}
+
+const menuItems: MenuItem[] = [
+  { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+  { label: "Orçamentos", path: "/orcamentos", icon: FileText },
+  { label: "Eventos", path: "/eventos", icon: Calendar },
+  { label: "Clientes", path: "/clientes", icon: Users },
+  { label: "Promotoras", path: "/promotoras", icon: Briefcase },
+  { label: "Uniformes", path: "/uniformes", icon: Shirt },
+  { label: "Fornecedores", path: "/fornecedores", icon: Factory },
+  { label: "Financeiro", path: "/financeiro", icon: DollarSign },
+  { label: "Formulários", path: "/formularios", icon: FileText },
+  { label: "Usuários", path: "/usuarios", icon: User },
+  { label: "Configuração", path: "/config", icon: Settings }
+];
+
+// Variantes de Animação
+const sidebarContainerVariants: Variants = {
+  expanded: { 
+    width: "16rem", // 256px
+    transition: { type: "spring", stiffness: 100, damping: 20 }
+  },
+  collapsed: { 
+    width: "5rem", // 80px
+    transition: { type: "spring", stiffness: 100, damping: 20 }
   }
 };
 
-const itemVariants = {
-  hidden: { x: -20, opacity: 0 },
-  visible: { x: 0, opacity: 1 }
+const textVariants: Variants = {
+  expanded: { opacity: 1, x: 0, display: "block", transition: { delay: 0.1 } },
+  collapsed: { opacity: 0, x: -10, transitionEnd: { display: "none" } }
 };
 
-const Sidebar = () => {
-  const { logout } = useAuth();
-
-  const menuItems: MenuItems[] = [
-    { label: "Dashboard", path: "/dashboard", icon: <LayoutDashboard size={18} /> },
-    { label: "Orçamentos", path: "/orcamentos", icon: <Calendar size={18} /> },
-    { label: "Eventos", path: "/eventos", icon: <Calendar size={18} /> },
-    { label: "Clientes", path: "/clientes", icon: <Users size={18} /> },
-    { label: "Promotoras", path: "/promotoras", icon: <Briefcase size={18} /> },
-    { label: "Uniformes", path: "/uniformes", icon: <Shirt size={18} /> },
-    { label: "Fornecedores", path: "/fornecedores", icon: <Factory size={18} /> },
-    { label: "Financeiro", path: "/financeiro", icon: <DollarSign size={18} /> },
-    { label: "Formulários", path: "/formularios", icon: <FileText size={16}/>},
-    { label: "Usuários", path: "/usuarios", icon: <User size={18} /> },
-    { label: "Configuração do Sistema", path: "/config", icon: <Settings size={18}/>}
-  ];
+const Sidebar = ({ isCollapsed, toggleSidebar }: SidebarProps) => {
+  const { logout, user } = useAuth(); 
 
   return (
     <motion.aside 
-      initial="hidden"
-      animate="visible"
-      variants={sidebarVariants}
-      className="bg-white text-gray-700 flex flex-col h-screen border-r border-gray-200 w-64 shrink-0 shadow-sm relative z-20"
+      initial={false} // Evita animação na montagem inicial
+      animate={isCollapsed ? "collapsed" : "expanded"}
+      variants={sidebarContainerVariants}
+      className={cn(
+        "bg-white text-slate-600 flex flex-col h-full border-r border-slate-200 shrink-0 shadow-sm relative z-20",
+        // Importante: Removemos w-64 fixo daqui, pois o motion controla o width
+      )}
     >
-      {/* HEADER / LOGO */}
-      <motion.div 
-        variants={itemVariants}
-        className="p-6 border-b border-gray-100 flex items-center gap-2"
+      {/* BOTÃO TOGGLE */}
+      <button
+        onClick={toggleSidebar}
+        className="absolute -right-3 top-9 bg-white border border-slate-200 text-slate-400 hover:text-indigo-600 p-1 rounded-full shadow-sm z-30 transition-colors"
       >
-        <div className="p-4 text-2xl font-bold border-b border-gray-200 tracking-wide text-[#e30613]">
-          Oppus Admin
+        {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+      </button>
+
+      {/* HEADER */}
+      <div className={cn("p-5 pb-6 shrink-0 flex items-center gap-3", isCollapsed && "justify-center px-2")}>
+        <div className="w-8 h-8 bg-[#e30613] rounded-lg flex items-center justify-center text-white font-bold text-lg shadow-md shadow-red-200 shrink-0">
+          O
         </div>
-      </motion.div>
+        <motion.span 
+          variants={textVariants}
+          className="text-lg font-bold tracking-tight text-slate-800 whitespace-nowrap overflow-hidden"
+        >
+          Oppus<span className="text-[#e30613]">Admin</span>
+        </motion.span>
+      </div>
 
-      {/* MENU DE NAVEGAÇÃO */}
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200">
+      {/* NAV (Com Scrollbar Oculta aplicada) */}
+      <nav className="flex-1 px-3 space-y-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         {menuItems.map((item) => (
-          <motion.div key={item.path} variants={itemVariants}>
-            <NavLink
-              to={item.path}
-              className={({ isActive }) =>
-                cn(
-                  // Estilos Base
-                  "relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 group",
-                  // Estado Inativo
-                  "text-gray-500 hover:bg-gray-50 hover:text-[#e30613]",
-                  // Estado Ativo (Moderno: Fundo sutil + Texto Forte)
-                  isActive && "bg-red-50 text-[#e30613] font-semibold shadow-sm ring-1 ring-red-100"
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {/* Ícone Animado: Rotaciona levemente no hover */}
-                  <motion.span
-                    initial={false}
-                    animate={{ scale: isActive ? 1.1 : 1 }}
-                    className={cn(
-                      "transition-transform group-hover:scale-110",
-                      isActive ? "text-[#e30613]" : "text-gray-400 group-hover:text-[#e30613]"
-                    )}
-                  >
-                    {item.icon}
-                  </motion.span>
-                  
-                  <span>{item.label}</span>
+          <NavLink
+            key={item.path}
+            to={item.path}
+            title={isCollapsed ? item.label : undefined}
+            className={({ isActive }) =>
+              cn(
+                "relative flex items-center px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group overflow-hidden",
+                isCollapsed ? "justify-center" : "justify-start gap-3",
+                isActive ? "bg-red-50/80 text-[#e30613] font-bold shadow-sm ring-1 ring-red-100" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <item.icon 
+                  size={20} 
+                  className={cn(
+                    "transition-colors shrink-0",
+                    isActive ? "text-[#e30613]" : "text-slate-400 group-hover:text-slate-600"
+                  )} 
+                />
+                
+                <motion.span variants={textVariants} className="whitespace-nowrap">
+                  {item.label}
+                </motion.span>
 
-                  {/* Indicador Lateral (Pílula) para item ativo */}
-                  {isActive && (
-                    <motion.div
-                      layoutId="activeTabIndicator"
-                      className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#e30613] rounded-r-full"
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    />
-                  )}
-                </>
-              )}
-            </NavLink>
-          </motion.div>
+                {isActive && (
+                  <motion.div
+                    layoutId="activeIndicator"
+                    className={cn(
+                      "absolute bg-[#e30613] rounded-full",
+                      isCollapsed ? "bottom-1 w-1 h-1 left-1/2 -translate-x-1/2" : "left-0 w-1 h-5 rounded-r-full top-1/2 -translate-y-1/2"
+                    )}
+                  />
+                )}
+              </>
+            )}
+          </NavLink>
         ))}
       </nav>
 
-      {/* FOOTER / LOGOUT */}
-      <motion.div variants={itemVariants} className="p-4 border-t border-gray-100">
-        <motion.button
-          onClick={logout}
-          whileHover={{ x: 4 }} // Micro-interação: Move para direita
-          whileTap={{ scale: 0.96 }} // Micro-interação: Encolhe ao clicar
-          className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-gray-500 rounded-xl hover:bg-gray-50 hover:text-red-600 transition-colors group"
-        >
-          <LogOut size={18} className="text-gray-400 group-hover:text-red-600 transition-colors" />
-          <span>Sair do Sistema</span>
-        </motion.button>
-        
-        <div className="mt-4 text-center">
-          <p className="text-[10px] text-gray-300 uppercase font-semibold tracking-wider">
-            Versão 1.0.0
-          </p>
+      {/* FOOTER */}
+      <div className="p-3 border-t border-slate-200 bg-white">
+        <div className={cn(
+          "flex items-center gap-2 p-2 rounded-xl transition-all",
+          isCollapsed ? "justify-center bg-transparent" : "justify-between bg-slate-50 border border-slate-100"
+        )}>
+          <div className="flex items-center gap-2.5 min-w-0 overflow-hidden">
+            <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 shrink-0 relative">
+              <User size={16} />
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
+            </div>
+            <motion.div variants={textVariants} className="flex flex-col min-w-0">
+              <span className="text-xs font-bold text-slate-700 truncate">
+                {/* @ts-ignore */}
+                {user?.name || "Admin"}
+              </span>
+              <span className="text-[9px] text-slate-400 font-medium truncate">Online</span>
+            </motion.div>
+          </div>
+
+          <motion.button
+            variants={textVariants}
+            onClick={logout}
+            title="Sair"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-white hover:shadow-sm transition-all shrink-0"
+          >
+            <LogOut size={16} />
+          </motion.button>
         </div>
-      </motion.div>
+      </div>
     </motion.aside>
   );
 };
