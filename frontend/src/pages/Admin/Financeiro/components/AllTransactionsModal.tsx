@@ -270,7 +270,7 @@ export const AllTransactionsModal: React.FC<AllTransactionsModalProps> = ({
             <div className="w-px h-10 bg-slate-200"></div>
             <div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Despesas</p>
-              <p className="text-lg font-black text-slate-800">{totals.expense.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+              <p className="text-lg font-black text-red-600">{totals.expense.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
             </div>
             <div className="w-px h-10 bg-slate-200"></div>
             <div>
@@ -282,7 +282,7 @@ export const AllTransactionsModal: React.FC<AllTransactionsModalProps> = ({
           </div>
           <button 
             onClick={onClose}
-            className="bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
+            className="bg-[#e30613] text-white px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-[#e30613]/90 transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
           >
             Fechar Relatório
           </button>

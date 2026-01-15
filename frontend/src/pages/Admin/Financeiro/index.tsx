@@ -8,6 +8,7 @@ import {
   LayoutDashboard, Receipt, Pencil, Trash2
 } from 'lucide-react';
 
+// --- FINANCEIRO (LANÇAMENTOS) ---
 import { type LancamentoFinanceiroInterface } from '@/types/Financeiro/LancamentoFinanceiroInterface';
 import {
   getLancamentos,
@@ -17,18 +18,18 @@ import {
   type LancamentosResponse,
   type LancamentoFiltros
 } from '@/api/Financeiro/lancamentoFinanceiroService';
+import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
+import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
 
-// Serviços de Apoio
+// --- NOTAS FISCAIS ---
+
+// --- SERVIÇOS AUXILIARES (Para Lançamentos) ---
 import { getClientesList } from '@/api/Cliente/ClienteService';
 import { getPromotorasList } from '@/api/Promotora/promotoraService';
 import { getFornecedoresList } from '@/api/Fornecedor/FornecedorService';
 import { getEventosList } from '@/api/Evento/eventoService';
 
-// Enums
-import { LancamentoTipoEnum } from '@/enum/LancamentoTipoEnum';
-import { LancamentoStatusEnum } from '@/enum/LancamentoStatusEnum';
-
-// Componentes
+// --- COMPONENTES ---
 import LancamentosList from './components/LancamentosList';
 import LancamentosFormModal from './components/LancamentosFormModal';
 import { FinancialStats } from './components/FinancialStats';
@@ -36,16 +37,12 @@ import { ExpenseChart, type ExpenseData } from './components/ExpenseChart';
 import { AllTransactionsModal } from './components/AllTransactionsModal';
 import { InvoiceForm } from './components/InvoiceForm'; 
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import type { NotaFiscalInterface } from '@/types/Financeiro/NotaFiscalInterface';
+import NotaFiscalService from '@/api/Financeiro/NotaFiscalService';
+import type { NotaFiscalFormData } from '@/schemas/NotaFiscalSchemas';
+import { NotaFiscalStatusEnum } from '@/enum/NotaFiscalStatusEnum';
 
 type ListaEntidade = { id: number; nome: string; };
-
-// --- MOCK DATA INICIAL PARA NOTAS FISCAIS ---
-const INITIAL_MOCK_INVOICES = [
-  { id: '1', number: '2024/001', series: '1', eventTitle: 'Workshop Tech 2024', eventId: '10', issueDate: '2024-01-10', valor: 15000.00, status: 'Emitida', type: 'NFSE' },
-  { id: '2', number: '2024/002', series: '1', eventTitle: 'Casamento Silva & Souza', eventId: '12', issueDate: '2024-01-12', valor: 4500.50, status: 'Emitida', type: 'NFSE' },
-  { id: '3', number: '2024/003', series: '1', eventTitle: 'Festa Corporativa XP', eventId: '15', issueDate: '2024-01-15', valor: 1200.00, status: 'Cancelada', type: 'NFSE' },
-  { id: '4', number: '2024/004', series: '1', eventTitle: 'Show Festival Verão', eventId: '20', issueDate: '2024-01-18', valor: 22800.00, status: 'Pendente', type: 'NFE' },
-] as any[]; // Type cast simples para o mock
 
 const formatDateToInput = (date: Date): string => {
   const year = date.getFullYear();
@@ -58,24 +55,21 @@ const LancamentosFinanceirosPage = () => {
   // --- Estados de Navegação ---
   const [activeTab, setActiveTab] = useState<'fluxo' | 'notas'>('fluxo');
   
-  // --- Estados de Dados (Fluxo) ---
+  // --- Estados: Fluxo de Caixa ---
   const [lancamentos, setLancamentos] = useState<LancamentoFinanceiroInterface[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [somas, setSomas] = useState({
-    total_receber_pendente: 0,
-    total_pagar_pendente: 0,
-  });
+  const [isFluxoLoading, setIsFluxoLoading] = useState(true);
+  const [somas, setSomas] = useState({ total_receber_pendente: 0, total_pagar_pendente: 0 });
 
-  // --- Estados de Dados (Notas Fiscais) ---
-  const [invoices, setInvoices] = useState(INITIAL_MOCK_INVOICES);
+  // --- Estados: Notas Fiscais ---
+  const [invoices, setInvoices] = useState<NotaFiscalInterface[]>([]);
+  const [isNotasLoading, setIsNotasLoading] = useState(false);
   const [invoiceSearch, setInvoiceSearch] = useState('');
 
-  // --- Filtros (Mês Atual) ---
+  // --- Filtros Fluxo (Mês Atual) ---
   const [filtros, setFiltros] = useState<LancamentoFiltros>(() => {
     const hoje = new Date();
     const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
     const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-
     return {
         data_vencimento_inicio: formatDateToInput(inicioMes),
         data_vencimento_fim: formatDateToInput(fimMes),
@@ -89,10 +83,10 @@ const LancamentosFinanceirosPage = () => {
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false); 
   
   const [editingLancamento, setEditingLancamento] = useState<LancamentoFinanceiroInterface | null>(null);
-  const [editingInvoice, setEditingInvoice] = useState<any | null>(null); 
+  const [editingInvoice, setEditingInvoice] = useState<NotaFiscalInterface | null>(null); 
   const [lancamentoToDeleteId, setLancamentoToDeleteId] = useState<number | null>(null);
 
-  // --- Listas de Apoio ---
+  // --- Listas de Apoio (Apenas para Lançamentos Financeiros) ---
   const [listasEntidades, setListasEntidades] = useState({
     clientesList: [] as ListaEntidade[],
     promotorasList: [] as ListaEntidade[],
@@ -100,24 +94,40 @@ const LancamentosFinanceirosPage = () => {
     eventosList: [] as ListaEntidade[],
   });
 
-  // --- Fetch Data ---
+  // ==================================================================================
+  // FETCH DATA
+  // ==================================================================================
+
   const fetchLancamentos = useCallback(async () => {
-    setIsLoading(true);
+    setIsFluxoLoading(true);
     try {
       const filtrosAtivos: LancamentoFiltros = {};
       Object.entries(filtros).forEach(([key, value]) => {
         if (value) filtrosAtivos[key as keyof LancamentoFiltros] = value;
       });
-
       const data: LancamentosResponse = await getLancamentos(filtrosAtivos);
       setLancamentos(data.lancamentos);
       setSomas(data.somas);
     } catch (err) {
       toast.error('Erro de conexão', { description: 'Não foi possível carregar os lançamentos.' });
     } finally {
-      setIsLoading(false);
+      setIsFluxoLoading(false);
     }
   }, [filtros]);
+
+  const fetchNotasFiscais = useCallback(async () => {
+    setIsNotasLoading(true);
+    try {
+      // O filtro de busca (invoiceSearch) é aplicado no front ou passado via query params
+      // Aqui passamos como parâmetro caso o backend suporte filtro por numero
+      const data = await NotaFiscalService.getAll({ numero: invoiceSearch });
+      setInvoices(data);
+    } catch (err) {
+      toast.error('Erro ao buscar notas', { description: 'Falha ao carregar notas fiscais.' });
+    } finally {
+      setIsNotasLoading(false);
+    }
+  }, [invoiceSearch]);
 
   const fetchEntidadesParaModal = async () => {
     try {
@@ -135,10 +145,19 @@ const LancamentosFinanceirosPage = () => {
     }
   };
 
+  // Efeitos de Inicialização
   useEffect(() => { fetchLancamentos(); }, [fetchLancamentos]);
+  
+  useEffect(() => { 
+    if (activeTab === 'notas') fetchNotasFiscais(); 
+  }, [activeTab, fetchNotasFiscais]);
+  
   useEffect(() => { fetchEntidadesParaModal(); }, []);
 
-  // --- Helpers e Memos ---
+  // ==================================================================================
+  // MEMOS
+  // ==================================================================================
+
   const expenseChartData = useMemo<ExpenseData[]>(() => {
     const expenses = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
     const totals: Record<string, number> = {};
@@ -153,22 +172,29 @@ const LancamentosFinanceirosPage = () => {
       .slice(0, 5);
   }, [lancamentos]);
 
-  const formEvents = useMemo(() => {
-    return listasEntidades.eventosList.map(e => ({
-      id: e.id.toString(),
-      title: e.nome,
-      code: `EVT-${e.id}`
-    }));
-  }, [listasEntidades.eventosList]);
-
+  // Filtro local de notas (Complementar ao backend)
   const filteredInvoices = useMemo(() => {
-    return invoices.filter(inv => 
-      inv.number.toLowerCase().includes(invoiceSearch.toLowerCase()) ||
-      inv.eventTitle.toLowerCase().includes(invoiceSearch.toLowerCase())
-    );
+    if (!invoiceSearch) return invoices;
+    const lowerSearch = invoiceSearch.toLowerCase();
+    
+    return invoices.filter(inv => {
+      // Verifica campos básicos da nota
+      const matchNota = inv.numero?.toLowerCase().includes(lowerSearch) ||
+                        inv.modelo?.toLowerCase().includes(lowerSearch);
+      
+      // Verifica dados do evento associado (tratando possíveis nulos)
+      const nomeCliente = inv.evento?.cliente?.nome_fantasia?.toLowerCase() || '';
+      const codigoEvento = inv.evento?.codigo?.toLowerCase() || '';
+      
+      return matchNota || nomeCliente.includes(lowerSearch) || codigoEvento.includes(lowerSearch);
+    });
   }, [invoices, invoiceSearch]);
 
-  // --- Handlers ---
+  // ==================================================================================
+  // HANDLERS
+  // ==================================================================================
+
+  // --- Handlers Lancamentos ---
   const handleOpenEditModal = async (id: number) => {
     try {
       const data = await getLancamentoById(id);
@@ -203,38 +229,48 @@ const LancamentosFinanceirosPage = () => {
     }
   };
 
-  const handleSaveInvoice = (eventId: string, invoiceData: any) => {
-    const event = formEvents.find(e => e.id === eventId);
-    const eventTitle = event?.title || 'Evento Desconhecido';
-    
-    if (editingInvoice) {
-      setInvoices(prev => prev.map(inv => inv.id === invoiceData.id ? { ...invoiceData, eventId, eventTitle } : inv));
-      toast.success('Nota Atualizada', { description: `Nota ${invoiceData.number} salva com sucesso.` });
-    } else {
-      setInvoices(prev => [{ ...invoiceData, eventId, eventTitle }, ...prev]);
-      toast.success('Nota Emitida', { description: 'Nota fiscal registrada no sistema.' });
+  // --- Handlers Notas Fiscais ---
+  const handleSaveInvoice = async (data: NotaFiscalFormData, id?: number) => {
+    setIsNotasLoading(true);
+    try {
+      if (id) {
+        await NotaFiscalService.update(id, data);
+        toast.success('Nota Atualizada', { description: `Nota ${data.numero} salva com sucesso.` });
+      } else {
+        await NotaFiscalService.create(data);
+        toast.success('Nota Emitida', { description: 'Nota fiscal registrada no sistema.' });
+      }
+      fetchNotasFiscais();
+      setIsInvoiceModalOpen(false);
+      setEditingInvoice(null);
+    } catch (error) {
+      toast.error("Erro ao salvar", { description: "Verifique os dados e tente novamente." });
+    } finally {
+      setIsNotasLoading(false);
     }
-    setIsInvoiceModalOpen(false);
-    setEditingInvoice(null);
   };
 
-  const handleEditInvoice = (invoice: any) => {
+  const handleEditInvoice = (invoice: NotaFiscalInterface) => {
     setEditingInvoice(invoice);
     setIsInvoiceModalOpen(true);
   };
 
-  const handleDeleteInvoice = (id: string) => {
+  const handleDeleteInvoice = async (id: number) => {
     if(confirm("Tem certeza que deseja excluir este registro de nota?")) {
-      setInvoices(prev => prev.filter(i => i.id !== id));
-      toast.success("Nota excluída.");
+      try {
+        await NotaFiscalService.delete(id);
+        toast.success("Nota excluída.");
+        fetchNotasFiscais();
+      } catch (error) {
+        toast.error("Erro ao excluir.");
+      }
     }
   };
 
   return (
-    // 👇 AQUI ESTAVA O PROBLEMA: Mudamos de 'container max-w-7xl' para 'w-full'
     <div className="w-full p-6 space-y-8 pb-20 animate-in fade-in duration-500">
       
-      {/* 1. Header Global */}
+      {/* HEADER GLOBAL */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">
         <div>
           <h2 className="text-3xl font-bold text-slate-800 tracking-tight">Financeiro</h2>
@@ -264,7 +300,7 @@ const LancamentosFinanceirosPage = () => {
                         className="p-3 text-slate-400 hover:text-indigo-600 hover:bg-white rounded-xl transition-all border border-transparent hover:border-slate-200"
                         title="Atualizar dados"
                     >
-                        <RefreshCw size={20} className={isLoading ? 'animate-spin' : ''} />
+                        <RefreshCw size={20} className={isFluxoLoading ? 'animate-spin' : ''} />
                     </button>
                     
                     <button 
@@ -286,7 +322,7 @@ const LancamentosFinanceirosPage = () => {
         </div>
       </div>
 
-      {/* CONTEÚDO DA ABA: FLUXO DE CAIXA */}
+      {/* --- ABA FLUXO DE CAIXA --- */}
       {activeTab === 'fluxo' && (
         <div className="space-y-8 animate-in slide-in-from-bottom-2 fade-in duration-300">
             {/* Filtros Rápidos */}
@@ -309,96 +345,90 @@ const LancamentosFinanceirosPage = () => {
                 </div>
             </div>
 
-            {isLoading && lancamentos.length === 0 ? (
+            {isFluxoLoading && lancamentos.length === 0 ? (
                 <div className="h-[50vh] flex flex-col items-center justify-center text-slate-400 gap-4">
                 <Loader2 size={40} className="animate-spin text-indigo-600" />
                 <p className="font-medium">Carregando painel financeiro...</p>
                 </div>
             ) : (
-                // Alterei o grid aqui para aproveitar melhor telas largas
                 <div className="grid grid-cols-1 xl:grid-cols-[1fr_400px] gap-8">
-                
-                {/* Coluna Esquerda: Stats + Lista */}
-                <div className="space-y-8 min-w-0">
-                    <FinancialStats 
-                        totalReceber={somas.total_receber_pendente} 
-                        totalPagar={somas.total_pagar_pendente} 
-                    />
-                    
-                    <div className="relative">
-                        <div className="flex items-center justify-between mb-4 px-2">
-                            <h3 className="font-bold text-slate-800 text-lg">Últimas Movimentações</h3>
-                            <button 
-                                onClick={() => setIsAllTransactionsOpen(true)}
-                                className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
-                            >
-                                Ver Relatório Completo <ArrowUpRight size={14} />
-                            </button>
-                        </div>
+                  {/* Coluna Esquerda */}
+                  <div className="space-y-8 min-w-0">
+                      <FinancialStats 
+                          totalReceber={somas.total_receber_pendente} 
+                          totalPagar={somas.total_pagar_pendente} 
+                      />
+                      
+                      <div className="relative">
+                          <div className="flex items-center justify-between mb-4 px-2">
+                              <h3 className="font-bold text-slate-800 text-lg">Últimas Movimentações</h3>
+                              <button 
+                                  onClick={() => setIsAllTransactionsOpen(true)}
+                                  className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
+                              >
+                                  Ver Relatório Completo <ArrowUpRight size={14} />
+                              </button>
+                          </div>
 
-                        <LancamentosList 
-                            lancamentos={lancamentos.slice(0, 10)} // Mostra mais itens já que a tela é maior
-                            onEdit={handleOpenEditModal}
-                            onDelete={(id) => { setLancamentoToDeleteId(id); setIsConfirmModalOpen(true); }}
-                            onUpdateStatus={handleUpdateStatus}
-                        />
-                    </div>
-                </div>
+                          <LancamentosList 
+                              lancamentos={lancamentos.slice(0, 10)}
+                              onEdit={handleOpenEditModal}
+                              onDelete={(id) => { setLancamentoToDeleteId(id); setIsConfirmModalOpen(true); }}
+                              onUpdateStatus={handleUpdateStatus}
+                          />
+                      </div>
+                  </div>
 
-                {/* Coluna Direita: Gráficos (Fixa em 400px no XL, abaixo no mobile) */}
-                <div className="space-y-6">
-                    <ExpenseChart data={expenseChartData} />
-                    
-                    <div className="bg-indigo-900 p-8 rounded-[2rem] text-white shadow-xl relative overflow-hidden group">
-                        <div className="relative z-10">
-                            <h4 className="font-bold text-xl mb-2">Balanço do Período</h4>
-                            <p className="text-indigo-200 text-sm mb-6 font-medium">
-                            Baseado nos filtros de data selecionados.
-                            </p>
-                            <div className="text-3xl font-bold text-emerald-400 tracking-tight">
-                            {(somas.total_receber_pendente - somas.total_pagar_pendente) > 0 ? '+' : ''}
-                            {(somas.total_receber_pendente - somas.total_pagar_pendente).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                            </div>
-                        </div>
-                        <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-3xl group-hover:bg-white/20 transition-colors"></div>
-                    </div>
-                </div>
+                  {/* Coluna Direita */}
+                  <div className="space-y-6">
+                      <ExpenseChart data={expenseChartData} />
+                      <div className="bg-indigo-900 p-8 rounded-[2rem] text-white shadow-xl relative overflow-hidden group">
+                          <div className="relative z-10">
+                              <h4 className="font-bold text-xl mb-2">Balanço do Período</h4>
+                              <p className="text-indigo-200 text-sm mb-6 font-medium">Baseado nos filtros de data.</p>
+                              <div className="text-3xl font-bold text-emerald-400 tracking-tight">
+                              {(somas.total_receber_pendente - somas.total_pagar_pendente) > 0 ? '+' : ''}
+                              {(somas.total_receber_pendente - somas.total_pagar_pendente).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                              </div>
+                          </div>
+                          <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-3xl group-hover:bg-white/20 transition-colors"></div>
+                      </div>
+                  </div>
                 </div>
             )}
         </div>
       )}
 
-      {/* CONTEÚDO DA ABA: NOTAS FISCAIS */}
+      {/* --- ABA NOTAS FISCAIS --- */}
       {activeTab === 'notas' && (
           <div className="space-y-6 animate-in slide-in-from-right-2 fade-in duration-300">
+              
+              {/* Stats Rápidos */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
-                      <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-                          <FileText size={24} />
-                      </div>
+                      <div className="p-3 bg-blue-50 text-blue-600 rounded-xl"><FileText size={24} /></div>
                       <div>
                           <p className="text-xs font-bold text-slate-400 uppercase">Emitidas</p>
                           <h4 className="text-xl font-bold text-slate-800">{invoices.length}</h4>
                       </div>
                   </div>
                   <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
-                      <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
-                          <ArrowUpRight size={24} />
-                      </div>
+                      <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl"><ArrowUpRight size={24} /></div>
                       <div>
                           <p className="text-xs font-bold text-slate-400 uppercase">Total Faturado</p>
                           <h4 className="text-xl font-bold text-emerald-600">
-                            {invoices.reduce((acc, curr) => acc + curr.valor, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            {invoices.reduce((acc, curr) => acc + Number(curr.valor || 0), 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                           </h4>
                       </div>
                   </div>
               </div>
 
+              {/* Lista */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
                   <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center">
                       <div>
-                        <h3 className="font-bold text-slate-800 text-lg">Notas Fiscais de Serviço (NFS-e)</h3>
-                        <p className="text-sm text-slate-500">Gestão de emissões fiscais por evento.</p>
+                        <h3 className="font-bold text-slate-800 text-lg">Notas Fiscais</h3>
+                        <p className="text-sm text-slate-500">Gestão de documentos fiscais.</p>
                       </div>
                       <div className="relative">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
@@ -425,31 +455,50 @@ const LancamentosFinanceirosPage = () => {
                               </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-50">
-                              {filteredInvoices.map((nota) => (
+                              {isNotasLoading ? (
+                                <tr>
+                                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                                    <div className="flex justify-center"><Loader2 className="animate-spin" /></div>
+                                  </td>
+                                </tr>
+                              ) : filteredInvoices.length > 0 ? (
+                                filteredInvoices.map((nota) => (
                                   <tr key={nota.id} className="hover:bg-slate-50/80 transition-colors group">
                                       <td className="px-8 py-4">
                                         <div className="flex flex-col">
-                                          <span className="font-bold text-slate-700">{nota.numero}</span>
-                                          <span className="text-[10px] text-slate-400 uppercase">{nota.type} - Série {nota.serie}</span>
+                                          <span className="font-bold text-slate-700">{nota.numero || 'S/N'}</span>
+                                          <span className="text-[10px] text-slate-400 uppercase">{nota.modelo} {nota.serie ? `- SÉRIE ${nota.serie}` : ''}</span>
                                         </div>
                                       </td>
+                                      
+                                      {/* 👇 COLUNA CORRIGIDA: Não usa mais 'nome', mas sim composição */}
                                       <td className="px-4 py-4 text-sm text-slate-600 font-medium">
-                                        {nota.eventTitle}
+                                        {nota.evento ? (
+                                            <div className="flex flex-col">
+                                                <span className="font-bold text-xs">{nota.evento.cliente?.nome_fantasia}</span>
+                                                <span className="text-[10px] text-slate-400">
+                                                    {nota.evento.tipo_evento?.nome} ({nota.evento.codigo || 'S/C'})
+                                                </span>
+                                            </div>
+                                        ) : (
+                                            '-'
+                                        )}
                                       </td>
+
                                       <td className="px-4 py-4 text-sm text-slate-500">
-                                          {new Date(nota.issueDate).toLocaleDateString('pt-BR')}
+                                          {nota.data_emissao ? new Date(nota.data_emissao).toLocaleDateString('pt-BR') : '-'}
                                       </td>
                                       <td className="px-4 py-4 text-center">
                                           <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${
-                                              nota.status === 'Emitida' ? 'bg-emerald-50 text-emerald-600' :
-                                              nota.status === 'Cancelada' ? 'bg-rose-50 text-rose-600' :
+                                              nota.status === NotaFiscalStatusEnum.Emitida ? 'bg-emerald-50 text-emerald-600' :
+                                              nota.status === NotaFiscalStatusEnum.Cancelada ? 'bg-rose-50 text-rose-600' :
                                               'bg-amber-50 text-amber-600'
                                           }`}>
                                               {nota.status}
                                           </span>
                                       </td>
                                       <td className="px-4 py-4 text-right font-bold text-slate-700">
-                                          {nota.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                          {Number(nota.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                       </td>
                                       <td className="px-8 py-4 text-right">
                                           <div className="flex justify-end gap-2 opacity-60 group-hover:opacity-100 transition-opacity">
@@ -467,16 +516,16 @@ const LancamentosFinanceirosPage = () => {
                                               >
                                                   <Trash2 size={16} />
                                               </button>
-                                              {nota.fileLink && (
-                                                <a href={nota.fileLink} target="_blank" rel="noreferrer" title="Baixar PDF" className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-700 rounded-lg transition-colors">
+                                              {nota.url_arquivo && (
+                                                <a href={nota.url_arquivo} target="_blank" rel="noreferrer" title="Baixar PDF/XML" className="p-2 hover:bg-slate-100 text-slate-400 hover:text-slate-700 rounded-lg transition-colors">
                                                     <Download size={16} />
                                                 </a>
                                               )}
                                           </div>
                                       </td>
                                   </tr>
-                              ))}
-                              {filteredInvoices.length === 0 && (
+                                ))
+                              ) : (
                                 <tr>
                                   <td colSpan={6} className="text-center py-10 text-slate-400 text-sm">
                                     Nenhuma nota fiscal encontrada.
@@ -490,7 +539,7 @@ const LancamentosFinanceirosPage = () => {
           </div>
       )}
 
-      {/* --- MODAIS --- */}
+      {/* --- MODAIS DE LANÇAMENTO --- */}
       <LancamentosFormModal
         isOpen={isModalOpen}
         onClose={() => { setIsModalOpen(false); setEditingLancamento(null); }}
@@ -514,12 +563,14 @@ const LancamentosFinanceirosPage = () => {
         onCancel={() => { setIsConfirmModalOpen(false); setLancamentoToDeleteId(null); }}
       />
 
+      {/* --- MODAL DE NOTA FISCAL (Real) --- */}
       {isInvoiceModalOpen && (
         <InvoiceForm 
           invoice={editingInvoice}
-          events={formEvents}
+          // REMOVIDO: events={formEvents} (Agora o modal busca internamente)
           onClose={() => { setIsInvoiceModalOpen(false); setEditingInvoice(null); }}
           onSave={handleSaveInvoice}
+          isLoading={isNotasLoading}
         />
       )}
     </div>

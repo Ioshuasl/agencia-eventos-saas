@@ -26,6 +26,7 @@ import categoriaFinanceiraRoutes from './CategoriaFinanceiraRoutes';
 import perfilPromotoraRoutes from './PerfilPromotoraRoutes';
 import uniformeRoutes from './UniformeRoutes';
 import webhookRoutes from './WebhookRoutes';
+import notaFiscalRoutes from './NotaFiscalRoutes';
 
 const router = Router();
 
@@ -56,5 +57,6 @@ router.use(dashboardRoutes)
 router.use(instanciaWhatsappRoutes)
 router.use(uniformeRoutes)
 router.use('/webhooks', webhookRoutes);
+router.use(notaFiscalRoutes)
 
 export default router;

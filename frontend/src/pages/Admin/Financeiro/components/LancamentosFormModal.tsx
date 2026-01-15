@@ -41,8 +41,8 @@ import {
 
 import CategoriaFinanceiraQuickModal from './CategoriaFinanceiraQuickModal';
 import { EntidadeSelectionModal } from './EntidadeSelectionModal';
-// 👇 Importação do novo modal de eventos
 import { EventoSelectionModal } from './EventoSelectionModal';
+import type { EventoListItem } from '@/api/Evento/eventoService';
 
 const UX_MODE: string = 'HYBRID';
 
@@ -59,7 +59,7 @@ interface LancamentosFormModalProps {
     clientesList?: ListaEntidade[];
     promotorasList?: ListaEntidade[];
     fornecedoresList?: ListaEntidade[];
-    eventosList?: ListaEntidade[];
+    // eventosList?: ListaEntidade[]; // ❌ REMOVIDO: O modal agora busca sozinho
     defaultEventoId?: number;
 }
 
@@ -105,7 +105,7 @@ const LancamentosFormModal = ({
     clientesList = [],
     promotorasList = [],
     fornecedoresList = [],
-    eventosList = [],
+    // eventosList removido
     defaultEventoId
 }: LancamentosFormModalProps) => {
 
@@ -115,9 +115,10 @@ const LancamentosFormModal = ({
     const [isQuickModalOpen, setIsQuickModalOpen] = useState(false);
     const [comboboxOpen, setComboboxOpen] = useState(false);
     const [isEntidadeModalOpen, setIsEntidadeModalOpen] = useState(false);
-    
-    // 👇 Novo estado para o modal de eventos
     const [isEventoModalOpen, setIsEventoModalOpen] = useState(false);
+
+    // ✅ NOVO: Estado para mostrar o nome do evento selecionado
+    const [selectedEventLabel, setSelectedEventLabel] = useState<string>("");
 
     const isEditing = !!lancamentoToEdit;
     
@@ -140,12 +141,11 @@ const LancamentosFormModal = ({
         defaultValues: defaultFormValues,
     });
 
-    // --- Lógica de Tecla ESC ---
     useEffect(() => {
         const handleEsc = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 if (isEntidadeModalOpen) setIsEntidadeModalOpen(false);
-                else if (isEventoModalOpen) setIsEventoModalOpen(false); // Fecha evento
+                else if (isEventoModalOpen) setIsEventoModalOpen(false);
                 else if (isQuickModalOpen) setIsQuickModalOpen(false);
                 else onClose();
             }
@@ -167,7 +167,6 @@ const LancamentosFormModal = ({
     const watchedCatFinanceiraId = watch('categoria_financeira_id');
     const watchedTipo = watch('tipo');
     const isRecorrente = watch('recorrencia.ativar');
-    // 👇 Observar o evento selecionado para mostrar o nome
     const watchedEventoId = watch('evento_id');
 
     // --- Lógica Inteligente de Status ---
@@ -197,7 +196,6 @@ const LancamentosFormModal = ({
         }
     }, [watchedTipo, setValue, getValues]);
 
-    // --- Lógica de Opções Híbridas ---
     const classificacaoOptions = useMemo(() => {
         if (UX_MODE !== 'HYBRID') return [];
         const options: ClassificacaoOption[] = [];
@@ -247,9 +245,10 @@ const LancamentosFormModal = ({
         setIsEntidadeModalOpen(false);
     };
 
-    // 👇 Handler para seleção de evento
-    const handleEventoSelected = (id: number) => {
-        setValue('evento_id', id);
+    // ✅ Handler Atualizado: Recebe o objeto completo
+    const handleEventoSelected = (evento: EventoListItem) => {
+        setValue('evento_id', evento.id);
+        setSelectedEventLabel(`${evento.codigo || 'S/COD'} - ${evento.cliente.nome_fantasia}`);
         setIsEventoModalOpen(false);
     };
 
@@ -271,9 +270,11 @@ const LancamentosFormModal = ({
         setIsQuickModalOpen(false);
     };
 
+    // SETUP DE EDIÇÃO OU CRIAÇÃO
     useEffect(() => {
         if (isOpen) {
             if (isEditing && lancamentoToEdit) {
+                // Preenche dados do formulário
                 const formData: CreateLancamentoFormData = {
                     descricao: lancamentoToEdit.descricao,
                     valor: Number(lancamentoToEdit.valor) || 0,
@@ -286,12 +287,28 @@ const LancamentosFormModal = ({
                     categoria_financeira_id: lancamentoToEdit.categoria_financeira_id ? Number(lancamentoToEdit.categoria_financeira_id) : null,
                     evento_id: lancamentoToEdit.evento_id
                         ? Number(lancamentoToEdit.evento_id)
-                        : (lancamentoToEdit.evento?.id ? Number(lancamentoToEdit.evento.id) : null),
+                        : (lancamentoToEdit.evento_id ? Number(lancamentoToEdit.evento_id) : null), // Fallback
                     recorrencia: { ativar: false, intervalo: 1, unidade: UnidadeTempoEnum.MESES, ocorrencias: 12 }
                 };
                 reset(formData);
+
+                // ✅ Tenta montar o label do evento a partir do objeto 'evento' aninhado (se existir)
+                // O LancamentoFinanceiroInterface do frontend precisa ter o campo 'evento?' para isso funcionar bem,
+                // ou usamos 'any' temporariamente se a interface não estiver atualizada.
+                const evt = (lancamentoToEdit as any).evento;
+                if (evt && evt.codigo) {
+                     setSelectedEventLabel(`${evt.codigo}`);
+                } else if (lancamentoToEdit.evento_id) {
+                     setSelectedEventLabel(`Evento ID: ${lancamentoToEdit.evento_id}`);
+                } else {
+                     setSelectedEventLabel("");
+                }
+
             } else { 
+                // Modo Criação
                 reset({ ...defaultFormValues, evento_id: defaultEventoId });
+                if (defaultEventoId) setSelectedEventLabel(`Evento ID: ${defaultEventoId}`);
+                else setSelectedEventLabel("");
             }
         }
     }, [isOpen, isEditing, lancamentoToEdit, reset, defaultEventoId]);
@@ -333,7 +350,6 @@ const LancamentosFormModal = ({
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-end bg-slate-900/40 backdrop-blur-sm">
-            {/* SIDEBAR CONTAINER */}
             <div className="w-full max-w-xl h-full bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
                 
                 {/* HEADER */}
@@ -492,7 +508,7 @@ const LancamentosFormModal = ({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div><label className={cn(labelStyle, "flex items-center gap-1")}><Calendar size={12} /> Data Pagamento (Opcional)</label><input type="date" {...register('data_liquidacao', { setValueAs: v => v || null })} className={inputStyle} /></div>
                             
-                            {/* 👇 CAMPO DE EVENTO SUBSTITUÍDO PELO MODAL TRIGGER */}
+                            {/* SELEÇÃO DE EVENTO ATUALIZADA */}
                             <div>
                                 <label className={cn(labelStyle, "flex items-center gap-1")}><CalendarClock size={12} /> Vincular Evento</label>
                                 <div 
@@ -503,9 +519,11 @@ const LancamentosFormModal = ({
                                     )}
                                 >
                                     <span className={!watchedEventoId ? "text-slate-400 font-normal" : "font-medium text-slate-700"}>
-                                        {watchedEventoId
-                                            ? eventosList.find(e => e.id === watchedEventoId)?.nome || "Evento não encontrado"
-                                            : "Nenhum evento vinculado"}
+                                        {/* ✅ Agora usa o estado local para mostrar o nome, não a lista de props */}
+                                        {watchedEventoId && selectedEventLabel
+                                            ? selectedEventLabel
+                                            : (watchedEventoId ? `Evento ID: ${watchedEventoId}` : "Nenhum evento vinculado")
+                                        }
                                     </span>
                                     <Search className="h-4 w-4 text-slate-300 group-hover:text-indigo-500" />
                                 </div>
@@ -536,7 +554,7 @@ const LancamentosFormModal = ({
             <EventoSelectionModal
                 isOpen={isEventoModalOpen}
                 onClose={() => setIsEventoModalOpen(false)}
-                options={eventosList.map(e => ({ id: e.id, nome: e.nome }))}
+                // ❌ options removido
                 onSelect={handleEventoSelected}
             />
 

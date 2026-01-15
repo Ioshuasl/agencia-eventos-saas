@@ -1,105 +1,124 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Receipt, DollarSign, Calendar, 
-  CheckCircle2, Search, Link as LinkIcon 
+  CheckCircle2, Search, Link as LinkIcon, UploadCloud, FileText 
 } from 'lucide-react';
+import { toast } from 'sonner';
 
-// 👇 Importação do Modal de Seleção
 import { EventoSelectionModal } from './EventoSelectionModal';
-
-export interface InvoiceInterface {
-  id: string;
-  numero: string;
-  serie: string;
-  valor: number;
-  dataEmissao: string;
-  type: 'NFSE' | 'NFE';
-  status: 'Emitida' | 'Pendente' | 'Cancelada';
-  observacao?: string;
-  fileLink?: string;
-  eventId?: string;
-  eventTitle?: string;
-  eventCode?: string;
-}
-
-interface EventOption {
-  id: string;
-  title: string;
-  code: string;
-}
+import type { NotaFiscalInterface } from '@/types/Financeiro/NotaFiscalInterface';
+import type { NotaFiscalFormData } from '@/schemas/NotaFiscalSchemas';
+import { NotaFiscalModeloEnum } from '@/enum/NotaFiscalModeloEnum';
+import { NotaFiscalStatusEnum } from '@/enum/NotaFiscalStatusEnum';
+import type { EventoListItem } from '@/api/Evento/eventoService';
 
 interface InvoiceFormProps {
-  invoice?: InvoiceInterface | null;
-  events: EventOption[];
+  invoice?: NotaFiscalInterface | null;
+  // events: EventOption[]; // ❌ REMOVIDO: Não precisamos mais passar lista gigante
   onClose: () => void;
-  onSave: (eventId: string, invoice: InvoiceInterface) => void;
+  onSave: (data: NotaFiscalFormData, id?: number) => Promise<void>;
+  isLoading?: boolean;
 }
 
 export const InvoiceForm: React.FC<InvoiceFormProps> = ({ 
-  invoice, events, onClose, onSave 
+  invoice, onClose, onSave, isLoading = false
 }) => {
-  const [formData, setFormData] = useState<Partial<InvoiceInterface>>({
+  const [formData, setFormData] = useState<Partial<NotaFiscalFormData>>({
+    modelo: NotaFiscalModeloEnum.NFSE,
+    status: NotaFiscalStatusEnum.Solicitacao,
     numero: '',
-    serie: '1',
+    serie: '',
     valor: 0,
-    dataEmissao: new Date().toISOString().split('T')[0],
-    type: 'NFSE',
-    status: 'Emitida',
+    data_emissao: new Date(),
     observacao: '',
-    fileLink: ''
+    evento_id: null,
+    arquivo: null
   });
 
-  const [selectedEventId, setSelectedEventId] = useState<string>('');
-  // 👇 Controle do Modal de Eventos
+  const [existingFileUrl, setExistingFileUrl] = useState<string | null>(null);
+  
+  // Controle do Evento Selecionado
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
+  const [selectedEventLabel, setSelectedEventLabel] = useState<string>(""); // ✅ Novo Estado para o nome
   const [isEventoModalOpen, setIsEventoModalOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (invoice) {
       setFormData({
-        numero: invoice.numero,
-        serie: invoice.serie,
-        valor: invoice.valor,
-        dataEmissao: invoice.dataEmissao,
-        type: invoice.type,
+        modelo: invoice.modelo,
         status: invoice.status,
-        observacao: invoice.observacao,
-        fileLink: invoice.fileLink
+        numero: invoice.numero || '',
+        serie: invoice.serie || '',
+        valor: Number(invoice.valor) || 0,
+        data_emissao: invoice.data_emissao ? new Date(invoice.data_emissao) : new Date(),
+        observacao: invoice.observacao || '',
+        evento_id: invoice.evento_id,
       });
-      if (invoice.eventId) {
-        setSelectedEventId(invoice.eventId);
+      
+      if (invoice.evento_id) {
+        setSelectedEventId(invoice.evento_id);
+        // Tenta montar um label inicial com o que veio da API
+        if (invoice.evento) {
+            const nomeCliente = invoice.evento.cliente?.nome_fantasia || 'Cliente';
+            setSelectedEventLabel(`${invoice.evento.codigo} - ${nomeCliente}`);
+        } else {
+            setSelectedEventLabel(`Evento ID: ${invoice.evento_id}`);
+        }
       }
+      if (invoice.url_arquivo) setExistingFileUrl(invoice.url_arquivo);
     }
   }, [invoice]);
 
-  const handleChange = (field: keyof InvoiceInterface, value: any) => {
+  const handleChange = (field: keyof NotaFiscalFormData, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  // 👇 Handler para seleção via Modal
-  const handleEventoSelected = (id: number) => {
-    setSelectedEventId(String(id));
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("Arquivo muito grande. Máximo 10MB.");
+        return;
+      }
+      setFormData(prev => ({ ...prev, arquivo: file }));
+    }
+  };
+
+  // ✅ Handler Atualizado: Recebe o objeto completo do Modal
+  const handleEventoSelected = (evento: EventoListItem) => {
+    setSelectedEventId(evento.id);
+    setSelectedEventLabel(`${evento.codigo || 'S/COD'} - ${evento.cliente.nome_fantasia}`);
+    setFormData(prev => ({ ...prev, evento_id: evento.id }));
     setIsEventoModalOpen(false);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!selectedEventId || !formData.numero || !formData.valor) {
-      alert("Por favor, selecione o evento e preencha os dados obrigatórios.");
+    if (!formData.modelo || !formData.status) {
+      toast.warning("Preencha os campos obrigatórios.");
       return;
     }
 
-    const finalInvoice: InvoiceInterface = {
-      ...formData as InvoiceInterface,
-      id: invoice?.id || Math.random().toString(36).substr(2, 9),
-      eventId: selectedEventId
-    };
+    try {
+      const payload: NotaFiscalFormData = {
+        modelo: formData.modelo!,
+        status: formData.status!,
+        numero: formData.numero,
+        serie: formData.serie,
+        valor: formData.valor,
+        data_emissao: formData.data_emissao,
+        observacao: formData.observacao,
+        evento_id: selectedEventId,
+        arquivo: formData.arquivo 
+      };
 
-    onSave(selectedEventId, finalInvoice);
+      await onSave(payload, invoice?.id);
+    } catch (error) {
+      console.error(error);
+    }
   };
-
-  // Helper para mostrar o nome do evento selecionado
-  const selectedEventLabel = events.find(e => e.id === selectedEventId)?.title;
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-end bg-slate-900/40 backdrop-blur-sm">
@@ -125,12 +144,11 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar bg-slate-50/30">
           
-          {/* 1. Seleção de Evento (Via Modal) */}
-          <div className="space-y-3">
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
-              Vincular ao Evento / Projeto *
+          {/* Seleção de Evento */}
+          <div className="space-y-2">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+              Vincular ao Evento (Opcional)
             </label>
-            
             <div 
                 onClick={() => setIsEventoModalOpen(true)}
                 className="group relative w-full flex items-center cursor-pointer"
@@ -142,44 +160,43 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
                     ${selectedEventId ? 'border-indigo-200 text-slate-800' : 'border-slate-200 text-slate-400'}
                     group-hover:border-indigo-300 group-hover:shadow-sm
                 `}>
-                    <span>
+                    <span className="truncate pr-2">
                         {selectedEventId 
-                            ? selectedEventLabel || "Evento selecionado (ID não encontrado)"
-                            : "Clique para buscar um evento..."}
+                            ? selectedEventLabel 
+                            : "Selecionar evento..."}
                     </span>
-                    {selectedEventId && <CheckCircle2 size={16} className="text-indigo-600"/>}
+                    {selectedEventId && <CheckCircle2 size={16} className="text-indigo-600 shrink-0"/>}
                 </div>
             </div>
           </div>
 
           <div className="h-px bg-slate-200/60"></div>
 
-          {/* 2. Tipo de Nota */}
+          {/* Modelo */}
           <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-wider ml-1">Modelo do Documento</label>
+            <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-wider ml-1">Modelo</label>
             <div className="grid grid-cols-2 gap-2 p-1 bg-slate-200 rounded-xl">
-              {(['NFSE', 'NFE'] as const).map((t) => (
+              {(Object.values(NotaFiscalModeloEnum)).map((t) => (
                 <button
                   key={t}
                   type="button"
-                  onClick={() => handleChange('type', t)}
+                  onClick={() => handleChange('modelo', t)}
                   className={`py-2.5 rounded-lg text-[10px] font-black uppercase transition-all flex items-center justify-center gap-2
-                    ${formData.type === t ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                    ${formData.modelo === t ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
                 >
-                  {t === 'NFSE' ? 'NFS-e (Serviço)' : 'NF-e (Produto)'}
+                  {t === NotaFiscalModeloEnum.NFSE ? 'NFS-e (Serviço)' : 'NF-e (Produto)'}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* 3. Dados Principais */}
+          {/* Dados Principais */}
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Número *</label>
+              <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Número</label>
               <input 
-                required
                 type="text" 
-                value={formData.numero}
+                value={formData.numero || ''}
                 placeholder="000000"
                 onChange={(e) => handleChange('numero', e.target.value)}
                 className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none" 
@@ -189,7 +206,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
               <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Série</label>
               <input 
                 type="text" 
-                value={formData.serie}
+                value={formData.serie || ''}
                 onChange={(e) => handleChange('serie', e.target.value)}
                 className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none" 
               />
@@ -198,11 +215,10 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Valor (R$) *</label>
+              <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Valor (R$)</label>
               <div className="relative">
                 <DollarSign size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input 
-                  required
                   type="number" 
                   step="0.01"
                   value={formData.valor || ''}
@@ -218,59 +234,84 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
                 <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input 
                   type="date" 
-                  value={formData.dataEmissao}
-                  onChange={(e) => handleChange('dataEmissao', e.target.value)}
+                  value={formData.data_emissao ? (formData.data_emissao as Date).toISOString().split('T')[0] : ''}
+                  onChange={(e) => handleChange('data_emissao', new Date(e.target.value))}
                   className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none text-slate-600" 
                 />
               </div>
             </div>
           </div>
 
-          {/* 4. Status e Link */}
+          {/* Status */}
           <div>
             <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Status da Nota</label>
             <div className="grid grid-cols-3 gap-3">
-               {['Emitida', 'Pendente', 'Cancelada'].map((st) => (
+               {(Object.values(NotaFiscalStatusEnum)).map((st) => (
                    <button
                     key={st}
                     type="button"
                     onClick={() => handleChange('status', st)}
                     className={`
                         py-2 rounded-xl text-[10px] font-bold uppercase border transition-all
-                        ${formData.status === st && st === 'Emitida' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : ''}
-                        ${formData.status === st && st === 'Pendente' ? 'bg-amber-50 border-amber-200 text-amber-700' : ''}
-                        ${formData.status === st && st === 'Cancelada' ? 'bg-rose-50 border-rose-200 text-rose-700' : ''}
+                        ${formData.status === st && st === NotaFiscalStatusEnum.Emitida ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : ''}
+                        ${formData.status === st && st === NotaFiscalStatusEnum.Solicitacao ? 'bg-amber-50 border-amber-200 text-amber-700' : ''}
+                        ${formData.status === st && st === NotaFiscalStatusEnum.Cancelada ? 'bg-rose-50 border-rose-200 text-rose-700' : ''}
                         ${formData.status !== st ? 'bg-white border-slate-200 text-slate-400 hover:border-slate-300' : ''}
                     `}
                    >
-                       {st}
+                       {st.toUpperCase()}
                    </button>
                ))}
             </div>
           </div>
 
+          {/* Upload */}
           <div>
-             <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Link do Arquivo (PDF/XML)</label>
-             <div className="relative">
-                <LinkIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+             <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Arquivo (PDF/XML)</label>
+             <div 
+                className="border-2 border-dashed border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center text-center cursor-pointer hover:border-indigo-300 hover:bg-slate-50 transition-all"
+                onClick={() => fileInputRef.current?.click()}
+             >
                 <input 
-                  type="url"
-                  value={formData.fileLink || ''}
-                  onChange={(e) => handleChange('fileLink', e.target.value)}
-                  placeholder="https://..."
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-blue-600 underline-offset-2 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  type="file" 
+                  ref={fileInputRef}
+                  className="hidden" 
+                  accept=".pdf, .xml, image/*"
+                  onChange={handleFileChange}
                 />
+                
+                {formData.arquivo ? (
+                  <div className="flex items-center gap-2 text-indigo-600">
+                    <FileText size={24} />
+                    <span className="text-sm font-bold truncate max-w-[200px]">{ (formData.arquivo as File).name }</span>
+                    <span className="text-xs text-slate-400 bg-white px-2 py-1 rounded-full border">Novo</span>
+                  </div>
+                ) : existingFileUrl ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <LinkIcon size={20} />
+                      <span className="text-sm font-medium">Arquivo atual vinculado</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400">Clique para substituir</p>
+                  </div>
+                ) : (
+                  <>
+                    <UploadCloud size={24} className="text-slate-300 mb-2" />
+                    <p className="text-xs font-bold text-slate-500">Clique para fazer upload</p>
+                    <p className="text-[10px] text-slate-400">PDF, XML ou Imagem (Max 10MB)</p>
+                  </>
+                )}
              </div>
           </div>
 
-          {/* 5. Observação */}
+          {/* Observação */}
           <div>
             <label className="block text-[10px] font-black text-slate-400 uppercase mb-1.5 tracking-wider ml-1">Observações</label>
             <textarea 
               rows={3}
               value={formData.observacao || ''}
               onChange={(e) => handleChange('observacao', e.target.value)}
-              placeholder="Detalhes adicionais sobre esta nota..."
+              placeholder="Detalhes adicionais..."
               className="w-full px-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none"
             />
           </div>
@@ -278,23 +319,29 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
 
         {/* Footer */}
         <div className="px-8 py-6 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
-          <button type="button" onClick={onClose} className="px-6 py-2.5 rounded-xl font-bold text-sm text-slate-500 hover:bg-slate-100 transition-all">Cancelar</button>
+          <button 
+            type="button" 
+            onClick={onClose} 
+            disabled={isLoading}
+            className="px-6 py-2.5 rounded-xl font-bold text-sm text-slate-500 hover:bg-slate-100 transition-all"
+          >
+            Cancelar
+          </button>
           <button 
             type="submit" 
             onClick={handleSubmit}
-            className="px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-500/20 transition-all flex items-center gap-2 active:scale-95"
+            disabled={isLoading}
+            className="px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-500/20 transition-all flex items-center gap-2 active:scale-95 disabled:scale-100"
           >
-            <CheckCircle2 size={18} /> {invoice ? 'Salvar Alterações' : 'Registrar Nota'}
+            {isLoading ? 'Salvando...' : <><CheckCircle2 size={18} /> {invoice ? 'Salvar' : 'Registrar'}</>}
           </button>
         </div>
       </div>
 
-      {/* 👇 MODAL DE SELEÇÃO DE EVENTO (Chamado pelo campo de busca) */}
       <EventoSelectionModal 
         isOpen={isEventoModalOpen}
         onClose={() => setIsEventoModalOpen(false)}
-        // Adaptador simples: converte {id:string} para {id:number} para o componente modal
-        options={events.map(e => ({ id: Number(e.id), nome: e.title }))}
+        // ❌ Opções removidas daqui pois o modal busca sozinho
         onSelect={handleEventoSelected}
       />
     </div>

@@ -31,6 +31,7 @@ import PromotoraFoto from './Promotora/PromotoraFotoModels';
 import PerfilPromotora from './Promotora/PerfilPromotoraModels';
 import PromotoraPerfil from './Promotora/PromotoraPerfilModels';
 import Uniforme from './Evento/UniformeModels';
+import NotaFiscal from './Financeiro/NotaFiscalModels';
 
 // Relação N-N: Usuario <-> Permissao
 Usuario.belongsToMany(Permissao, {
@@ -416,6 +417,10 @@ ItemEvento.belongsTo(Uniforme, { foreignKey: 'uniforme_id', as: 'uniforme' });
 Uniforme.hasMany(EventoPromotora, { foreignKey: 'uniforme_id', as: 'alocacoes' });
 EventoPromotora.belongsTo(Uniforme, { foreignKey: 'uniforme_id', as: 'uniforme' });
 
+// Relações de Nota Fiscal
+NotaFiscal.belongsTo(Evento, { foreignKey: 'evento_id', as: 'evento' });
+Evento.hasMany(NotaFiscal, { foreignKey: 'evento_id', as: 'notas_fiscais' });
+
 // Exportações
 export {
   Usuario,
@@ -450,5 +455,6 @@ export {
   PromotoraFoto,
   PerfilPromotora,
   PromotoraPerfil,
-  Uniforme
+  Uniforme,
+  NotaFiscal
 };
