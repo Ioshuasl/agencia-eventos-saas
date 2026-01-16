@@ -219,6 +219,7 @@ export const autoCadastroPromotora = async (data: PromotoraFormData): Promise<Pr
 
 export const getMeusEventos = async (): Promise<EventoInterface[]> => {
   const response = await api.get('/promotora/meus-eventos');
+  console.log(response.data);
   return response.data;
 };
 

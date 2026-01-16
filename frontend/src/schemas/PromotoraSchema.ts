@@ -53,4 +53,4 @@ export const promotoraSchema = z.object({
   experiencias: z.array(experienciaPayloadSchema).optional()
 });
 
-export type PromotoraFormData = z.infer<typeof promotoraSchema>;
+export type PromotoraFormData = z.input<typeof promotoraSchema>;
