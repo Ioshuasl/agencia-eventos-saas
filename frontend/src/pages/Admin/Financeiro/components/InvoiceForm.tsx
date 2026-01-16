@@ -127,7 +127,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
         {/* Header */}
         <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-white">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-indigo-600 text-white rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
+            <div className="w-10 h-10 bg-[#e30613] text-white rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
               <Receipt size={20} />
             </div>
             <div>
@@ -331,7 +331,7 @@ export const InvoiceForm: React.FC<InvoiceFormProps> = ({
             type="submit" 
             onClick={handleSubmit}
             disabled={isLoading}
-            className="px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-500/20 transition-all flex items-center gap-2 active:scale-95 disabled:scale-100"
+            className="px-8 py-2.5 bg-[#e30613] hover:bg-[#e30613]/90 disabled:bg-[#e30613]/70 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-500/20 transition-all flex items-center gap-2 active:scale-95 disabled:scale-100"
           >
             {isLoading ? 'Salvando...' : <><CheckCircle2 size={18} /> {invoice ? 'Salvar' : 'Registrar'}</>}
           </button>

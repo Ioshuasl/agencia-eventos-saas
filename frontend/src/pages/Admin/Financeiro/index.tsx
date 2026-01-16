@@ -305,7 +305,7 @@ const LancamentosFinanceirosPage = () => {
                     
                     <button 
                         onClick={() => { setEditingLancamento(null); setIsModalOpen(true); }}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all active:scale-95"
+                        className="bg-[#e30613] hover:bg-[#e30613]/90 text-white px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all active:scale-95"
                     >
                         <Plus size={18} /> Lançamento
                     </button>
@@ -314,7 +314,7 @@ const LancamentosFinanceirosPage = () => {
              {activeTab === 'notas' && (
                  <button 
                     onClick={() => { setEditingInvoice(null); setIsInvoiceModalOpen(true); }}
-                    className="bg-slate-800 hover:bg-slate-900 text-white px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-slate-500/20 transition-all active:scale-95"
+                    className="bg-[#e30613] hover:bg-[#e30613]/90 text-white px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all active:scale-95"
                 >
                     <Plus size={18} /> Emitir Nota
                 </button>
@@ -364,7 +364,7 @@ const LancamentosFinanceirosPage = () => {
                               <h3 className="font-bold text-slate-800 text-lg">Últimas Movimentações</h3>
                               <button 
                                   onClick={() => setIsAllTransactionsOpen(true)}
-                                  className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
+                                  className="text-xs font-bold text-[#e30613] hover:bg-[#e30613]/10 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
                               >
                                   Ver Relatório Completo <ArrowUpRight size={14} />
                               </button>
