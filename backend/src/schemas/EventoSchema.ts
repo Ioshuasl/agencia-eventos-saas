@@ -62,6 +62,7 @@ const fornecedorEventoSchema = z.object({
   valor: z.number().nonnegative(),
   data_previsao_pagamento: z.coerce.date().nullable().optional(),
   itens_entrega: z.array(itemEntregaFornecedorSchema).optional(),
+  observacao: z.string().nullable().optional(),
 });
 
 // --- Schema Principal ---
@@ -92,6 +93,8 @@ const createEventoBodySchema = z.object({
   local_evento: z.string().max(255).optional().nullable(),
   cidade_evento: z.string().max(100).optional().nullable(),
   uf_evento: z.string().optional().nullable(),
+
+  observacoes: z.string().optional().nullable(),
 });
 
 export const createEventoSchema = z.object({

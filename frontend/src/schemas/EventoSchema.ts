@@ -44,6 +44,7 @@ const fornecedorSchema = z.object({
   fornecedor_id: z.number().positive({ message: "Selecione um fornecedor." }),
   valor: numberToNull.optional(), 
   data_previsao_pagamento: stringToNull.optional(),
+  observacao: stringToNull.optional(),
   itens_entrega: z.array(itemEntregaFornecedorSchema).optional(),
 });
 
@@ -82,6 +83,8 @@ export const eventoSchema = z.object({
   local_evento: stringToNull.optional(),
   cidade_evento: stringToNull.optional(),
   uf_evento: z.string().nullable().optional(),
+
+  observacoes: stringToNull.optional(),
 
   // Tipo Evento agora opcional
   tipo_evento_id: z.number().nullable().optional(),

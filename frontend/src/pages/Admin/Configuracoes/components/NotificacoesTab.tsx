@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
-import { LayoutGrid, List, BellRing, Wallet, FileText, Clock, Smartphone, Loader2 } from 'lucide-react';
+import { LayoutGrid, List, BellRing, Wallet, FileText, Clock, Smartphone, Loader2, Camera, AlertTriangle } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,9 +25,14 @@ import { UserMultiSelect } from './UserMultiSelect';
 
 // ... (Funções de ícones e bg mantidas iguais) ...
 const getIconForType = (key: string) => {
-  if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento')) 
+  // Financeiro + Ajuste de Diária
+  if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento') || key.includes('diaria')) 
     return <Wallet className="w-5 h-5 text-emerald-600" />;
   
+  // Atraso de Ponto (cai aqui pois tem 'ponto' no nome) ou Ponto normal
+  if (key.includes('atraso'))
+    return <AlertTriangle className="w-5 h-5 text-red-600" />;
+
   if (key.includes('ponto') || key.includes('cronograma')) 
     return <Clock className="w-5 h-5 text-blue-600" />;
 
@@ -36,15 +41,21 @@ const getIconForType = (key: string) => {
 
   if (key.includes('relatorio')) 
     return <FileText className="w-5 h-5 text-orange-600" />;
+
+  // 👇 Novo ícone para fotos
+  if (key.includes('fotos'))
+    return <Camera className="w-5 h-5 text-pink-600" />;
   
   return <BellRing className="w-5 h-5 text-gray-600" />;
 };
 
 const getBgForType = (key: string) => {
-  if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento')) return 'bg-emerald-50';
+  if (key.includes('financeiro') || key.includes('contas') || key.includes('orcamento') || key.includes('diaria')) return 'bg-emerald-50';
+  if (key.includes('atraso')) return 'bg-red-50'; // Fundo vermelho para alerta
   if (key.includes('ponto')) return 'bg-blue-50';
   if (key.includes('escala_alterada')) return 'bg-purple-50';
   if (key.includes('relatorio')) return 'bg-orange-50';
+  if (key.includes('fotos')) return 'bg-pink-50'; // Fundo rosa para fotos
   return 'bg-gray-100';
 };
 

@@ -15,16 +15,17 @@ import {
   CheckIcon,
   ChevronsUpDownIcon,
   PlusCircleIcon,
-  TrashIcon,
   PencilIcon,
   PrinterIcon,
   LockIcon,
-  UnlockIcon,
-  ShirtIcon,
-  CalendarIcon,
   ExternalLink,
   MapPinIcon,
-  Loader2 // Importado Loader2
+  Loader2,
+  UserIcon,
+  BriefcaseIcon,
+  DollarSignIcon,
+  CalendarDaysIcon,
+  FileTextIcon // <--- Ícone adicionado
 } from 'lucide-react';
 
 import { format, parse } from 'date-fns';
@@ -41,7 +42,6 @@ import { type UniformeInterface } from '@/types/Evento/UniformeInterface';
 import { cn } from "@/lib/utils";
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -57,8 +57,11 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { MaskedInput } from '@/components/ui/MaskedInput';
-import { toast } from 'sonner'; // Assumindo uso do sonner ou similar para feedback
+import { toast } from 'sonner';
 import { downloadOrcamentoPdf } from '@/api/Evento/eventoService';
+
+// Importação do Componente de Lista Refatorado
+import OrcamentoItensList from './OrcamentoItensList';
 
 const ESTADOS_BRASIL = [
   { label: "Acre", value: "AC" }, { label: "Alagoas", value: "AL" }, { label: "Amapá", value: "AP" },
@@ -82,18 +85,19 @@ interface OrcamentoTabProps {
   itemFields: FieldArrayWithId<EventoFormData, "itens", "id">[];
   appendItem: UseFieldArrayAppend<EventoFormData, "itens">;
   removeItem: UseFieldArrayRemove;
+  allUniformes: UniformeInterface[];
+  openUniformePickers: Record<string, boolean>;
+  setOpenUniformePickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  
   clientes: ClienteInterface[];
   usuarios: UsuarioInterface[];
   tiposEvento: TipoEventoInterface[];
-  allUniformes: UniformeInterface[];
   clienteComboboxOpen: boolean;
   setClienteComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   usuarioComboboxOpen: boolean;
   setUsuarioComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
   tipoEventoComboboxOpen: boolean;
   setTipoEventoComboboxOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  openUniformePickers: Record<string, boolean>;
-  setOpenUniformePickers: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   showValoresSection: boolean;
   apiError: string | null;
   watchedClienteId: number | undefined;
@@ -112,7 +116,6 @@ const OrcamentoTab = ({
 }: OrcamentoTabProps) => {
   const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
 
-  // Estado para controlar o loading do botão de impressão
   const [isDownloading, setIsDownloading] = useState(false);
 
   const isValorLocked = watch('manter_valor_manual');
@@ -139,36 +142,21 @@ const OrcamentoTab = ({
       toast.error("Salve o evento antes de gerar o orçamento.");
       return;
     }
-
     try {
       setIsDownloading(true);
-      
-      // 1. Baixa o BLOB do backend
       const blob = await downloadOrcamentoPdf(eventoId);
-      
-      // 2. Cria URL temporária
       const url = window.URL.createObjectURL(blob);
-      
-      // 3. Define o nome do arquivo usando os dados do frontend (mais rápido/garantido)
       const clienteSelecionado = clientes.find(c => c.id === watchedClienteId);
       const nomeCliente = clienteSelecionado?.nome_fantasia || 'Cliente';
       const nomeArquivo = `Orçamento - ${nomeCliente}.pdf`;
-
-      // 4. Criação do Link "Fake" para forçar o download
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', nomeArquivo); // Atributo mágico que força o download com nome
+      link.setAttribute('download', nomeArquivo);
       document.body.appendChild(link);
-      
-      // 5. Clica e Limpa
       link.click();
-      
-      // Remove o elemento e revoga a URL para liberar memória
       link.parentNode?.removeChild(link);
       setTimeout(() => window.URL.revokeObjectURL(url), 100);
-      
       toast.success("Download do orçamento iniciado!");
-
     } catch (error) {
       console.error("Erro ao baixar PDF", error);
       toast.error("Erro ao gerar PDF do orçamento.");
@@ -178,7 +166,6 @@ const OrcamentoTab = ({
   };
 
   useEffect(() => {
-    // Se a data inicio for preenchida, atualiza a data principal, senão mantém
     if (watchedDataInicio) setValue('data', watchedDataInicio, { shouldValidate: true });
   }, [watchedDataInicio, setValue]);
 
@@ -196,145 +183,117 @@ const OrcamentoTab = ({
   }, [watchedDataInicio, watchedDataFim]);
 
   return (
-    <div className="space-y-6">
-      <section className="p-6 bg-white rounded-lg shadow-md">
-
-        {/* Botão de Imprimir Refatorado */}
+    <div className="space-y-6 pb-10">
+      
+      {/* --- HEADER: Ações e Título --- */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+        <div>
+          <h2 className="text-xl font-bold text-gray-800">Detalhes do Evento</h2>
+          <p className="text-sm text-gray-500">Gerencie informações principais e financeiras.</p>
+        </div>
+        
         {isEditing && (
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={handlePrint}
             disabled={isDownloading}
-            className={cn("float-right -mt-2 mb-2 border-[#e30613] text-[#e30613] hover:text-white hover:bg-[#e30613]", focusStyle)}
+            className={cn("border-[#e30613] text-[#e30613] hover:bg-red-50 hover:text-[#e30613]", focusStyle)}
           >
-            {isDownloading ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <PrinterIcon className="w-4 h-4 mr-2" />
-            )}
+            {isDownloading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <PrinterIcon className="w-4 h-4 mr-2" />}
             {isDownloading ? "Gerando..." : "Imprimir Orçamento"}
           </Button>
         )}
+      </div>
 
-        <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Dados Gerais</h3>
+      <input type="hidden" {...register('data')} />
+      <input type="hidden" {...register('status')} />
 
-        <input type="hidden" {...register('data')} />
-        <input type="hidden" {...register('status')} />
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-
-          {/* Cliente (Obrigatório) */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cliente *</label>
-            <div className="flex items-start gap-2">
-              <div className="flex-1">
-                <Controller
-                  control={control}
-                  name="cliente_id"
-                  render={({ field }) => (
-                    <Popover open={clienteComboboxOpen} onOpenChange={setClienteComboboxOpen}>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300", focusStyle)} disabled={isDisabled}>
-                          {field.value ? clientes.find(c => c.id === field.value)?.nome_fantasia : "Selecione um cliente..."}
-                          <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white shadow-md border-gray-200">
-                        <Command>
-                          <CommandInput placeholder="Buscar cliente..." />
-                          <CommandList>
-                            <CommandEmpty>Não encontrado.</CommandEmpty>
-                            <CommandGroup>
-                              {clientes.map(cliente => (
-                                <CommandItem key={cliente.id} value={cliente.nome_fantasia} onSelect={() => { field.onChange(cliente.id); setClienteComboboxOpen(false); }}>
-                                  <CheckIcon className={cn("mr-2 h-4 w-4", field.value === cliente.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                                  {cliente.nome_fantasia}
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                />
-              </div>
-              {watchedClienteId ? (
-                <Button type="button" variant="outline" size="icon" disabled={isDisabled} onClick={() => { const client = clientes.find(c => c.id === watchedClienteId); if (client) setClienteModal({ isOpen: true, data: client }); }} className="border-gray-300 h-10 w-10 shrink-0" title="Editar Cliente Selecionado">
-                  <PencilIcon className="h-4 w-4 text-gray-600" />
-                </Button>
-              ) : (
-                <Button type="button" variant="outline" size="icon" onClick={() => setClienteModal({ isOpen: true, data: null })} disabled={isDisabled} className="border-gray-300 h-10 w-10 shrink-0" title="Cadastrar Novo Cliente">
-                  <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
-                </Button>
-              )}
-            </div>
-            {errors.cliente_id && <p className="mt-1 text-xs text-red-600">{errors.cliente_id.message}</p>}
-          </div>
-
-          {/* Responsável (Opcional) */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Responsável</label>
-            <Controller
-              control={control}
-              name="usuario_id"
-              render={({ field }) => (
-                <Popover open={usuarioComboboxOpen} onOpenChange={setUsuarioComboboxOpen}>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", focusStyle)} disabled={isDisabled}>
-                      {field.value ? usuarios.find(u => u.id === field.value)?.nome : "Selecione um usuário..."}
-                      <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        {/* --- COLUNA PRINCIPAL: Dados Principais + Localização + Observações --- */}
+        <div className="lg:col-span-8 space-y-6">
+          
+          {/* CARD 1: Dados Principais (Cliente/Resp) */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 pb-2">
+              <UserIcon className="w-4 h-4" /> Dados Principais
+            </h3>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Cliente */}
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Cliente Solicitante *</label>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 relative">
+                    <Controller
+                      control={control}
+                      name="cliente_id"
+                      render={({ field }) => (
+                        <Popover open={clienteComboboxOpen} onOpenChange={setClienteComboboxOpen}>
+                          <PopoverTrigger asChild>
+                            <Button variant="outline" className={cn("w-full justify-between text-left font-normal border-gray-300 h-10 px-3", !field.value && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
+                              {field.value ? clientes.find(c => c.id === field.value)?.nome_fantasia : "Selecione o cliente..."}
+                              <ChevronsUpDownIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                            <Command>
+                              <CommandInput placeholder="Buscar cliente..." />
+                              <CommandList>
+                                <CommandEmpty>Cliente não encontrado.</CommandEmpty>
+                                <CommandGroup>
+                                  {clientes.map(cliente => (
+                                    <CommandItem key={cliente.id} value={cliente.nome_fantasia} onSelect={() => { field.onChange(cliente.id); setClienteComboboxOpen(false); }}>
+                                      <CheckIcon className={cn("mr-2 h-4 w-4 text-[#e30613]", field.value === cliente.id ? "opacity-100" : "opacity-0")} />
+                                      {cliente.nome_fantasia}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                      )}
+                    />
+                  </div>
+                  {watchedClienteId ? (
+                    <Button type="button" variant="ghost" size="icon" disabled={isDisabled} onClick={() => { const client = clientes.find(c => c.id === watchedClienteId); if (client) setClienteModal({ isOpen: true, data: client }); }} className="bg-gray-50 hover:bg-gray-100 border border-gray-200 h-10 w-10 shrink-0" title="Editar Cliente">
+                      <PencilIcon className="h-4 w-4 text-gray-600" />
                     </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                    <Command>
-                      <CommandInput placeholder="Buscar..." />
-                      <CommandList>
-                        <CommandItem onSelect={() => { field.onChange(null); setUsuarioComboboxOpen(false); }} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
-                        <CommandGroup>
-                          {usuarios.map(u => (
-                            <CommandItem key={u.id} value={u.nome} onSelect={() => { field.onChange(u.id); setUsuarioComboboxOpen(false); }}>
-                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === u.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                              {u.nome}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              )}
-            />
-          </div>
+                  ) : (
+                    <Button type="button" variant="ghost" size="icon" onClick={() => setClienteModal({ isOpen: true, data: null })} disabled={isDisabled} className="bg-red-50 hover:bg-red-100 border border-red-100 h-10 w-10 shrink-0" title="Novo Cliente">
+                      <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
+                    </Button>
+                  )}
+                </div>
+                {errors.cliente_id && <p className="mt-1 text-xs text-red-600 font-medium">{errors.cliente_id.message}</p>}
+              </div>
 
-          {/* Tipo de Evento (Opcional) */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Evento</label>
-            <div className="flex gap-2">
-              <div className="flex-1">
+              {/* Responsável */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Responsável Interno</label>
                 <Controller
                   control={control}
-                  name="tipo_evento_id"
+                  name="usuario_id"
                   render={({ field }) => (
-                    <Popover open={tipoEventoComboboxOpen} onOpenChange={setTipoEventoComboboxOpen}>
+                    <Popover open={usuarioComboboxOpen} onOpenChange={setUsuarioComboboxOpen}>
                       <PopoverTrigger asChild>
-                        <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", focusStyle)} disabled={isDisabled}>
-                          {field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione um tipo..."}
+                        <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", !field.value && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
+                          <span className="truncate">{field.value ? usuarios.find(u => u.id === field.value)?.nome : "Selecione..."}</span>
                           <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
                         <Command>
-                          <CommandInput placeholder="Buscar tipo..." />
+                          <CommandInput placeholder="Buscar usuário..." />
                           <CommandList>
-                            <CommandItem onSelect={() => { field.onChange(null); setTipoEventoComboboxOpen(false); }} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
+                            <CommandItem onSelect={() => { field.onChange(null); setUsuarioComboboxOpen(false); }} className="text-gray-500 italic">Nenhum</CommandItem>
                             <CommandGroup>
-                              {tiposEvento.map(tipo => (
-                                <CommandItem key={tipo.id} value={tipo.nome} onSelect={() => { field.onChange(tipo.id); setTipoEventoComboboxOpen(false); }}>
-                                  <CheckIcon className={cn("mr-2 h-4 w-4", field.value === tipo.id ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                                  {tipo.nome}
+                              {usuarios.map(u => (
+                                <CommandItem key={u.id} value={u.nome} onSelect={() => { field.onChange(u.id); setUsuarioComboboxOpen(false); }}>
+                                  <CheckIcon className={cn("mr-2 h-4 w-4 text-[#e30613]", field.value === u.id ? "opacity-100" : "opacity-0")} />
+                                  {u.nome}
                                 </CommandItem>
                               ))}
                             </CommandGroup>
@@ -345,216 +304,278 @@ const OrcamentoTab = ({
                   )}
                 />
               </div>
-              <Button type="button" variant="outline" size="icon" onClick={() => setIsTipoEventoModalOpen(true)} disabled={isDisabled} className="border-gray-300 h-10 w-10">
-                <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
-              </Button>
-            </div>
-          </div>
 
-          {/* Datas (Inicio Opcional) */}
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-gray-700">Período</label>
-            <Controller
-              control={control}
-              name="data_inicio"
-              render={() => (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal border-gray-200 bg-gray-50/50 h-10", focusStyle)} disabled={isDisabled}>
-                      <CalendarIcon className="mr-2 h-4 w-4 text-gray-400" />
-                      {safeDateRange?.from ? (
-                        safeDateRange.to ? (
-                          <span className="text-gray-900">{format(safeDateRange.from, "dd/MM/yyyy")} - {format(safeDateRange.to, "dd/MM/yyyy")}</span>
-                        ) : (<span className="text-gray-900">{format(safeDateRange.from, "dd/MM/yyyy")}</span>)
-                      ) : (<span className="text-gray-400">Selecionar datas (Opcional)</span>)}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 bg-white shadow-2xl border-gray-100 rounded-lg" align="start">
-                    <Calendar
-                      mode="range"
-                      selected={safeDateRange}
-                      onSelect={(range) => {
-                        setValue('data_inicio', range?.from ? format(range.from, 'yyyy-MM-dd') : null, { shouldValidate: true });
-                        setValue('data_fim', range?.to ? format(range.to, 'yyyy-MM-dd') : null, { shouldValidate: true });
-                      }}
-                      numberOfMonths={2}
-                      locale={ptBR}
-                      classNames={{
-                        head_cell: "text-gray-400 font-medium text-[0.8rem] w-9",
-                        cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-transparent",
-                        day: "h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-gray-50 rounded-full transition-colors",
-                        day_selected: "!bg-[#e30613] !text-white hover:!bg-[#e30613] focus:!bg-[#e30613]",
-                        selected: "!bg-[#e30613] !text-white",
-                        today: "text-[#e30613] bg-red-100 font-bold",
-                        caption_dropdowns: "flex justify-center gap-1",
-                      }}
+              {/* Tipo de Evento */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Tipo de Evento</label>
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <Controller
+                      control={control}
+                      name="tipo_evento_id"
+                      render={({ field }) => (
+                        <Popover open={tipoEventoComboboxOpen} onOpenChange={setTipoEventoComboboxOpen}>
+                          <PopoverTrigger asChild>
+                            <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", !field.value && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
+                              <span className="truncate">{field.value ? tiposEvento.find(t => t.id === field.value)?.nome : "Selecione..."}</span>
+                              <ChevronsUpDownIcon className="ml-2 h-4 w-4 opacity-50" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
+                            <Command>
+                              <CommandInput placeholder="Buscar tipo..." />
+                              <CommandList>
+                                <CommandItem onSelect={() => { field.onChange(null); setTipoEventoComboboxOpen(false); }} className="text-gray-500 italic">Nenhum</CommandItem>
+                                <CommandGroup>
+                                  {tiposEvento.map(tipo => (
+                                    <CommandItem key={tipo.id} value={tipo.nome} onSelect={() => { field.onChange(tipo.id); setTipoEventoComboboxOpen(false); }}>
+                                      <CheckIcon className={cn("mr-2 h-4 w-4 text-[#e30613]", field.value === tipo.id ? "opacity-100" : "opacity-0")} />
+                                      {tipo.nome}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                      )}
                     />
-                  </PopoverContent>
-                </Popover>
-              )}
-            />
-          </div>
-
-          <div>
-            <Controller
-              control={control}
-              name="previsao_recebimento"
-              render={({ field: { value, onChange, ...field } }) => (
-                <Input {...field} id="previsao_recebimento" label="Previsão Recebimento" type="date" value={value ? String(value).split('T')[0] : ''} onChange={(e) => onChange(e.target.value)} error={errors.previsao_recebimento?.message} className={focusStyle} disabled={isDisabled} />
-              )}
-            />
-          </div>
-
-          <div>
-            <Controller
-              name="valor"
-              control={control}
-              render={({ field: { onChange, onBlur, value, ref } }) => (
-                <MaskedInput id="valor" label="Valor Total *" mask={Number} thousandsSeparator="." radix="," scale={2} padFractionalZeros={true} prefix="R$ " unmask={true} value={String(value ?? '')} onAccept={(val) => onChange(val)} onBlur={onBlur} ref={ref} error={errors.valor?.message} className={focusStyle} disabled={isDisabled} />
-              )}
-            />
-            <div className="flex items-center space-x-2 mt-2">
-              <input type="checkbox" id="manter-manual" {...register('manter_valor_manual')} className="h-4 w-4 rounded border-gray-300 text-[#e30613]" disabled={isDisabled} />
-              <label htmlFor="manter-manual" className="text-sm text-gray-600 cursor-pointer flex items-center gap-1">
-                {isValorLocked ? <LockIcon className="w-3 h-3 text-[#e30613]" /> : <UnlockIcon className="w-3 h-3 text-gray-400" />}
-                Manual?
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {/* Localização do Evento */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-gray-50/50 rounded-lg border border-gray-100 group mt-4">
-          <div className="md:col-span-12 flex items-center justify-between mb-1">
-            <div className="flex items-center gap-2">
-              <MapPinIcon className="w-4 h-4 text-[#e30613]" />
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Localização da Ação</span>
-            </div>
-            <Button type="button" variant="ghost" size="sm" disabled={!canSearchLocation} onClick={handleCheckLocation} className={cn("h-7 text-[10px] font-bold uppercase tracking-tight transition-all", canSearchLocation ? "text-[#e30613] hover:bg-red-50" : "text-gray-300 opacity-50 cursor-not-allowed")}>
-              <ExternalLink className="w-3 h-3 mr-1.5" />
-              Conferir no Google Maps
-            </Button>
-          </div>
-          <div className="md:col-span-6">
-            <Input id="local_evento" label="Endereço" {...register('local_evento')} className={focusStyle} disabled={isDisabled} />
-          </div>
-          <div className="md:col-span-4">
-            <Input id="cidade_evento" label="Cidade" {...register('cidade_evento')} className={focusStyle} disabled={isDisabled} />
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">UF</label>
-            <Controller
-              control={control}
-              name="uf_evento"
-              render={({ field }) => (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10 bg-white", !field.value && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
-                      {field.value || "UF"}
-                      <ChevronsUpDownIcon className="ml-1 h-3 w-3 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[200px] p-0 bg-white shadow-lg border-gray-200" align="end">
-                    <Command>
-                      <CommandInput placeholder="Buscar UF..." className="h-9" />
-                      <CommandList className="max-h-60">
-                        <CommandItem onSelect={() => field.onChange(null)} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
-                        <CommandGroup>
-                          {ESTADOS_BRASIL.map((estado) => (
-                            <CommandItem key={estado.value} value={estado.label} onSelect={() => field.onChange(estado.value)}>
-                              <CheckIcon className={cn("mr-2 h-4 w-4", field.value === estado.value ? "opacity-100 text-[#e30613]" : "opacity-0")} />
-                              {estado.value} - {estado.label}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              )}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Itens do Orçamento */}
-      <section className="p-6 bg-white rounded-lg shadow-md">
-        <h3 className="text-lg font-medium text-gray-700 mb-4 pb-2 border-b border-gray-300">Itens do Orçamento</h3>
-        <div className="space-y-4">
-          {itemFields.map((field, index) => {
-            const itemKey = `item-${index}`;
-            return (
-              <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 border border-gray-300 rounded-md relative items-start hover:border-[#e30613]/40 transition-colors">
-                <div className="md:col-span-2 self-end">
-                  {/* Data agora é opcional */}
-                  <Input id={`itens.${index}.data`} label="Data" type="date" {...register(`itens.${index}.data`)} className={focusStyle} disabled={isDisabled} />
-                </div>
-                <div className="md:col-span-3">
-                  {/* Descrição agora é opcional */}
-                  <label className="block text-sm font-medium text-gray-700">Descrição do Item</label>
-                  <Textarea id={`itens.${index}.descricao`} {...register(`itens.${index}.descricao`)} disabled={isDisabled} className={cn("min-h-[42px] resize-y", focusStyle)} />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1"><ShirtIcon size={14} className="text-gray-500" /> Uniforme</label>
-                  <Controller
-                    control={control}
-                    name={`itens.${index}.uniforme_id`}
-                    render={({ field: controllerField }) => (
-                      <Popover open={!!openUniformePickers[itemKey]} onOpenChange={(isOpen) => setOpenUniformePickers(prev => ({ ...prev, [itemKey]: isOpen }))}>
-                        <PopoverTrigger asChild>
-                          <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 text-xs bg-white h-[42px]", focusStyle)} disabled={isDisabled}>
-                            <span className="truncate">{allUniformes.find(u => u.id === controllerField.value)?.nome || "Selecionar..."}</span>
-                            <ChevronsUpDownIcon className="ml-1 h-3 w-3 opacity-50" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0 bg-white">
-                          <Command>
-                            <CommandInput placeholder="Buscar..." />
-                            <CommandList>
-                              <CommandItem onSelect={() => { controllerField.onChange(null); setOpenUniformePickers(prev => ({ ...prev, [itemKey]: false })); }} className="cursor-pointer italic text-gray-500">Nenhum</CommandItem>
-                              {allUniformes.map(u => (
-                                <CommandItem key={u.id} value={u.nome} onSelect={() => { controllerField.onChange(u.id); setOpenUniformePickers(prev => ({ ...prev, [itemKey]: false })); }}>
-                                  <CheckIcon className={cn("mr-2 h-3 w-3", controllerField.value === u.id ? "opacity-100 text-[#e30613]" : "opacity-0")} /> {u.nome}
-                                </CommandItem>
-                              ))}
-                            </CommandList>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
-                    )}
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  {/* Detalhes/Unidade agora opcional */}
-                  <Input id={`itens.${index}.tipo_unidade`} label="Detalhes" {...register(`itens.${index}.tipo_unidade`)} disabled={isDisabled} className={focusStyle} />
-                </div>
-                <div className="md:col-span-1 self-end">
-                  {/* Qtd agora opcional */}
-                  <Input id={`itens.${index}.quantidade`} label="Qtd" type="number" {...register(`itens.${index}.quantidade`, { valueAsNumber: true })} className={cn("h-[42px]", focusStyle)} disabled={isDisabled} />
-                </div>
-                <div className="md:col-span-2 relative self-end">
-                  {/* Valor Unitário ainda OBRIGATÓRIO */}
-                  <Controller
-                    name={`itens.${index}.valor_unitario`}
-                    control={control}
-                    render={({ field: { onChange, value } }) => (
-                      <MaskedInput id={`itens.${index}.valor_unitario`} label="Unit. *" mask={Number} thousandsSeparator="." radix="," scale={2} padFractionalZeros={true} prefix="R$ " unmask={true} value={String(value ?? '')} onAccept={onChange} className={cn("h-[42px]", focusStyle)} disabled={isDisabled} />
-                    )}
-                  />
-                  <div className="absolute top-0 right-0 -mr-10 h-full flex items-center">
-                    <Button type="button" variant="ghost" size="icon" className="text-red-400 hover:text-red-700" onClick={() => removeItem(index)} disabled={isDisabled}><TrashIcon size={18} /></Button>
                   </div>
+                  <Button type="button" variant="outline" size="icon" onClick={() => setIsTipoEventoModalOpen(true)} disabled={isDisabled} className="border-gray-300 h-10 w-10 shrink-0" title="Novo Tipo">
+                    <PlusCircleIcon className="h-4 w-4 text-[#e30613]" />
+                  </Button>
                 </div>
               </div>
-            );
-          })}
-          <Button type="button" variant="outline" onClick={() => appendItem({ data: '', descricao: '', tipo_unidade: '', quantidade: 1, valor_unitario: null, uniforme_id: null })} className="mt-4 border-dashed border-2 w-full md:w-auto" disabled={isDisabled}>
-            <PlusCircleIcon className="w-4 h-4 mr-2" /> Adicionar Novo Item
-          </Button>
-        </div>
-      </section>
+            </div>
+          </div>
+          
+           {/* --- CARD 2: Localização --- */}
+           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <div className="flex items-center justify-between mb-4 pb-2">
+              <h3 className="flex items-center gap-2 text-sm font-bold text-gray-500 uppercase tracking-wider">
+                <MapPinIcon className="w-4 h-4" /> Localização
+              </h3>
+              <Button type="button" variant="ghost" size="sm" disabled={!canSearchLocation} onClick={handleCheckLocation} className={cn("h-7 text-[10px] font-bold uppercase tracking-tight", canSearchLocation ? "text-[#e30613] hover:bg-red-50" : "text-gray-300 opacity-50")}>
+                <ExternalLink className="w-3 h-3 mr-1.5" />
+                Ver no Maps
+              </Button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="md:col-span-6">
+                <Input id="local_evento" label="Endereço / Local" {...register('local_evento')} className={focusStyle} disabled={isDisabled} placeholder="Ex: Parque de Exposições" />
+              </div>
+              <div className="md:col-span-4">
+                <Input id="cidade_evento" label="Cidade" {...register('cidade_evento')} className={focusStyle} disabled={isDisabled} placeholder="Ex: São Paulo" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">UF</label>
+                <Controller
+                  control={control}
+                  name="uf_evento"
+                  render={({ field }) => (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className={cn("w-full justify-between font-normal border-gray-300 h-10", !field.value && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
+                          {field.value || "UF"}
+                          <ChevronsUpDownIcon className="ml-1 h-3 w-3 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[180px] p-0 bg-white" align="end">
+                        <Command>
+                          <CommandInput placeholder="UF..." className="h-9" />
+                          <CommandList className="max-h-[200px]">
+                            <CommandItem onSelect={() => field.onChange(null)} className="italic text-gray-500">Limpar</CommandItem>
+                            <CommandGroup>
+                              {ESTADOS_BRASIL.map((estado) => (
+                                <CommandItem key={estado.value} value={estado.label} onSelect={() => field.onChange(estado.value)}>
+                                  <CheckIcon className={cn("mr-2 h-4 w-4 text-[#e30613]", field.value === estado.value ? "opacity-100" : "opacity-0")} />
+                                  {estado.value}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                />
+              </div>
+            </div>
+          </div>
 
-      {/* Componente OrcamentoImpressao removido daqui */}
+           {/* --- CARD 3: Observações Gerais (NOVO) --- */}
+           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 pb-2">
+              <FileTextIcon className="w-4 h-4" /> Observações Gerais
+            </h3>
+            
+            <div>
+              <textarea
+                {...register('observacoes')}
+                id="observacoes"
+                disabled={isDisabled}
+                placeholder="Insira aqui observações, restrições ou detalhes adicionais sobre o evento..."
+                className={cn(
+                  "flex min-h-[100px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e30613] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 resize-y",
+                  "focus:border-[#e30613]" // Garante borda vermelha no foco
+                )}
+              />
+            </div>
+          </div>
+
+        </div>
+
+        {/* --- COLUNA LATERAL: Planejamento & Financeiro --- */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-full">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 pb-2">
+               <BriefcaseIcon className="w-4 h-4" /> Planejamento
+            </h3>
+
+            <div className="space-y-5">
+              {/* Datas */}
+              <div>
+                <label className="text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1">
+                   <CalendarDaysIcon className="w-4 h-4 text-gray-400" /> Período do Evento
+                </label>
+                <Controller
+                  control={control}
+                  name="data_inicio"
+                  render={() => (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" className={cn("w-full justify-start text-left font-normal border-gray-300 h-11", !safeDateRange?.from && "text-muted-foreground", focusStyle)} disabled={isDisabled}>
+                          {safeDateRange?.from ? (
+                            safeDateRange.to ? (
+                              <span className="text-gray-900 font-medium">{format(safeDateRange.from, "dd/MM")} até {format(safeDateRange.to, "dd/MM/yyyy")}</span>
+                            ) : (<span className="text-gray-900 font-medium">{format(safeDateRange.from, "dd/MM/yyyy")}</span>)
+                          ) : (<span>Selecionar datas</span>)}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0 bg-white" align="center">
+                        <Calendar
+                          mode="range"
+                          selected={safeDateRange}
+                          onSelect={(range) => {
+                            setValue('data_inicio', range?.from ? format(range.from, 'yyyy-MM-dd') : null, { shouldValidate: true });
+                            setValue('data_fim', range?.to ? format(range.to, 'yyyy-MM-dd') : null, { shouldValidate: true });
+                          }}
+                          numberOfMonths={1}
+                          locale={ptBR}
+                          initialFocus
+                          classNames={{
+                            day_selected: "!bg-[#e30613] !text-white hover:!bg-[#e30613]",
+                            day_today: "text-[#e30613] font-bold bg-red-50",
+                          }}
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                />
+              </div>
+
+              {/* Previsão Recebimento */}
+              <div>
+                 <Controller
+                  control={control}
+                  name="previsao_recebimento"
+                  render={({ field: { value, onChange, ...field } }) => (
+                    <Input 
+                        {...field} 
+                        id="previsao_recebimento" 
+                        label="Previsão de Recebimento" 
+                        type="date" 
+                        value={value ? String(value).split('T')[0] : ''} 
+                        onChange={(e) => onChange(e.target.value)} 
+                        error={errors.previsao_recebimento?.message} 
+                        className={focusStyle} 
+                        disabled={isDisabled} 
+                    />
+                  )}
+                />
+              </div>
+
+              {/* FINANCEIRO - CARD DESTACADO */}
+              <div className="pt-4 mt-2 border-t border-dashed border-gray-200">
+                <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                   <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-1">
+                        <DollarSignIcon className="w-3 h-3" /> Valor Total
+                      </label>
+                      
+                      {/* Toggle Manual */}
+                      <label className="flex items-center cursor-pointer select-none group">
+                        <input type="checkbox" {...register('manter_valor_manual')} className="sr-only peer" disabled={isDisabled} />
+                        <span className={cn("mr-2 text-xs font-medium transition-colors", isValorLocked ? "text-[#e30613]" : "text-gray-400 group-hover:text-gray-600")}>
+                           {isValorLocked ? "Manual" : "Automático"}
+                        </span>
+                        <div className="relative w-8 h-4 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[#e30613]"></div>
+                      </label>
+                   </div>
+
+                   <div className="relative">
+                     <Controller
+                        name="valor"
+                        control={control}
+                        render={({ field: { onChange, onBlur, value, ref } }) => (
+                            <MaskedInput 
+                                id="valor" 
+                                mask={Number} 
+                                thousandsSeparator="." 
+                                radix="," 
+                                scale={2} 
+                                padFractionalZeros={true} 
+                                prefix="R$ " 
+                                unmask={true} 
+                                value={String(value ?? '')} 
+                                onAccept={(val) => onChange(val)} 
+                                onBlur={onBlur} 
+                                ref={ref} 
+                                error={errors.valor?.message} 
+                                disabled={isDisabled || (!isValorLocked)}
+                                className={cn(
+                                    "text-xl font-bold h-12 text-center",
+                                    isValorLocked 
+                                        ? "bg-white border-[#e30613] text-gray-900 shadow-sm" 
+                                        : "bg-transparent border-transparent text-gray-500 cursor-default",
+                                    focusStyle
+                                )} 
+                            />
+                        )}
+                        />
+                        {!isValorLocked && (
+                            <div className="absolute inset-0 flex items-center justify-end pr-3 pointer-events-none opacity-20">
+                                <LockIcon className="w-4 h-4 text-gray-400" />
+                            </div>
+                        )}
+                   </div>
+                   {!isValorLocked && (
+                       <p className="text-[10px] text-center text-gray-400 mt-1">Calculado pela soma dos itens</p>
+                   )}
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      {/* --- LISTA DE ITENS --- */}
+      <div className="mt-8">
+        <OrcamentoItensList 
+            control={control}
+            register={register}
+            itemFields={itemFields}
+            appendItem={appendItem}
+            removeItem={removeItem}
+            isDisabled={isDisabled}
+            allUniformes={allUniformes}
+            openUniformePickers={openUniformePickers}
+            setOpenUniformePickers={setOpenUniformePickers}
+        />
+      </div>
     </div>
   );
 };

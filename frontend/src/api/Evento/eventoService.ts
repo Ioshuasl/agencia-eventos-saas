@@ -53,6 +53,7 @@ type EventoFornecedorPayload = {
   fornecedor_id: number;
   valor: number | null; 
   data_previsao_pagamento: string | null; 
+  observacao?: string | null;
   itens_entrega?: ItemEntregaPayload[];
 };
 

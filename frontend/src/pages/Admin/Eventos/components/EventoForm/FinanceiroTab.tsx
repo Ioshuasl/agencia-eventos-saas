@@ -64,8 +64,6 @@ const FinanceiroTab = ({
     nome: f.nome || 'Fornecedor' 
   })), [fornecedores]);
   
-  const eventosList = useMemo(() => eventoAtual ? [{ id: eventoAtual.id, nome: eventoAtual.codigo }] : [], [eventoAtual]);
-
   const handleEdit = (id: number) => {
     const item = lancamentos.find(l => l.id === id);
     if (item) {
@@ -164,7 +162,6 @@ const FinanceiroTab = ({
           clientesList={clientesList}
           promotorasList={promotorasList}
           fornecedoresList={fornecedoresList}
-          eventosList={eventosList}
           defaultEventoId={eventoAtual?.id}
         />
       )}

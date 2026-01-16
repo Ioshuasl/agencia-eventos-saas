@@ -4,4 +4,5 @@ export enum EventoStatusEnum {
   EmAndamento = 'em_andamento',
   Finalizado = 'finalizado',
   Concluido = 'concluido',
+  Cancelado = 'cancelado'
 }

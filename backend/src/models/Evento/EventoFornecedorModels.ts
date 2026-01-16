@@ -8,11 +8,11 @@ class EventoFornecedor extends Model<EventoFornecedorInterface, EventoFornecedor
   public id!: number;
   public evento_id!: number;
   public fornecedor_id!: number;
-  // public item_descricao!: string; // <-- REMOVIDO
   public valor!: number;
-  // public data_pagamento!: Date | null; // <-- REMOVIDO
-  public data_previsao_pagamento!: Date | null; // <-- ADICIONADO
-    fornecedor: any;
+  public data_previsao_pagamento!: Date | null;
+  public observacao!: string | null; // <-- ADICIONADO
+    
+  fornecedor: any;
 }
 
 EventoFornecedor.init(
@@ -42,8 +42,12 @@ EventoFornecedor.init(
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
     },
-    data_previsao_pagamento: { // <-- ADICIONADO
+    data_previsao_pagamento: {
       type: DataTypes.DATE,
+      allowNull: true,
+    },
+    observacao: { // <-- ADICIONADO
+      type: DataTypes.TEXT, // Tipo TEXT para textos longos
       allowNull: true,
     },
   },

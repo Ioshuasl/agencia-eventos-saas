@@ -30,6 +30,8 @@ class Evento extends Model<EventoInterface, EventoCreationInterface> implements 
   public cidade_evento!: string | null;
   public uf_evento!: string | null;
 
+  public observacoes!: string | null;
+
   declare cliente?: Cliente;
   declare usuario?: Usuario;
   declare tipo_evento?: TipoEvento;
@@ -115,7 +117,11 @@ Evento.init(
     uf_evento: {
       type: DataTypes.STRING(2),
       allowNull: true,
-    }
+    },
+    observacoes: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
   },
   {
     sequelize,

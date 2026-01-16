@@ -46,7 +46,10 @@ const NOTIFICACAO_OPCOES: Record<string, string> = {
   relatorio_fechamento: 'Relatório Financeiro de Fechamento de Evento',
   financeiro_diario: 'Relatório Financeiro Diário (Contas do Dia)',
   financeiro_semanal: 'Relatório Financeiro Semanal (Previsão)',
-  contas_vencidas: 'Alerta de Contas Vencidas'
+  contas_vencidas: 'Alerta de Contas Vencidas',
+  ajuste_diaria: 'Ajuste de Valor de Diária',
+  evento_fotos_enviadas: 'Envio de Fotos do Evento',
+  alerta_atraso_ponto: 'Alerta de Atraso no Ponto'
 };
 
 interface UsuarioFormModalProps {

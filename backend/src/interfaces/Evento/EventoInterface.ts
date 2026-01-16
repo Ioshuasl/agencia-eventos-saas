@@ -19,6 +19,7 @@ export interface EventoInterface {
   local_evento: string | null;
   cidade_evento: string | null;
   uf_evento: string | null;
+  observacoes: string | null;
 }
 
 // Creation Interface: Omitimos os campos que o BD gera ou que têm default, 
@@ -27,5 +28,5 @@ export interface EventoCreationInterface
   extends Optional<EventoInterface, 
     'id' | 'codigo' | 'status' | 'usuario_id' | 'data_inicio' | 'data_fim' | 
     'tipo_evento_id' | 'previsao_recebimento' | 'lucro' | 
-    'manter_valor_manual' | 'link_localizacao' | 'local_evento' | 'cidade_evento' | 'uf_evento'
+    'manter_valor_manual' | 'link_localizacao' | 'local_evento' | 'cidade_evento' | 'uf_evento' | 'observacoes'
   > {}

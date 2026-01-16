@@ -79,6 +79,7 @@ export interface EventoFornecedorDetalheInterface {
   fornecedor_id: number;
   valor: string | null; 
   data_previsao_pagamento: string | null;
+  observacao?: string | null;
   fornecedor: FornecedorInterface; 
   itens_entrega?: ItemEntregaFornecedorInterface[];
 }
@@ -117,6 +118,8 @@ export interface EventoInterface {
   local_evento?: string | null;
   cidade_evento?: string | null;
   uf_evento?: string | null;
+
+  observacoes?: string | null;
 
   // Agora opcional
   tipo_evento_id: number | null;

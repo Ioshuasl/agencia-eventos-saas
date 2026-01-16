@@ -1,99 +1,45 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
+import { toast } from 'sonner';
 
 import EventoForm from '../components/EventoForm';
 import { createEvento, type EventoApiPayload } from '@/api/Evento/eventoService';
 import { type EventoInterface } from '@/types/Evento/EventoInterface';
 
-import { LoadingButton } from '@/components/ui/LoadingButton';
-import { Button } from '@/components/ui/Button';
-import { ChevronLeftIcon } from 'lucide-react';
-
 const NovoEventoPage = () => {
   const navigate = useNavigate();
-  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = async (formData: EventoApiPayload): Promise<EventoInterface> => { 
-    console.log("data", formData);
-    setIsSaving(true);
+  const handleSave = async (data: EventoApiPayload): Promise<EventoInterface> => {
     try {
-      const apiPayload: EventoApiPayload = {
-        ...formData,
-        data_fim: formData.data_fim ?? null,
-        previsao_recebimento: formData.previsao_recebimento ?? null,
-        lucro: formData.lucro ?? null,
-      };
-
-      const novoEvento = await createEvento(apiPayload); 
+      // A montagem do payload e validação já foram feitas dentro do EventoForm
+      const novoEvento = await createEvento(data);
       
-      // 👇 [MUDANÇA] Sonner
-      toast.success('Orçamento criado', {
+      toast.success('Evento criado com sucesso!', {
         description: 'Redirecionando para a lista de eventos...'
       });
       
-      navigate(`/eventos`); 
+      navigate('/eventos');
       return novoEvento;
     } catch (error: any) {
-      console.log(error);
-      setIsSaving(false);
-      // O erro geralmente é tratado dentro do EventoForm também, mas se borbulhar:
-      toast.error('Erro ao criar', {
-          description: 'Não foi possível iniciar o orçamento.'
-      });
+      // Ao lançar o erro aqui, o EventoForm captura e exibe a mensagem de erro no cabeçalho
+      console.error("Erro ao criar evento:", error);
       throw error; 
     }
   };
 
-  const handleGoBack = () => {
+  const handleCancel = () => {
     navigate('/eventos');
   };
 
   return (
-    <div className="container mx-auto bg-gray-50 min-h-screen">
+    <>
       <title>Novo Orçamento</title>
-      <header className="flex justify-between items-center mb-6 pb-4 bg-white p-4 rounded-lg shadow-sm">
-        <div className="flex items-center gap-2"> 
-          <Button 
-            variant="ghost"
-            size="icon"
-            onClick={handleGoBack} 
-            aria-label="Voltar para Eventos"
-          >
-            <ChevronLeftIcon className="w-6 h-6" />
-          </Button>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Novo Orçamento
-          </h1>
-        </div>
-        <div className='flex gap-4'>
-        <Button 
-            variant="default"
-            onClick={handleGoBack} 
-            className='bg-[#e30613] text-white hover:bg-[#e30613]/90'
-          >
-            Cancelar
-          </Button>
-        <LoadingButton
-          type="submit"
-          form="evento-form"
-          isLoading={isSaving}
-          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
-        >
-          {isSaving ? 'Salvando...' : 'Salvar e Continuar'}
-        </LoadingButton>
-        
-        </div>
-      </header>
-
-      <main>
-        <EventoForm
-          isEditing={false}
-          onSave={handleSave}
-          onRefresh={() => null}
-        />
-      </main>
-    </div>
+      <EventoForm
+        isEditing={false}
+        onSave={handleSave}
+        onRefresh={() => {}} // Não é necessário refresh em criação
+        onCancel={handleCancel}
+      />
+    </>
   );
 };
 
