@@ -39,6 +39,30 @@ class NotificationService {
     }
   }
 
+  // --- HELPER METHODS ---
+
+  /**
+   * Remove espaços extras do início, fim e duplicados no meio.
+   * Ex: "  Maria   Clara  " -> "Maria Clara"
+   */
+  private sanitizar(texto: string | undefined | null): string {
+    if (!texto) return '';
+    return texto.trim().replace(/\s+/g, ' ');
+  }
+
+  /**
+   * Corrige formatação de negrito do WhatsApp que tenha ficado com espaços.
+   * Ex: "* Texto *" -> "*Texto*"
+   */
+  private corrigirFormatacaoWhatsapp(mensagem: string): string {
+    if (!mensagem) return '';
+    // Regex: Procura asterisco, seguido de espaço(s), conteúdo, espaço(s), asterisco.
+    // Substitui por *conteudo* (sem espaços).
+    return mensagem.replace(/\*\s+([^*]+?)\s+\*/g, '*$1*');
+  }
+
+  // ----------------------
+
   private async resolverInstancia(tipo: TipoNotificacaoEnum): Promise<string | null> {
     try {
       const instancia = await InstanciaWhatsapp.findOne({
@@ -106,13 +130,16 @@ class NotificationService {
 
       if (!evento) return;
 
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
+
       const mensagem =
         `*Orçamento aprovado*
-*Evento:* ${evento.cliente?.nome_fantasia} – ${evento.tipo_evento?.nome}
+*Evento:* ${clienteNome} – ${tipoEventoNome}
 
 📄 PDF do Orçamento da ação:`;
 
-      const fileName = `Orçamento ${evento.cliente?.nome_fantasia}.pdf`;
+      const fileName = `Orçamento ${clienteNome}.pdf`;
       console.log(`[Notification] Gerando PDF para aprovação (Buffer)...`);
       const pdfBuffer = await pdfService.gerarPdfOrcamento(evento.toJSON());
 
@@ -121,8 +148,9 @@ class NotificationService {
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ORCAMENTO_APROVADO);
 
-      // 3. Envia Texto
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      // 3. Envia Texto (Corrigido)
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
       // 4. Envia PDF (Direto via Base64, sem salvar em disco)
       await this.whatsapp.sendMedia(
@@ -188,6 +216,10 @@ class NotificationService {
       if (!alocacao || !alocacao.evento || !alocacao.promotora) return;
 
       const { promotora, evento, uniforme, diarias } = alocacao;
+      
+      const promotoraNome = this.sanitizar(promotora.nome);
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
       // --- Lógica Dinâmica do Uniforme ---
       let textoUniforme = "";
@@ -226,14 +258,16 @@ class NotificationService {
       const blocoUniforme = textoUniforme ? `\n\n${textoUniforme}` : '';
 
       const mensagem =
-        `Olá ${promotora.nome}, você foi selecionada para participar do evento *${(evento.cliente?.nome_fantasia)?.toLowerCase()} – ${(evento.tipo_evento?.nome)?.toLowerCase()}* nos dias
+        `Olá ${promotoraNome}, você foi selecionada para participar do evento *${(clienteNome)?.toLowerCase()} – ${(tipoEventoNome)?.toLowerCase()}* nos dias
 
 ${listaDatas}${blocoUniforme}
 
 confirme sua presença no link: ${linkConfirmacao}`;
 
-      console.log(`[Notification] Enviando convite para Promotora ${promotora.nome} via ${nomeInstancia}`);
-      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
+      console.log(`[Notification] Enviando convite para Promotora ${promotoraNome} via ${nomeInstancia}`);
+      
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
 
       if (uniforme?.foto_url) {
         await this.whatsapp.sendMedia(nomeInstancia, promotora.telefone, {
@@ -290,6 +324,9 @@ confirme sua presença no link: ${linkConfirmacao}`;
       if (!alocacao || !alocacao.evento || !alocacao.promotora) return;
 
       const { evento, promotora, uniforme, diarias } = alocacao;
+      const promotoraNome = this.sanitizar(promotora.nome);
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
       // --- Lógica Dinâmica do Uniforme (Mesmo Padrão) ---
       let textoUniforme = "";
@@ -324,12 +361,13 @@ confirme sua presença no link: ${linkConfirmacao}`;
       const blocoUniforme = textoUniforme ? `\n\n${textoUniforme}` : '';
 
       const mensagem =
-        `Teve uma alteração na sua escala do evento *${(evento.cliente?.nome_fantasia)?.toLowerCase()} – ${(evento.tipo_evento?.nome)?.toLowerCase()}*. Essas são as novas datas:
+        `Teve uma alteração na sua escala do evento *${(clienteNome)?.toLowerCase()} – ${(tipoEventoNome)?.toLowerCase()}*. Essas são as novas datas:
         
 ${listaDatas}${blocoUniforme}`;
 
-      console.log(`[Notification] Enviando aviso de alteração para ${promotora.nome}`);
-      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
+      console.log(`[Notification] Enviando aviso de alteração para ${promotoraNome}`);
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
 
       if (uniforme?.foto_url) {
         await this.whatsapp.sendMedia(nomeInstancia, promotora.telefone, {
@@ -353,7 +391,9 @@ ${listaDatas}${blocoUniforme}`;
       if (!nomeInstancia) return;
 
       const listaEventos = eventos.map(ev => {
-        return `• ${ev.cliente?.nome_fantasia} – ${ev.tipo_evento?.nome}`;
+        const cliente = this.sanitizar(ev.cliente?.nome_fantasia);
+        const tipo = this.sanitizar(ev.tipo_evento?.nome);
+        return `• ${cliente} – ${tipo}`;
       }).join('\n');
 
       const mensagem =
@@ -365,7 +405,9 @@ ${listaEventos}`;
 
       if (destinatarios.length > 0) {
         console.log(`[Notification] Enviando resumo de amanhã via ${nomeInstancia}`);
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+        // Aqui o risco é menor, mas aplicamos por segurança
+        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
       }
     } catch (error: any) {
       console.error(`[Notification] Erro ao enviar resumo equipe: ${error.message}`);
@@ -380,10 +422,15 @@ ${listaEventos}`;
       const inicio = String(diaria.horario_inicio_previsto).substring(0, 5);
       const fim = String(diaria.horario_fim_previsto).substring(0, 5);
 
-      const mensagem =
-        `Olá ${promotora.nome}, lembrando que amanhã você vai participar do evento *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome} das *${inicio} às ${fim}*`;
+      const promotoraNome = this.sanitizar(promotora.nome);
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
-      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagem);
+      const mensagem =
+        `Olá ${promotoraNome}, lembrando que amanhã você vai participar do evento *${clienteNome}* – ${tipoEventoNome} das *${inicio} às ${fim}*`;
+
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
     } catch (error: any) {
       console.error(`[Notification] Erro ao lembrar promotora ${promotora.nome}: ${error.message}`);
     }
@@ -401,7 +448,12 @@ ${listaEventos}`;
 
       const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
       const horaFormatada = horaInicio.substring(0, 5);
-      const nomeEventoStr = `*${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}`;
+      
+      const promotoraNome = this.sanitizar(promotora.nome);
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
+      
+      const nomeEventoStr = `*${clienteNome}* – ${tipoEventoNome}`;
 
       let tempoStr = "";
       if (tipo === '6h') tempoStr = "6 horas";
@@ -409,10 +461,10 @@ ${listaEventos}`;
       else tempoStr = "agora";
 
       const mensagemEquipe =
-        `⏰ *Aviso*: A promotora *${promotora.nome}* vai começar a diária do evento ${nomeEventoStr} em ${tempoStr === 'agora' ? 'instantes' : tempoStr} (às ${horaFormatada}).`;
+        `⏰ *Aviso*: A promotora *${promotoraNome}* vai começar a diária do evento ${nomeEventoStr} em ${tempoStr === 'agora' ? 'instantes' : tempoStr} (às ${horaFormatada}).`;
 
       const mensagemPromotora = tipo === 'agora'
-        ? `🔴 Olá *${promotora.nome}*, o seu turno na ação ${nomeEventoStr} vai começar agora.
+        ? `🔴 Olá *${promotoraNome}*, o seu turno na ação ${nomeEventoStr} vai começar agora.
 
 Não se esqueça de:
 - registrar o ponto de entrada e tirar uma selfie
@@ -421,14 +473,16 @@ Não se esqueça de:
 - registrar o ponto de saída
 
 Acesse pelo link: ${this.baseUrlFrontend}`
-        : `⏰ Olá *${promotora.nome}*, lembrando que seu turno na ação ${nomeEventoStr} começa em ${tempoStr}`;
+        : `⏰ Olá *${promotoraNome}*, lembrando que seu turno na ação ${nomeEventoStr} começa em ${tempoStr}`;
 
       if (destinatariosEquipe.length > 0) {
-        await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, mensagemEquipe);
+        const msgEquipeFinal = this.corrigirFormatacaoWhatsapp(mensagemEquipe);
+        await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, msgEquipeFinal);
       }
 
       if (promotora.telefone) {
-        await this.whatsapp.sendText(nomeInstancia, promotora.telefone, mensagemPromotora);
+        const msgPromotoraFinal = this.corrigirFormatacaoWhatsapp(mensagemPromotora);
+        await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgPromotoraFinal);
       }
 
     } catch (error: any) {
@@ -463,6 +517,10 @@ Acesse pelo link: ${this.baseUrlFrontend}`
       const hora = new Date(registro.hora_registro).toLocaleTimeString('pt-BR', {
         hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo'
       });
+      
+      const promotoraNome = this.sanitizar(registro.promotora.nome);
+      const clienteNome = this.sanitizar(registro.evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(registro.evento.tipo_evento?.nome);
 
       let acaoDescricao = "";
       let titulo = "";
@@ -482,12 +540,13 @@ Acesse pelo link: ${this.baseUrlFrontend}`
 
       const mensagem =
         `*${titulo}*
-Promotora *${registro.promotora.nome}* ${acaoDescricao} na ação ${registro.evento.cliente?.nome_fantasia}* – ${registro.evento.tipo_evento?.nome} às ${hora}.`;
+Promotora *${promotoraNome}* ${acaoDescricao} na ação ${clienteNome}* – ${tipoEventoNome} às ${hora}.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
 
       console.log(`[Notification] Enviando alerta de ponto via ${nomeInstancia}`);
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar ponto: ${error.message}`);
@@ -510,6 +569,9 @@ Promotora *${registro.promotora.nome}* ${acaoDescricao} na ação ${registro.eve
       });
 
       if (!evento) return;
+      
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
       let textoPromotoras = "";
       let totalPagoPromotoras = 0;
@@ -532,7 +594,8 @@ Promotora *${registro.promotora.nome}* ${acaoDescricao} na ação ${registro.eve
           }
           totalPagoPromotoras += totalDestaPromotora;
           const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalDestaPromotora);
-          return `- ${alocacao.promotora?.nome || 'Promotora'}: ${valorFormatado} (${datasTrabalhadas.join(', ')})`;
+          const nomeSanitizado = this.sanitizar(alocacao.promotora?.nome || 'Promotora');
+          return `- ${nomeSanitizado}: ${valorFormatado} (${datasTrabalhadas.join(', ')})`;
         }).join('\n');
       } else { textoPromotoras = "- Nenhuma promotora alocada."; }
 
@@ -544,7 +607,8 @@ Promotora *${registro.promotora.nome}* ${acaoDescricao} na ação ${registro.eve
           totalPagoFornecedores += valor;
           const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
           const f = assoc.fornecedor as FornecedorInterface;
-          return `- ${f?.nome}: ${valorFormatado}`;
+          const nomeForn = this.sanitizar(f?.nome);
+          return `- ${nomeForn}: ${valorFormatado}`;
         }).join('\n');
       } else { textoFornecedores = "- Nenhum fornecedor vinculado."; }
 
@@ -556,23 +620,26 @@ Promotora *${registro.promotora.nome}* ${acaoDescricao} na ação ${registro.eve
       const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
       const mensagem =
-        `A ação *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}* foi finalizada!
+        `A ação *${clienteNome}* – ${tipoEventoNome}* foi finalizada!
 💵 *VALOR RECEBIDO:* ${fmt(valorRecebido)}
 💰 *LUCRO BRUTO:* ${fmt(lucroBruto)}
 🏛️ *IMPOSTOS/NF (15%):* -${fmt(impostos)}
 ✅ *LUCRO LÍQUIDO:* ${fmt(lucroLiquido)}`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.RELATORIO_FECHAMENTO);
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
-      const fileName = `Relatório Evento - ${evento.cliente?.nome_fantasia}.pdf`;
+      const fileName = `Relatório Evento - ${clienteNome}.pdf`;
       console.log(`[Notification] Gerando PDF para aprovação (Buffer)...`);
       const pdfBuffer = await pdfService.gerarPdfRelatorio(evento.toJSON());
 
       // 2. Converte para Base64 string
       const pdfBase64 = pdfBuffer.toString('base64');
-      // 3. Envia Texto
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      
+      // 3. Envia Texto (Novamente? No original enviava 2x, mantive, mas com a msg corrigida)
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
       // 4. Envia PDF (Direto via Base64, sem salvar em disco)
       await this.whatsapp.sendMedia(
@@ -636,7 +703,8 @@ Promotora *${registro.promotora.nome}* ${acaoDescricao} na ação ${registro.eve
         `*Relatório Financeiro Diário* ☀️
 ${corpoMensagem}`;
 
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
     } catch (error: any) {
       console.error(`[Notification] Erro relatório financeiro diário: ${error.message}`);
@@ -691,7 +759,8 @@ Previsão da semana (${periodo}):
 
 ${corpoMensagem}`;
 
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
     } catch (error: any) {
       console.error(`[Notification] Erro relatório semanal: ${error.message}`);
@@ -716,9 +785,9 @@ ${corpoMensagem}`;
         const icone = l.tipo === LancamentoTipoEnum.Receber ? '🔵' : '🔴';
 
         let nomeEntidade = 'Outros';
-        if (l.cliente) nomeEntidade = l.cliente.nome_fantasia;
-        else if (l.fornecedor) nomeEntidade = l.fornecedor.nome;
-        else if (l.promotora) nomeEntidade = l.promotora.nome;
+        if (l.cliente) nomeEntidade = this.sanitizar(l.cliente.nome_fantasia);
+        else if (l.fornecedor) nomeEntidade = this.sanitizar(l.fornecedor.nome);
+        else if (l.promotora) nomeEntidade = this.sanitizar(l.promotora.nome);
         else if (l.descricao) nomeEntidade = l.descricao;
 
         return `${icone} [${tipo}] – ${fmtValor(Number(l.valor))} – ${nomeEntidade} – ${fmtData(l.data_vencimento!)}`;
@@ -730,7 +799,8 @@ ${corpoMensagem}`;
 ${listaVencidos}.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.CONTAS_VENCIDAS);
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
     } catch (error: any) {
       console.error(`[Notification] Erro contas vencidas: ${error.message}`);
@@ -769,12 +839,16 @@ ${listaVencidos}.`;
       if (!ajuste || !(ajuste as any).dia_trabalho?.alocacao) return;
 
       const { promotora, evento } = (ajuste as any).dia_trabalho.alocacao;
+      const promotoraNome = this.sanitizar(promotora.nome);
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
+      
       const tipoFormatado = ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? 'gasto extra' : 'desconto';
       const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(ajuste.valor));
 
       const mensagem =
         `*Aviso* 📝
-        A promotora ${promotora.nome} registrou ${tipoFormatado} no valor de ${valorFormatado} na ação *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}.
+        A promotora ${promotoraNome} registrou ${tipoFormatado} no valor de ${valorFormatado} na ação *${clienteNome}* – ${tipoEventoNome}.
         Motivo do ${tipoFormatado}: ${ajuste.descricao}
 
 ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue abaixo.*' : ''}`;
@@ -782,14 +856,15 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
 
       if (destinatarios.length > 0) {
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
         if (ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && ajuste.comprovante_url) {
           await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
             mediatype: "image",
             mimetype: "image/jpeg",
             media: ajuste.comprovante_url,
-            caption: `Comprovante de gasto: ${ajuste.descricao} (${promotora.nome})`
+            caption: `Comprovante de gasto: ${ajuste.descricao} (${promotoraNome})`
           });
         }
       }
@@ -814,21 +889,26 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const promotora = await Promotora.findByPk(promotoraId, { attributes: ['nome'] });
 
       if (!evento || !promotora) return;
+      
+      const promotoraNome = this.sanitizar(promotora.nome);
+      const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
       const mensagem =
-        `A promotora *${promotora.nome}* enviou fotos da ação *${evento.cliente?.nome_fantasia}* – ${evento.tipo_evento?.nome}.`;
+        `A promotora *${promotoraNome}* enviou fotos da ação *${clienteNome}* – ${tipoEventoNome}.`;
 
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
 
       if (destinatarios.length > 0) {
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        //await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
         for (const url of fotoUrls) {
           await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
             mediatype: "image",
             mimetype: "image/jpeg",
             media: url,
-            caption: `Foto do evento: ${evento.cliente?.nome_fantasia} - promotora: ${promotora.nome}`
+            caption: `Foto do evento: ${clienteNome} - promotora: ${promotoraNome}`
           });
         }
       }
@@ -860,24 +940,26 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
         const lista = aPagar.map(l => {
           total += Number(l.valor);
           // CORREÇÃO: l.fornecedor?.nome (removido nome_fantasia)
-          const entidade = l.fornecedor?.nome || l.promotora?.nome || 'Outros';
+          const entidade = this.sanitizar(l.fornecedor?.nome || l.promotora?.nome || 'Outros');
           return `🔴 ${fmtValor(Number(l.valor))} - ${entidade} - ${l.descricao}`;
         }).join('\n');
 
         const msg = `🔔 *Aviso*\n\nContas a PAGAR amanhã:\n\n${lista}\n\n💸 *Total Previsto: ${fmtValor(total)}*`;
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, msg);
+        const msgFinal = this.corrigirFormatacaoWhatsapp(msg);
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
       }
 
       if (aReceber.length > 0) {
         let total = 0;
         const lista = aReceber.map(l => {
           total += Number(l.valor);
-          const entidade = l.cliente?.nome_fantasia || 'Outros';
+          const entidade = this.sanitizar(l.cliente?.nome_fantasia || 'Outros');
           return `🟢 ${fmtValor(Number(l.valor))} - ${entidade} - ${l.descricao}`;
         }).join('\n');
 
         const msg = `🔔 *Aviso*\n\nValores a RECEBER amanhã:\n\n${lista}\n\n💰 *Total Previsto: ${fmtValor(total)}*`;
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, msg);
+        const msgFinal = this.corrigirFormatacaoWhatsapp(msg);
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
       }
 
     } catch (error: any) {
@@ -904,24 +986,26 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
         const lista = aPagar.map(l => {
           total += Number(l.valor);
           // CORREÇÃO: l.fornecedor?.nome (removido nome_fantasia)
-          const entidade = l.fornecedor?.nome || l.promotora?.nome || 'Outros';
+          const entidade = this.sanitizar(l.fornecedor?.nome || l.promotora?.nome || 'Outros');
           return `🔥 ${fmtValor(Number(l.valor))} - ${entidade} (Venc: ${fmtData(l.data_vencimento)})`;
         }).join('\n');
 
         const msg = `⚠️ Essas contas para pagar estão atrasadas\n\n${lista}\n\n💸 *Total em Atraso: ${fmtValor(total)}*\nPor favor, verifique o sistema.`;
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, msg);
+        const msgFinal = this.corrigirFormatacaoWhatsapp(msg);
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
       }
 
       if (aReceber.length > 0) {
         let total = 0;
         const lista = aReceber.map(l => {
           total += Number(l.valor);
-          const entidade = l.cliente?.nome_fantasia || 'Outros';
+          const entidade = this.sanitizar(l.cliente?.nome_fantasia || 'Outros');
           return `⚠️ ${fmtValor(Number(l.valor))} - ${entidade} (Venc: ${fmtData(l.data_vencimento)})`;
         }).join('\n');
 
         const msg = `⚠️ Essas contas para receber estão atrasadas\n\n${lista}\n\n💰 *Total Pendente: ${fmtValor(total)}*`;
-        await this.whatsapp.sendText(nomeInstancia, destinatarios, msg);
+        const msgFinal = this.corrigirFormatacaoWhatsapp(msg);
+        await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
       }
 
     } catch (error: any) {
@@ -941,8 +1025,11 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const destinatarios = await this.buscarDestinatarios(TipoNotificacaoEnum.ALERTA_ATRASO_PONTO);
       if (destinatarios.length === 0) return;
 
-      const promotoraNome = alocacao.promotora?.nome || 'Promotora';
-      const eventoNome = `${alocacao.evento?.cliente?.nome_fantasia} - ${alocacao.evento?.tipo_evento?.nome}`;
+      const promotoraNome = this.sanitizar(alocacao.promotora?.nome || 'Promotora');
+      const clienteNome = this.sanitizar(alocacao.evento?.cliente?.nome_fantasia);
+      const tipoEventoNome = this.sanitizar(alocacao.evento?.tipo_evento?.nome);
+      const eventoNome = `${clienteNome} - ${tipoEventoNome}`;
+      
       const emoji = minutosAtraso === 30 ? '🚨' : '⚠️'; // 30 min é mais crítico
 
       // Define a ação esperada
@@ -952,7 +1039,8 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
         `${emoji} A promotora *${promotoraNome}* ainda bateu o ponto de entrada na ação ${eventoNome}, está *${minutosAtraso} minutos* atrasada, pode verificar com ela por favor.`;
 
       console.log(`[Notification] Enviando alerta de atraso (${minutosAtraso}min - ${tipoPonto}) para ${promotoraNome}`);
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, mensagem);
+      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar atraso de ponto: ${error.message}`);

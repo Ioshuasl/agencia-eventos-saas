@@ -2,12 +2,13 @@
 
 import { s3 } from '../../config/s3';
 import sequelize from '../../config/database';
-import { Evento, EventoFoto, TipoEvento } from '../../models'; // <-- ADICIONADO TipoEvento
+import { Evento, EventoFoto, TipoEvento } from '../../models';
 import { Op } from 'sequelize';
 import archiver from 'archiver';
 import { Response } from 'express';
 import path from 'path';
 import NotificationService from '../../services/NotificationService';
+import sharp from 'sharp'; // <--- BIBLIOTECA DE PROCESSAMENTO DE IMAGEM
 
 // ... (Função extractS3KeyFromUrl mantida) ...
 function extractS3KeyFromUrl(urlString: string): string | null {
@@ -25,26 +26,48 @@ class EventoFotoController {
 
   /**
    * Upload de fotos.
-   * (Sem alterações)
+   * (AGORA COM CORREÇÃO DE ROTAÇÃO AUTOMÁTICA)
    */
   async uploadFotos(evento_id: number, usuario_id_upload: number, files: Express.Multer.File[]) {
-    // ... (lógica original mantida)
     try {
       if (!files || files.length === 0) throw new Error('Nenhuma foto foi enviada.');
+      
       const evento = await Evento.findByPk(evento_id);
       if (!evento) throw new Error(`Evento com ID ${evento_id} não encontrado.`);
 
-      const uploadPromises = files.map(file => {
+      // Transformamos o map em async para poder usar o await do sharp
+      const uploadPromises = files.map(async (file) => {
+        let bufferParaUpload = file.buffer;
+
+        // --- CORREÇÃO DE ROTAÇÃO (FIX) ---
+        // Só processamos se for imagem. Se for PDF ou XML, passa direto.
+        if (file.mimetype.startsWith('image/')) {
+          try {
+            // O .rotate() sem argumentos lê o EXIF e corrige a orientação automaticamente
+            bufferParaUpload = await sharp(file.buffer)
+              .rotate() 
+              .toBuffer();
+          } catch (sharpError) {
+            console.error(`Erro ao processar rotação da imagem ${file.originalname}:`, sharpError);
+            // Se der erro no sharp (ex: arquivo corrompido), tentamos subir o original mesmo
+            bufferParaUpload = file.buffer;
+          }
+        }
+        // ----------------------------------
+
         const nomeUnico = `evento-${evento_id}/usuario-${usuario_id_upload}/${Date.now()}-${file.originalname}`;
+        
         const params = {
           Bucket: process.env.AWS_BUCKET_NAME!,
           Key: nomeUnico,
-          Body: file.buffer,
+          Body: bufferParaUpload, // Usamos o buffer tratado (rotacionado)
           ContentType: file.mimetype
         };
+
         return s3.upload(params).promise();
       });
 
+      // Aguarda todos os uploads (e processamentos) finalizarem
       const resultadosUpload = await Promise.all(uploadPromises);
 
       const fotosParaSalvar = resultadosUpload.map(resultado => ({
@@ -52,6 +75,7 @@ class EventoFotoController {
         promotora_id_upload: usuario_id_upload,
         url_foto: resultado.Location,
       }));
+      
       const novasFotos = await EventoFoto.bulkCreate(fotosParaSalvar);
 
       const urlsParaNotificar = resultadosUpload.map(r => r.Location);
@@ -73,7 +97,6 @@ class EventoFotoController {
    * (Sem alterações)
    */
   async deleteFoto(fotoId: number, usuarioId: number) {
-    // ... (lógica original mantida)
     const t = await sequelize.transaction();
     try {
       const foto = await EventoFoto.findByPk(fotoId, { transaction: t });
@@ -112,7 +135,6 @@ class EventoFotoController {
    * (Sem alterações)
    */
   async deleteFotos(fotoIds: number[], usuarioId: number) {
-    // ... (lógica original mantida)
     if (!fotoIds || fotoIds.length === 0) {
         return { error: true, message: 'Nenhum ID de foto fornecido.', status: 400 };
     }
@@ -167,7 +189,6 @@ class EventoFotoController {
    * (Sem alterações)
    */
   async downloadFoto(fotoId: number, res: Response) {
-    // ... (lógica original mantida)
     try {
       const foto = await EventoFoto.findByPk(fotoId);
       if (!foto) { return res.status(404).json({ error: true, message: 'Foto não encontrada.' }); }
@@ -207,7 +228,6 @@ class EventoFotoController {
    * (Sem alterações)
    */
   async downloadFotosSelecionadasZip(fotoIds: number[], res: Response) {
-    // ... (lógica original mantida)
     if (!fotoIds || fotoIds.length === 0) { return res.status(400).json({ error: true, message: 'Nenhum ID de foto fornecido.' }); }
     try {
       const fotos = await EventoFoto.findAll({ where: { id: { [Op.in]: fotoIds } } });
@@ -223,16 +243,15 @@ class EventoFotoController {
 
   /**
    * Cria um arquivo ZIP com todas as fotos de um evento.
-   * (Refatorado para buscar o nome do TipoEvento)
+   * (Sem alterações na lógica, apenas mantendo o código existente)
    */
   async downloadTodasFotosEventoZip(eventoId: number, res: Response) {
     try {
       const fotos = await EventoFoto.findAll({ where: { evento_id: eventoId } });
       if (fotos.length === 0) { return res.status(404).json({ error: true, message: 'Nenhuma foto encontrada para este evento.' }); }
 
-      // ATUALIZADO: Busca o nome do TipoEvento
       const evento = await Evento.findByPk(eventoId, { 
-        attributes: ['codigo'], // 'tipo_evento' removido daqui
+        attributes: ['codigo'], 
         include: [{
           model: TipoEvento,
           as: 'tipo_evento',
@@ -240,7 +259,6 @@ class EventoFotoController {
         }]
       });
 
-      // ATUALIZADO: Usa o nome do tipo de evento (ou fallback)
       const tipoEventoNome = (evento as any)?.tipo_evento?.nome?.substring(0, 20);
       const baseName = evento?.codigo || tipoEventoNome || `evento-${eventoId}`;
       const archiveName = `${baseName}-fotos-${Date.now()}.zip`.replace(/[^a-zA-Z0-9.\-_]/g, '_');
@@ -257,7 +275,6 @@ class EventoFotoController {
    * (Sem alterações)
    */
   private async streamFotosComoZip(fotos: EventoFoto[], archiveName: string, res: Response): Promise<void> {
-    // ... (lógica original mantida)
     const archive = archiver('zip', { zlib: { level: 9 } });
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="${archiveName}"`);
