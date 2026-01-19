@@ -3,17 +3,17 @@ import { toast } from 'react-toastify';
 import { 
   X, 
   Image as ImageIcon, 
+  Loader2, 
   Camera, 
   ChevronLeft, 
   ChevronRight, 
-  Trash2, 
   Send,
-  Maximize2
+  Plus
 } from 'lucide-react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { LoadingButton } from '@/components/ui/LoadingButton';
+import { cn } from '@/lib/utils';
 
 // Services
+
 import { getFotosEvento, type FotoEventoResponse } from '@/api/Promotora/promotoraService';
 import { uploadFotosEvento } from '@/api/Evento/eventoFotoService';
 
@@ -23,6 +23,11 @@ interface UploadFotosModalProps {
   onSuccess: () => void;
   eventoId: number;
 }
+
+// Cores da Marca
+const RED_BG = "bg-[#e30613]";
+const RED_TEXT = "text-[#e30613]";
+const RED_SHADOW = "shadow-[#e30613]/20";
 
 const UploadFotosModal: React.FC<UploadFotosModalProps> = ({ isOpen, onClose, onSuccess, eventoId }) => {
   // Dados
@@ -37,7 +42,7 @@ const UploadFotosModal: React.FC<UploadFotosModalProps> = ({ isOpen, onClose, on
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Carregar fotos
+  // Carregar fotos ao abrir
   useEffect(() => {
     if (isOpen && eventoId) {
       carregarFotos();
@@ -45,18 +50,6 @@ const UploadFotosModal: React.FC<UploadFotosModalProps> = ({ isOpen, onClose, on
       limparEstado();
     }
   }, [isOpen, eventoId]);
-
-  // Atalhos de teclado para o carrossel
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (carouselIndex === null) return;
-      if (e.key === 'ArrowLeft') navigateCarousel('prev');
-      if (e.key === 'ArrowRight') navigateCarousel('next');
-      if (e.key === 'Escape') setCarouselIndex(null);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [carouselIndex, fotosExistentes]);
 
   const limparEstado = () => {
     setNovasFotos([]);
@@ -126,168 +119,151 @@ const UploadFotosModal: React.FC<UploadFotosModalProps> = ({ isOpen, onClose, on
     }
   };
 
+  if (!isOpen) return null;
+
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-full h-[100dvh] sm:h-[85vh] sm:max-w-5xl p-0 bg-gray-50 border-0 sm:border sm:rounded-3xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-in fade-in duration-200">
+      
+      {/* Container Principal (Estilo Card/Drawer) */}
+      <div className="bg-white w-full sm:max-w-2xl h-[90vh] sm:h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col overflow-hidden shadow-2xl animate-in slide-in-from-bottom duration-300 relative">
         
-        {/* --- HEADER --- */}
-        <div className="bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between shrink-0 shadow-sm z-20">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-white shrink-0 z-10">
           <div>
-            <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Galeria do Evento</h2>
-            <p className="text-xs font-medium text-gray-500 mt-0.5">
-              {isLoading ? "Atualizando..." : `${fotosExistentes.length} fotos publicadas`}
-            </p>
+            <h2 className="text-2xl font-black text-gray-900 tracking-tight">Galeria</h2>
+            <p className="text-gray-400 text-xs font-medium">Fotos do evento</p>
           </div>
-          <button onClick={onClose} className="p-2.5 bg-gray-100 rounded-full text-gray-500 hover:bg-gray-200 transition-colors active:scale-95">
-            <X className="w-5 h-5" />
+          <button 
+            onClick={onClose} 
+            className="p-3 bg-gray-50 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <X size={20} />
           </button>
         </div>
 
-        {/* --- CONTENT AREA --- */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        {/* Scroll Content */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-white">
           
-          {/* 1. Área de Upload (Staging) - Só aparece se tiver arquivos selecionados */}
+          {/* 1. Área de Upload (Staging) - Aparece quando seleciona fotos */}
           {novasFotos.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 shadow-lg border-2 border-[#e30613]/10 animate-in slide-in-from-top-4 duration-300">
+            <div className="bg-white border-2 border-red-100 rounded-[2rem] p-5 shadow-sm animate-in slide-in-from-top-4">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-[#e30613] animate-pulse" />
-                  Prontas para enviar ({novasFotos.length})
+                <h3 className="text-sm font-black text-gray-900 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                  Para Enviar ({novasFotos.length})
                 </h3>
-                <span className="text-xs text-gray-400 font-medium">Toque para remover</span>
+                <button onClick={limparEstado} className="text-[10px] font-bold text-red-400 uppercase hover:text-red-600">Cancelar</button>
               </div>
               
-              <div className="flex gap-3 overflow-x-auto pb-4 snap-x hide-scrollbar">
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x hide-scrollbar">
                 {previewsNovas.map((url, idx) => (
-                  <div key={idx} className="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 snap-center shadow-sm group">
+                  <div key={idx} className="relative w-20 h-20 shrink-0 rounded-2xl overflow-hidden border border-gray-100 snap-center shadow-sm">
                     <img src={url} alt="Preview" className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                       <Trash2 className="w-6 h-6 text-white" />
-                    </div>
                     <button 
                       onClick={() => removeNovaFoto(idx)}
-                      className="absolute inset-0 w-full h-full z-10" // Botão invisível full size para mobile
-                    />
+                      className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
+                    >
+                       <X className="text-white w-6 h-6" />
+                    </button>
                   </div>
                 ))}
                 
-                {/* Botão Adicionar Mais ao Lote */}
+                {/* Botão + Pequeno */}
                 <button 
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-24 h-24 shrink-0 rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400 hover:text-[#e30613] hover:border-[#e30613] hover:bg-red-50 transition-all gap-1"
+                  className="w-20 h-20 shrink-0 rounded-2xl border-2 border-dashed border-red-200 flex flex-col items-center justify-center text-red-300 hover:text-red-500 hover:bg-red-50 transition-colors"
                 >
-                  <Camera className="w-6 h-6" />
-                  <span className="text-[10px] font-bold uppercase">Mais</span>
+                  <Plus size={24} />
                 </button>
               </div>
 
-              <LoadingButton 
+              <button 
                 onClick={handleUpload} 
-                isLoading={isUploading}
-                className="w-full h-12 bg-[#e30613] hover:bg-[#c40510] text-white font-bold rounded-xl shadow-md shadow-red-500/20 flex items-center justify-center gap-2"
+                disabled={isUploading}
+                className={cn(
+                  "w-full h-14 mt-4 text-white font-black rounded-2xl shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all text-sm uppercase tracking-widest",
+                  RED_BG, RED_SHADOW
+                )}
               >
-                {isUploading ? "Enviando..." : <><Send className="w-4 h-4" /> Enviar Todas</>}
-              </LoadingButton>
+                {isUploading ? <Loader2 className="animate-spin" /> : <><Send size={18} /> Confirmar Envio</>}
+              </button>
             </div>
           )}
 
-          {/* 2. Grid da Galeria */}
-          {isLoading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 animate-pulse">
-              {[1,2,3,4].map(i => <div key={i} className="aspect-[3/4] bg-gray-200 rounded-2xl" />)}
-            </div>
-          ) : fotosExistentes.length === 0 && novasFotos.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center opacity-80">
-              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4 shadow-inner">
-                <ImageIcon className="w-8 h-8 text-gray-300" />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900">Galeria Vazia</h3>
-              <p className="text-sm text-gray-500 max-w-[220px] mx-auto leading-relaxed mt-2">
-                Use o botão abaixo para adicionar as primeiras fotos deste evento.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
-              {fotosExistentes.map((foto, index) => (
-                <div 
-                  key={foto.id} 
-                  onClick={() => setCarouselIndex(index)}
-                  className="relative aspect-[3/4] group cursor-zoom-in rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all bg-gray-100"
-                >
-                  <img 
-                    src={foto.url_foto} 
-                    alt="Evento" 
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                    loading="lazy"
-                  />
-                  {/* Overlay Gradiente */}
-                  <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3">
-                    <p className="text-[10px] text-white/90 font-medium">
-                      {new Date(foto.data_upload).toLocaleDateString()}
-                    </p>
-                  </div>
-                  {/* Ícone de Zoom no Hover */}
-                  <div className="absolute top-2 right-2 bg-black/50 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-all backdrop-blur-sm">
-                    <Maximize2 className="w-3 h-3" />
-                  </div>
-                </div>
-              ))}
+          {/* 2. Botão Principal de Adicionar (Se não estiver enviando) */}
+          {novasFotos.length === 0 && (
+            <div 
+              onClick={() => fileInputRef.current?.click()}
+              className="border-2 border-dashed border-gray-200 rounded-[2rem] h-32 flex flex-col items-center justify-center cursor-pointer active:bg-gray-50 transition-colors group"
+            >
+               <input type="file" ref={fileInputRef} onChange={handleFileChange} multiple accept="image/*" className="hidden" />
+               <div className="bg-red-50 p-3 rounded-full mb-2 group-hover:scale-110 transition-transform">
+                  <Camera size={24} className={RED_TEXT} />
+               </div>
+               <span className="text-xs font-bold text-gray-400 group-hover:text-[#e30613] uppercase tracking-wider">Adicionar Novas Fotos</span>
             </div>
           )}
-        </div>
 
-        {/* --- FOOTER ACTION --- */}
-        <div className="p-4 sm:p-5 bg-white border-t border-gray-100 shrink-0 pb-safe z-20">
-          <input 
-            type="file" 
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            multiple 
-            accept="image/*"
-            className="hidden" 
-          />
-          
-          <button 
-            onClick={() => fileInputRef.current?.click()}
-            className="w-full h-14 bg-gray-900 hover:bg-black text-white font-bold text-lg rounded-2xl flex items-center justify-center gap-3 shadow-xl active:scale-[0.98] transition-transform"
-          >
-            <Camera className="w-6 h-6" /> 
-            {fotosExistentes.length === 0 ? "Adicionar Primeira Foto" : "Adicionar Fotos"}
-          </button>
-        </div>
-
-        {/* --- LIGHTBOX (CARROSSEL) --- */}
-        {carouselIndex !== null && fotosExistentes[carouselIndex] && (
-          <div className="fixed inset-0 z-[60] bg-black animate-in fade-in duration-300 flex flex-col">
+          {/* 3. Grid de Fotos Salvas */}
+          <div>
+            <h3 className="text-sm font-black text-gray-900 mb-4 uppercase tracking-wider">Galeria Salva ({fotosExistentes.length})</h3>
             
-            {/* Lightbox Header */}
-            <div className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-50 bg-gradient-to-b from-black/80 to-transparent pb-10">
-               <div className="flex flex-col">
-                 <span className="text-white font-bold text-lg">
-                   {carouselIndex + 1} <span className="text-white/50 text-sm font-normal">/ {fotosExistentes.length}</span>
-                 </span>
-                 <span className="text-white/60 text-xs">
+            {isLoading ? (
+              <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 text-gray-300 animate-spin" /></div>
+            ) : fotosExistentes.length === 0 ? (
+              <div className="text-center py-10 bg-gray-50 rounded-[2rem]">
+                <ImageIcon className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                <p className="text-xs font-bold text-gray-400">Nenhuma foto encontrada.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                {fotosExistentes.map((foto, index) => (
+                  <div 
+                    key={foto.id} 
+                    onClick={() => setCarouselIndex(index)}
+                    className="relative aspect-square rounded-2xl overflow-hidden shadow-sm bg-gray-100 cursor-zoom-in active:scale-95 transition-transform"
+                  >
+                    <img 
+                      src={foto.url_foto} 
+                      alt="Evento" 
+                      className="w-full h-full object-cover" 
+                      loading="lazy"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* --- LIGHTBOX (OVERLAY PRETO) --- */}
+        {carouselIndex !== null && fotosExistentes[carouselIndex] && (
+          <div className="absolute inset-0 z-50 bg-black animate-in fade-in duration-300 flex flex-col">
+            
+            {/* Header Lightbox */}
+            <div className="absolute top-0 left-0 right-0 p-6 flex justify-between items-center z-10 bg-gradient-to-b from-black/80 to-transparent">
+               <div>
+                 <p className="text-white font-black text-lg">{carouselIndex + 1} / {fotosExistentes.length}</p>
+                 <p className="text-white/60 text-[10px] font-bold uppercase">
                    {new Date(fotosExistentes[carouselIndex].data_upload).toLocaleDateString()}
-                 </span>
+                 </p>
                </div>
                <button 
                  onClick={() => setCarouselIndex(null)}
-                 className="p-3 bg-white/10 backdrop-blur-md rounded-full text-white hover:bg-white/20 transition-colors"
+                 className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white active:bg-white/30"
                >
-                 <X className="w-6 h-6" />
+                 <X size={24} />
                </button>
             </div>
 
-            {/* Imagem Central */}
-            <div className="flex-1 flex items-center justify-center relative overflow-hidden">
+            {/* Imagem */}
+            <div className="flex-1 flex items-center justify-center relative w-full h-full overflow-hidden">
                {/* Nav Esquerda */}
-               <div className="absolute left-0 top-0 bottom-0 w-1/4 z-10 flex items-center justify-start pl-4 opacity-0 hover:opacity-100 transition-opacity">
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); navigateCarousel('prev'); }}
-                    className="p-3 bg-black/50 text-white rounded-full hover:bg-black/80 backdrop-blur-sm"
-                  >
-                    <ChevronLeft className="w-8 h-8" />
-                  </button>
+               <div 
+                 onClick={(e) => { e.stopPropagation(); navigateCarousel('prev'); }}
+                 className="absolute left-0 top-0 bottom-0 w-1/4 z-20 flex items-center justify-start pl-4 opacity-0 hover:opacity-100 transition-opacity cursor-pointer"
+               >
+                  <div className="p-3 bg-black/50 text-white rounded-full backdrop-blur-sm"><ChevronLeft size={32} /></div>
                </div>
 
                <img 
@@ -298,36 +274,34 @@ const UploadFotosModal: React.FC<UploadFotosModalProps> = ({ isOpen, onClose, on
                />
 
                {/* Nav Direita */}
-               <div className="absolute right-0 top-0 bottom-0 w-1/4 z-10 flex items-center justify-end pr-4 opacity-0 hover:opacity-100 transition-opacity">
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); navigateCarousel('next'); }}
-                    className="p-3 bg-black/50 text-white rounded-full hover:bg-black/80 backdrop-blur-sm"
-                  >
-                    <ChevronRight className="w-8 h-8" />
-                  </button>
+               <div 
+                 onClick={(e) => { e.stopPropagation(); navigateCarousel('next'); }}
+                 className="absolute right-0 top-0 bottom-0 w-1/4 z-20 flex items-center justify-end pr-4 opacity-0 hover:opacity-100 transition-opacity cursor-pointer"
+               >
+                  <div className="p-3 bg-black/50 text-white rounded-full backdrop-blur-sm"><ChevronRight size={32} /></div>
                </div>
             </div>
 
-            {/* Footer Lightbox (Controles Mobile) */}
-            <div className="absolute bottom-8 left-0 right-0 flex justify-center gap-6 sm:hidden z-50">
+            {/* Footer Lightbox (Mobile Controls) */}
+            <div className="absolute bottom-10 left-0 right-0 flex justify-center gap-8 sm:hidden z-20 pointer-events-none">
                <button 
                  onClick={() => navigateCarousel('prev')}
-                 className="p-4 bg-white/10 backdrop-blur-md text-white rounded-full active:bg-white/20"
+                 className="p-4 bg-white/10 backdrop-blur-md text-white rounded-full active:bg-white/20 pointer-events-auto"
                >
-                 <ChevronLeft className="w-6 h-6" />
+                 <ChevronLeft size={24} />
                </button>
                <button 
                  onClick={() => navigateCarousel('next')}
-                 className="p-4 bg-white/10 backdrop-blur-md text-white rounded-full active:bg-white/20"
+                 className="p-4 bg-white/10 backdrop-blur-md text-white rounded-full active:bg-white/20 pointer-events-auto"
                >
-                 <ChevronRight className="w-6 h-6" />
+                 <ChevronRight size={24} />
                </button>
             </div>
           </div>
         )}
 
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 };
 

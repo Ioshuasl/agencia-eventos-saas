@@ -4,333 +4,371 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/Auth/useAuth';
 import { 
-  getMinhasDiarias, 
+  getMeusEventos, 
+  getMinhasDiarias,
   responderConvite,
-  type MinhaDiariaResponse 
 } from '@/api/Promotora/promotoraService';
 import { toast } from 'react-toastify';
 import { 
   Check, 
-  X, 
   MapPin, 
-  RefreshCw, 
-  User,
-  Clock,
-  LogOut,
-  CalendarDays,
-  Shirt,
+  Clock, 
+  Bell, 
+  Briefcase,
   ExternalLink,
-  AlertCircle,
-  Filter, 
-  Info,
-  Briefcase
+  ArrowRight,
+  Loader2,
+  LogOut,
 } from 'lucide-react';
 
+// Tipos e Enums
+import type { EventoInterface } from '@/types/Evento/EventoInterface';
+import type { MinhaDiariaResponse } from '@/api/Promotora/promotoraService';
 import { PromotoraStatusAlocacaoEnum } from '@/enum/PromotoraStatusAlocacaoEnum';
 import { cn } from "@/lib/utils";
+
+// Componentes
 import { PromotoraBottomNav } from '../components/PromotoraBottomNav';
 
-// --- STYLES SYSTEM ---
-const styles = {
-  container: "min-h-screen bg-gray-50/50 pb-32 sm:pb-10 font-sans text-gray-900 selection:bg-red-100",
-  header: "sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-gray-100 px-5 py-4 flex justify-between items-center shadow-[0_4px_20px_-10px_rgba(0,0,0,0.05)] transition-all",
-  titleBox: "flex flex-col",
-  title: "text-xl font-extrabold text-gray-900 tracking-tight",
-  subtitle: "text-[11px] font-medium text-gray-400 uppercase tracking-wider",
-  iconBtn: "p-2.5 rounded-full text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition-colors relative active:scale-95",
-  iconBtnActive: "bg-red-50 text-red-600",
-  
-  filterContainer: "bg-white border-b border-gray-100 p-5 animate-in slide-in-from-top-2",
-  filterLabel: "text-xs font-bold text-gray-500 uppercase tracking-wide mb-1.5 ml-1",
-  dateInput: "w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-red-500 focus:border-red-500 block p-3 font-medium outline-none transition-all",
-  filterActions: "flex gap-3 mt-4",
+// --- HELPERS ---
+const getFormattedDate = (date: Date) => date.toISOString().split('T')[0];
 
-  card: "bg-white rounded-3xl p-5 mb-4 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden transition-all duration-300 active:scale-[0.99]",
-  cardHeader: "flex gap-4 items-start",
-  
-  dateBox: "flex flex-col items-center justify-center bg-gray-50 rounded-2xl w-16 h-16 shrink-0 border border-gray-100 shadow-inner",
-  dateDay: "text-2xl font-black text-gray-800 leading-none tracking-tight",
-  dateMonth: "text-[10px] font-bold text-[#e30613] uppercase mt-0.5",
-  
-  infoBox: "flex-1 min-w-0 pt-0.5",
-  clientName: "text-sm font-bold text-gray-900 line-clamp-2 pr-2 leading-snug min-h-[1.25rem]",
-  timeBadge: "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-bold tracking-wide mt-1.5 border border-blue-100",
-  locationText: "flex items-center gap-1 mt-2 text-xs text-gray-500 font-medium truncate",
-  
-  actionsArea: "mt-5 pt-4 border-t border-gray-50 flex gap-3",
-  actionBtn: "flex-1 h-11 rounded-xl font-bold text-sm flex items-center justify-center transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed shadow-sm",
-  
-  btnConfirm: "bg-[#e30613] text-white shadow-red-500/20 hover:bg-[#c40510]",
-  btnRefuse: "bg-white border border-gray-200 text-gray-500 hover:bg-red-50 hover:text-red-600 hover:border-red-100",
-  btnAccess: "w-full h-11 rounded-xl bg-gray-900 text-white font-bold text-sm hover:bg-black flex items-center justify-center gap-2 transition-colors",
-  
-  // Novo Estilo para botão de abrir modal
-  btnRespond: "w-full h-11 rounded-xl bg-amber-400 text-amber-950 font-bold text-sm hover:bg-amber-500 flex items-center justify-center gap-2 transition-colors shadow-amber-500/20 shadow-md",
-
-  badge: "absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5 shadow-sm",
-  badgeConfirmed: "bg-green-100 text-green-700 ring-1 ring-green-200",
-  badgeRefused: "bg-gray-100 text-gray-500 ring-1 ring-gray-200",
-  badgePending: "bg-amber-100 text-amber-800 ring-1 ring-amber-200 animate-pulse-slow",
-
-  // Modal Styles
-  modalOverlay: "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200",
-  modalContent: "bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 duration-200",
-  modalTitle: "text-lg font-extrabold text-gray-900 mb-2",
-  modalText: "text-sm text-gray-500 leading-relaxed mb-6",
+const getDayNumber = (dateString: string) => {
+  try {
+    const date = new Date(dateString.includes('T') ? dateString : `${dateString}T00:00:00Z`);
+    return date.toLocaleDateString('pt-BR', { day: 'numeric' });
+  } catch { return '--'; }
 };
 
-// --- HELPERS ---
-const formatDateToISO = (date: Date) => date.toISOString().split('T')[0];
-const getMonthName = (dateString: string) => { try { return new Date(`${dateString}T00:00:00`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase(); } catch { return '---'; } };
-const getDayNumber = (dateString: string) => { try { return new Date(`${dateString}T00:00:00`).toLocaleDateString('pt-BR', { day: 'numeric' }); } catch { return '--'; } };
-const formatTime = (timeString: string) => timeString?.slice(0, 5) || '--:--';
+const getMonthName = (dateString: string) => {
+  try {
+    const date = new Date(dateString.includes('T') ? dateString : `${dateString}T00:00:00Z`);
+    return date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '').toUpperCase();
+  } catch { return '---'; }
+};
 
-// --- COMPONENTES ---
+const formatTime = (timeStr: string) => timeStr ? String(timeStr).substring(0, 5) : '--:--';
+
+// --- SUB-COMPONENTES ---
 
 const DashboardSkeleton = () => (
   <div className="space-y-4 animate-pulse px-1">
     {[1, 2, 3].map(i => (
-      <div key={i} className="bg-white rounded-3xl p-5 border border-gray-100 h-40 shadow-sm relative"><div className="flex gap-4"><div className="w-16 h-16 bg-gray-100 rounded-2xl shrink-0" /><div className="flex-1 space-y-3 pt-1"><div className="h-4 bg-gray-100 rounded w-3/4" /><div className="h-3 bg-gray-100 rounded w-1/2" /></div></div></div>
+      <div key={i} className="bg-white rounded-3xl p-5 border border-gray-100 h-40 shadow-sm relative">
+        <div className="flex gap-4">
+          <div className="w-16 h-16 bg-gray-100 rounded-2xl shrink-0" />
+          <div className="flex-1 space-y-3 pt-1">
+            <div className="h-4 bg-gray-100 rounded w-3/4" />
+            <div className="h-3 bg-gray-100 rounded w-1/2" />
+            <div className="h-3 bg-gray-100 rounded w-1/3 mt-2" />
+          </div>
+        </div>
+      </div>
     ))}
   </div>
 );
 
-const EmptyState = ({ onRetry }: { onRetry: () => void }) => (
+const EmptyState = ({ onRetry, type }: { onRetry: () => void, type: 'NOVOS' | 'AGENDA' }) => (
   <div className="flex flex-col items-center justify-center py-20 px-6 text-center animate-in fade-in zoom-in duration-500">
-    <div className="bg-gray-100 p-6 rounded-full mb-6 shadow-inner"><CalendarDays className="w-12 h-12 text-gray-300" /></div>
-    <h3 className="text-xl font-bold text-gray-900 tracking-tight">Agenda Vazia</h3>
-    <p className="text-sm text-gray-500 mt-2 mb-8 max-w-[220px] leading-relaxed">Nenhuma diária encontrada para o período selecionado.</p>
-    <button onClick={onRetry} className="px-8 py-3.5 bg-white border border-gray-200 rounded-2xl text-sm font-bold text-gray-700 active:scale-95 transition-all shadow-sm">Limpar Filtros</button>
+    <div className="bg-gray-100 p-6 rounded-full mb-6 shadow-inner">
+      <Briefcase className="w-12 h-12 text-gray-300" />
+    </div>
+    <h3 className="text-xl font-bold text-gray-900 tracking-tight">
+      {type === 'NOVOS' ? 'Sem novos convites' : 'Agenda Livre'}
+    </h3>
+    <p className="text-sm text-gray-500 mt-2 mb-8 max-w-[220px] leading-relaxed">
+      {type === 'NOVOS' 
+        ? 'Você não tem solicitações pendentes no momento.' 
+        : 'Nenhuma diária agendada para os próximos 30 dias.'}
+    </p>
+    <button 
+      onClick={onRetry}
+      className="px-8 py-3.5 bg-white border border-gray-200 rounded-2xl text-sm font-bold text-gray-700 active:bg-gray-50 active:scale-95 transition-all shadow-sm hover:shadow-md"
+    >
+      Atualizar
+    </button>
   </div>
 );
 
 // --- PÁGINA PRINCIPAL ---
 
 const PromotoraDashboardPage = () => {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   
-  const [diarias, setDiarias] = useState<MinhaDiariaResponse[]>([]);
+  const [novosEventos, setNovosEventos] = useState<EventoInterface[]>([]);
+  const [agendaDiarias, setAgendaDiarias] = useState<MinhaDiariaResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  
-  // Estado para controlar qual convite está sendo respondido (abre o modal)
-  const [selectedInvite, setSelectedInvite] = useState<MinhaDiariaResponse | null>(null);
-  const [processingId, setProcessingId] = useState<boolean>(false); // Loading do botão do modal
+  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<'NOVOS' | 'AGENDA'>('AGENDA');
 
-  // Estados do Filtro
-  const [showFilters, setShowFilters] = useState(false);
-  const [dateRange, setDateRange] = useState({
-    start: formatDateToISO(new Date()),
-    end: formatDateToISO(new Date(new Date().setDate(new Date().getDate() + 30)))
-  });
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
 
-  useEffect(() => { fetchDiarias(); }, []);
-
-  const fetchDiarias = async (overrideDates?: { start: string, end: string }) => {
+  const loadDashboardData = async () => {
     try {
       setIsLoading(true);
-      const start = overrideDates ? overrideDates.start : dateRange.start;
-      const end = overrideDates ? overrideDates.end : dateRange.end;
-      const data = await getMinhasDiarias(start, end);
-      setDiarias(data);
-    } catch (error) { toast.error('Não foi possível carregar a agenda.'); } finally { setIsLoading(false); }
-  };
-
-  const handleApplyFilter = () => {
-    if (dateRange.start > dateRange.end) { toast.warning('A data inicial não pode ser maior que a final.'); return; }
-    setShowFilters(false); fetchDiarias();
-  };
-
-  const handleResetFilter = () => {
-    const defaultStart = formatDateToISO(new Date());
-    const defaultEnd = formatDateToISO(new Date(new Date().setDate(new Date().getDate() + 30)));
-    setDateRange({ start: defaultStart, end: defaultEnd });
-    setShowFilters(false); fetchDiarias({ start: defaultStart, end: defaultEnd });
-  };
-
-  // Função chamada PELO MODAL
-  const confirmResponse = async (
-    status: PromotoraStatusAlocacaoEnum.CONFIRMED | PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
-  ) => {
-    if (!selectedInvite) return;
-
-    try {
-      setProcessingId(true);
-      const eventoId = selectedInvite.alocacao.evento.id;
       
-      await responderConvite(eventoId, status);
+      // 1. Busca Convites (Pendentes)
+      const eventosRaw = await getMeusEventos();
+      const pendentes = eventosRaw.filter(ev => {
+        const status = ev.detalhesPromotoras?.[0]?.status_alocacao;
+        return status !== PromotoraStatusAlocacaoEnum.CONFIRMED && 
+               status !== PromotoraStatusAlocacaoEnum.NOT_CONFIRMED;
+      });
+      setNovosEventos(pendentes);
+
+      // 2. Busca Agenda (Confirmadas - 30 dias)
+      const hoje = new Date();
+      const futuro = new Date();
+      futuro.setDate(hoje.getDate() + 30);
       
-      const isConfirmed = status === PromotoraStatusAlocacaoEnum.CONFIRMED;
-      toast.success(isConfirmed ? 'Evento confirmado com sucesso!' : 'Convite recusado.');
-
-      // Atualiza visualmente TODAS as diárias que pertencem ao mesmo evento
-      setDiarias(prev => prev.map(diaria => {
-        if (diaria.alocacao.evento.id === eventoId) {
-          return {
-            ...diaria,
-            alocacao: { ...diaria.alocacao, status_alocacao: status }
-          };
-        }
-        return diaria;
-      }));
-
-      // Fecha o modal
-      setSelectedInvite(null);
+      const diarias = await getMinhasDiarias(getFormattedDate(hoje), getFormattedDate(futuro));
+      const confirmadas = diarias
+        .filter(d => d.alocacao?.status_alocacao === PromotoraStatusAlocacaoEnum.CONFIRMED)
+        .sort((a, b) => new Date(a.data_trabalho).getTime() - new Date(b.data_trabalho).getTime());
+      
+      setAgendaDiarias(confirmadas);
 
     } catch (error) {
-      toast.error('Erro ao processar sua resposta.');
+      console.error(error);
+      toast.error('Erro ao atualizar dashboard.');
     } finally {
-      setProcessingId(false);
+      setIsLoading(false);
     }
   };
 
-  const getStatusInfo = (status?: string) => {
-    if (status === PromotoraStatusAlocacaoEnum.CONFIRMED) return { type: 'confirmed', label: 'Confirmado', icon: Check, style: styles.badgeConfirmed };
-    if (status === PromotoraStatusAlocacaoEnum.NOT_CONFIRMED) return { type: 'refused', label: 'Recusado', icon: X, style: styles.badgeRefused };
-    return { type: 'pending', label: 'Pendente', icon: Clock, style: styles.badgePending };
+  const handleResponder = async (
+    eventoId: number, 
+    statusParaEnviar: PromotoraStatusAlocacaoEnum.CONFIRMED | PromotoraStatusAlocacaoEnum.NOT_CONFIRMED
+  ) => {
+    try {
+      setProcessingId(eventoId);
+      await responderConvite(eventoId, statusParaEnviar);
+      toast.success(statusParaEnviar === PromotoraStatusAlocacaoEnum.CONFIRMED ? 'Job aceito!' : 'Job recusado.');
+      setNovosEventos(prev => prev.filter(e => e.id !== eventoId));
+      if (statusParaEnviar === PromotoraStatusAlocacaoEnum.CONFIRMED) {
+        setActiveTab('AGENDA');
+        setTimeout(loadDashboardData, 500); 
+      }
+    } catch (error) {
+      toast.error('Erro ao responder.');
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   return (
-    <div className={styles.container}>
-      <title>Minha Agenda</title>
+    <div className="flex flex-col min-h-screen bg-gray-50 pb-24 font-sans text-gray-900">
       
       {/* HEADER */}
-      <header className={styles.header}>
-        <div className={styles.titleBox}>
-          <h1 className={styles.title}>Minha Agenda</h1>
-          <p className={styles.subtitle}>{isLoading ? 'Carregando...' : `${diarias.length} Diárias listadas`}</p>
+      <header className="bg-[#e30613] px-6 pt-10 pb-16 text-white rounded-b-[2.5rem] shadow-xl sticky top-0 z-20 transition-all">
+        <div className="flex justify-between items-center mb-6">
+          <Link to="/promotora/perfil" className="flex items-center space-x-3 active:scale-95 transition-transform group">
+            <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center border border-white/30 backdrop-blur-md shadow-inner group-hover:bg-white/30 transition-colors">
+              <span className="text-xl font-bold">{user?.nome?.charAt(0)}</span>
+            </div>
+            <div>
+              <p className="text-red-100 text-xs font-bold uppercase tracking-wider opacity-80">Portal Promotora</p>
+              <h2 className="text-xl font-bold leading-tight">Olá, {user?.nome?.split(' ')[0]}</h2>
+            </div>
+          </Link>
+          <div className="flex space-x-2">
+            <button onClick={loadDashboardData} className="p-2.5 bg-white/10 rounded-2xl active:scale-95 transition-transform hover:bg-white/20 border border-white/10">
+              {isLoading ? <Loader2 size={20} className="animate-spin" /> : <Bell size={20} />}
+            </button>
+            <button onClick={logout} className="p-2.5 bg-white/10 rounded-2xl active:scale-95 transition-transform hover:bg-white/20 border border-white/10">
+              <LogOut size={20} />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-           <button onClick={() => setShowFilters(!showFilters)} className={cn(styles.iconBtn, showFilters && styles.iconBtnActive)}><Filter className="w-5 h-5" /></button>
-          <button onClick={() => fetchDiarias()} className={styles.iconBtn}><RefreshCw className={cn("w-5 h-5", isLoading && "animate-spin")} /></button>
-          <div className="hidden sm:flex items-center gap-1 border-l border-gray-200 pl-2 ml-2">
-            <Link to="/promotora/perfil" className={styles.iconBtn}><User className="w-5 h-5" /></Link>
-            <button onClick={logout} className={cn(styles.iconBtn, "text-red-500 hover:bg-red-50")}><LogOut className="w-5 h-5" /></button>
+        
+        {/* Stats Box */}
+        <div className="bg-white/10 backdrop-blur-lg p-4 rounded-3xl flex items-center justify-between border border-white/20 shadow-lg">
+          <div className="text-center flex-1 border-r border-white/20 cursor-pointer active:opacity-70 transition-opacity" onClick={() => setActiveTab('NOVOS')}>
+            <p className="text-[10px] uppercase font-bold text-red-100 mb-0.5 tracking-wider">Novos Convites</p>
+            <p className="text-2xl font-black">{novosEventos.length}</p>
+          </div>
+          <div className="text-center flex-1 cursor-pointer active:opacity-70 transition-opacity" onClick={() => setActiveTab('AGENDA')}>
+            <p className="text-[10px] uppercase font-bold text-red-100 mb-0.5 tracking-wider">Minha Agenda</p>
+            <p className="text-2xl font-black">{agendaDiarias.length}</p>
           </div>
         </div>
       </header>
 
-      {/* FILTRO */}
-      {showFilters && (
-        <div className={styles.filterContainer}>
-          <div className="flex gap-4">
-            <div className="flex-1"><label className={styles.filterLabel}>De</label><input type="date" className={styles.dateInput} value={dateRange.start} onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value }))} /></div>
-            <div className="flex-1"><label className={styles.filterLabel}>Até</label><input type="date" className={styles.dateInput} value={dateRange.end} onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value }))} /></div>
-          </div>
-          <div className={styles.filterActions}>
-             <button onClick={handleResetFilter} className="flex-1 h-10 rounded-xl bg-gray-100 text-gray-600 text-xs font-bold uppercase hover:bg-gray-200 transition-colors">Hoje + 30 Dias</button>
-             <button onClick={handleApplyFilter} className="flex-1 h-10 rounded-xl bg-[#e30613] text-white text-xs font-bold uppercase hover:bg-[#c40510] shadow-md shadow-red-500/20 transition-colors">Aplicar</button>
-          </div>
+      {/* CONTEÚDO */}
+      <main className="px-6 -mt-8 z-30">
+        
+        {/* Tabs */}
+        <div className="flex p-1.5 bg-white shadow-xl shadow-gray-200/50 rounded-2xl mb-6 border border-gray-100">
+          <button 
+            onClick={() => setActiveTab('AGENDA')}
+            className={cn(
+              "flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-300 active:scale-[0.98]",
+              activeTab === 'AGENDA' ? "bg-[#e30613] text-white shadow-lg shadow-red-200" : "text-gray-400 hover:text-gray-600"
+            )}
+          >
+            Minha Agenda
+          </button>
+          <button 
+            onClick={() => setActiveTab('NOVOS')}
+            className={cn(
+              "flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-300 active:scale-[0.98] relative",
+              activeTab === 'NOVOS' ? "bg-[#e30613] text-white shadow-lg shadow-red-200" : "text-gray-400 hover:text-gray-600"
+            )}
+          >
+            Novos Convites
+            {novosEventos.length > 0 && <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse border border-white" />}
+          </button>
         </div>
-      )}
 
-      {/* LISTA */}
-      <div className="p-4 max-w-2xl mx-auto pt-6">
+        {/* Loading */}
         {isLoading && <DashboardSkeleton />}
-        {!isLoading && diarias.length === 0 && <EmptyState onRetry={handleResetFilter} />}
 
-        {!isLoading && diarias.length > 0 && (
-          <div className="space-y-5">
-            {diarias.map((diaria, idx) => {
-               const { alocacao, data_trabalho, horario_inicio_previsto, horario_fim_previsto } = diaria;
-               const { evento, status_alocacao } = alocacao;
-               const statusInfo = getStatusInfo(status_alocacao);
-               
-               return (
-                <div key={diaria.id} className={cn(styles.card, statusInfo.type === 'refused' && "opacity-60 bg-gray-50/50 shadow-none border-dashed", "animate-in slide-in-from-bottom-4 duration-500 fill-mode-backwards")} style={{ animationDelay: `${idx * 75}ms` }}>
-                  {statusInfo.type !== 'refused' && (<div className={cn(styles.badge, statusInfo.style)}><statusInfo.icon className="w-3 h-3" />{statusInfo.label}</div>)}
+        {/* --- LISTA: NOVOS CONVITES --- */}
+        {!isLoading && activeTab === 'NOVOS' && (
+          <div className="space-y-5 pb-4">
+            {novosEventos.length === 0 ? (
+              <EmptyState onRetry={loadDashboardData} type="NOVOS" />
+            ) : (
+              novosEventos.map((evento, idx) => (
+                <div 
+                  key={evento.id}
+                  className="bg-white p-5 rounded-[1.75rem] border border-gray-100 border-l-4 border-l-yellow-400 shadow-sm relative overflow-hidden animate-in slide-in-from-bottom-4 fill-mode-backwards"
+                  style={{ animationDelay: `${idx * 100}ms` }}
+                >
+                  <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5 bg-yellow-100 text-yellow-700 ring-1 ring-yellow-200">
+                    <Clock className="w-3 h-3" /> Pendente
+                  </div>
 
-                  <div className={styles.cardHeader}>
-                    <div className={styles.dateBox}><span className={styles.dateDay}>{getDayNumber(data_trabalho)}</span><span className={styles.dateMonth}>{getMonthName(data_trabalho)}</span></div>
-                    <div className={styles.infoBox}>
-                      <h3 className={styles.clientName}>{evento.cliente?.nome_fantasia || 'Cliente Confidencial'}</h3>
-                      <div className={styles.timeBadge}><Clock className="w-3 h-3" />{formatTime(horario_inicio_previsto)} às {formatTime(horario_fim_previsto)}</div>
-                      <div className={styles.locationText}><MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" /><span className="truncate">{evento.local_evento}</span></div>
-                      {alocacao.uniforme && (<div className="flex items-center gap-1 mt-1 text-[11px] text-gray-400"><Shirt className="w-3 h-3" /><span className="truncate">Uniforme: {alocacao.uniforme.nome}</span></div>)}
+                  <div className="flex gap-4 items-start mb-5">
+                    <div className="flex flex-col items-center justify-center bg-gray-50 rounded-2xl w-16 h-16 shrink-0 border border-gray-100">
+                      <span className="text-2xl font-black text-gray-800 leading-none">{getDayNumber(evento.data_inicio || '')}</span>
+                      <span className="text-[10px] font-bold text-[#e30613] uppercase mt-0.5">{getMonthName(evento.data_inicio || '')}</span>
+                    </div>
+                    <div className="flex-1 min-w-0 pt-0.5">
+                      <h3 className="text-sm font-bold text-gray-900 line-clamp-2 leading-tight">{evento.cliente?.nome_fantasia}</h3>
+                      <div className="inline-flex items-center px-2 py-0.5 rounded-md bg-gray-100 text-gray-500 text-[10px] font-bold uppercase tracking-wide mt-1.5">
+                        {evento.tipo_evento?.nome || 'Job'}
+                      </div>
+                      <div className="flex items-center gap-1 mt-2 text-xs text-gray-500 font-medium truncate">
+                        <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                        {evento.local_evento || 'A definir'}
+                      </div>
                     </div>
                   </div>
 
-                  <div className={styles.actionsArea}>
-                    {/* AQUI ESTÁ A MUDANÇA PRINCIPAL: BOTÃO PARA ABRIR MODAL */}
-                    {statusInfo.type === 'pending' && (
-                      <button 
-                        onClick={() => setSelectedInvite(diaria)}
-                        className={styles.btnRespond}
-                      >
-                         <Briefcase className="w-4 h-4" /> Responder Convite
-                      </button>
-                    )}
-
-                    {statusInfo.type === 'confirmed' && (
-                      <Link to={`/promotora/diaria/${diaria.id}`} state={{ diaria, eventoInfo: { id: evento.id, cliente_nome: evento.cliente?.nome_fantasia } }} className={styles.btnAccess}>Acessar Painel do Dia <ExternalLink className="w-4 h-4" /></Link>
-                    )}
-                    
-                    {statusInfo.type === 'refused' && (<div className="w-full flex items-center justify-center gap-2 text-xs text-gray-400 italic py-2"><AlertCircle className="w-3.5 h-3.5" />Convite recusado.</div>)}
+                  <div className="pt-4 border-t border-gray-100 flex gap-3">
+                    <button 
+                      onClick={() => handleResponder(evento.id, PromotoraStatusAlocacaoEnum.NOT_CONFIRMED)}
+                      disabled={processingId === evento.id}
+                      className="flex-1 h-11 bg-white border border-gray-200 text-gray-500 font-bold text-sm rounded-xl hover:bg-red-50 hover:text-red-500 transition-colors"
+                    >
+                      Recusar
+                    </button>
+                    <button 
+                      onClick={() => handleResponder(evento.id, PromotoraStatusAlocacaoEnum.CONFIRMED)}
+                      disabled={processingId === evento.id}
+                      className="flex-1 h-11 bg-green-600 text-white font-bold text-sm rounded-xl shadow-lg hover:bg-green-700 active:scale-95 transition-all flex items-center justify-center gap-2"
+                    >
+                      {processingId === evento.id ? <Loader2 className="animate-spin w-4 h-4"/> : <><Check size={16}/> Aceitar</>}
+                    </button>
                   </div>
                 </div>
-               );
-            })}
+              ))
+            )}
           </div>
         )}
-      </div>
 
-      {/* --- MODAL DE DECISÃO --- */}
-      {selectedInvite && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modalContent}>
-            <div className="flex items-center justify-center w-12 h-12 bg-amber-100 text-amber-600 rounded-full mb-4 mx-auto">
-              <Briefcase className="w-6 h-6" />
-            </div>
-            
-            <h3 className="text-xl font-bold text-center text-gray-900 mb-1">
-              Novo Job Disponível
-            </h3>
-            <p className="text-center text-xs font-bold text-gray-400 uppercase tracking-wide mb-4">
-              {selectedInvite.alocacao.evento.cliente?.nome_fantasia}
-            </p>
+        {/* --- LISTA: AGENDA --- */}
+        {!isLoading && activeTab === 'AGENDA' && (
+          <div className="space-y-5 pb-4">
+            {agendaDiarias.length === 0 ? (
+              <EmptyState onRetry={loadDashboardData} type="AGENDA" />
+            ) : (
+              agendaDiarias.map((diaria, idx) => {
+                const hojeISO = new Date().toISOString().split('T')[0];
+                const isHoje = diaria.data_trabalho.startsWith(hojeISO);
+                const targetUrl = `/promotora/diaria/${diaria.id}`;
 
-            <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 mb-6 space-y-3">
-              <div className="flex items-start gap-3">
-                 <Info className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
-                 <p className="text-sm text-gray-600 leading-snug">
-                   Este convite é para o evento <strong>{selectedInvite.alocacao.evento.codigo}</strong> em <strong>{selectedInvite.alocacao.evento.local_evento}</strong>.
-                 </p>
-              </div>
-              <div className="flex items-start gap-3">
-                 <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-                 <p className="text-xs text-amber-700 font-medium leading-snug">
-                   Atenção: Ao confirmar, você aceita <strong>todos os dias</strong> vinculados a este evento, e não apenas a data selecionada.
-                 </p>
-              </div>
-            </div>
+                return (
+                  <div 
+                    key={diaria.id}
+                    className={cn(
+                      "bg-white p-5 rounded-[1.75rem] border border-gray-100 border-l-4 shadow-sm relative overflow-hidden animate-in slide-in-from-bottom-4 fill-mode-backwards group",
+                      isHoje ? "border-l-blue-500 ring-2 ring-blue-500/10" : "border-l-green-500"
+                    )}
+                    style={{ animationDelay: `${idx * 100}ms` }}
+                  >
+                    {/* Badge de Destaque */}
+                    {isHoje && (
+                      <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5 bg-blue-100 text-blue-700 ring-1 ring-blue-200 animate-pulse">
+                        <Clock className="w-3 h-3" /> É Hoje!
+                      </div>
+                    )}
+                    {!isHoje && (
+                      <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5 bg-green-100 text-green-700 ring-1 ring-green-200">
+                        <Check className="w-3 h-3" /> Agendado
+                      </div>
+                    )}
 
-            <div className="flex flex-col gap-3">
-              <button 
-                onClick={() => confirmResponse(PromotoraStatusAlocacaoEnum.CONFIRMED)}
-                disabled={processingId}
-                className={cn(styles.actionBtn, styles.btnConfirm, "h-12 text-base shadow-lg shadow-red-500/20")}
-              >
-                {processingId ? <RefreshCw className="w-5 h-5 animate-spin" /> : "Confirmar Presença"}
-              </button>
-              
-              <button 
-                onClick={() => confirmResponse(PromotoraStatusAlocacaoEnum.NOT_CONFIRMED)}
-                disabled={processingId}
-                className={cn(styles.actionBtn, styles.btnRefuse, "h-12 border-0 bg-gray-100 hover:bg-gray-200 text-gray-600")}
-              >
-                Recusar Job
-              </button>
-              
-              <button 
-                onClick={() => setSelectedInvite(null)}
-                disabled={processingId}
-                className="text-xs font-bold text-gray-400 mt-2 hover:text-gray-600 py-2"
-              >
-                Decidir depois
-              </button>
-            </div>
+                    <div className="flex gap-4 items-start mb-5">
+                      <div className="flex flex-col items-center justify-center bg-gray-50 rounded-2xl w-16 h-16 shrink-0 border border-gray-100">
+                        <span className="text-2xl font-black text-gray-800 leading-none">{getDayNumber(diaria.data_trabalho)}</span>
+                        <span className="text-[10px] font-bold text-[#e30613] uppercase mt-0.5">{getMonthName(diaria.data_trabalho)}</span>
+                      </div>
+                      <div className="flex-1 min-w-0 pt-0.5">
+                        <h3 className="text-sm font-bold text-gray-900 line-clamp-2 leading-tight">
+                          {diaria.alocacao?.evento?.cliente?.nome_fantasia || 'Cliente'}
+                        </h3>
+                        <div className="inline-flex items-center px-2 py-0.5 rounded-md bg-gray-100 text-gray-500 text-[10px] font-bold uppercase tracking-wide mt-1.5">
+                          {diaria.alocacao?.evento?.tipo_evento?.nome || 'Job'}
+                        </div>
+                        
+                        {/* --- NOVA LINHA DE HORÁRIO --- */}
+                        <div className="flex items-center gap-1 mt-2 text-xs text-gray-500 font-medium truncate">
+                          <Clock className="w-3.5 h-3.5 text-[#e30613] shrink-0" />
+                          {formatTime(diaria.horario_inicio_previsto)} - {formatTime(diaria.horario_fim_previsto)}
+                        </div>
+
+                        {/* --- NOVA LINHA DE LOCAL (SOLICITADO) --- */}
+                        <div className="flex items-center gap-1 mt-1 text-xs text-gray-500 font-medium truncate">
+                           <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                           <span className="truncate">{diaria.alocacao?.evento?.local_evento || 'Local a definir'}</span>
+                        </div>
+
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-gray-100">
+                      <Link 
+                        to={targetUrl}
+                        state={{ 
+                          diaria: diaria, 
+                          eventoInfo: { 
+                            id: diaria.alocacao.evento.id, 
+                            cliente_nome: diaria.alocacao.evento.cliente?.nome_fantasia 
+                          } 
+                        }}
+                        className={cn(
+                          "w-full h-11 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm",
+                          isHoje 
+                            ? "bg-[#e30613] text-white shadow-red-500/20 hover:bg-[#c40510]" 
+                            : "bg-blue-50 text-blue-600 border border-blue-100 hover:bg-blue-100"
+                        )}
+                      >
+                        {isHoje ? "Iniciar Diária" : "Ver Detalhes"}
+                        {isHoje ? <ExternalLink size={16} /> : <ArrowRight size={16} />}
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
-        </div>
-      )}
+        )}
+
+      </main>
 
       <PromotoraBottomNav />
     </div>

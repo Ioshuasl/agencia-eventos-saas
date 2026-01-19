@@ -140,13 +140,14 @@ class RegistroPontoController {
         default:
           throw new Error('Tipo de registro desconhecido.');
       }
+      
+      await t.commit();
 
       // Notificação Assíncrona
       notificationService.notificarRegistroPonto(novoRegistro.id, { transaction: t })
         .then(() => console.log("Notificação de ponto enviada."))
         .catch(err => console.error("Erro notificação ponto:", err.message));
       
-      await t.commit();
       
       // Recarrega o objeto atualizado para retornar ao front
       await diaTrabalho.reload(); 
