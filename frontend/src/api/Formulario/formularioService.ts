@@ -51,6 +51,15 @@ export const getFormularioById = async (id: number): Promise<FormularioInterface
   console.log(response.data)
   return response.data;
 };
+
+export const getFormulariosPorEvento = async (eventoId: number): Promise<FormularioInterface[]> => {
+  // Nota: O backend pode retornar 404 se não houver formulários, 
+  // então é bom tratar isso no componente ou garantir que o backend retorne [] (array vazio).
+  // Na nossa implementação do controller, fizemos retornar array vazio se não tiver tipo, 
+  // mas array preenchido se achar.
+  const response = await api.get(`/formularios/evento/${eventoId}`);
+  return response.data;
+};
 // --- (FIM DA REFATORAÇÃO) ---
 
 

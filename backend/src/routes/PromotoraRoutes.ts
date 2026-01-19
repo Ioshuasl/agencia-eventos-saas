@@ -65,6 +65,65 @@ promotoraRoutes.get(
   }
 );
 
+promotoraRoutes.get(
+  '/promotora/minhas-diarias',
+  authenticateToken,
+  authorizePromotora,
+  async (req: RequestWithUser, res) => {
+    const promotoraId = req.user!.id;
+    
+    // Pegando do query params: ?dataInicio=2025-01-01&dataFim=2025-01-31
+    const { dataInicio, dataFim } = req.query; 
+
+    const resultado = await PromotoraController.findDiariasPromotoraPorPeriodo(
+      promotoraId, 
+      String(dataInicio), 
+      String(dataFim)
+    );
+
+    if (resultado && 'error' in resultado) {
+      return res.status(400).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
+promotoraRoutes.get(
+  '/promotora/diarias/:id',
+  authenticateToken,
+  authorizePromotora,
+  async (req: RequestWithUser, res) => {
+    const diariaId = parseInt(req.params.id, 10);
+    const promotoraId = req.user!.id;
+
+    const resultado = await PromotoraController.findDiariaById(diariaId, promotoraId);
+
+    if (resultado && 'error' in resultado) {
+      const status = resultado.status || 404;
+      return res.status(status).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
+promotoraRoutes.get(
+  '/promotora/eventos/:id/fotos',
+  authenticateToken,
+  authorizePromotora,
+  async (req: RequestWithUser, res) => {
+    const eventoId = parseInt(req.params.id, 10);
+    const promotoraId = req.user!.id;
+
+    const resultado = await PromotoraController.findFotosEvento(eventoId, promotoraId);
+
+    if (resultado && 'error' in resultado) {
+      const status = resultado.status || 500;
+      return res.status(status).json(resultado);
+    }
+    return res.status(200).json(resultado);
+  }
+);
+
 // 2. Responder convite
 promotoraRoutes.put(
   '/promotora/eventos/:id/responder',

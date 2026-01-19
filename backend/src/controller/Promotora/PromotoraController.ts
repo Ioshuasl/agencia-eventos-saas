@@ -13,7 +13,13 @@ import {
   TipoEvento,
   PromotoraFoto,
   PerfilPromotora,
-  PromotoraPerfil
+  PromotoraPerfil,
+  DiaTrabalhoPromotora,
+  Uniforme,
+  AjusteDiaria,
+  RespostaFormulario,
+  CampoFormulario,
+  EventoFoto
 } from '../../models';
 import { PromotoraCreationInterface } from '../../interfaces/Promotora/PromotoraInterface';
 import { EnderecoCreationInterface } from '../../interfaces/Endereco/EnderecoInterface';
@@ -306,10 +312,10 @@ class PromotoraController {
         },
         include: [
           { model: Endereco, as: 'endereco' },
-          { 
-            model: PerfilPromotora, 
-            as: 'perfis', 
-            through: { attributes: [] } 
+          {
+            model: PerfilPromotora,
+            as: 'perfis',
+            through: { attributes: [] }
           }
         ]
       });
@@ -483,6 +489,185 @@ class PromotoraController {
     } catch (error: any) {
       console.error("Erro no login da promotora:", error);
       return { error: true, message: error.message };
+    }
+  }
+
+  /**
+   * Lista TODAS as diárias de trabalho dentro de um período, 
+   * trazendo todos os detalhes da diária + Evento, Cliente e Uniforme.
+   */
+  async findDiariasPromotoraPorPeriodo(promotoraId: number, dataInicio: string, dataFim: string) {
+    try {
+      if (!dataInicio || !dataFim) {
+        return { error: true, message: 'As datas de início e fim são obrigatórias.' };
+      }
+
+      const diarias = await DiaTrabalhoPromotora.findAll({
+        where: {
+          data_trabalho: {
+            [Op.between]: [dataInicio, dataFim]
+          }
+        },
+        // REMOVIDO: attributes: [...] -> Agora retorna TUDO (id, horarios, cache, intervalos, etc)
+        include: [
+          {
+            model: EventoPromotora,
+            as: 'alocacao',
+            required: true,
+            where: {
+              promotora_id: promotoraId
+            },
+            attributes: ['id', 'status_alocacao'],
+            include: [
+              {
+                model: Uniforme,
+                as: 'uniforme',
+              },
+              {
+                model: Evento,
+                as: 'evento',
+                attributes: ['id', 'codigo', 'link_localizacao', 'local_evento', 'cidade_evento', 'uf_evento'],
+                include: [
+                  {
+                    model: Cliente,
+                    as: 'cliente',
+                    attributes: ['id', 'nome_fantasia', 'razao_social']
+                  },
+                  {
+                    model: TipoEvento,
+                    as: 'tipo_evento',
+                    attributes: ['id', 'nome']
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            model: AjusteDiaria,
+            as: 'ajustes', // Conforme definido no index.ts
+            required: false
+          },
+          {
+            model: RespostaFormulario,
+            as: 'respostas_formulario',
+            required: false,
+            include: [{ model: CampoFormulario, as: 'campo', attributes: ['id', 'label', 'tipo_campo'] }]
+          },
+        ],
+        order: [
+          ['data_trabalho', 'ASC'],
+          ['horario_inicio_previsto', 'ASC']
+        ]
+      });
+
+      return diarias;
+
+    } catch (error: any) {
+      console.error(`Erro ao buscar diárias da promotora ${promotoraId}:`, error);
+      return { error: true, message: error.message || "Erro ao buscar diárias." };
+    }
+  }
+
+  /**
+   * Busca os detalhes completos de uma diária específica.
+   * Valida se a diária pertence à promotora que está solicitando.
+   */
+  async findDiariaById(diariaId: number, promotoraId: number) {
+    try {
+      const diaria = await DiaTrabalhoPromotora.findByPk(diariaId, {
+        include: [
+          {
+            model: EventoPromotora,
+            as: 'alocacao',
+            required: true,
+            include: [
+              {
+                model: Evento,
+                as: 'evento',
+                attributes: ['id', 'codigo', 'local_evento', 'link_localizacao'],
+                include: [
+                  {
+                    model: Cliente,
+                    as: 'cliente',
+                    attributes: ['id', 'nome_fantasia', 'razao_social']
+                  },
+                  {
+                    model: TipoEvento,
+                    as: 'tipo_evento',
+                    attributes: ['id', 'nome']
+                  }
+                ]
+              },
+              {
+                model: Uniforme,
+                as: 'uniforme',
+                attributes: ['id', 'nome', 'foto_url', 'parte_superior', 'parte_inferior', 'calcados']
+              }
+            ]
+          },
+          {
+            model: AjusteDiaria,
+            as: 'ajustes', // Conforme definido no index.ts
+            required: false
+          },
+          {
+            model: RespostaFormulario,
+            as: 'respostas_formulario',
+            required: false,
+            include: [{ model: CampoFormulario, as: 'campo', attributes: ['id', 'label', 'tipo_campo'] }]
+          },
+        ]
+      });
+
+      if (!diaria) {
+        return { error: true, message: 'Diária não encontrada.' };
+      }
+
+      // SEGURANÇA: Verificar se a diária pertence à promotora logada
+      // Precisamos fazer um cast para any ou usar a interface correta pois o TS pode não inferir o include profundo
+      const alocacao = (diaria as any).alocacao;
+      if (alocacao.promotora_id !== promotoraId) {
+        return { error: true, message: 'Você não tem permissão para acessar esta diária.', status: 403 };
+      }
+
+      return diaria;
+
+    } catch (error: any) {
+      console.error(`Erro ao buscar diária ${diariaId}:`, error);
+      return { error: true, message: error.message || "Erro ao buscar detalhes da diária." };
+    }
+  }
+
+  /**
+   * Busca todas as fotos de um evento específico,
+   * desde que a promotora esteja alocada nele.
+   */
+  async findFotosEvento(eventoId: number, promotoraId: number) {
+    try {
+      // 1. Verificação de Segurança: A promotora está alocada neste evento?
+      const alocacao = await EventoPromotora.findOne({
+        where: {
+          evento_id: eventoId,
+          promotora_id: promotoraId
+        }
+      });
+
+      if (!alocacao) {
+        return { error: true, message: 'Você não tem permissão para visualizar fotos deste evento.', status: 403 };
+      }
+
+      // 2. Busca as fotos do evento
+      const fotos = await EventoFoto.findAll({
+        where: { evento_id: eventoId },
+        order: [['data_upload', 'DESC']], // Fotos mais recentes primeiro
+        attributes: ['id', 'url_foto', 'data_upload', 'promotora_id_upload']
+      });
+
+      return fotos;
+
+    } catch (error: any) {
+      console.error(`Erro ao buscar fotos do evento ${eventoId} para promotora ${promotoraId}:`, error);
+      return { error: true, message: error.message || "Erro ao buscar fotos." };
     }
   }
 

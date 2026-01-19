@@ -7,7 +7,8 @@ import {
   RespostaFormulario,
   DiaTrabalhoPromotora,
   EventoPromotora,
-  Promotora
+  Promotora,
+  Evento
 } from '../../models';
 import { FormularioCreationInterface } from '../../interfaces/Formulario/FormularioInterface';
 import { CampoFormularioCreationInterface } from '../../interfaces/Formulario/CampoFormularioInterface';
@@ -178,6 +179,53 @@ class FormularioController {
     } catch (error: any) {
       console.error(`Erro ao buscar formulário com ID ${id}:`, error);
       return { error: true, message: error.message || "Erro desconhecido." };
+    }
+  }
+
+  /**
+   * Busca todos os formulários (e seus campos) associados ao Tipo de Evento
+   * de um evento específico.
+   */
+  async findFormulariosByEventoId(eventoId: number) {
+    try {
+      // 1. Descobrir qual é o tipo do evento
+      const evento = await Evento.findByPk(eventoId, {
+        attributes: ['id', 'tipo_evento_id']
+      });
+
+      if (!evento) {
+        return { error: true, message: 'Evento não encontrado.' };
+      }
+
+      if (!evento.tipo_evento_id) {
+        return []; // Evento sem tipo definido não tem formulários automáticos
+      }
+
+      // 2. Buscar formulários vinculados a esse tipo de evento
+      const formularios = await Formulario.findAll({
+        where: {
+          tipo_evento_id: evento.tipo_evento_id
+        },
+        include: [
+          {
+            model: CampoFormulario,
+            as: 'campos',
+            // Ordenar campos, se tiver uma ordem definida ou pelo ID
+            order: [['id', 'ASC']] 
+          },
+          {
+             model: TipoEvento,
+             as: 'tipo_evento',
+             attributes: ['id', 'nome']
+          }
+        ]
+      });
+
+      return formularios;
+
+    } catch (error: any) {
+      console.error(`Erro ao buscar formulários do evento ${eventoId}:`, error);
+      return { error: true, message: error.message || "Erro ao buscar formulários." };
     }
   }
 

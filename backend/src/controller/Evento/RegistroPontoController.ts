@@ -6,7 +6,7 @@ import {
 } from '../../models';
 import { TipoRegistroEnum } from '../../enum/TipoRegistroEnum';
 import notificationService from '../../services/NotificationService';
-import { s3 } from '../../config/s3'; // Importar s3
+import { s3 } from '../../config/s3';
 
 type RegistroPontoPayload = {
   evento_id: number;
@@ -19,27 +19,33 @@ class RegistroPontoController {
   async registrarPonto(
     data: RegistroPontoPayload, 
     promotora_id_logada: number,
-    file?: Express.Multer.File // Arquivo vindo do Multer
+    file?: Express.Multer.File
   ) {
     const t = await sequelize.transaction();
     try {
       const { evento_id, tipo_registro, localizacao } = data;
-      const agora = new Date();
-      const dataHoje = agora.toISOString().substring(0, 10);
+      
+      const agora = new Date(); // Objeto Date padrão (UTC no backend, mas absoluto)
+
+      // --- CORREÇÃO DE FUSO HORÁRIO (BRASIL) ---
+      // Garante que 'hoje' seja o dia no Brasil, mesmo que o servidor seja UTC
+      const dataHoje = agora.toLocaleDateString('en-CA', { 
+        timeZone: 'America/Sao_Paulo' 
+      }); // Retorna YYYY-MM-DD baseado no horário de Brasília
 
       // --- VALIDAÇÃO DE FOTO NA ENTRADA ---
       if (tipo_registro === TipoRegistroEnum.Entrada && !file) {
         throw new Error('É obrigatório enviar uma foto sua para registrar a Entrada.');
       }
 
-      // 1. Encontrar a Diária de Trabalho
+      // 1. Encontrar a Diária de Trabalho do dia (no fuso Brasil)
       const diaTrabalho = await this.findDiaTrabalhoDeHoje(
         promotora_id_logada, 
         evento_id, 
         dataHoje
       );
 
-      // --- UPLOAD PARA S3 (SE HOUVER ARQUIVO) ---
+      // --- UPLOAD PARA S3 ---
       let fotoUrl: string | null = null;
       if (file) {
         const nomeArquivo = `pontos/evento_${evento_id}/promotora_${promotora_id_logada}/${agora.getTime()}_${tipo_registro}.jpg`;
@@ -53,17 +59,17 @@ class RegistroPontoController {
         fotoUrl = uploadResult.Location;
       }
 
-      // 2. Cria o log de auditoria com a foto (se houver)
+      // 2. Cria o log de auditoria
       const novoRegistro = await RegistroPonto.create({
         promotora_id: promotora_id_logada,
         evento_id: evento_id,
         hora_registro: agora,
         tipo_registro: tipo_registro,
         localizacao: localizacao,
-        foto_url: fotoUrl // Salva URL
+        foto_url: fotoUrl
       }, { transaction: t });
 
-      // 3. Atualiza a Diária de Trabalho com base no tipo
+      // 3. Atualiza a Diária e Calcula Horas
       switch (tipo_registro) {
         case TipoRegistroEnum.Entrada:
           if (diaTrabalho.horario_entrada) throw new Error('Você já registrou a entrada hoje.');
@@ -85,34 +91,49 @@ class RegistroPontoController {
         case TipoRegistroEnum.FimIntervalo:
           if (!diaTrabalho.horario_inicio_intervalo) throw new Error('Registre o Início do Intervalo antes de voltar.');
           if (diaTrabalho.horario_fim_intervalo) throw new Error('Você já registrou volta do intervalo.');
+          
           await diaTrabalho.update({ horario_fim_intervalo: agora }, { transaction: t });
           break;
 
         case TipoRegistroEnum.Saida:
           if (!diaTrabalho.horario_entrada) throw new Error('Registre a entrada antes da saída.');
           if (diaTrabalho.horario_saida) throw new Error('Você já registrou a saída hoje.');
+          
+          // Validação de consistência de intervalo
           if (diaTrabalho.horario_inicio_intervalo && !diaTrabalho.horario_fim_intervalo) {
-            throw new Error('Registre o fim do intervalo antes da Saída.');
+            throw new Error('Você iniciou uma pausa. Registre o retorno do intervalo antes de finalizar o dia.');
           }
 
-          // Cálculo de horas
+          // === CÁLCULO AUTOMÁTICO DAS HORAS TRABALHADAS ===
+          
+          // Datas baseadas em UTC (Math agnóstico de fuso)
           const entradaTime = new Date(diaTrabalho.horario_entrada).getTime();
           const saidaTime = agora.getTime();
-          const diffTotalMs = saidaTime - entradaTime;
           
-          let diffIntervaloMs = 0;
+          // Diferença bruta (Saída - Entrada)
+          let diffTotalMs = saidaTime - entradaTime;
+          
+          // Desconto do Intervalo (se houve)
+          let descontoIntervaloMs = 0;
           if (diaTrabalho.horario_inicio_intervalo && diaTrabalho.horario_fim_intervalo) {
-            const iIni = new Date(diaTrabalho.horario_inicio_intervalo).getTime();
-            const iFim = new Date(diaTrabalho.horario_fim_intervalo).getTime();
-            diffIntervaloMs = iFim - iIni;
+            const iniInt = new Date(diaTrabalho.horario_inicio_intervalo).getTime();
+            const fimInt = new Date(diaTrabalho.horario_fim_intervalo).getTime();
+            descontoIntervaloMs = fimInt - iniInt;
           }
 
-          const diffLiquidaMs = diffTotalMs - diffIntervaloMs;
-          const horas_trabalhadas = parseFloat((diffLiquidaMs / (1000 * 60 * 60)).toFixed(2));
+          // Tempo Líquido
+          const tempoLiquidoMs = diffTotalMs - descontoIntervaloMs;
+
+          // Converter ms -> horas (decimal)
+          // Ex: 90 minutos = 1.5 horas
+          const horasReais = tempoLiquidoMs / (1000 * 60 * 60);
+          
+          // Arredondar para 2 casas decimais (Ex: 8.55) e garantir que não seja negativo
+          const horasTrabalhadasFinal = Math.max(0, parseFloat(horasReais.toFixed(2)));
 
           await diaTrabalho.update({ 
             horario_saida: agora, 
-            horas_trabalhadas: horas_trabalhadas
+            horas_trabalhadas: horasTrabalhadasFinal
           }, { transaction: t });
           break;
         
@@ -120,11 +141,14 @@ class RegistroPontoController {
           throw new Error('Tipo de registro desconhecido.');
       }
 
+      // Notificação Assíncrona
       notificationService.notificarRegistroPonto(novoRegistro.id, { transaction: t })
-        .then(() => console.log("Notificação de registro de ponto enviada com sucesso."))
-        .catch(err => console.error("Erro ao enviar notificação de registro de ponto:", err.message));
+        .then(() => console.log("Notificação de ponto enviada."))
+        .catch(err => console.error("Erro notificação ponto:", err.message));
       
       await t.commit();
+      
+      // Recarrega o objeto atualizado para retornar ao front
       await diaTrabalho.reload(); 
       
       return { 
@@ -144,8 +168,15 @@ class RegistroPontoController {
     const alocacao = await EventoPromotora.findOne({ where: { promotora_id, evento_id } });
     if (!alocacao) throw new Error('Promotora não está alocada neste evento.');
 
-    const diaTrabalho = await DiaTrabalhoPromotora.findOne({ where: { evento_promotora_id: alocacao.id, data_trabalho: dataHoje } });
-    if (!diaTrabalho) throw new Error('Você não está escalada para trabalhar neste evento hoje.');
+    // Busca pela DATA (YYYY-MM-DD) calculada com o fuso correto
+    const diaTrabalho = await DiaTrabalhoPromotora.findOne({ 
+      where: { 
+        evento_promotora_id: alocacao.id, 
+        data_trabalho: dataHoje // Aqui a mágica acontece
+      } 
+    });
+    
+    if (!diaTrabalho) throw new Error(`Você não está escalada para trabalhar neste evento hoje (${dataHoje}).`);
 
     return diaTrabalho;
   }

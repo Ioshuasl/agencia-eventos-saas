@@ -1,191 +1,229 @@
 import { useState, type ChangeEvent } from 'react';
-import { useForm, Controller, type SubmitHandler } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm, Controller } from 'react-hook-form';
 import { toast } from 'react-toastify';
-import { Plus, UploadCloud, X, Receipt, TrendingDown } from 'lucide-react';
-
+import { 
+  Plus, 
+  X, 
+  Receipt, 
+  TrendingDown, 
+  Loader2, 
+  Wallet,
+  Camera
+} from 'lucide-react';
 import { createAjuste } from '@/api/AjusteDiaria/AjusteDiariaService';
 import { AjusteDiariaTipoEnum } from '@/enum/AjusteDiariaTipoEnum';
-import { ajusteDiariaSchema, type AjusteDiariaFormData } from '@/schemas/AjusteDiariaSchema';
-
-import { LoadingButton } from '@/components/ui/LoadingButton';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { MaskedInput } from '@/components/ui/MaskedInput';
 
 interface AjusteFormProps {
   diaTrabalhoId: number;
   onAjusteSubmit: () => void;
 }
 
+type FormData = {
+  descricao: string;
+  valor: string;
+};
+
+// Formata para visualização: 1234 -> R$ 12,34
+const formatCurrency = (value: string) => {
+  if (!value) return "";
+  const onlyDigits = value.replace(/\D/g, "");
+  if (onlyDigits === "") return "";
+  const number = Number(onlyDigits) / 100;
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2
+  }).format(number);
+};
+
+// Converte de volta para número: R$ 12,34 -> 12.34
+const parseCurrencyToNumber = (value: string) => {
+  if (!value) return 0;
+  const onlyDigits = value.replace(/\D/g, "");
+  return Number(onlyDigits) / 100;
+};
+
 const AjusteDiariaForm: React.FC<AjusteFormProps> = ({ diaTrabalhoId, onAjusteSubmit }) => {
   const [comprovante, setComprovante] = useState<File | null>(null);
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-    reset,
-    control,
-    watch,
-    setValue
-  } = useForm<AjusteDiariaFormData>({
-    resolver: zodResolver(ajusteDiariaSchema) as any,
-    defaultValues: {
-      tipo: AjusteDiariaTipoEnum.GASTO_EXTRA,
-      descricao: "",
-      valor: undefined
-    }
+  const [tipo, setTipo] = useState<AjusteDiariaTipoEnum>(AjusteDiariaTipoEnum.GASTO_EXTRA);
+  
+  const { register, handleSubmit, control, reset, formState: { isSubmitting, errors } } = useForm<FormData>({
+    defaultValues: { descricao: '', valor: '' }
   });
-
-  const tipoSelecionado = watch('tipo');
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) return toast.error("Máximo 5MB.");
+      if (file.size > 5 * 1024 * 1024) return toast.error("O arquivo deve ter no máximo 5MB.");
       setComprovante(file);
-      setValue('comprovante', file as any, { shouldValidate: true });
     }
   };
 
-  const handleRemoveFile = () => {
-    setComprovante(null);
-    setValue('comprovante', undefined, { shouldValidate: true });
-  };
+  const onSubmit = async (data: FormData) => {
+    if (tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && !comprovante) {
+      return toast.warning("É obrigatório anexar a foto do comprovante.");
+    }
 
-  const onSubmit: SubmitHandler<AjusteDiariaFormData> = async (data) => {
+    const valorNumerico = parseCurrencyToNumber(data.valor);
+    if (valorNumerico <= 0) return toast.warning("O valor deve ser maior que zero.");
+
     try {
-      if (data.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && !comprovante) {
-        toast.error("Anexe a foto do comprovante.");
-        return;
-      }
-      await createAjuste(diaTrabalhoId, { ...data, comprovante: comprovante || undefined });
-      toast.success("Lançamento salvo!");
-      reset();
+      await createAjuste(diaTrabalhoId, {
+        tipo,
+        descricao: data.descricao,
+        valor: valorNumerico,
+        comprovante: comprovante || undefined
+      });
+      
+      toast.success("Lançamento adicionado com sucesso!");
+      reset({ descricao: '', valor: '' }); 
       setComprovante(null);
-      onAjusteSubmit();
+      onAjusteSubmit(); // Atualiza a lista pai
     } catch (err: any) {
-      toast.error(err.response?.data?.message || "Erro ao salvar.");
+      toast.error(err.response?.data?.message || "Erro ao salvar lançamento.");
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 p-4 bg-white rounded-xl shadow-sm border border-gray-100">
-
-      {/* MOBILE UX: Segmented Control em vez de Select Dropdown */}
-      <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-lg">
-        <Controller
-          name="tipo"
-          control={control}
-          render={({ field }) => (
-            <>
-              <button
-                type="button"
-                onClick={() => { field.onChange(AjusteDiariaTipoEnum.GASTO_EXTRA); }}
-                className={cn(
-                  "flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-md transition-all",
-                  field.value === AjusteDiariaTipoEnum.GASTO_EXTRA
-                    ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5"
-                    : "text-gray-500 hover:text-gray-700"
-                )}
-              >
-                <Receipt className="w-4 h-4" /> Gasto Extra
-              </button>
-              <button
-                type="button"
-                onClick={() => { field.onChange(AjusteDiariaTipoEnum.DESCONTO); setComprovante(null); }}
-                className={cn(
-                  "flex items-center justify-center gap-2 py-2.5 text-sm font-semibold rounded-md transition-all",
-                  field.value === AjusteDiariaTipoEnum.DESCONTO
-                    ? "bg-white text-red-600 shadow-sm ring-1 ring-black/5"
-                    : "text-gray-500 hover:text-gray-700"
-                )}
-              >
-                <TrendingDown className="w-4 h-4" /> Desconto
-              </button>
-            </>
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      {/* HEADER / TABS */}
+      <div className="p-1 bg-gray-50 border-b border-gray-100 flex gap-1">
+        <button
+          type="button"
+          onClick={() => setTipo(AjusteDiariaTipoEnum.GASTO_EXTRA)}
+          className={cn(
+            "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all duration-300",
+            tipo === AjusteDiariaTipoEnum.GASTO_EXTRA 
+              ? "bg-emerald-500 text-white shadow-md shadow-emerald-200" 
+              : "text-gray-500 hover:bg-gray-100"
           )}
-        />
+        >
+          <Receipt className="w-4 h-4" /> Gasto Extra
+        </button>
+        <button
+          type="button"
+          onClick={() => { setTipo(AjusteDiariaTipoEnum.DESCONTO); setComprovante(null); }}
+          className={cn(
+            "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all duration-300",
+            tipo === AjusteDiariaTipoEnum.DESCONTO 
+              ? "bg-rose-500 text-white shadow-md shadow-rose-200" 
+              : "text-gray-500 hover:bg-gray-100"
+          )}
+        >
+          <TrendingDown className="w-4 h-4" /> Desconto
+        </button>
       </div>
 
-      <div className="space-y-4">
-        <Input
-          label="Descrição do Lançamento"
-          placeholder={
-            tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA
-              ? "Ex: Gasto extra de compra de material"
-              : "Ex: Adiantamento"
-          }
-          error={errors.descricao?.message}
-          {...register('descricao')}
-          className="h-12" // Touch target maior
-        />
-
-        <Controller
-          name="valor"
-          control={control}
-          render={({ field: { onChange, value, ...restField } }) => (
-            <MaskedInput
-              label="Valor (R$)"
-              {...restField}
-              // Converte undefined/null para string vazia para o input não quebrar
-              value={value !== undefined && value !== null ? String(value) : ""}
-
-              mask={Number}
-              scale={2}
-              thousandsSeparator="."
-              padFractionalZeros={true}
-              normalizeZeros={true}
-              radix=","
-              mapToRadix={['.']}
-              placeholder="0,00"
-              className="h-12 font-mono text-lg"
-              error={errors.valor?.message}
-
-              //@ts-ignore
-              onAccept={(val, mask: any) => {
-                const numericValue = mask.unmaskedValue ? Number(mask.unmaskedValue) : undefined;
-                onChange(numericValue);
-              }}
+      <form onSubmit={handleSubmit(onSubmit)} className="p-5 space-y-5">
+        
+        {/* INPUT DE VALOR (HERO) */}
+        <div>
+          <label className={cn("block text-xs font-bold uppercase tracking-wide mb-2 transition-colors", 
+            tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? "text-emerald-600" : "text-rose-600"
+          )}>
+            Valor do {tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? 'Gasto' : 'Desconto'}
+          </label>
+          <div className="relative group">
+            <div className={cn("absolute left-4 top-1/2 -translate-y-1/2 p-2 rounded-full transition-colors", 
+               tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? "bg-emerald-100 text-emerald-600" : "bg-rose-100 text-rose-600"
+            )}>
+              <Wallet className="w-5 h-5" />
+            </div>
+            <Controller
+              name="valor"
+              control={control}
+              rules={{ required: true }}
+              render={({ field: { onChange, value } }) => (
+                <input 
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="R$ 0,00"
+                  value={value}
+                  onChange={(e) => onChange(formatCurrency(e.target.value))}
+                  className={cn(
+                    "w-full h-16 pl-16 pr-4 rounded-2xl border-2 text-2xl font-bold outline-none transition-all placeholder:text-gray-300",
+                    "focus:bg-white bg-gray-50",
+                    tipo === AjusteDiariaTipoEnum.GASTO_EXTRA 
+                      ? "border-transparent focus:border-emerald-500 text-emerald-900" 
+                      : "border-transparent focus:border-rose-500 text-rose-900"
+                  )}
+                />
+              )}
             />
-          )}
-        />
+          </div>
+          {errors.valor && <p className="text-xs text-rose-500 mt-1 font-medium ml-1">Informe o valor.</p>}
+        </div>
 
-        {tipoSelecionado === AjusteDiariaTipoEnum.GASTO_EXTRA && (
-          <div className="space-y-2">
-            <span className="text-sm font-medium text-gray-700">Comprovante *</span>
+        {/* DESCRIÇÃO */}
+        <div>
+          <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide mb-1.5 ml-1">Descrição</label>
+          <input 
+            {...register('descricao', { required: true })}
+            placeholder={tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? "Ex: Compra de material, ..." : "Ex: Adiantamento, ..."}
+            className="w-full h-12 px-4 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 focus:bg-white focus:border-gray-400 outline-none transition-all"
+          />
+          {errors.descricao && <p className="text-xs text-rose-500 mt-1 font-medium ml-1">Informe a descrição.</p>}
+        </div>
+
+        {/* UPLOAD (Apenas Gasto Extra) */}
+        {tipo === AjusteDiariaTipoEnum.GASTO_EXTRA && (
+          <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-wide mb-1.5 ml-1">Comprovante</label>
+            
             {!comprovante ? (
-              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 active:scale-[0.99] transition-all">
-                <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                  <UploadCloud className="w-8 h-8 text-gray-400 mb-2" />
-                  <p className="text-sm text-gray-500 font-medium">Toque para fotografar</p>
+              <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer bg-gray-50 active:bg-emerald-50 active:border-emerald-300 transition-all group hover:bg-gray-100">
+                <div className="bg-white p-3 rounded-full shadow-sm mb-2 group-hover:scale-110 transition-transform">
+                  <Camera className="w-6 h-6 text-gray-400 group-hover:text-emerald-500" />
                 </div>
-                <input type="file" className="hidden" accept="image/*" capture="environment" onChange={handleFileChange} />
+                <span className="text-xs font-bold text-gray-500 group-hover:text-emerald-600">Tirar foto do recibo</span>
+                <input type="file" className="hidden" onChange={handleFileChange} />
               </label>
             ) : (
-              <div className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-xl">
+              <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-100 rounded-2xl shadow-sm">
                 <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="bg-white p-2 rounded-lg border border-green-100">
-                    <Receipt className="w-5 h-5 text-green-600" />
+                  <div className="bg-white p-2 rounded-xl text-emerald-600 border border-emerald-100 shadow-sm">
+                    <Receipt className="w-5 h-5" />
                   </div>
-                  <span className="text-sm font-medium text-green-900 truncate">{comprovante.name}</span>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wide">Arquivo Anexado</span>
+                    <span className="text-sm text-emerald-600 truncate">{comprovante.name}</span>
+                  </div>
                 </div>
-                <Button type="button" variant="ghost" size="icon" onClick={handleRemoveFile} className="text-red-500 hover:bg-red-50">
+                <button 
+                  type="button" 
+                  onClick={() => setComprovante(null)} 
+                  className="p-2 bg-white text-rose-500 rounded-xl hover:bg-rose-50 border border-transparent hover:border-rose-100 transition-all shadow-sm"
+                >
                   <X className="w-5 h-5" />
-                </Button>
+                </button>
               </div>
             )}
-            {errors.comprovante && <p className="text-xs text-red-500 font-medium">Foto obrigatória.</p>}
           </div>
         )}
-      </div>
 
-      <LoadingButton type="submit" isLoading={isSubmitting} className="w-full h-12 text-base bg-[#e30613] hover:bg-[#e30613]/90 text-white rounded-xl shadow-md">
-        <Plus className="w-5 h-5 mr-2" /> Salvar Lançamento
-      </LoadingButton>
-    </form>
+        {/* BOTÃO DE SALVAR */}
+        <button 
+          type="submit" 
+          disabled={isSubmitting}
+          className={cn(
+            "w-full h-14 font-bold text-white rounded-2xl flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] disabled:opacity-70 disabled:scale-100 transition-all text-lg",
+            tipo === AjusteDiariaTipoEnum.GASTO_EXTRA 
+              ? "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200" 
+              : "bg-rose-500 hover:bg-rose-600 shadow-rose-200"
+          )}
+        >
+          {isSubmitting ? (
+            <Loader2 className="animate-spin w-6 h-6"/>
+          ) : (
+            <>
+              <Plus className="w-6 h-6" /> 
+              {tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? "Registrar Gasto Extra" : "Registrar Desconto"}
+            </>
+          )}
+        </button>
+      </form>
+    </div>
   );
 };
 

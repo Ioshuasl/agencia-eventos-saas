@@ -414,7 +414,7 @@ class EventoController {
                   {
                     model: RespostaFormulario,
                     as: 'respostas_formulario',
-                    include: [{ model: CampoFormulario, as: 'campo', attributes: ['id', 'label', 'tipo_campo'] }]
+                    include: [{ model: CampoFormulario, as: 'campo' }]
                   },
                   {
                     model: AjusteDiaria,

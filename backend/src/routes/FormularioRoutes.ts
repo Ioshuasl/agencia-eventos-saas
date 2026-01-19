@@ -53,6 +53,20 @@ formularioRoutes.get(
   }
 );
 
+formularioRoutes.get(
+  '/formularios/evento/:eventoId',
+  authenticateToken,
+  // Não usamos can(...) aqui pois é uma rota utilitária para quem está trabalhando no evento
+  // Poderíamos criar um middleware específico 'canParticipateInEvento', mas por ora o AuthToken basta
+  async (req, res) => {
+    const eventoId = parseInt(req.params.eventoId, 10);
+    const resultado = await FormularioController.findFormulariosByEventoId(eventoId);
+
+    if (resultado && 'error' in resultado) return res.status(404).json(resultado);
+    return res.status(200).json(resultado);
+  }
+);
+
 // PUT /formularios/:id
 formularioRoutes.put(
   '/formularios/:id',
