@@ -31,15 +31,18 @@ const NovoEventoPage = () => {
   };
 
   return (
-    <>
+    // Adicionei o container para alinhar com o design da página de edição
+    // p-4 garante que no mobile o formulário não cole nas bordas da tela
+    <div className="container mx-auto max-w-5xl p-4 animate-in fade-in duration-300">
       <title>Novo Orçamento</title>
+      
       <EventoForm
         isEditing={false}
         onSave={handleSave}
         onRefresh={() => {}} // Não é necessário refresh em criação
         onCancel={handleCancel}
       />
-    </>
+    </div>
   );
 };
 

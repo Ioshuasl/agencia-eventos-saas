@@ -3,10 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { PlusIcon } from 'lucide-react';
 
 import { type EventoInterface } from '../../../types/Evento/EventoInterface';
 import { getEventos, deleteEvento } from '../../../api/Evento/eventoService';
-
 import { getClientesList } from '../../../api/Cliente/ClienteService'; 
 import { getTiposEvento } from '../../../api/Evento/tipoEventoService'; 
 import { type ClienteInterface } from '../../../types/Cliente/ClienteInterface';
@@ -14,10 +14,8 @@ import { type TipoEventoInterface } from '../../../types/Evento/TipoEventoInterf
 import EventoFilters, { type EventoFilterState } from './components/EventoFilters';
 
 import EventoList from './components/EventoList';
-import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '@/components/ui/Button';
+import ConfirmModal from '@/components/ui/ConfirmModal'; 
 
-// Define os tipos para as listas de filtro
 type ClienteListItem = Pick<ClienteInterface, 'id' | 'nome_fantasia'>;
 type TipoEventoListItem = Pick<TipoEventoInterface, 'id' | 'nome'>;
 
@@ -28,31 +26,26 @@ const EventosPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // --- 2. Listas para popular os filtros ---
   const [clientesList, setClientesList] = useState<ClienteListItem[]>([]);
   const [tiposEventoList, setTiposEventoList] = useState<TipoEventoListItem[]>([]);
 
-  // --- 3. Novo estado de filtros unificado ---
   const [filters, setFilters] = useState<EventoFilterState>({
-    status: '', // Mantém o default
+    status: '',
     clienteId: 'all',
     tipoEventoId: 'all',
     dataInicio: '',
     dataFim: '',
   });
 
-  // Modal de confirmação
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [eventoToDelete, setEventoToDelete] = useState<EventoInterface | null>(null);
 
-  // --- 4. Carrega dados para os filtros ---
   useEffect(() => {
     const loadFilterData = async () => {
       try {
-        // Carrega clientes e tipos de evento em paralelo
         const [clientesData, tiposData] = await Promise.all([
           getClientesList(),
-          getTiposEvento() // Usando a função do seu tipoEventoService
+          getTiposEvento()
         ]);
         setClientesList(clientesData);
         setTiposEventoList(tiposData);
@@ -63,12 +56,10 @@ const EventosPage = () => {
     loadFilterData();
   }, []);
 
-  // --- 5. Atualiza a função de busca ---
   const fetchEventos = async (currentFilters: EventoFilterState) => {
     setIsLoading(true);
     setError(null);
     try {
-      // Passa o objeto de filtros completo para o service
       const data = await getEventos(currentFilters);
       setEventos(data);
     } catch (err) {
@@ -80,7 +71,6 @@ const EventosPage = () => {
     }
   };
 
-  // --- 6. Atualiza o useEffect para observar o objeto de filtros ---
   useEffect(() => {
     fetchEventos(filters);
   }, [filters]);
@@ -118,16 +108,14 @@ const EventosPage = () => {
     setEventoToDelete(null);
   };
 
-  // --- 8. Novas funções de handler para os filtros ---
   const handleFilterChange = (filterName: keyof EventoFilterState, value: string) => {
-    // Se o valor for "all", armazena 'undefined' para limpar o filtro no backend
     const realValue = value === 'all' ? undefined : value;
     setFilters(prev => ({ ...prev, [filterName]: realValue }));
   };
 
   const handleResetFilters = () => {
     setFilters({
-      status: '', // Volta ao default
+      status: '',
       clienteId: 'all',
       tipoEventoId: 'all',
       dataInicio: '',
@@ -136,19 +124,32 @@ const EventosPage = () => {
   };
 
   return (
-    <div className="container p-4 bg-white mx-auto min-h-full">
+    <div className="container mx-auto p-4 min-h-full max-w-7xl">
       <title>Eventos</title>
-      <header className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800">Gestão de Eventos</h1>
-        <Button 
+      
+      {/* HEADER AJUSTADO PARA MOBILE */}
+      <header className="flex items-center justify-between mb-6 gap-3">
+        <div>
+           {/* Texto menor no mobile (xl) e maior no desktop (3xl) para não brigar com o botão */}
+           <h1 className="text-xl sm:text-3xl font-bold text-gray-800 truncate">Gestão de Eventos</h1>
+           
+           {/* Subtítulo oculto no mobile (hidden sm:block) para economizar espaço vertical e alinhar o header */}
+           <p className="hidden sm:block text-gray-500 text-sm mt-1">Gerencie seus orçamentos e eventos</p>
+        </div>
+        
+        {/* Botão sempre alinhado à direita, sem largura total no mobile */}
+        <button 
           onClick={handleNavigateToCreate}
-          className="bg-[#e30613] text-white hover:bg-[#e30613]/90"
+          className="shrink-0 inline-flex items-center justify-center px-3 sm:px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#e30613] hover:bg-[#e30613]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#e30613] transition-colors"
         >
-          Novo Evento
-        </Button>
+          <PlusIcon className="w-5 h-5 sm:mr-2" />
+          {/* O texto "Novo Evento" pode ser oculto em telas MUITO pequenas se quiser, mas aqui deixei visível */}
+          <span className="hidden sm:inline">Novo Evento</span> 
+          <span className="sm:hidden">Novo</span> 
+        </button>
       </header>
 
-      {/* --- 9. Remove o <select> antigo e adiciona o componente de Filtros --- */}
+      {/* FILTROS (Accordion) */}
       <EventoFilters
         filters={filters}
         onFilterChange={handleFilterChange}
@@ -157,14 +158,28 @@ const EventosPage = () => {
         tiposEventoList={tiposEventoList}
       />
 
-      <main>
-        {isLoading && <p className="text-center text-gray-500">Carregando eventos...</p>}
-        {error && <p className="text-center text-red-500">{error}</p>}
+      <main className="mt-6">
+        {isLoading && (
+          <div className="flex justify-center py-10">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#e30613]"></div>
+          </div>
+        )}
+        
+        {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded relative" role="alert">
+                <span className="block sm:inline">{error}</span>
+            </div>
+        )}
+        
         {!isLoading && !error && (
           <>
-            <p className="text-sm text-gray-600 mb-4">
-              Exibindo {eventos.length} eventos.
-            </p>
+            <div className="mb-4 flex items-center justify-between">
+                <p className="text-sm text-gray-600">
+                Exibindo <strong>{eventos.length}</strong> eventos.
+                </p>
+            </div>
+            
+            {/* LISTA (Cards no Mobile / Tabela no Desktop) */}
             <EventoList
               eventos={eventos}
               onDelete={confirmDelete}
