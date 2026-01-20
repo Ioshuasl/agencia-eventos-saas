@@ -536,7 +536,7 @@ class EventoController {
         tipo: LancamentoTipoEnum.Receber,
         categoria_entidade: CategoriaEntidadeEnum.Cliente,
         entidade_id: evento.cliente_id,
-        descricao: `Pagamento ${evento.cliente?.nome_fantasia}`,
+        descricao: `Recebimento ${evento.cliente?.nome_fantasia}`,
         valor: evento.valor,
         data_vencimento: evento.previsao_recebimento,
         usuario_lancamento: usuarioId,

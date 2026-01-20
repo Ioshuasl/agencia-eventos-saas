@@ -1,8 +1,8 @@
+// components/Dashboard/EscalaCard.tsx
 import React from 'react';
 import { type EscalaDoDiaItem } from '@/types/Dashboard/DashboardInterface';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { MapPin, User, Phone, ArrowRight, CalendarClock } from 'lucide-react';
+import { MapPin, Clock, Briefcase, User } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 interface EscalaCardProps {
   item: EscalaDoDiaItem;
@@ -10,101 +10,57 @@ interface EscalaCardProps {
 }
 
 export const EscalaCard: React.FC<EscalaCardProps> = ({ item, onClick }) => {
-  const { promotora, evento_contexto, escala_planejada, financeiro_estimado, execucao_ponto } = item;
+  const { promotora, evento_contexto, escala_planejada, execucao_ponto } = item;
 
-  // Refatorado: Formata strings "HH:mm:ss" ou ISO para "HH:mm"
-  const formatTime = (timeStr: string | null) => {
-    if (!timeStr) return '--:--';
-    
-    // Se vier ISO (ex: registro de ponto ou created_at), converte data completa
-    if (timeStr.includes('T')) {
-        return new Date(timeStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    }
-    
-    // Se vier Time String do banco (ex: "08:00:00"), apenas corta os segundos
-    return timeStr.substring(0, 5);
+  // Formata hora (remove segundos)
+  const formatTime = (timeStr: string | null) => timeStr ? timeStr.substring(0, 5) : '--:--';
+
+  // Lógica de Status (baseada na existência de pontos)
+  const getStatus = () => {
+    if (execucao_ponto.length > 0) return { label: 'Em Andamento', style: 'bg-emerald-100 text-emerald-700 border-emerald-200' };
+    return { label: 'Pendente', style: 'bg-amber-100 text-amber-700 border-amber-200' };
   };
 
+  const statusInfo = getStatus();
+
   return (
-    <Card 
+    <div 
       onClick={onClick}
-      className="group cursor-pointer border border-gray-100 shadow-sm hover:shadow-md hover:border-[#e30613]/30 transition-all duration-300 bg-white rounded-xl overflow-hidden"
+      className="group relative p-4 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 transition-all cursor-pointer overflow-hidden mb-3"
     >
-      {/* Header com linha de destaque sutil */}
-      <div className="h-1 w-full bg-gray-100 group-hover:bg-[#e30613] transition-colors duration-300" />
+      {/* Efeito de Hover na Borda Esquerda */}
+      <div className="absolute left-0 top-0 bottom-0 w-1 bg-transparent group-hover:bg-[#e30613] transition-all"></div>
       
-      <CardHeader className="flex flex-row items-start justify-between p-5 pb-2 space-y-0">
+      <div className="flex justify-between items-start mb-2 pl-2">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-gray-50 border border-gray-100 overflow-hidden flex-shrink-0">
-            {promotora.foto ? (
-              <img src={promotora.foto} alt={promotora.nome} className="h-full w-full object-cover" />
-            ) : (
-              <div className="h-full w-full flex items-center justify-center text-gray-400">
-                <User size={18} />
-              </div>
-            )}
-          </div>
+          <Avatar className="h-10 w-10 border border-slate-100">
+             <AvatarImage src={promotora.foto || undefined} />
+             <AvatarFallback className="bg-slate-100 text-slate-400"><User size={16}/></AvatarFallback>
+          </Avatar>
           <div>
-            <h3 className="text-sm font-bold text-gray-900 leading-tight">{promotora.nome}</h3>
-            <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
-              <Phone size={10} /> {promotora.telefone}
+            <p className="font-bold text-slate-800 text-sm group-hover:text-[#e30613] transition-colors line-clamp-1">
+                {promotora.nome}
+            </p>
+            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-tight">
+              <Clock size={10} /> 
+              {formatTime(escala_planejada.entrada_prevista)} - {formatTime(escala_planejada.saida_prevista)}
             </div>
           </div>
         </div>
-        <Badge variant="outline" className="text-[10px] font-medium text-gray-500 border-gray-200 uppercase tracking-wide">
-          {evento_contexto.tipo}
-        </Badge>
-      </CardHeader>
 
-      <CardContent className="p-5 pt-2 grid gap-4">
-        {/* Informações do Evento */}
-        <div>
-          <p className="text-xs font-bold text-[#e30613] uppercase tracking-wider mb-0.5">Evento</p>
-          <p className="text-sm font-medium text-gray-800 truncate" title={evento_contexto.cliente}>
-            {evento_contexto.cliente}
-          </p>
-          <p className="text-xs text-gray-400 font-mono">#{evento_contexto.codigo}</p>
-        </div>
-
-        {/* Linha do Tempo e Ponto */}
-        <div className="flex justify-between items-end border-t border-gray-50 pt-3">
-            <div>
-                <div className="flex items-center gap-1 text-xs text-gray-400 mb-1">
-                    <CalendarClock size={12} /> <span className="uppercase font-semibold">Agenda</span>
-                </div>
-                <div className="flex items-center text-sm font-medium text-gray-700 bg-gray-50 px-2 py-1 rounded-md">
-                    {/* Exibe o horário planejado (Início -> Fim) */}
-                    <span>{formatTime(escala_planejada.entrada_prevista || '')}</span>
-                    <ArrowRight size={12} className="mx-1 text-gray-300" />
-                    <span>{formatTime(escala_planejada.saida_prevista || '')}</span>
-                </div>
-            </div>
-
-            {/* Indicador de Status do Ponto */}
-            <div className="text-right">
-                 <div className="flex items-center justify-end gap-1 text-xs text-gray-400 mb-1">
-                    <MapPin size={12} /> <span className="uppercase font-semibold">Ponto</span>
-                </div>
-                {execucao_ponto.length > 0 ? (
-                    <Badge className="bg-green-50 text-green-700 hover:bg-green-100 border-0 text-xs px-2">
-                        {execucao_ponto.length} registro(s)
-                    </Badge>
-                ) : (
-                    <span className="text-xs text-gray-400 italic">Pendente</span>
-                )}
-            </div>
-        </div>
-        
-        {/* Rodapé Financeiro */}
-        <div className="flex justify-between items-center pt-1">
-            <span className="text-xs text-gray-400">Total Previsto</span>
-            <div className="flex items-center gap-1 text-[#e30613] font-bold">
-                <span className="text-sm">R$</span>
-                <span className="text-lg">{financeiro_estimado.total_dia}</span>
-            </div>
-        </div>
-
-      </CardContent>
-    </Card>
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${statusInfo.style}`}>
+          {statusInfo.label}
+        </span>
+      </div>
+      
+      <div className="flex flex-col gap-1 pl-14">
+        <p className="text-xs text-slate-600 font-medium flex items-center gap-1.5 line-clamp-1">
+          <Briefcase size={12} className="text-[#e30613]" /> {evento_contexto.cliente}
+        </p>
+        <p className="text-[11px] text-slate-400 flex items-center gap-1.5 italic line-clamp-1" title={evento_contexto.local_evento || 'Local não definido'}>
+          <MapPin size={11} /> {evento_contexto.local_evento || 'Local a definir'}
+        </p>
+      </div>
+    </div>
   );
 };

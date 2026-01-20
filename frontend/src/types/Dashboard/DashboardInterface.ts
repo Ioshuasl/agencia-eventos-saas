@@ -32,6 +32,7 @@ export type EscalaPlanejada = {
 };
 
 export type EventoContexto = {
+  local_evento: string;
   id: number;
   codigo: string;
   cliente: string;

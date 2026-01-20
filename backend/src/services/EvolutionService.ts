@@ -9,6 +9,13 @@ export interface ILocationOptions {
   latitude: number;  // Latitude (ex: -16.686898)
   longitude: number; // Longitude (ex: -49.264794)
 }
+
+export interface IGroupCreateOptions {
+  subject: string;        // Nome do grupo
+  participants: string[]; // Lista de números de telefone
+  description?: string;   // Descrição opcional
+}
+
 export interface IMediaOptions {
   mediatype: "image" | "video" | "audio" | "document" | "sticker";
   mimetype: string;
@@ -453,6 +460,37 @@ export class EvolutionService {
       } catch (error: any) {
         console.error(`   ❌ Erro ao enviar para grupo ${jid}:`, error.response?.data || error.message);
       }
+    }
+  }
+
+  async createGroup(
+    instanceName: string,
+    options: IGroupCreateOptions
+  ): Promise<any> {
+    const endpoint = `/group/create/${instanceName}`;
+
+    try {
+      console.log(`🔨 [EvolutionService] Criando grupo "${options.subject}"...`);
+
+      // Aplica a formatação em todos os números da lista de participantes
+      const participantesFormatados = options.participants.map((numero) => 
+        this.formatNumber(numero)
+      );
+
+      const payload = {
+        subject: options.subject,
+        description: options.description || "",
+        participants: participantesFormatados
+      };
+
+      const response = await this.http.post(endpoint, payload);
+
+      console.log(`   ✅ Grupo criado com sucesso! JID: ${response.data?.groupJid || response.data?.id}`);
+      return response.data;
+      
+    } catch (error: any) {
+      console.error(`   ❌ Erro ao criar grupo "${options.subject}":`, error.response?.data || error.message);
+      throw error;
     }
   }
 }
