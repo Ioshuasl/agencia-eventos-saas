@@ -2,6 +2,13 @@ import axios, { AxiosInstance } from "axios";
 import fs from "fs/promises";
 
 // --- Interfaces de Tipagem ---
+
+export interface ILocationOptions {
+  name: string;      // Nome do local (ex: "Escritório Central")
+  address: string;   // Endereço completo
+  latitude: number;  // Latitude (ex: -16.686898)
+  longitude: number; // Longitude (ex: -49.264794)
+}
 export interface IMediaOptions {
   mediatype: "image" | "video" | "audio" | "document" | "sticker";
   mimetype: string;
@@ -322,6 +329,129 @@ export class EvolutionService {
         if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
       } catch (error: any) {
         console.error(`❌ Erro sendButtons para ${numeroFormatado}:`, error.response?.data || error.message);
+      }
+    }
+  }
+
+  async sendLocation(
+    instanceName: string,
+    numeros: string | string[],
+    location: ILocationOptions,
+    delay: number = 0
+  ): Promise<void> {
+    const listaNumeros = Array.isArray(numeros) ? numeros : [numeros];
+    const endpoint = `/message/sendLocation/${instanceName}`;
+
+    for (const rawNumber of listaNumeros) {
+      const numeroFormatado = this.formatNumber(rawNumber);
+
+      console.log(`\n📍 [EvolutionService] Enviando localização para: ${numeroFormatado}`);
+
+      try {
+        const payload = {
+          number: numeroFormatado,
+          name: location.name,
+          address: location.address,
+          latitude: location.latitude,
+          longitude: location.longitude,
+          delay: delay
+        };
+
+        await this.http.post(endpoint, payload);
+        console.log("   ✔️ Localização enviada com sucesso!");
+
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+
+      } catch (error: any) {
+        console.error(`   ❌ Erro ao enviar localização para ${numeroFormatado}:`, error.response?.data || error.message);
+        // Não lançamos erro (throw) para permitir o envio para os próximos números da lista
+      }
+    }
+  }
+
+  /**
+   * Busca informações de um grupo específico pelo JID.
+   * Endpoint: /group/findGroupInfos/{instance}
+   */
+  async findGroupByJid(instanceName: string, groupJid: string): Promise<any> {
+    const endpoint = `/group/findGroupInfos/${instanceName}`;
+    
+    try {
+      console.log(`🔍 [EvolutionService] Buscando grupo: ${groupJid}`);
+      
+      const response = await this.http.get(endpoint, {
+        params: {
+          groupJid: groupJid
+        }
+      });
+
+      console.log("   ✔️ Grupo encontrado com sucesso!");
+      return response.data;
+    } catch (error: any) {
+      console.error(`   ❌ Erro ao buscar grupo ${groupJid}:`, error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * Lista todos os grupos da instância.
+   * Endpoint: /group/fetchAllGroups/{instance}
+   * @param getParticipants Se true, retorna também a lista de participantes (pode deixar a requisição mais lenta).
+   */
+  async fetchAllGroups(instanceName: string, getParticipants: boolean = false): Promise<any> {
+    const endpoint = `/group/fetchAllGroups/${instanceName}`;
+
+    try {
+      console.log(`kB [EvolutionService] Buscando todos os grupos (Participantes: ${getParticipants})...`);
+      
+      const response = await this.http.get(endpoint, {
+        params: {
+          getParticipants: getParticipants
+        }
+      });
+
+      // O retorno costuma ser um array de grupos
+      const count = Array.isArray(response.data) ? response.data.length : 'N/A';
+      console.log(`   ✔️ Grupos listados com sucesso! Total: ${count}`);
+      
+      return response.data;
+    } catch (error: any) {
+      console.error("   ❌ Erro ao listar grupos:", error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  async sendTextGroup(
+    instanceName: string,
+    groupJids: string | string[],
+    message: string,
+    delay: number = 1000
+  ): Promise<void> {
+    const listaGrupos = Array.isArray(groupJids) ? groupJids : [groupJids];
+    const endpoint = `/message/sendText/${instanceName}`;
+
+    for (const jid of listaGrupos) {
+      console.log(`\n🗣️ [EvolutionService] Enviando msg para grupo: ${jid}`);
+
+      // Validação básica para evitar erros bobos
+      if (!jid.includes("@g.us")) {
+        console.warn(`   ⚠️ O ID '${jid}' não parece ser um grupo (falta @g.us). Tentando enviar mesmo assim...`);
+      }
+
+      try {
+        const response = await this.http.post(endpoint, {
+          number: jid, // Envia o JID "cru", sem formatar
+          text: message,
+          delay: delay,
+        });
+
+        console.log(`   ✔️ Msg Grupo enviada ID: ${response.data?.messageId}`);
+
+        if (delay > 0) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      } catch (error: any) {
+        console.error(`   ❌ Erro ao enviar para grupo ${jid}:`, error.response?.data || error.message);
       }
     }
   }
