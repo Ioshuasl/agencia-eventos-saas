@@ -1,49 +1,34 @@
-// src/pages/Admin/Fornecedores/components/FornecedorFormModal.tsx
-
 import { useEffect, useState, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Rating } from 'react-simple-star-rating';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
-import { cn } from "@/lib/utils";
+import { 
+  X, 
+  Search, 
+  Loader2, 
+  MapPin, 
+  Building2, 
+  User, 
+  Star, 
+  ChevronDown, 
+  ExternalLink,
+  CheckCircle2,
+  Plus
+} from 'lucide-react';
 
-// Tipos e Schemas
 import { type AvaliacaoInterface } from '../../../../types/Avaliacao/AvaliacaoInterface';
 import { type FornecedorInterface } from '../../../../types/Fornecedor/FornecedorInterface';
 import { fornecedorSchema, type FornecedorFormData } from '../../../../schemas/FornecedorSchema';
 import type { EventoAssociadoInterface } from '@/types/Evento/EventoInterface';
 
-// Services
 import { createFornecedor, updateFornecedor } from '../../../../api/Fornecedor/FornecedorService';
 import { getCategorias, type CategoriaFornecedor } from '../../../../api/Fornecedor/CategoriaService';
 import { buscarCNPJ } from '@/functions/BuscarCnpj';
 import { buscarCEP } from '@/functions/buscarCep';
-
-// Componentes UI
-import { Input } from '../../../../components/ui/Input';
-import { MaskedInput } from '../../../../components/ui/MaskedInput';
-import { Button } from '../../../../components/ui/Button';
-import { LoadingButton } from '@/components/ui/LoadingButton';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ufsBrasil } from '../../../../constants/ufsBrasil';
+import { cn } from "@/lib/utils";
 
-// Componente Novo
 import CategoriaManagerModal from './CategoriaManagerModal';
 
 interface FornecedorFormModalProps {
@@ -53,463 +38,344 @@ interface FornecedorFormModalProps {
   fornecedorToEdit: (FornecedorInterface & { avaliacoes?: AvaliacaoInterface[], eventos?: EventoAssociadoInterface[] }) | null;
 }
 
+// Helpers de Máscara
+const formatCNPJ = (v: string) => v.replace(/\D/g, '').replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2').replace(/(-\d{2})\d+?$/, '$1');
+const formatPhone = (v: string) => v.replace(/\D/g, '').replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2').replace(/(-\d{4})\d+?$/, '$1');
+const formatCEP = (v: string) => v.replace(/\D/g, '').replace(/^(\d{5})(\d)/, '$1-$2').replace(/(-\d{3})\d+?$/, '$1');
+
 const FornecedorFormModal = ({ isOpen, onClose, onSuccess, fornecedorToEdit }: FornecedorFormModalProps) => {
   const [apiError, setApiError] = useState<string | null>(null);
   const [isConsultingCnpj, setIsConsultingCnpj] = useState(false);
   const [isConsultingCep, setIsConsultingCep] = useState(false);
   const [eventos, setEventos] = useState<EventoAssociadoInterface[]>([]);
-
-  // --- Estados para Categoria ---
+  
+  // Categorias
   const [categorias, setCategorias] = useState<CategoriaFornecedor[]>([]);
   const [isCategoriaModalOpen, setIsCategoriaModalOpen] = useState(false);
   const [isLoadingCategorias, setIsLoadingCategorias] = useState(false);
 
   const navigate = useNavigate();
   const isEditing = !!fornecedorToEdit;
-  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+
+  // Estilos Comuns
+  const inputClass = "w-full bg-white border border-gray-300 rounded-lg px-3 py-3 md:py-2.5 text-sm text-gray-700 outline-none focus:border-[#e30613] focus:ring-1 focus:ring-[#e30613] transition-all disabled:bg-gray-100 disabled:text-gray-500 placeholder:text-gray-400";
+  const labelClass = "block text-[11px] md:text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide truncate";
+  const selectWrapperClass = "relative w-full";
+  const selectArrowClass = "absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none w-4 h-4";
 
   const { register, handleSubmit, formState: { errors, isSubmitting }, reset, watch, setValue, control } = useForm<FornecedorFormData>({
     resolver: zodResolver(fornecedorSchema),
     mode: 'onBlur',
   });
 
-  // Função para carregar categorias
+  // Effects
+  useEffect(() => {
+    if (isOpen) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = 'unset';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [isOpen]);
+
   const loadCategorias = useCallback(async () => {
     setIsLoadingCategorias(true);
     try {
       const data = await getCategorias();
       setCategorias(data);
-    } catch (error) {
-      console.error("Erro ao buscar categorias", error);
-      toast.error("Não foi possível carregar as categorias.");
-    } finally {
-      setIsLoadingCategorias(false);
-    }
+    } catch { toast.error("Erro ao carregar categorias."); }
+    finally { setIsLoadingCategorias(false); }
   }, []);
 
-  // Carrega categorias ao abrir o modal
   useEffect(() => {
-    if (isOpen) {
-      loadCategorias();
-    }
+    if (isOpen) loadCategorias();
   }, [isOpen, loadCategorias]);
 
   useEffect(() => {
     if (isEditing && fornecedorToEdit) {
       setEventos(fornecedorToEdit.eventos || []);
-
       reset({
         ...fornecedorToEdit,
-        // Garante que o ID da categoria seja passado corretamente ou undefined se nulo
+        cnpj: formatCNPJ(fornecedorToEdit.cnpj || ''),
+        telefone: formatPhone(fornecedorToEdit.telefone || ''),
         categoriaFornecedor_id: fornecedorToEdit.categoriaFornecedor_id,
         endereco: {
           ...fornecedorToEdit.endereco,
+          cep: formatCEP(fornecedorToEdit.endereco?.cep || ''),
           estado: fornecedorToEdit.endereco?.estado,
         }
       });
     } else {
+      setEventos([]);
       reset({
-        nome: '',
-        cnpj: '',
-        telefone: '',
-        categoriaFornecedor_id: null,
-        endereco: {
-          logradouro: '', numero: '', complemento: '', bairro: '',
-          cep: '', cidade: '', estado: undefined,
-        }
+        nome: '', cnpj: '', telefone: '', categoriaFornecedor_id: null,
+        endereco: { logradouro: '', numero: '', complemento: '', bairro: '', cep: '', cidade: '', estado: '' }
       });
     }
   }, [isOpen, isEditing, fornecedorToEdit, reset]);
 
-  const onSubmit = async (data: FornecedorFormData) => {
+  const onSubmit = async (data: any) => {
     setApiError(null);
+    const cleanData = {
+        ...data,
+        cnpj: data.cnpj.replace(/\D/g, ''),
+        telefone: data.telefone.replace(/\D/g, ''),
+        endereco: { ...data.endereco, cep: data.endereco.cep.replace(/\D/g, '') }
+    };
+
     try {
       if (isEditing) {
-        await updateFornecedor(fornecedorToEdit!.id, data);
-        toast.success('Fornecedor atualizado com sucesso!');
+        await updateFornecedor(fornecedorToEdit!.id, cleanData);
+        toast.success('Fornecedor atualizado!');
       } else {
-        await createFornecedor(data);
-        toast.success('Fornecedor criado com sucesso!');
+        await createFornecedor(cleanData);
+        toast.success('Fornecedor criado!');
       }
       onSuccess();
-      onClose();
     } catch (error: any) {
-      const errorMessage = error.response?.data?.message || 'Erro ao salvar o fornecedor.';
-      setApiError(errorMessage);
-      toast.error(errorMessage);
+      setApiError(error.response?.data?.message || 'Erro ao salvar.');
     }
   };
 
   const handleConsultaCnpj = async (cnpjValue?: string) => {
     const cnpj = cnpjValue || watch('cnpj');
-    if (!cnpj || cnpj.length < 14) {
-      toast.error("Por favor, digite um CNPJ válido.");
-      return;
-    }
-
+    if (!cnpj || cnpj.length < 14) return toast.warning("CNPJ incompleto.");
+    
     setIsConsultingCnpj(true);
-    setApiError(null);
-
     try {
-      const data = await buscarCNPJ(cnpj);
-
+      const data = await buscarCNPJ(cnpj.replace(/\D/g, ''));
       setValue('nome', data.razao_social, { shouldValidate: true });
-      setValue('telefone', data.ddd_telefone_1, { shouldValidate: true });
-      const logradouroCompleto = data.descricao_tipo_de_logradouro
-        ? `${data.descricao_tipo_de_logradouro} ${data.logradouro}`
-        : data.logradouro;
-      setValue('endereco.logradouro', logradouroCompleto, { shouldValidate: true });
+      
+      if(data.ddd_telefone_1) {
+        const telefoneCompleto = data.ddd_telefone_1 + ((data as any).telefone1 || '');
+        setValue('telefone', formatPhone(telefoneCompleto), { shouldValidate: true });
+      }
+      
+      setValue('endereco.logradouro', data.logradouro, { shouldValidate: true });
       setValue('endereco.numero', data.numero === 'S/N' ? '' : data.numero, { shouldValidate: true });
       setValue('endereco.complemento', data.complemento, { shouldValidate: true });
       setValue('endereco.bairro', data.bairro, { shouldValidate: true });
-      setValue('endereco.cep', data.cep.replace(/[^\d]/g, ''), { shouldValidate: true });
+      setValue('endereco.cep', formatCEP(data.cep), { shouldValidate: true });
       setValue('endereco.cidade', data.municipio, { shouldValidate: true });
       setValue('endereco.estado', data.uf, { shouldValidate: true });
-
-      toast.success("Dados preenchidos via BrasilAPI!");
-    } catch (error: any) {
-      setApiError(error.message || "CNPJ não encontrado.");
-      toast.error("Erro ao consultar CNPJ.");
-    } finally {
-      setIsConsultingCnpj(false);
-    }
+      toast.success("Dados carregados!");
+    } catch (e: any) { toast.error("Erro ao consultar CNPJ."); }
+    finally { setIsConsultingCnpj(false); }
   };
 
   const handleConsultaCep = async (cepValue?: string) => {
     const cep = cepValue || watch('endereco.cep');
-    if (!cep || cep.length < 8) {
-      toast.error("CEP inválido.");
-      return;
-    }
-
+    if (!cep || cep.replace(/\D/g, '').length < 8) return;
+    
     setIsConsultingCep(true);
-    setApiError(null);
     try {
-      const data = await buscarCEP(cep);
-      if (!watch('endereco.logradouro')) {
-        setValue('endereco.logradouro', data.street, { shouldValidate: true });
-      }
-      setValue('endereco.bairro', data.neighborhood, { shouldValidate: true });
-      setValue('endereco.cidade', data.city, { shouldValidate: true });
-      setValue('endereco.estado', data.state as any, { shouldValidate: true });
+      const data = await buscarCEP(cep.replace(/\D/g, ''));
+      setValue('endereco.logradouro', data.street);
+      setValue('endereco.bairro', data.neighborhood);
+      setValue('endereco.cidade', data.city);
+      setValue('endereco.estado', data.state as any);
       toast.success("Endereço encontrado!");
-    } catch (error: any) {
-      setApiError(error.message);
-      toast.error("Erro ao consultar CEP.");
-    } finally {
-      setIsConsultingCep(false);
-    }
+    } catch { toast.error("CEP não encontrado."); }
+    finally { setIsConsultingCep(false); }
   };
 
   if (!isOpen) return null;
 
-  const avaliacoes = fornecedorToEdit?.avaliacoes || [];
-  let mediaNotas: number | null = null;
-  if (isEditing && avaliacoes.length > 0) {
-    const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
-    mediaNotas = parseFloat((totalNotas / avaliacoes.length).toFixed(1));
-  }
-
   return (
-    <>
-      <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-[90vw] lg:max-w-5xl bg-white p-0 overflow-hidden border-none shadow-2xl max-h-[90vh] flex flex-col">
-          <DialogHeader className="p-6 pb-4">
-            <DialogTitle className="text-2xl text-[#2d2d2d]">
-              {isEditing ? 'Editar Fornecedor' : 'Novo Fornecedor'}
-            </DialogTitle>
-            <DialogDescription>
-              {isEditing ? 'Altere os dados do fornecedor.' : 'Preencha os dados para criar um novo fornecedor.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
-
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b border-gray-100">Dados Gerais</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                  {/* CNPJ */}
-                  <div className="relative">
-                    <Controller
-                      name="cnpj"
-                      control={control}
-                      render={({ field: { onChange, onBlur, value, ref } }) => (
-                        <MaskedInput
-                          id="cnpj"
-                          label="CNPJ *"
-                          mask="00.000.000/0000-00"
-                          unmask={true}
-                          value={value || ''}
-                          onAccept={(val) => {
-                            onChange(val);
-                            if (String(val).length === 14) handleConsultaCnpj(String(val));
-                          }}
-                          onBlur={onBlur}
-                          ref={ref}
-                          disabled={isConsultingCnpj}
-                          error={errors.cnpj?.message}
-                          className={cn("pr-12", focusStyle)}
-                        />
-                      )}
-                    />
-                    <LoadingButton
-                      type="button"
-                      onClick={() => handleConsultaCnpj(watch('cnpj'))}
-                      isLoading={isConsultingCnpj}
-                      disabled={isConsultingCnpj || isSubmitting}
-                      className={cn(
-                        "absolute right-[0px] bottom-[0px] h-[calc(67%-2px)] aspect-square p-0",
-                        "flex items-center justify-center",
-                        "rounded-l-none rounded-r-md border-l border-gray-300",
-                        "bg-gray-50 text-gray-600 hover:bg-gray-100",
-                        focusStyle
-                      )}
-                    >
-                      <Search size={16} />
-                    </LoadingButton>
-                  </div>
-
-                  <Input id="nome" label="Nome / Razão Social *" {...register('nome')} error={errors.nome?.message} className={cn(focusStyle)} />
-
-                  <Controller
-                    name="telefone"
-                    control={control}
-                    render={({ field: { onChange, onBlur, value, ref } }) => (
-                      <MaskedInput
-                        id="telefone"
-                        label="Telefone *"
-                        mask="(00) 0000[0]-0000"
-                        unmask={true}
-                        value={value || ''}
-                        onAccept={onChange}
-                        onBlur={onBlur}
-                        ref={ref}
-                        error={errors.telefone?.message}
-                        className={cn(focusStyle)}
-                      />
-                    )}
-                  />
-
-                  {/* --- CAMPO DE CATEGORIA --- */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
-                    <div className="flex gap-2 items-center">
-                      <div className="flex-1 relative">
-                        <Controller
-                          name="categoriaFornecedor_id"
-                          control={control}
-                          render={({ field }) => (
-                            <Select
-                              // Converte o valor para string para o Select, ou undefined para mostrar o placeholder
-                              value={field.value?.toString() ?? undefined}
-                              onValueChange={(val) => field.onChange(Number(val))}
-                              disabled={isLoadingCategorias}
-                            >
-                              <SelectTrigger className={cn("w-full bg-white", focusStyle)}>
-                                <SelectValue placeholder={isLoadingCategorias ? "Carregando..." : "Selecione a Categoria (Opcional)"} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {categorias.map((cat) => (
-                                  <SelectItem key={cat.id} value={String(cat.id)}>
-                                    {cat.nome}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-
-                        {/* Botão para Limpar a Seleção (aparece apenas se houver valor) */}
-                        {!!watch('categoriaFornecedor_id') && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="absolute right-8 top-1/2 -translate-y-1/2 h-6 w-6 text-gray-400 hover:text-red-500"
-                            onClick={() => setValue('categoriaFornecedor_id', null as any)} // Força null
-                            title="Remover categoria"
-                          >
-                            <span className="sr-only">Limpar</span>
-                            <span className="text-xs font-bold">✕</span>
-                          </Button>
-                        )}
-                      </div>
-
-                      {/* Botão de Atalho para Gerenciar Categorias */}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="aspect-square bg-gray-50 hover:bg-gray-100 border-gray-300"
-                        title="Gerenciar Categorias"
-                        onClick={() => setIsCategoriaModalOpen(true)}
-                      >
-                        <Plus className="w-4 h-4 text-gray-600" />
-                      </Button>
-                    </div>
-                    {errors.categoriaFornecedor_id && (
-                      <p className="mt-1 text-sm text-red-600">{errors.categoriaFornecedor_id.message}</p>
-                    )}
-                  </div>
-
-                </div>
-              </section>
-
-              <section>
-                <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b border-gray-100">Endereço</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Controller
-                    name="endereco.cep"
-                    control={control}
-                    render={({ field: { onChange, onBlur, value, ref } }) => (
-                      <MaskedInput
-                        id="endereco.cep"
-                        label="CEP"
-                        mask="00000-000"
-                        unmask={true}
-                        value={value || ''}
-                        onAccept={(val) => {
-                          onChange(val);
-                          if (String(val).length === 8) handleConsultaCep(String(val));
-                        }}
-                        onBlur={onBlur}
-                        ref={ref}
-                        disabled={isConsultingCep}
-                        error={errors.endereco?.cep?.message}
-                        className={cn(focusStyle)}
-                      />
-                    )}
-                  />
-                  <div className="md:col-span-2">
-                    <Input id="endereco.logradouro" label="Logradouro" {...register('endereco.logradouro')} error={errors.endereco?.logradouro?.message} className={cn(focusStyle)} />
-                  </div>
-                  <Input id="endereco.numero" label="Número" {...register('endereco.numero')} error={errors.endereco?.numero?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.complemento" label="Complemento" {...register('endereco.complemento')} error={errors.endereco?.complemento?.message} className={cn(focusStyle)} />
-                  <Input id="endereco.bairro" label="Bairro" {...register('endereco.bairro')} error={errors.endereco?.bairro?.message} className={cn(focusStyle)} />
-
-                  <Input id="endereco.cidade" label="Cidade *" {...register('endereco.cidade')} error={errors.endereco?.cidade?.message} className={cn(focusStyle)} />
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">UF *</label>
-                    <Controller
-                      name="endereco.estado"
-                      control={control}
-                      render={({ field }) => (
-                        <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                          <SelectTrigger className={cn("w-full bg-white", focusStyle)}>
-                            <SelectValue placeholder="UF" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {ufsBrasil.map((uf) => (
-                              <SelectItem key={uf.sigla} value={uf.sigla}>
-                                {uf.sigla} - {uf.nome}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {errors.endereco?.estado && <p className="mt-1 text-sm text-red-600">{errors.endereco.estado.message}</p>}
-                  </div>
-
-                </div>
-              </section>
-
-              {/* Seção Avaliações */}
-              {isEditing && avaliacoes.length > 0 && mediaNotas && (
-                <section>
-                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b border-gray-100">Avaliações</h3>
-                  <div className="p-4 bg-gray-50 rounded-lg mb-4 flex items-center justify-between border border-gray-100">
-                    <div>
-                      <span className="text-sm text-gray-600 block">Média Geral</span>
-                      <span className="text-2xl font-bold text-[#2d2d2d]">{mediaNotas.toString().replace('.', ',')}</span>
-                    </div>
-                    <div className="text-right">
-                      <Rating
-                        initialValue={mediaNotas}
-                        readonly
-                        size={20}
-                        fillColor="#e30613"
-                        emptyColor="#d1d5db"
-                        allowFraction
-                        SVGclassName="inline-block"
-                      />
-                      <span className="text-sm text-gray-500 block ml-1">
-                        ({avaliacoes.length} {avaliacoes.length === 1 ? 'avaliação' : 'avaliações'})
-                      </span>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* Seção Eventos */}
-              {isEditing && (
-                <section>
-                  <h3 className="text-lg font-medium text-[#2d2d2d] mb-4 pb-2 border-b border-gray-100">Eventos Vinculados</h3>
-                  {eventos.length > 0 ? (
-                    <div className="space-y-3 max-h-64 overflow-y-auto pr-2 border rounded-md p-2 bg-gray-50">
-                      <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-100">
-                          <tr>
-                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Código</th>
-                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
-                            <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Valor</th>
-                            <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase">Ação</th>
-                          </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                          {eventos.map((evento) => (
-                            <tr key={evento.id}>
-                              <td className="px-3 py-2 text-sm text-gray-900">{evento.codigo}</td>
-                              <td className="px-3 py-2 text-sm text-gray-600">{evento.tipo_evento?.nome || '-'}</td>
-                              <td className="px-3 py-2 text-sm text-right text-gray-600">
-                                {evento.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                              </td>
-                              <td className="px-3 py-2 text-center">
-                                <Button variant="link" size="sm" className="text-[#e30613] p-0 h-auto" onClick={() => navigate(`/eventos/${evento.id}/editar`)}>
-                                  Ver
-                                </Button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-500 italic">Nenhum evento vinculado.</p>
-                  )}
-                </section>
-              )}
-
-              {apiError && <p className="text-sm text-red-600 text-center bg-red-50 p-2 rounded">{apiError}</p>}
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm p-0 md:p-4 animate-in fade-in duration-200">
+      
+      <div className="relative bg-white w-full h-[100dvh] md:h-auto md:max-h-[90vh] md:max-w-5xl md:rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-10 md:slide-in-from-bottom-0 md:zoom-in-95 duration-200">
+        
+        {/* HEADER */}
+        <div className="px-4 md:px-6 py-4 border-b border-gray-100 bg-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gray-50 border border-gray-100 text-[#e30613] rounded-xl flex items-center justify-center shrink-0">
+              <Building2 size={20} />
             </div>
+            <div>
+              <h2 className="text-lg md:text-xl font-bold text-gray-800 leading-tight">
+                {isEditing ? 'Editar Fornecedor' : 'Novo Fornecedor'}
+              </h2>
+              <p className="text-xs text-gray-500 hidden sm:block">Preencha os dados cadastrais e categoria.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-10 h-10 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+          >
+            <X size={24} />
+          </button>
+        </div>
 
-            <DialogFooter className="p-6 border-t border-gray-300 bg-gray-50">
-              <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className={cn(focusStyle)}>
-                Cancelar
-              </Button>
-              <LoadingButton
-                type="submit"
-                isLoading={isSubmitting}
-                className={cn("bg-[#e30613] text-white hover:bg-[#e30613]/90", focusStyle)}
-              >
-                {isSubmitting ? 'Salvando...' : 'Salvar Fornecedor'}
-              </LoadingButton>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        {/* FORM */}
+        <form onSubmit={handleSubmit(onSubmit)} className="flex-1 flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-gray-50/30">
+            
+            {/* 1. DADOS GERAIS */}
+            <section className="bg-white md:bg-transparent p-4 md:p-0 rounded-xl md:rounded-none shadow-sm md:shadow-none border md:border-none border-gray-100">
+               <h3 className="flex items-center gap-2 text-sm font-bold text-gray-800 uppercase tracking-wide mb-4 pb-2 border-b border-gray-200">
+                  <User size={16} className="text-[#e30613]" /> Dados Gerais
+               </h3>
+               <div className="grid grid-cols-12 gap-3 md:gap-5">
+                  <div className="col-span-12 md:col-span-6 relative">
+                      <label className={labelClass}>CNPJ *</label>
+                      <div className="flex gap-2">
+                          <Controller name="cnpj" control={control} render={({ field }) => (
+                              <input 
+                                  {...field} 
+                                  value={field.value || ''} 
+                                  className={inputClass} 
+                                  placeholder="00.000.000/0000-00" 
+                                  maxLength={18} 
+                                  onChange={e => {
+                                      const v = formatCNPJ(e.target.value);
+                                      field.onChange(v);
+                                      // AUTO-SEARCH CNPJ
+                                      if (v.replace(/\D/g, '').length === 14) {
+                                          handleConsultaCnpj(v);
+                                      }
+                                  }}
+                              />
+                          )} />
+                          <button type="button" onClick={() => handleConsultaCnpj()} disabled={isConsultingCnpj} className="bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 rounded-lg px-4 flex items-center justify-center transition-colors disabled:opacity-50 shrink-0">
+                              {isConsultingCnpj ? <Loader2 size={20} className="animate-spin" /> : <Search size={20} />}
+                          </button>
+                      </div>
+                      {errors.cnpj && <p className="text-red-500 text-xs mt-1">{errors.cnpj.message}</p>}
+                  </div>
 
-      {/* Renderização do Modal de Gerenciamento de Categorias */}
-      <CategoriaManagerModal
-        isOpen={isCategoriaModalOpen}
-        onClose={() => setIsCategoriaModalOpen(false)}
-        onRefresh={loadCategorias}
+                  <div className="col-span-12 md:col-span-6">
+                      <label className={labelClass}>Razão Social / Nome *</label>
+                      <input {...register('nome')} className={inputClass} />
+                      {errors.nome && <p className="text-red-500 text-xs mt-1">{errors.nome.message}</p>}
+                  </div>
+
+                  <div className="col-span-12 md:col-span-6">
+                      <label className={labelClass}>Telefone</label>
+                      <Controller name="telefone" control={control} render={({ field }) => (
+                          <input 
+                              {...field} 
+                              value={field.value || ''} 
+                              className={inputClass} 
+                              placeholder="(00) 00000-0000" 
+                              maxLength={15} 
+                              onChange={e => field.onChange(formatPhone(e.target.value))} 
+                          />
+                      )} />
+                  </div>
+
+                  <div className="col-span-12 md:col-span-6">
+                      <label className={labelClass}>Categoria</label>
+                      <div className="flex gap-2">
+                          <div className={selectWrapperClass}>
+                              <Controller name="categoriaFornecedor_id" control={control} render={({ field }) => (
+                                  <select 
+                                    value={field.value ?? ''} 
+                                    onChange={e => field.onChange(e.target.value ? Number(e.target.value) : null)} 
+                                    className={cn(inputClass, "appearance-none cursor-pointer")}
+                                    disabled={isLoadingCategorias}
+                                  >
+                                      <option value="">Selecione...</option>
+                                      {categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                                  </select>
+                              )} />
+                              <ChevronDown className={selectArrowClass} />
+                          </div>
+                          <button type="button" onClick={() => setIsCategoriaModalOpen(true)} className="bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-600 rounded-lg px-3 flex items-center justify-center transition-colors" title="Gerenciar Categorias">
+                              <Plus size={18} />
+                          </button>
+                      </div>
+                  </div>
+               </div>
+            </section>
+
+            {/* 2. ENDEREÇO */}
+            <section className="bg-white md:bg-transparent p-4 md:p-0 rounded-xl md:rounded-none shadow-sm md:shadow-none border md:border-none border-gray-100">
+               <h3 className="flex items-center gap-2 text-sm font-bold text-gray-800 uppercase tracking-wide mb-4 pb-2 border-b border-gray-200">
+                  <MapPin size={16} className="text-[#e30613]" /> Endereço
+               </h3>
+               <div className="grid grid-cols-12 gap-3 md:gap-5">
+                  <div className="col-span-12 md:col-span-3 relative">
+                      <label className={labelClass}>CEP</label>
+                      <div className="relative">
+                        <Controller name="endereco.cep" control={control} render={({ field }) => (
+                            <input 
+                                {...field} 
+                                value={field.value || ''}
+                                className={cn(inputClass, "pr-8")} 
+                                placeholder="00000-000" 
+                                maxLength={9} 
+                                onChange={e => {
+                                    const v = formatCEP(e.target.value);
+                                    field.onChange(v);
+                                    if(v.replace(/\D/g, '').length === 8) handleConsultaCep(v);
+                                }} 
+                            />
+                        )} />
+                        {isConsultingCep && <Loader2 size={14} className="animate-spin absolute right-3 top-3 text-gray-400" />}
+                      </div>
+                  </div>
+                  <div className="col-span-12 md:col-span-6"><label className={labelClass}>Logradouro</label><input {...register('endereco.logradouro')} className={inputClass} /></div>
+                  <div className="col-span-4 md:col-span-3"><label className={labelClass}>Número</label><input {...register('endereco.numero')} className={inputClass} /></div>
+                  <div className="col-span-8 md:col-span-4"><label className={labelClass}>Bairro</label><input {...register('endereco.bairro')} className={inputClass} /></div>
+                  <div className="col-span-8 md:col-span-4"><label className={labelClass}>Cidade</label><input {...register('endereco.cidade')} className={inputClass} /></div>
+                  <div className="col-span-4 md:col-span-4">
+                      <label className={labelClass}>UF</label>
+                      <div className={selectWrapperClass}>
+                          <select {...register('endereco.estado')} className={cn(inputClass, "appearance-none cursor-pointer")}>
+                              <option value="">...</option>
+                              {ufsBrasil.map(uf => <option key={uf.sigla} value={uf.sigla}>{uf.sigla}</option>)}
+                          </select>
+                          <ChevronDown className={selectArrowClass} />
+                      </div>
+                  </div>
+               </div>
+            </section>
+
+            {/* 3. AVALIAÇÕES (Somente Leitura) */}
+            {isEditing && (
+                <section className="bg-white md:bg-transparent p-4 md:p-0 rounded-xl md:rounded-none shadow-sm md:shadow-none border md:border-none border-gray-100">
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-gray-800 uppercase tracking-wide mb-4 pb-2 border-b border-gray-200">
+                        <Star size={16} className="text-[#e30613]" /> Histórico
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Eventos */}
+                        <div className="bg-white border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto">
+                            <h4 className="text-xs font-bold text-gray-500 mb-2">EVENTOS VINCULADOS</h4>
+                            {eventos.length > 0 ? (
+                                <ul className="space-y-2">
+                                    {eventos.map(ev => (
+                                        <li key={ev.id} className="flex justify-between items-center text-sm p-2 bg-gray-50 rounded border border-gray-100">
+                                            <span className="font-mono text-gray-600">#{ev.codigo}</span>
+                                            <button type="button" onClick={() => navigate(`/eventos/${ev.id}/editar`)} className="text-[#e30613] hover:underline text-xs"><ExternalLink size={12} /></button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <p className="text-xs text-gray-400 italic">Nenhum evento.</p>}
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {apiError && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm text-center">{apiError}</div>}
+          </div>
+
+          {/* FOOTER */}
+          <div className="p-4 md:p-6 bg-white border-t border-gray-100 flex items-center justify-end gap-3 shrink-0">
+            <button type="button" onClick={onClose} disabled={isSubmitting} className="flex-1 sm:flex-none px-4 py-3 md:py-2.5 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 transition-colors">Cancelar</button>
+            <button type="submit" disabled={isSubmitting} className="flex-1 sm:flex-none px-4 py-3 md:py-2.5 rounded-lg bg-[#e30613] text-white font-medium hover:bg-[#c90511] shadow-lg shadow-red-100 disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all active:scale-95">
+              {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
+              <span className="sm:hidden">Salvar</span>
+              <span className="hidden sm:inline">Salvar Dados</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <CategoriaManagerModal 
+        isOpen={isCategoriaModalOpen} 
+        onClose={() => setIsCategoriaModalOpen(false)} 
+        onRefresh={loadCategorias} 
       />
-    </>
+    </div>
   );
 };
 

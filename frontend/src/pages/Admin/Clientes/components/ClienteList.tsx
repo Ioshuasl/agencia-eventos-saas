@@ -1,199 +1,147 @@
 import { type ClienteInterface as BaseClienteInterface } from "../../../../types/Cliente/ClienteInterface";
 import { type AvaliacaoInterface } from "../../../../types/Avaliacao/AvaliacaoInterface";
-// 2. Importa o componente de estrelas e o novo ícone
-import { Rating } from 'react-simple-star-rating';
-import { PencilIcon, TrashIcon, MoreVertical, MapPin } from "lucide-react"; 
+import { PencilIcon, TrashIcon, MapPin, Phone, Building2, User, Star } from "lucide-react"; 
+import { cn } from "@/lib/utils";
 
-// Imports do shadcn/ui
-import { Button } from '../../../../components/ui/Button';
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
-// --- (INÍCIO DA REFATORAÇÃO) ---
-// 3. Define o tipo de cliente que este componente espera
 type ClienteComAvaliacoes = BaseClienteInterface & {
   avaliacoes?: AvaliacaoInterface[];
-  endereco: { // Garante que o endereço está na interface
+  endereco: {
     cidade: string;
     estado: string;
   }
 };
 
-// 4. Atualiza as props para usar o novo tipo
 interface ClienteListProps {
   clientes: ClienteComAvaliacoes[];
   onEdit: (id: number) => void;
   onDelete: (id: number) => void;
 }
-// --- (FIM DA REFATORAÇÃO) ---
+
+// Helper para definir a cor da nota
+const getRatingColor = (score: number) => {
+    if (score >= 4.5) return "bg-emerald-100 text-emerald-700 border-emerald-200";
+    if (score >= 4.0) return "bg-green-100 text-green-700 border-green-200";
+    if (score >= 3.0) return "bg-yellow-50 text-yellow-700 border-yellow-200";
+    return "bg-red-50 text-red-700 border-red-200";
+};
 
 const ClienteList = ({ clientes, onEdit, onDelete }: ClienteListProps) => {
+  
+  if (clientes.length === 0) {
+    return (
+        <div className="flex flex-col items-center justify-center py-16 px-4 bg-white rounded-xl border border-dashed border-gray-300 text-center">
+            <div className="bg-gray-50 p-3 rounded-full mb-3">
+                <User className="w-6 h-6 text-gray-400" />
+            </div>
+            <h3 className="text-sm font-medium text-gray-900">Nenhum cliente encontrado</h3>
+            <p className="mt-1 text-sm text-gray-500">Tente ajustar os filtros ou cadastre um novo cliente.</p>
+        </div>
+    );
+  }
+
   return (
-    <div className="bg-white shadow-lg rounded-lg overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="min-w-full table-auto divide-y divide-gray-200">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Nome Fantasia</th> 
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">CNPJ</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Representante</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Telefone</th>
-              
-              {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Localização</th>
-              <th className="px-6 py-3 text-left text-sm font-semibold text-gray-600 uppercase tracking-wider">Avaliação Média</th>
-              {/* --- (FIM DA REFATORAÇÃO) --- */}
-              
-              <th className="relative px-6 py-3 text-right"> 
-                <span className="sr-only">Ações</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {clientes.length > 0 ? (
-              clientes.map((cliente) => {
-                
-                // ... (Lógica de média de notas mantida) ...
-                const avaliacoes = cliente.avaliacoes || [];
-                let mediaNotas: number | null = null;
-                if (avaliacoes.length > 0) {
-                  const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
-                  mediaNotas = totalNotas / avaliacoes.length;
-                }
+    <div className="space-y-3">
+      
+      {/* HEADER DESKTOP */}
+      <div className="hidden md:grid md:grid-cols-12 gap-4 px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+         <div className="col-span-4">Cliente / CNPJ</div>
+         <div className="col-span-3">Contato</div>
+         <div className="col-span-2">Localização</div>
+         <div className="col-span-2">Avaliação</div>
+         <div className="col-span-1 text-right">Ações</div>
+      </div>
 
-                return (
-                  <ContextMenu key={cliente.id}> 
-                    <ContextMenuTrigger asChild>
-                      <tr 
-                        className="hover:bg-gray-50 transition-all duration-200 cursor-pointer"
-                        onClick={() => onEdit(cliente.id)} // <-- Seu onClick na linha
-                      > 
-                        <td className="px-6 py-4 text-sm font-medium text-gray-900">{cliente.nome_fantasia}</td> 
-                        <td className="px-6 py-4 text-sm text-gray-500">{cliente.cnpj}</td> 
-                        <td className="px-6 py-4 text-sm text-gray-500">{cliente.representante}</td> 
-                        <td className="px-6 py-4 text-sm text-gray-500">{cliente.telefone_empresa}</td> 
-                        
-                        {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                        {/* 7. Nova coluna de Localização */}
-                        <td className="px-6 py-4 text-sm text-gray-500">
-                          {cliente.endereco ? (
-                            <span className="flex items-center">
-                              <MapPin className="w-4 h-4 mr-1 text-gray-400 shrink-0" />
-                              {cliente.endereco.cidade} - {cliente.endereco.estado}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-gray-400 italic">N/A</span>
-                          )}
-                        </td>
-                        {/* --- (FIM DA REFATORAÇÃO) --- */}
+      {/* LISTA DE CARDS */}
+      <div className="flex flex-col gap-3">
+        {clientes.map((cliente) => {
+            const avaliacoes = cliente.avaliacoes || [];
+            let mediaNotas: number | null = null;
+            if (avaliacoes.length > 0) {
+                const totalNotas = avaliacoes.reduce((acc, av) => acc + av.nota, 0);
+                mediaNotas = totalNotas / avaliacoes.length;
+            }
 
-                        <td className="px-6 py-4 text-sm text-gray-500">
-                          {mediaNotas ? (
-                            <div className="flex items-center space-x-1" title={`Média: ${mediaNotas.toFixed(1)}`}>
-                              <Rating
-                                initialValue={mediaNotas}
-                                readonly
-                                size={16}
-                                fillColor="#e30613" // Cor da marca
-                                emptyColor="#d1d5db"
-                                allowFraction
-                                SVGclassName="inline-block"
-                              />
-                              <span className="text-xs font-medium text-gray-700">
-                                ({mediaNotas.toFixed(1).replace('.', ',')})
-                              </span>
+            return (
+              <div 
+                key={cliente.id} 
+                onClick={() => onEdit(cliente.id)}
+                className="group relative bg-white rounded-xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-[#e30613]/30 transition-all duration-200 cursor-pointer"
+              >
+                 <div className="grid grid-cols-1 md:grid-cols-12 gap-y-3 md:gap-4 items-center">
+                    
+                    {/* 1. Cliente Info */}
+                    <div className="md:col-span-4 flex flex-col justify-center">
+                        <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-semibold text-gray-900 group-hover:text-[#e30613] transition-colors truncate text-base">
+                              {cliente.nome_fantasia}
+                            </h3>
+                        </div>
+                        <div className="flex flex-col gap-0.5 text-xs text-gray-500">
+                           <span className="flex items-center gap-1.5 truncate"><Building2 size={12}/> {cliente.cnpj}</span>
+                           <span className="flex items-center gap-1.5 truncate"><User size={12}/> {cliente.representante}</span>
+                        </div>
+                    </div>
+
+                    {/* 2. Contato */}
+                    <div className="md:col-span-3 flex items-center md:items-start text-sm text-gray-600">
+                        <div className="flex items-center gap-2 bg-gray-50 px-2 py-1 rounded-md border border-gray-100 md:bg-transparent md:px-0 md:py-0 md:border-none">
+                            <Phone className="w-3.5 h-3.5 text-gray-400" />
+                            <span className="font-medium text-xs md:text-sm">{cliente.telefone_empresa || '-'}</span>
+                        </div>
+                    </div>
+
+                    {/* 3. Localização */}
+                    <div className="md:col-span-2 flex items-center">
+                        <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                            <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                            {cliente.endereco ? (
+                                <span className="truncate text-xs md:text-sm">{cliente.endereco.cidade} - {cliente.endereco.estado}</span>
+                            ) : (
+                                <span className="text-gray-400 italic text-xs">N/A</span>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* 4. Avaliação (Badge Moderno) */}
+                    <div className="md:col-span-2 flex items-center">
+                        {mediaNotas !== null ? (
+                            <div className={cn(
+                                "flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold shadow-sm transition-colors",
+                                getRatingColor(mediaNotas)
+                            )}>
+                                <Star className="w-3.5 h-3.5 fill-current" />
+                                <span>{mediaNotas.toFixed(1)}</span>
                             </div>
-                          ) : (
-                            <span className="text-xs text-gray-400 italic">Não avaliado</span>
-                          )}
-                        </td>
-                        
-                        {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                        {/* 8. Adiciona stopPropagation para corrigir bug de clique */}
-                        <td 
-                          className="px-6 py-4 text-sm text-right font-medium"
-                          onClick={(e) => e.stopPropagation()}
-                        > 
-                        {/* --- (FIM DA REFATORAÇÃO) --- */}
-                           <DropdownMenu>
-                             <DropdownMenuTrigger asChild>
-                               <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-600 data-[state=open]:bg-gray-100">
-                                 <MoreVertical className="w-5 h-5" />
-                               </Button>
-                             </DropdownMenuTrigger>
-                             <DropdownMenuContent align="end" className="w-48 bg-white border-gray-300">
-                                <DropdownMenuItem 
-                                  className="cursor-pointer group"
-                                  onSelect={() => onEdit(cliente.id)} 
-                                >
-                                  <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
-                                  <span>Editar</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem 
-                                  className="cursor-pointer group text-red-600 focus:text-red-700 focus:bg-red-50" 
-                                  onSelect={(e) => {
-                                    e.preventDefault(); 
-                                    onDelete(cliente.id);
-                                  }}
-                                >
-                                  <TrashIcon className="mr-2 h-4 w-4" />
-                                  <span>Excluir</span>
-                                </DropdownMenuItem>
-                             </DropdownMenuContent>
-                           </DropdownMenu>
-                        </td>
-                      </tr>
-                    </ContextMenuTrigger>
+                        ) : (
+                            <span className="text-xs text-gray-400 italic bg-gray-50 px-2 py-1 rounded border border-gray-100">
+                                Sem avaliação
+                            </span>
+                        )}
+                    </div>
 
-                    {/* (Conteúdo do Context Menu - Sem alterações) */}
-                    <ContextMenuContent className="w-48 bg-white border-gray-300"> 
-                      <ContextMenuItem 
-                        className="cursor-pointer group"
-                        onSelect={() => onEdit(cliente.id)} 
-                      >
-                        <PencilIcon className="mr-2 h-4 w-4 text-gray-500 group-hover:text-gray-700" />
-                        <span>Editar</span>
-                      </ContextMenuItem>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem 
-                        className="cursor-pointer group text-red-600 focus:text-red-700 focus:bg-red-50" 
-                        onSelect={(e) => {
-                          e.preventDefault(); 
-                          onDelete(cliente.id); 
-                        }}
-                      >
-                        <TrashIcon className="mr-2 h-4 w-4" />
-                        <span>Excluir</span>
-                      </ContextMenuItem>
-                    </ContextMenuContent>
-                  </ContextMenu>
-                )
-              })
-            ) : (
-              <tr> 
-                {/* --- (INÍCIO DA REFATORAÇÃO) --- */}
-                {/* 9. Atualiza o colSpan para 7 */}
-                <td colSpan={7} className="px-6 py-12 text-center text-sm text-gray-500"> 
-                {/* --- (FIM DA REFATORAÇÃO) --- */}
-                  Nenhum cliente encontrado.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                    {/* 5. Ações */}
+                    <div className="md:col-span-1 flex items-center justify-end gap-2 pt-3 md:pt-0 border-t md:border-t-0 border-gray-100 mt-2 md:mt-0">
+                        <button 
+                            onClick={(e) => { e.stopPropagation(); onEdit(cliente.id); }}
+                            className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                            title="Editar"
+                        >
+                            <PencilIcon size={16} />
+                        </button>
+                        
+                        <button 
+                            onClick={(e) => { e.stopPropagation(); onDelete(cliente.id); }}
+                            className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                            title="Excluir"
+                        >
+                            <TrashIcon size={16} />
+                        </button>
+                    </div>
+
+                 </div>
+              </div>
+            );
+        })}
       </div>
     </div>
   );

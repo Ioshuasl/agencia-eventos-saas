@@ -1,45 +1,104 @@
-import React from 'react';
-import { Button } from './Button';
+import React, { useEffect } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface ConfirmModalProps {
   isOpen: boolean;
-  message: string;
+  title?: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  variant?: 'danger' | 'primary'; // Opção para mudar a cor do botão (Vermelho ou Azul/Padrão)
 }
 
 const ConfirmModal: React.FC<ConfirmModalProps> = ({
   isOpen,
-  message,
+  title = "Confirmar Ação",
+  message = "Tem certeza que deseja prosseguir com esta ação? Isto não poderá ser desfeito.",
+  confirmLabel = "Confirmar",
+  cancelLabel = "Cancelar",
   onConfirm,
   onCancel,
+  variant = 'danger',
 }) => {
+  
+  // Fecha ao pressionar ESC
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    if (isOpen) window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onCancel]);
+
+  // Bloqueia scroll do body
+  useEffect(() => {
+    if (isOpen) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = 'unset';
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex justify-center items-center z-[9999] pointer-events-auto">
+    <div 
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={onCancel} // Fecha ao clicar fora
+    >
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white p-6 rounded-lg shadow-lg max-w-sm w-full transform transition-transform duration-300 ease-out scale-100 opacity-100"
+        onClick={(e) => e.stopPropagation()} // Evita fechar ao clicar dentro
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200 border border-gray-100"
+        role="dialog"
+        aria-modal="true"
       >
-        <h3 className="text-lg font-semibold text-gray-800">Confirmar Ação</h3>
-        <p className="text-gray-600 mt-4">{message}</p>
-        <div className="flex justify-end mt-6 space-x-4">
-          <Button 
-            onClick={onCancel} 
-            variant="default" 
-            className="px-4 py-2 cursor-pointer border border-gray-300 hover:bg-gray-200 shadow-lg"
-            type="button" // Garante que não submeta formulários
+        {/* Header com Ícone */}
+        <div className="p-6 pb-0 flex flex-col items-center text-center">
+          <div className={cn(
+            "w-12 h-12 rounded-full flex items-center justify-center mb-4",
+            variant === 'danger' ? "bg-red-50 text-red-500" : "bg-blue-50 text-blue-500"
+          )}>
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          
+          <h3 className="text-xl font-bold text-gray-900 leading-tight">
+            {title}
+          </h3>
+          
+          <p className="mt-2 text-sm text-gray-500 leading-relaxed">
+            {message}
+          </p>
+        </div>
+
+        {/* Botão Fechar Absoluto (Canto Superior) */}
+        <button 
+          onClick={onCancel}
+          className="absolute top-4 right-4 p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
+        >
+          <X size={20} />
+        </button>
+
+        {/* Footer de Ações */}
+        <div className="p-6 mt-2 grid grid-cols-2 gap-3">
+          <button
+            onClick={onCancel}
+            className="px-4 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 hover:text-gray-900 transition-colors text-sm"
           >
-            Cancelar
-          </Button>
-          <Button
+            {cancelLabel}
+          </button>
+          
+          <button
             onClick={onConfirm}
-            className="px-4 py-2 bg-red-500 text-white hover:bg-red-600 cursor-pointer"
-            type="button"
+            className={cn(
+              "px-4 py-2.5 rounded-xl text-white font-medium shadow-lg transition-all active:scale-95 text-sm",
+              variant === 'danger' 
+                ? "bg-red-600 hover:bg-red-700 shadow-red-100" 
+                : "bg-[#e30613] hover:bg-[#c90511] shadow-red-100"
+            )}
           >
-            Confirmar
-          </Button>
+            {confirmLabel}
+          </button>
         </div>
       </div>
     </div>

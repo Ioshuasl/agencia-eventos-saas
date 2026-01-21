@@ -1,30 +1,24 @@
-import z from "zod";
-import { validarCPF } from '@/functions/validarCpf'; 
+import { z } from 'zod';
 
 export const usuarioSchema = z.object({
-  nome: z.string().min(1, { message: 'O nome é obrigatório.' }),
-  email: z.string().email({ message: 'E-mail inválido.' }),
-  username: z.string().min(1, { message: 'O nome de usuário é obrigatório.' }),
+  nome: z.string().min(3, { message: 'O nome deve ter pelo menos 3 caracteres.' }),
+  email: z.string().email({ message: 'Insira um e-mail válido.' }),
+  username: z.string().min(3, { message: 'O usuário deve ter pelo menos 3 caracteres.' }),
   
+  // CORREÇÃO AQUI: Transform remove não-dígitos antes de validar
   cpf: z.string()
-    .length(11, { message: 'O CPF deve ter 11 dígitos.' })
-    .nullable()
-    .optional()
-    .or(z.literal(''))
-    .refine(val => !val || validarCPF(val), { 
-      message: "O CPF informado é inválido."
-    }),
+    .transform((val) => val.replace(/\D/g, '')) 
+    .refine((val) => val.length === 11, { message: 'O CPF deve ter 11 dígitos.' }),
 
   numero_telefone: z.string()
-    .length(11, { message: 'O telefone deve ter 11 dígitos (DDD + 9 + número).' })
-    .nullable()
-    .optional()
-    .or(z.literal('')),
+    .transform((val) => val.replace(/\D/g, ''))
+    .optional(),
 
-  senha: z.string().min(6, { message: 'A senha deve ter no mínimo 6 caracteres.' }).optional().or(z.literal('')),
+  senha: z.string().optional().or(z.literal('')), // Senha opcional na edição
   
-  permissoes: z.array(z.number().int().positive()).optional(),
+  permissoes: z.array(z.number()).default([]),
+  
   configuracao_notificacoes: z.record(z.string(), z.boolean()).optional()
 });
 
-export type UsuarioFormData = z.infer<typeof usuarioSchema>;
+export type UsuarioFormData = z.input<typeof usuarioSchema>;

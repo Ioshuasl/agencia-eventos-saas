@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'react-toastify';
-import { motion } from 'framer-motion'; // Certifique-se de ter framer-motion instalado
+import { toast } from 'sonner';
+import { motion } from 'framer-motion';
 import { 
   User, 
   Lock, 
@@ -14,7 +14,6 @@ import {
   Loader2, 
   LogIn, 
   ChevronRight,
-  Sparkles,
   AlertCircle
 } from 'lucide-react';
 
@@ -24,14 +23,19 @@ import { loginSchema } from '../../schemas/AuthSchema';
 import type { LoginFormData } from '../../types/Auth/AuthInterface';
 import { loginService } from '../../api/Auth/AuthService';
 
+// Assets
+import OppusLogo from '../../assets/oppus.png';
+
 // --- STYLES SYSTEM (Mobile First Premium) ---
 const styles = {
   container: "min-h-screen flex flex-col justify-center items-center bg-gray-50/50 p-6 font-sans selection:bg-red-100",
   card: "w-full max-w-[400px] bg-white/80 backdrop-blur-xl rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/50 overflow-hidden relative",
-  headerBox: "pt-10 pb-6 px-8 text-center bg-gradient-to-b from-white to-gray-50/50",
-  greeting: "text-xs font-bold text-[#e30613] uppercase tracking-widest mb-2 flex items-center justify-center gap-2",
-  title: "text-2xl font-extrabold text-gray-900 tracking-tight",
-  subtitle: "text-sm text-gray-400 font-medium mt-1",
+  
+  // Header ajustado para centralizar logo
+  headerBox: "pt-10 pb-6 px-8 text-center bg-gradient-to-b from-white to-gray-50/50 flex flex-col items-center",
+  
+  title: "text-2xl font-extrabold text-gray-900 tracking-tight mt-2",
+  
   form: "p-8 pt-6 space-y-6",
   
   // Input Group com Animação de Foco
@@ -48,18 +52,6 @@ const styles = {
   // Botões
   primaryButton: "w-full h-14 bg-[#e30613] hover:bg-[#c40510] active:scale-[0.98] text-white font-bold text-lg rounded-2xl shadow-lg shadow-red-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed disabled:shadow-none",
   registerButton: "w-full h-14 bg-white border-2 border-gray-100 text-gray-600 font-bold text-sm rounded-2xl active:bg-gray-50 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group",
-  
-  divider: "flex items-center gap-4 py-2",
-  dividerLine: "h-px flex-1 bg-gradient-to-r from-transparent via-gray-200 to-transparent",
-  dividerText: "text-[10px] font-bold text-gray-300 uppercase tracking-widest",
-};
-
-// --- UTILS ---
-const getGreeting = () => {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Bom dia";
-  if (hour < 18) return "Boa tarde";
-  return "Boa noite";
 };
 
 // Função simples para formatar CPF visualmente enquanto digita
@@ -79,7 +71,6 @@ const PromotoraLoginPage = () => {
   const navigate = useNavigate();
   
   const [showPassword, setShowPassword] = useState(false);
-  const [greeting, setGreeting] = useState("");
 
   const { register, handleSubmit, setValue, watch, formState: { errors, isSubmitting } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema), 
@@ -87,10 +78,6 @@ const PromotoraLoginPage = () => {
 
   // Watch input login para aplicar máscara inteligente
   const loginValue = watch('login');
-
-  useEffect(() => {
-    setGreeting(getGreeting());
-  }, []);
 
   // Efeito de Máscara Inteligente (CPF vs Usuário)
   useEffect(() => {
@@ -118,11 +105,11 @@ const PromotoraLoginPage = () => {
 
   const onSubmit = async (data: LoginFormData) => {
     try {
-      data.login.replace(/[^\w]/g, '')
-      
+      // LOGICA REVERTIDA: Enviando o objeto data diretamente, sem tentar limpar caracteres.
+      // Isso garante que se o backend espera CPF com pontos ou username com caracteres especiais, funcione como antes.
       const responseData = await loginService(data, 'promotora');
       login(responseData, 'promotora'); 
-      toast.success(`Bem-vinda de volta!`);
+      toast.success('Bem-vinda de volta!', { duration: 1000 });
     } catch (error: any) {
       const message = error.response?.data?.message || 'Verifique seus dados e tente novamente.';
       toast.error(message);
@@ -141,12 +128,17 @@ const PromotoraLoginPage = () => {
       >
         {/* --- HEADER --- */}
         <div className={styles.headerBox}>
-          <div className={styles.greeting}>
-            <Sparkles className="w-3 h-3 text-[#e30613]" />
-            {greeting}
-          </div>
+          {/* Logo Oppus com Animação */}
+          <motion.img 
+            src={OppusLogo} 
+            alt="Oppus Logo" 
+            className="h-16 object-contain mb-2"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          />
+
           <h1 className={styles.title}>Área da Promotora</h1>
-          <p className={styles.subtitle}>Gerencie seus eventos e pagamentos</p>
         </div>
 
         {/* --- FORM --- */}
@@ -215,13 +207,6 @@ const PromotoraLoginPage = () => {
               </>
             )}
           </button>
-
-          {/* Divisor */}
-          <div className={styles.divider}>
-            <div className={styles.dividerLine} />
-            <span className={styles.dividerText}>Novo por aqui?</span>
-            <div className={styles.dividerLine} />
-          </div>
 
           {/* Botão Cadastro */}
           <Link to="/promotora/cadastrar" className="block outline-none">

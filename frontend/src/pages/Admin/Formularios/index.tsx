@@ -1,41 +1,39 @@
-import { useState, useEffect } from 'react';
-import { PlusCircleIcon } from 'lucide-react';
-import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
+'use client';
 
-// Componentes
-import FormularioList from './components/FormularioList';
-import FormularioModal from './components/FormularioModal';
-import { Button } from '@/components/ui/Button';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+import { 
+  Plus, 
+  Loader2, 
+} from 'lucide-react';
 
 // API e Tipos
 import { getFormularios, deleteFormulario } from '@/api/Formulario/formularioService';
 import { type FormularioInterface } from '@/types/Formulario/FormularioInterface';
 
-// Estado para o modal
-type ModalState = {
-  isOpen: boolean;
-  formularioToEdit: FormularioInterface | null;
-}
+// Componentes
+import FormularioList from './components/FormularioList';
+import FormularioModal from './components/FormularioModal';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 const FormularioPage = () => {
   const [formularios, setFormularios] = useState<FormularioInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [modalState, setModalState] = useState<ModalState>({ isOpen: false, formularioToEdit: null });
 
-  const focusStyle = "focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none";
+  // Estados de Modal
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingFormulario, setEditingFormulario] = useState<FormularioInterface | null>(null);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [formularioToDelete, setFormularioToDelete] = useState<number | null>(null);
 
-  // Função para buscar dados
   const fetchFormularios = async () => {
+    setIsLoading(true);
     try {
-      setIsLoading(true);
       const data = await getFormularios();
+      // Ordenar por ID ou Nome se necessário
       setFormularios(data);
     } catch (error) {
-      console.error("Erro ao buscar formulários:", error);
-      // 👇 [MUDANÇA] Sonner
-      toast.error("Erro de carregamento", {
-        description: "Não foi possível carregar a lista de formulários."
-      });
+      toast.error("Erro ao carregar formulários.");
     } finally {
       setIsLoading(false);
     }
@@ -45,82 +43,96 @@ const FormularioPage = () => {
     fetchFormularios();
   }, []);
 
-  // --- Handlers ---
-
-  const handleOpenCreateModal = () => {
-    setModalState({ isOpen: true, formularioToEdit: null });
+  // Handlers
+  const handleOpenCreate = () => {
+    setEditingFormulario(null);
+    setIsModalOpen(true);
   };
 
-  const handleOpenEditModal = (formulario: FormularioInterface) => {
-    setModalState({ isOpen: true, formularioToEdit: formulario });
+  const handleOpenEdit = (formulario: FormularioInterface) => {
+    setEditingFormulario(formulario);
+    setIsModalOpen(true);
   };
 
-  const handleCloseModal = () => {
-    setModalState({ isOpen: false, formularioToEdit: null });
+  const confirmDelete = (id: number) => {
+    setFormularioToDelete(id);
+    setIsConfirmModalOpen(true);
   };
 
-  const handleModalSuccess = () => {
-    handleCloseModal();
-    fetchFormularios(); 
-  };
-
-  const handleDelete = async (id: number) => {
-    // Nota: Idealmente, substituir este window.confirm por um componente ConfirmModal do Shadcn futuramente
-    if (window.confirm("Tem certeza que deseja excluir este formulário? Esta ação não pode ser desfeita.")) {
-      try {
-        await deleteFormulario(id);
-        
-        // 👇 [MUDANÇA] Sonner
-        toast.success("Formulário excluído", {
-          description: "O modelo foi removido com sucesso."
-        });
-        
-        fetchFormularios();
-      } catch (error: any) {
-        const errorMessage = error.response?.data?.message || 'Erro ao excluir formulário.';
-        // 👇 [MUDANÇA] Sonner
-        toast.error("Erro ao excluir", {
-          description: errorMessage
-        });
-      }
+  const handleDelete = async () => {
+    if (!formularioToDelete) return;
+    try {
+      await deleteFormulario(formularioToDelete);
+      toast.success("Formulário excluído com sucesso.");
+      fetchFormularios();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || "Erro ao excluir formulário.");
+    } finally {
+      setIsConfirmModalOpen(false);
+      setFormularioToDelete(null);
     }
   };
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-6">
+    <div className="w-full min-h-full p-4 md:p-8 space-y-6">
       <title>Formulários</title>
       
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-[#2d2d2d]">Gestão de Formulários</h1>
-          <p className="text-gray-600 mt-1">
-            Crie e gerencie os modelos (templates) de formulários usados nos eventos.
-          </p>
+      {/* HEADER */}
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+           <h1 className="text-xl sm:text-3xl font-bold text-gray-800 truncate">Modelos de Formulário</h1>
+           <p className="hidden sm:block text-gray-500 text-sm mt-1">Crie templates de avaliação para os eventos.</p>
         </div>
-        <Button
-          onClick={handleOpenCreateModal}
-          className={`bg-[#e30613] text-white hover:bg-[#e30613]/90 ${focusStyle}`}
+        
+        <button 
+          onClick={handleOpenCreate}
+          className="shrink-0 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#e30613] hover:bg-[#e30613]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#e30613] transition-colors"
         >
-          <PlusCircleIcon className="w-5 h-5 mr-2" />
-          Novo Formulário
-        </Button>
-      </div>
+          <Plus className="w-5 h-5 sm:mr-2" />
+          <span className="hidden sm:inline">Novo Modelo</span> 
+          <span className="sm:hidden">Novo</span> 
+        </button>
+      </header>
 
-      <FormularioList
-        formularios={formularios}
-        onEdit={handleOpenEditModal}
-        onDelete={handleDelete}
-        isLoading={isLoading}
+      {/* CONTEÚDO */}
+      <main>
+        {isLoading ? (
+          <div className="flex justify-center items-center py-20 flex-col gap-3">
+            <Loader2 className="w-10 h-10 animate-spin text-[#e30613]" />
+            <p className="text-gray-500">Carregando modelos...</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-between items-end mb-4 px-1">
+               <p className="text-sm text-gray-600">
+                Total de modelos: <strong>{formularios.length}</strong>
+               </p>
+            </div>
+
+            <FormularioList
+              formularios={formularios}
+              onEdit={handleOpenEdit}
+              onDelete={confirmDelete}
+            />
+          </>
+        )}
+      </main>
+
+      {/* MODAIS */}
+      <FormularioModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={() => { setIsModalOpen(false); fetchFormularios(); }}
+        formularioToEdit={editingFormulario}
       />
 
-      {modalState.isOpen && (
-        <FormularioModal
-          isOpen={modalState.isOpen}
-          onClose={handleCloseModal}
-          onSuccess={handleModalSuccess}
-          formularioToEdit={modalState.formularioToEdit}
-        />
-      )}
+      <ConfirmModal
+        isOpen={isConfirmModalOpen}
+        onConfirm={handleDelete}
+        onCancel={() => setIsConfirmModalOpen(false)}
+        title="Excluir Formulário"
+        message="Tem certeza que deseja excluir este modelo? Isso não afetará avaliações já preenchidas."
+      />
     </div>
   );
 };

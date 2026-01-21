@@ -1,40 +1,35 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
+import { toast } from 'sonner';
+import { 
+  PlusIcon, 
+  Loader2, 
+  ChevronLeft, 
+  ChevronRight, 
+  ChevronsLeft, 
+  ChevronsRight 
+} from 'lucide-react';
+
 import { type FornecedorInterface } from '../../../types/Fornecedor/FornecedorInterface';
 import { getFornecedores, deleteFornecedor, getFornecedorById } from '../../../api/Fornecedor/FornecedorService';
 import { type AvaliacaoInterface } from "../../../types/Avaliacao/AvaliacaoInterface";
+import { type CategoriaFornecedor } from "@/api/Fornecedor/CategoriaService";
 
 // Componentes
 import FornecedorList from './components/FornecedorList';
 import FornecedorFormModal from './components/FornecedorFormModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { Button } from '../../../components/ui/Button';
 import FornecedorFilters, { type FilterState } from './components/FornecedorFilters';
-import { Loader2 } from 'lucide-react';
 
-// Paginação Shadcn
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
-
+// Tipo Extendido CORRIGIDO: Incluindo categoria
 type FornecedorCompleto = FornecedorInterface & {
   avaliacoes?: AvaliacaoInterface[];
-  endereco: {
-    cidade: string;
-    estado: string;
-  };
+  endereco: { cidade: string; estado: string; };
+  categoria?: CategoriaFornecedor;
 };
 
 const FornecedoresPage = () => {
-  // Dados
   const [fornecedores, setFornecedores] = useState<FornecedorCompleto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +47,7 @@ const FornecedoresPage = () => {
     search: '',
     cidade: '',
     estado: 'all',
-    categoria_id: 'all', // <--- Adicionado
+    categoria_id: 'all',
     avaliacao: 'all',
   });
   const [debouncedFilters, setDebouncedFilters] = useState<FilterState>(filters);
@@ -63,7 +58,6 @@ const FornecedoresPage = () => {
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [fornecedorToDelete, setFornecedorToDelete] = useState<FornecedorCompleto | null>(null);
 
-  // Debounce
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedFilters(filters);
@@ -72,7 +66,6 @@ const FornecedoresPage = () => {
     return () => clearTimeout(timer);
   }, [filters]);
 
-  // Buscar Dados
   const fetchFornecedores = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -89,14 +82,12 @@ const FornecedoresPage = () => {
       const response = await getFornecedores(params);
       let data = response.data as FornecedorCompleto[];
 
-      // Filtro de Avaliação (Client-Side)
       if (debouncedFilters.avaliacao !== 'all') {
         data = data.filter(f => {
           const avaliacoes = f.avaliacoes || [];
           const media = avaliacoes.length > 0 
             ? avaliacoes.reduce((a, b) => a + b.nota, 0) / avaliacoes.length 
             : 0;
-          
           const filterNota = parseFloat(debouncedFilters.avaliacao);
           if (filterNota === 0) return avaliacoes.length === 0;
           return media >= filterNota;
@@ -112,18 +103,13 @@ const FornecedoresPage = () => {
 
     } catch (err) {
       setError('Erro ao carregar fornecedores.');
-      // 👇 [MUDANÇA] Sonner
-      toast.error('Erro de conexão', {
-        description: 'Não foi possível buscar a lista de fornecedores.'
-      });
+      toast.error('Erro de conexão', { description: 'Não foi possível buscar a lista.' });
     } finally {
       setIsLoading(false);
     }
   }, [debouncedFilters, pagination.page, pagination.limit]);
 
-  useEffect(() => {
-    fetchFornecedores();
-  }, [fetchFornecedores]);
+  useEffect(() => { fetchFornecedores(); }, [fetchFornecedores]);
 
   // Handlers
   const handleFilterChange = (filterName: keyof FilterState, value: string) => {
@@ -131,13 +117,7 @@ const FornecedoresPage = () => {
   };
 
   const resetFilters = () => {
-    setFilters({ 
-      search: '', 
-      cidade: '', 
-      estado: 'all', 
-      categoria_id: 'all', // <--- Resetar categoria também
-      avaliacao: 'all' 
-    });
+    setFilters({ search: '', cidade: '', estado: 'all', categoria_id: 'all', avaliacao: 'all' });
     setPagination(prev => ({ ...prev, page: 1 }));
   };
 
@@ -145,37 +125,6 @@ const FornecedoresPage = () => {
     if (newPage >= 1 && newPage <= pagination.totalPages) {
       setPagination(prev => ({ ...prev, page: newPage }));
     }
-  };
-
-  const renderPaginationItems = () => {
-    const total = pagination.totalPages;
-    const current = pagination.page;
-    const items = [];
-
-    if (total <= 7) {
-      for (let i = 1; i <= total; i++) items.push(i);
-    } else {
-      items.push(1);
-      if (current > 3) items.push('ellipsis-start');
-      const start = Math.max(2, current - 1);
-      const end = Math.min(total - 1, current + 1);
-      for (let i = start; i <= end; i++) items.push(i);
-      if (current < total - 2) items.push('ellipsis-end');
-      items.push(total);
-    }
-
-    return items.map((item, index) => {
-      if (item === 'ellipsis-start' || item === 'ellipsis-end') {
-        return <PaginationItem key={`ell-${index}`}><PaginationEllipsis /></PaginationItem>;
-      }
-      return (
-        <PaginationItem key={item}>
-          <PaginationLink href="#" isActive={current === item} onClick={(e) => { e.preventDefault(); handlePageChange(Number(item)); }}>
-            {item}
-          </PaginationLink>
-        </PaginationItem>
-      );
-    });
   };
 
   // CRUD
@@ -186,12 +135,7 @@ const FornecedoresPage = () => {
         const data = await getFornecedorById(id) as FornecedorCompleto; 
         setEditingFornecedor(data);
         setIsModalOpen(true);
-    } catch (error) { 
-        // 👇 [MUDANÇA] Sonner
-        toast.error('Erro ao abrir', {
-            description: 'Não foi possível carregar os detalhes do fornecedor.'
-        }); 
-    }
+    } catch { toast.error('Erro ao abrir', { description: 'Não foi possível carregar detalhes.' }); }
   };
 
   const handleCloseModal = () => { setIsModalOpen(false); setEditingFornecedor(null); };
@@ -205,49 +149,49 @@ const FornecedoresPage = () => {
     if (!fornecedorToDelete) return;
     try {
       await deleteFornecedor(fornecedorToDelete.id);
-      
-      // 👇 [MUDANÇA] Sonner
-      toast.success('Fornecedor excluído', {
-        description: `O fornecedor ${fornecedorToDelete.nome} foi removido.`
-      });
-      
+      toast.success('Fornecedor excluído');
       fetchFornecedores();
-    } catch (err) { 
-        // 👇 [MUDANÇA] Sonner
-        toast.error('Erro ao excluir', {
-            description: 'Não foi possível remover o registro. Tente novamente.'
-        }); 
-    } 
+    } catch { toast.error('Erro ao excluir'); } 
     finally { setIsConfirmModalOpen(false); setFornecedorToDelete(null); }
   };
 
   return (
-    <div className="container mx-auto p-4">
-      <header className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800">Gestão de Fornecedores</h1>
-          <p className="text-sm text-gray-500 mt-1">Gerencie seus parceiros de serviço e produtos.</p>
+    <div className="w-full min-h-full p-4 md:p-8 space-y-6">
+      <title>Fornecedores</title>
+      
+      <header className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+           <h1 className="text-xl sm:text-3xl font-bold text-gray-800 truncate">Gestão de Fornecedores</h1>
+           <p className="hidden sm:block text-gray-500 text-sm mt-1">Gerencie parceiros, categorias e avaliações.</p>
         </div>
-        <Button onClick={handleOpenCreateModal} className="bg-[#e30613] text-white hover:bg-[#e30613]/90">Novo Fornecedor</Button>
+        
+        <button 
+          onClick={handleOpenCreateModal}
+          className="shrink-0 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#e30613] hover:bg-[#e30613]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#e30613] transition-colors"
+        >
+          <PlusIcon className="w-5 h-5 sm:mr-2" />
+          <span className="hidden sm:inline">Novo Fornecedor</span> 
+          <span className="sm:hidden">Novo</span> 
+        </button>
       </header>
 
-      <main>
-        <FornecedorFilters 
-          filters={filters}
-          onFilterChange={handleFilterChange}
-          onResetFilters={resetFilters}
-        />
+      <FornecedorFilters 
+        filters={filters}
+        onFilterChange={handleFilterChange}
+        onResetFilters={resetFilters}
+      />
 
+      <main>
         {isLoading ? (
           <div className="flex justify-center items-center py-20 flex-col gap-3">
             <Loader2 className="w-10 h-10 animate-spin text-[#e30613]" />
             <p className="text-gray-500">Buscando dados...</p>
           </div>
         ) : error ? (
-          <div className="p-4 bg-red-50 text-red-600 rounded-md text-center">{error}</div>
+          <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-center">{error}</div>
         ) : (
           <>
-            <div className="flex justify-between items-end mb-2">
+            <div className="flex justify-between items-end mb-4 px-1">
                <p className="text-sm text-gray-600">
                 Total de registros: <strong>{pagination.totalItems}</strong>
                </p>
@@ -260,26 +204,12 @@ const FornecedoresPage = () => {
             />
 
             {pagination.totalPages > 1 && (
-              <div className="mt-8">
-                <Pagination>
-                  <PaginationContent>
-                    <PaginationItem>
-                      <PaginationPrevious 
-                        href="#" 
-                        onClick={(e) => { e.preventDefault(); handlePageChange(pagination.page - 1); }}
-                        className={pagination.page <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                      />
-                    </PaginationItem>
-                    {renderPaginationItems()}
-                    <PaginationItem>
-                      <PaginationNext 
-                        href="#" 
-                        onClick={(e) => { e.preventDefault(); handlePageChange(pagination.page + 1); }}
-                        className={pagination.page >= pagination.totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                      />
-                    </PaginationItem>
-                  </PaginationContent>
-                </Pagination>
+              <div className="flex items-center justify-center gap-2 mt-8">
+                <button onClick={() => handlePageChange(1)} disabled={pagination.page === 1} className="p-2 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronsLeft size={16} /></button>
+                <button onClick={() => handlePageChange(pagination.page - 1)} disabled={pagination.page === 1} className="p-2 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronLeft size={16} /></button>
+                <span className="text-sm text-gray-700 font-medium px-4">Página {pagination.page} de {pagination.totalPages}</span>
+                <button onClick={() => handlePageChange(pagination.page + 1)} disabled={pagination.page === pagination.totalPages} className="p-2 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronRight size={16} /></button>
+                <button onClick={() => handlePageChange(pagination.totalPages)} disabled={pagination.page === pagination.totalPages} className="p-2 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"><ChevronsRight size={16} /></button>
               </div>
             )}
           </>
@@ -295,7 +225,8 @@ const FornecedoresPage = () => {
 
       <ConfirmModal
         isOpen={isConfirmModalOpen}
-        message="Tem certeza que deseja excluir este fornecedor? Esta ação é irreversível."
+        title="Excluir Fornecedor"
+        message="Tem certeza que deseja excluir este fornecedor? Esta ação não pode ser desfeita."
         onConfirm={handleDeleteFornecedor}
         onCancel={() => { setIsConfirmModalOpen(false); setFornecedorToDelete(null); }}
       />
