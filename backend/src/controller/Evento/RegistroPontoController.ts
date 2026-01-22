@@ -144,7 +144,7 @@ class RegistroPontoController {
       await t.commit();
 
       // Notificação Assíncrona
-      notificationService.notificarRegistroPonto(novoRegistro.id, { transaction: t })
+      notificationService.notificarRegistroPonto(novoRegistro.id)
         .then(() => console.log("Notificação de ponto enviada."))
         .catch(err => console.error("Erro notificação ponto:", err.message));
       
