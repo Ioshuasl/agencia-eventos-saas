@@ -1,45 +1,50 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner'; // 👈 [MUDANÇA] Sonner
-import { Plus, Smartphone, Signal, MoreVertical, Pencil, Trash, QrCode, LayoutGrid, List } from 'lucide-react';
-
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator
-} from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { toast } from 'sonner';
+import { Plus, Smartphone, Signal, Pencil, Trash, QrCode, Search, Copy, Check } from 'lucide-react';
 
 import { getInstancias, deleteInstancia } from '@/api/Whatsapp/instanciaWhatsappService';
 import { type InstanciaWhatsappInterface } from '@/types/Whatsapp/InstanciaWhatsappInterface';
 import InstanciaFormModal from './InstanciaFormModal';
 import ConnectInstanceModal from './ConnectInstanceModal';
-import ConfirmModal from '@/components/ui/ConfirmModal';
+
 import { NOTIFICACAO_OPCOES } from '@/constants/notificacoes';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+
+// Componente Skeleton Interno
+const TableSkeleton = () => (
+  <div className="space-y-4">
+    {[1, 2, 3].map((i) => (
+      <div key={i} className="bg-white border border-gray-100 rounded-xl p-5 flex items-center justify-between animate-pulse">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-gray-200 rounded-xl"></div>
+          <div className="space-y-2">
+            <div className="h-4 w-32 bg-gray-200 rounded"></div>
+            <div className="h-3 w-24 bg-gray-200 rounded"></div>
+          </div>
+        </div>
+        <div className="hidden md:flex gap-2">
+          <div className="h-6 w-20 bg-gray-200 rounded"></div>
+          <div className="h-6 w-20 bg-gray-200 rounded"></div>
+        </div>
+        <div className="h-8 w-24 bg-gray-200 rounded"></div>
+      </div>
+    ))}
+  </div>
+);
 
 const IntegracaoEvolutionApiTab = () => {
   const [instancias, setInstancias] = useState<InstanciaWhatsappInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Modais de CRUD
+  // Modais
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingInstancia, setEditingInstancia] = useState<InstanciaWhatsappInterface | null>(null);
-
+  
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingInstancia, setDeletingInstancia] = useState<InstanciaWhatsappInterface | null>(null);
-
-  // Novo Modal de Conexão
+  
   const [isConnectOpen, setIsConnectOpen] = useState(false);
   const [connectingInstancia, setConnectingInstancia] = useState<InstanciaWhatsappInterface | null>(null);
 
@@ -49,18 +54,19 @@ const IntegracaoEvolutionApiTab = () => {
       const data = await getInstancias();
       setInstancias(data);
     } catch (error) {
-      // 👇 [MUDANÇA] Sonner
-      toast.error("Erro no carregamento", {
-        description: "Não foi possível buscar as instâncias cadastradas."
-      });
+      toast.error("Erro no carregamento", { description: "Não foi possível buscar as instâncias." });
     } finally {
       setIsLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchInstancias();
-  }, []);
+  useEffect(() => { fetchInstancias(); }, []);
+
+  // Lógica de Filtro
+  const filteredInstancias = instancias.filter(inst => 
+    inst.nome_api.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (inst.numero_telefone && inst.numero_telefone.includes(searchTerm))
+  );
 
   const handleEdit = (instancia: InstanciaWhatsappInterface) => {
     setEditingInstancia(instancia);
@@ -81,15 +87,13 @@ const IntegracaoEvolutionApiTab = () => {
     if (!deletingInstancia) return;
     try {
       await deleteInstancia(deletingInstancia.id);
-      // 👇 [MUDANÇA] Sonner
       toast.success("Instância removida", {
-        description: `A instância ${deletingInstancia.nome_api} foi excluída com sucesso.`
+        description: `A instância ${deletingInstancia.nome_api} foi excluída.`
       });
       fetchInstancias();
     } catch (error) {
-      // 👇 [MUDANÇA] Sonner
       toast.error("Erro ao remover", {
-        description: "Não foi possível excluir a instância."
+        description: "Não foi possível excluir a instância. Verifique se ela está conectada."
       });
     } finally {
       setIsDeleteOpen(false);
@@ -97,274 +101,185 @@ const IntegracaoEvolutionApiTab = () => {
     }
   };
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    toast.success("Copiado!", { duration: 1000 });
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-6 rounded-xl border border-gray-200 shadow-sm gap-4">
+  const getBadgeStyle = (label: string) => {
+    const lower = label.toLowerCase();
+    if (lower.includes('financeiro') || lower.includes('venda')) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (lower.includes('suporte') || lower.includes('sac')) return 'bg-sky-50 text-sky-700 border-sky-200';
+    if (lower.includes('erro') || lower.includes('alerta')) return 'bg-rose-50 text-rose-700 border-rose-200';
+    return 'bg-gray-50 text-gray-600 border-gray-200';
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-6xl mx-auto">
+      
+      {/* Header com Busca */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div>
-          <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Signal className="w-6 h-6 text-green-600" />
+          <h3 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <Signal className="w-7 h-7 text-green-600" />
             Instâncias WhatsApp
           </h3>
-          <p className="text-sm text-gray-500 mt-1 max-w-2xl">
-            Gerencie suas instâncias da Evolution API.
-          </p>
+          <p className="text-gray-500 mt-1">Gerencie suas conexões com a Evolution API.</p>
         </div>
+        
+        <div className="flex gap-3 w-full md:w-auto">
+          <div className="relative flex-1 md:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input 
+              type="text" 
+              placeholder="Buscar por nome ou telefone..." 
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#e30613]/10 focus:border-[#e30613] transition-all"
+            />
+          </div>
 
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setViewMode('grid')}
-            className={`h-8 px-3 rounded-md transition-all ${viewMode === 'grid' ? 'bg-white text-[#e30613] shadow-sm' : 'text-gray-500 hover:text-gray-900'}`}
-          >
-            <LayoutGrid className="w-4 h-4 mr-2" /> Grid
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setViewMode('list')}
-            className={`h-8 px-3 rounded-md transition-all ${viewMode === 'list' ? 'bg-white text-[#e30613] shadow-sm' : 'text-gray-500 hover:text-gray-900'}`}
-          >
-            <List className="w-4 h-4 mr-2" /> Lista
-          </Button>
-
-          <Button
+          <button
             onClick={() => { setEditingInstancia(null); setIsFormOpen(true); }}
-            className="bg-[#e30613] hover:bg-[#e30613]/90 text-white shadow-md"
+            className="flex items-center justify-center h-10 px-5 bg-[#e30613] hover:bg-[#c40511] text-white text-sm font-medium rounded-lg shadow-sm hover:shadow-md transition-all active:scale-95 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4 mr-2" />Nova Instância
-          </Button>
+            <Plus className="w-4 h-4 mr-2" />
+            Nova
+          </button>
         </div>
       </div>
 
-      {viewMode === 'grid' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {instancias.map(instancia => (
-            <div key={instancia.id} className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 flex flex-col hover:shadow-md transition-all cursor-pointer" onClick={() => handleEdit(instancia)}>
-
-
-              <div className="flex items-center justify-between">
-                <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
+      {/* Lista Principal */}
+      <div className="space-y-4">
+        {isLoading ? (
+          <TableSkeleton />
+        ) : filteredInstancias.length === 0 ? (
+          <div className="text-center py-16 bg-white rounded-xl border border-gray-200 border-dashed">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Search className="w-8 h-8 text-gray-400" />
+            </div>
+            <h4 className="text-lg font-semibold text-gray-900">
+              {searchTerm ? 'Nenhum resultado encontrado' : 'Nenhuma instância configurada'}
+            </h4>
+            <p className="text-gray-500 text-sm mt-1">
+              {searchTerm ? `Não encontramos nada para "${searchTerm}"` : 'Crie sua primeira conexão para começar.'}
+            </p>
+            {searchTerm && (
+              <button onClick={() => setSearchTerm('')} className="mt-4 text-sm text-[#e30613] hover:underline">
+                Limpar busca
+              </button>
+            )}
+          </div>
+        ) : (
+          filteredInstancias.map(instancia => (
+            <div 
+              key={instancia.id} 
+              onClick={() => handleEdit(instancia)}
+              className="group relative bg-white border border-gray-200 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all cursor-pointer"
+            >
+              {/* Info + Copy */}
+              <div className="flex items-center gap-4 min-w-[220px]">
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-colors ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
                   <Smartphone className="w-6 h-6" />
                 </div>
-
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-gray-400 hover:text-gray-700"
-                      // 👇 Impede que clicar nos "três pontinhos" abra o card
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-
-                  <DropdownMenuContent align="end" className='bg-white border-gray-300'>
-                    <DropdownMenuItem
-                      onClick={(e) => {
-                        e.stopPropagation(); // 👇 Impede propagação para o card pai
-                        handleConnect(instancia);
-                      }}
-                      className="cursor-pointer"
-                    >
-                      <QrCode className="w-4 h-4 mr-2 text-blue-600" /> Conectar / QR Code
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator />
-
-                    <DropdownMenuItem
-                      onClick={(e) => {
-                        e.stopPropagation(); // 👇 Impede propagação
-                        handleEdit(instancia);
-                      }}
-                      className="cursor-pointer"
-                    >
-                      <Pencil className="w-4 h-4 mr-2" /> Editar
-                    </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      onClick={(e) => {
-                        e.stopPropagation(); // 👇 Impede propagação
-                        handleDelete(instancia);
-                      }}
-                      className="text-red-600 cursor-pointer"
-                    >
-                      <Trash className="w-4 h-4 mr-2" /> Excluir
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <div>
+                  <h4 className="font-bold text-gray-900 group-hover:text-[#e30613] transition-colors line-clamp-1">
+                    {instancia.nome_api}
+                  </h4>
+                  <div 
+                    className="flex items-center gap-1.5 mt-0.5 text-gray-500 hover:text-gray-800 transition-colors group/copy"
+                    onClick={(e) => { e.stopPropagation(); copyToClipboard(instancia.numero_telefone || '', `phone-${instancia.id}`); }}
+                    title="Clique para copiar"
+                  >
+                    <p className="text-sm font-mono">{instancia.numero_telefone || 'Sem número'}</p>
+                    {copiedId === `phone-${instancia.id}` ? (
+                      <Check className="w-3 h-3 text-green-500" />
+                    ) : (
+                      <Copy className="w-3 h-3 opacity-0 group-hover/copy:opacity-100 transition-opacity" />
+                    )}
+                  </div>
+                </div>
               </div>
 
-
-              <h3 className="font-semibold text-gray-900 mt-4">{instancia.nome_api}</h3>
-              <p className="text-xs text-gray-500 font-mono">{instancia.numero_telefone || 'Sem número'}</p>
-
-
-              <div className="flex flex-wrap gap-1 mt-3">
-                {(instancia.funcoes_vinculadas || []).map((key, idx) => (
-                  <Badge key={idx} variant="secondary" className="bg-gray-100 text-gray-600 text-xs">
-                    {NOTIFICACAO_OPCOES[key] || key}
-                  </Badge>
-                ))}
+              {/* Badges */}
+              <div className="flex-1 flex flex-wrap gap-2">
+                {(instancia.funcoes_vinculadas || []).map((key, idx) => {
+                  const label = NOTIFICACAO_OPCOES[key] || key;
+                  return (
+                    <span 
+                      key={idx} 
+                      className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border ${getBadgeStyle(label)}`}
+                    >
+                      {label}
+                    </span>
+                  );
+                })}
               </div>
 
+              {/* Status & Actions */}
+              <div className="flex items-center justify-between w-full md:w-auto gap-6 mt-2 md:mt-0 pl-0 md:pl-6 md:border-l md:border-gray-100">
+                <div className="flex flex-col items-end min-w-[80px]">
+                  <span className="text-[10px] uppercase font-bold text-gray-400 mb-1">Status</span>
+                  {instancia.ativa ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20">
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse"></span>
+                      Ativa
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-500/10">
+                      <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+                      Inativa
+                    </span>
+                  )}
+                </div>
 
-              <div className="mt-3">
-                {instancia.ativa ? (
-                  <Badge className="bg-green-100 text-green-700 border-0">Ativa</Badge>
-                ) : (
-                  <Badge variant="outline" className="text-gray-500 border-gray-300">Inativa</Badge>
-                )}
+                <div className="flex items-center gap-1">
+                  <button onClick={(e) => { e.stopPropagation(); handleConnect(instancia); }} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Conectar">
+                    <QrCode className="w-5 h-5" />
+                  </button>
+                  <button onClick={(e) => { e.stopPropagation(); handleEdit(instancia); }} className="p-2 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" title="Editar">
+                    <Pencil className="w-5 h-5" />
+                  </button>
+                  <button onClick={(e) => { e.stopPropagation(); handleDelete(instancia); }} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Excluir">
+                    <Trash className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
             </div>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
 
-      {/* Lista */}
-      {viewMode === 'list' && (
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-          <Table>
-            <TableHeader className="bg-gray-50/50">
-              <TableRow>
-                <TableHead className="py-4 pl-6">Identificação</TableHead>
-                <TableHead>Responsabilidades</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right pr-6">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center text-gray-500">
-                    Carregando instâncias...
-                  </TableCell>
-                </TableRow>
-              ) : instancias.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="h-32 text-center text-gray-500">
-                    Nenhuma instância configurada.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                instancias.map((instancia) => (
-                  <TableRow key={instancia.id} className="group hover:bg-gray-50/50 transition-colors cursor-pointer" onClick={() => handleEdit(instancia)}>
-                    <TableCell className="py-4 pl-6">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
-                          <Smartphone className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="font-semibold text-gray-900">{instancia.nome_api}</p>
-                          <p className="text-xs text-gray-500 font-mono">{instancia.numero_telefone || 'Sem número'}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1 max-w-md">
-                        {instancia.funcoes_vinculadas && instancia.funcoes_vinculadas.length > 0 ? (
-                          instancia.funcoes_vinculadas.map((funcKey, idx) => (
-                            <Badge key={idx} variant="secondary" className="bg-gray-100 text-gray-600 hover:bg-gray-200 border-gray-200 font-normal">
-                              {NOTIFICACAO_OPCOES[funcKey] || funcKey}
-                            </Badge>
-                          ))
-                        ) : (
-                          <span className="text-xs text-gray-400 italic">Nenhuma função vinculada</span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {instancia.ativa ? (
-                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200 shadow-none border-0">
-                          Ativa
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-gray-500 border-gray-300">
-                          Inativa
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right pr-6">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-gray-400 hover:text-gray-700"
-                            // 👇 Impede que clicar nos "três pontinhos" abra o card
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-
-                        <DropdownMenuContent align="end" className='bg-white border-gray-300'>
-                          <DropdownMenuItem
-                            onClick={(e) => {
-                              e.stopPropagation(); // 👇 Impede propagação para o card pai
-                              handleConnect(instancia);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <QrCode className="w-4 h-4 mr-2 text-blue-600" /> Conectar / QR Code
-                          </DropdownMenuItem>
-
-                          <DropdownMenuSeparator />
-
-                          <DropdownMenuItem
-                            onClick={(e) => {
-                              e.stopPropagation(); // 👇 Impede propagação
-                              handleEdit(instancia);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4 mr-2" /> Editar
-                          </DropdownMenuItem>
-
-                          <DropdownMenuItem
-                            onClick={(e) => {
-                              e.stopPropagation(); // 👇 Impede propagação
-                              handleDelete(instancia);
-                            }}
-                            className="text-red-600 cursor-pointer"
-                          >
-                            <Trash className="w-4 h-4 mr-2" /> Excluir
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      <InstanciaFormModal
-        isOpen={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
-        onSuccess={fetchInstancias}
-        instanciaToEdit={editingInstancia}
+      {/* --- MODAIS --- */}
+      
+      <InstanciaFormModal 
+        isOpen={isFormOpen} 
+        onClose={() => setIsFormOpen(false)} 
+        onSuccess={fetchInstancias} 
+        instanciaToEdit={editingInstancia} 
       />
-
-      <ConnectInstanceModal
-        isOpen={isConnectOpen}
-        onClose={() => setIsConnectOpen(false)}
-        instancia={connectingInstancia}
+      
+      <ConnectInstanceModal 
+        isOpen={isConnectOpen} 
+        onClose={() => setIsConnectOpen(false)} 
+        instancia={connectingInstancia} 
       />
-
+      
+      {/* 👇 Uso do Componente ConfirmModal 
+         Note que usamos aspas na prop message para destacar o nome da instância,
+         já que o componente recebe apenas string pura.
+      */}
       <ConfirmModal
         isOpen={isDeleteOpen}
         onCancel={() => setIsDeleteOpen(false)}
         onConfirm={confirmDelete}
-        message={`Tem certeza que deseja excluir a instância "${deletingInstancia?.nome_api}"? Isso pode interromper envios associados.`}
+        title="Excluir Instância?"
+        message={`Tem certeza que deseja excluir permanentemente a instância "${deletingInstancia?.nome_api}"? Isso interromperá todas as automações vinculadas.`}
+        confirmLabel="Sim, excluir"
+        cancelLabel="Cancelar"
+        variant="danger"
       />
 
     </div>

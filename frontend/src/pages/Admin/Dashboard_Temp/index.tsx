@@ -89,6 +89,7 @@ export const DashboardPage = () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900 pb-20 md:pb-8">
+      <title>Dashboard</title>
       <div className="w-full max-w-[1600px] mx-auto p-4 md:p-8">
         
         {/* Header Mobile */}

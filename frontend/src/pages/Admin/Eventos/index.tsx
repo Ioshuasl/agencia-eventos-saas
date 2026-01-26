@@ -124,7 +124,7 @@ const EventosPage = () => {
   };
 
   return (
-    <div className="container mx-auto p-4 min-h-full max-w-7xl">
+    <div className="w-full min-h-full p-4 md:p-8 space-y-6">
       <title>Eventos</title>
       
       {/* HEADER AJUSTADO PARA MOBILE */}

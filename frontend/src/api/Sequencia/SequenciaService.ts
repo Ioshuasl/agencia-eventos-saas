@@ -1,3 +1,5 @@
+//src/api/Sequencia/SequenciaService.ts
+
 import api from '../api';
 import { type SequenciaInterface } from '../../types/Sequencia/SequenciaInterface';
 

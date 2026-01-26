@@ -548,6 +548,14 @@ Promotora *${promotoraNome}* ${acaoDescricao} na ação ${clienteNome}* – ${ti
       const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
       await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
+      if (registro.tipo_registro === TipoRegistroEnum.Entrada && registro.foto_url) {
+          await this.whatsapp.sendMedia(nomeInstancia, destinatarios, {
+            mediatype: "image",
+            mimetype: "image/jpeg",
+            media: registro.foto_url,
+          });
+        }
+
     } catch (error: any) {
       console.error(`[Notification] Erro ao notificar ponto: ${error.message}`);
     }
@@ -637,11 +645,8 @@ Promotora *${promotoraNome}* ${acaoDescricao} na ação ${clienteNome}* – ${ti
 
       // 2. Converte para Base64 string
       const pdfBase64 = pdfBuffer.toString('base64');
-      
-      // 3. Envia Texto (Novamente? No original enviava 2x, mantive, mas com a msg corrigida)
-      await this.whatsapp.sendText(nomeInstancia, destinatarios, msgFinal);
 
-      // 4. Envia PDF (Direto via Base64, sem salvar em disco)
+      // 3. Envia PDF (Direto via Base64, sem salvar em disco)
       await this.whatsapp.sendMedia(
         nomeInstancia,
         destinatarios,
@@ -847,8 +852,8 @@ ${listaVencidos}.`;
       const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(ajuste.valor));
 
       const mensagem =
-        `*Aviso* 📝
-        A promotora ${promotoraNome} registrou ${tipoFormatado} no valor de ${valorFormatado} na ação *${clienteNome}* – ${tipoEventoNome}.
+        `*Aviso* 📝\n
+        A promotora ${promotoraNome} registrou ${tipoFormatado} no valor de ${valorFormatado} na ação *${clienteNome}* – ${tipoEventoNome}.\n
         Motivo do ${tipoFormatado}: ${ajuste.descricao}
 
 ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue abaixo.*' : ''}`;
@@ -864,7 +869,6 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
             mediatype: "image",
             mimetype: "image/jpeg",
             media: ajuste.comprovante_url,
-            caption: `Comprovante de gasto: ${ajuste.descricao} (${promotoraNome})`
           });
         }
       }

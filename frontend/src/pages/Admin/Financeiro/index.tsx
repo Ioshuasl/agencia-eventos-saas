@@ -269,6 +269,7 @@ const LancamentosFinanceirosPage = () => {
 
   return (
     <div className="w-full p-6 space-y-8 pb-20 animate-in fade-in duration-500">
+      <title>Financeiro</title>
       
       {/* HEADER GLOBAL */}
       <div className="flex flex-col md:flex-row items-center justify-between gap-4">

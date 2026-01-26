@@ -1,64 +1,71 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useState } from "react";
 import { Settings, MessageCircle, Hash, Smartphone } from "lucide-react";
 import SequenciasTab from "./components/SequenciasTab";
 import NotificacoesTab from "./components/NotificacoesTab";
-import IntegracaoEvolutionApiTab from "./components/IntegracaoEvolutionApiTab"; // Novo Import
+import IntegracaoEvolutionApiTab from "./components/IntegracaoEvolutionApiTab";
+
+type TabOption = 'notificacoes' | 'instancias' | 'sequencias';
 
 const ConfiguracoesPage = () => {
+  const [activeTab, setActiveTab] = useState<TabOption>('notificacoes');
+
+  // Configuração das abas para renderização dinâmica
+  const tabs = [
+    { id: 'notificacoes', label: 'Destinatários', icon: MessageCircle },
+    { id: 'instancias', label: 'Integração Evolution API', icon: Smartphone },
+    { id: 'sequencias', label: 'Sequências Numéricas', icon: Hash },
+  ] as const;
+
   return (
-    <div className="container mx-auto p-6 max-w-7xl">
-      
+    <div className="container mx-auto px-4 py-6 md:p-8 max-w-7xl animate-in fade-in duration-500">
       <title>Configurações</title>
 
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-          <Settings className="w-8 h-8 text-[#e30613]" />
-          Configurações do Sistema
-        </h1>
-        <p className="text-gray-500 mt-2">
-          Gerencie sequências, notificações e instâncias da Evolution API.
+      {/* Header Responsivo */}
+      <header className="mb-6 md:mb-8 border-b border-gray-100 pb-6">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="p-2.5 bg-red-50 rounded-xl shrink-0">
+             <Settings className="w-6 h-6 md:w-8 md:h-8 text-[#e30613]" />
+          </div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight leading-tight">
+            Configurações do Sistema
+          </h1>
+        </div>
+        <p className="text-sm md:text-base text-gray-500 pl-1 max-w-2xl">
+          Central de controle para integrações, automações de mensagens e parâmetros numéricos da plataforma.
         </p>
       </header>
 
-      <Tabs defaultValue="notificacoes" className="w-full">
-        <TabsList className="w-full justify-start bg-gray-100 p-1 mb-6 rounded-lg h-auto flex-wrap">
-          <TabsTrigger 
-            value="notificacoes"
-            className="flex items-center gap-2 px-6 py-2 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[#e30613]"
-          >
-            <MessageCircle className="w-4 h-4" />
-            Destinatários
-          </TabsTrigger>
+      {/* Navegação Responsiva (Segmented Control) */}
+      <nav className="flex flex-col sm:flex-row bg-gray-100/80 p-1.5 rounded-xl gap-1.5 mb-8">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          const Icon = tab.icon;
           
-          <TabsTrigger 
-            value="instancias"
-            className="flex items-center gap-2 px-6 py-2 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[#e30613]"
-          >
-            <Smartphone className="w-4 h-4" />
-            Integração Evolution API
-          </TabsTrigger>
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`
+                flex-1 flex items-center justify-center gap-2.5 px-4 py-3 sm:py-2.5 rounded-lg text-sm font-medium transition-all duration-200 select-none
+                ${isActive 
+                  ? 'bg-white text-[#e30613] shadow-sm ring-1 ring-black/5 font-semibold' 
+                  : 'text-gray-500 hover:text-gray-900 hover:bg-white/60'
+                }
+              `}
+            >
+              <Icon className={`w-4 h-4 ${isActive ? 'text-[#e30613]' : 'text-gray-400'}`} />
+              <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-          <TabsTrigger 
-            value="sequencias"
-            className="flex items-center gap-2 px-6 py-2 data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-[#e30613]"
-          >
-            <Hash className="w-4 h-4" />
-            Sequências Numéricas
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="notificacoes" className="outline-none">
-          <NotificacoesTab />
-        </TabsContent>
-
-        <TabsContent value="instancias" className="outline-none">
-          <IntegracaoEvolutionApiTab />
-        </TabsContent>
-
-        <TabsContent value="sequencias" className="outline-none">
-          <SequenciasTab />
-        </TabsContent>
-      </Tabs>
+      {/* Área de Conteúdo */}
+      <main className="min-h-[400px]">
+        {activeTab === 'notificacoes' && <NotificacoesTab />}
+        {activeTab === 'instancias' && <IntegracaoEvolutionApiTab />}
+        {activeTab === 'sequencias' && <SequenciasTab />}
+      </main>
     </div>
   );
 };

@@ -663,12 +663,13 @@ class EventoController {
       }, { transaction: t });
 
       console.log("Gerando e enviando relatório de fechamento...");
+      
+      await t.commit();
 
       notificationService.notificarRelatorioFinalizacao(evento.id, { transaction: t })
         .then(() => console.log("Relatório de finalização enviado com sucesso."))
         .catch(err => console.error("Erro ao enviar relatório de finalização:", err.message));
 
-      await t.commit();
 
       return {
         message: `Evento finalizado e ${lancamentosParaCriar.length} lançamentos a pagar criados com sucesso.`,
