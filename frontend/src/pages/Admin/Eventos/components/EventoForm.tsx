@@ -450,17 +450,16 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh, onCancel }: Eve
       <header className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             
-            {/* INFORMAÇÕES (TÍTULO, CÓDIGO, STATUS) */}
-            <div className="flex items-start md:items-center justify-between w-full md:w-auto">
-                <div className="flex flex-col">
+            {/* INFORMAÇÕES (TÍTULO) */}
+            <div className="flex items-start justify-between w-full lg:w-auto">
+                <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
-                         {/* Botão voltar só aparece no Mobile aqui se quiser, ou pode ser um link externo */}
                          {onCancel && (
-                             <button type="button" onClick={onCancel} className="md:hidden text-gray-500 mr-1">
-                                <ArrowLeftIcon className="w-5 h-5" />
+                             <button type="button" onClick={onCancel} className="lg:hidden text-gray-500 mr-1 p-1 -ml-1">
+                                <ArrowLeftIcon className="w-6 h-6" />
                              </button>
                          )}
-                         <h1 className="text-lg md:text-xl font-bold text-gray-900 tracking-tight leading-none">
+                         <h1 className="text-xl font-bold text-gray-900 tracking-tight leading-none">
                             {isEditing ? `Editar Evento` : 'Novo Orçamento'}
                          </h1>
                          {isEditing && eventoData?.codigo && (
@@ -470,12 +469,11 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh, onCancel }: Eve
                          )}
                     </div>
                     
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                          <span className={cn("text-[10px] uppercase font-bold px-1.5 py-0.5 rounded border", getStatusBadgeVariant(currentStatus))}>
                             {getStatusLabel(currentStatus)}
                          </span>
                          
-                         {/* Lucro (Exibição Mobile e Desktop) */}
                          {currentStatus === EventoStatusEnum.Finalizado && eventoData?.lucro !== undefined && (
                             <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded border bg-gray-50", (eventoData.lucro || 0) >= 0 ? 'text-green-600 border-green-200' : 'text-red-600 border-red-200')}>
                                 Lucro: {formatCurrency(eventoData.lucro)}
@@ -584,7 +582,7 @@ const EventoForm = ({ isEditing, initialData, onSave, onRefresh, onCancel }: Eve
                          type="button"
                          onClick={() => setActiveTab(tab.id)}
                          className={cn(
-                           "flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap select-none",
+                           "flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap select-none cursor-pointer",
                            isActive 
                              ? "bg-white text-[#e30613] shadow-sm ring-1 ring-gray-200" 
                              : "text-gray-500 hover:text-gray-700 hover:bg-gray-100/50"

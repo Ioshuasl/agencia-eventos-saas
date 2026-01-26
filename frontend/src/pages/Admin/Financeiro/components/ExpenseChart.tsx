@@ -5,7 +5,6 @@ export interface ExpenseData {
   name: string;
   value: number;
   color: string;
-  // 👇 Correção 1: Adiciona assinatura de índice para satisfazer o Recharts
   [key: string]: any; 
 }
 
@@ -17,11 +16,11 @@ export const ExpenseChart: React.FC<ExpenseChartProps> = ({ data }) => {
   const hasData = data.length > 0;
 
   return (
-    <div className="bg-white p-8 rounded-3xl border border-slate-200 h-fit shadow-sm">
-      <h3 className="font-bold text-slate-800 text-lg mb-2">Distribuição de Despesas</h3>
-      <p className="text-slate-400 text-sm mb-8">Onde seu dinheiro está sendo gasto.</p>
+    <div className="bg-white p-6 md:p-8 rounded-[2rem] border border-slate-200 h-fit shadow-sm">
+      <h3 className="font-bold text-slate-800 text-lg mb-2">Despesas</h3>
+      <p className="text-slate-400 text-sm mb-6 md:mb-8">Distribuição por categoria.</p>
       
-      <div className="h-[250px] w-full mb-8 relative">
+      <div className="h-[220px] md:h-[250px] w-full mb-6 md:mb-8 relative">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -29,8 +28,8 @@ export const ExpenseChart: React.FC<ExpenseChartProps> = ({ data }) => {
                 data={data}
                 cx="50%"
                 cy="50%"
-                innerRadius={60}
-                outerRadius={80}
+                innerRadius={50}
+                outerRadius={75}
                 paddingAngle={5}
                 dataKey="value"
                 stroke="none"
@@ -40,7 +39,6 @@ export const ExpenseChart: React.FC<ExpenseChartProps> = ({ data }) => {
                 ))}
               </Pie>
               <ReTooltip 
-                // 👇 Correção 2: Tipagem flexível para o value e verificação de tipo
                 formatter={(value: any) => {
                   if (typeof value === 'number') {
                     return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -54,30 +52,30 @@ export const ExpenseChart: React.FC<ExpenseChartProps> = ({ data }) => {
           </ResponsiveContainer>
         ) : (
           <div className="absolute inset-0 flex items-center justify-center text-slate-300 text-sm font-medium">
-            Sem dados de despesa
+            Sem dados
           </div>
         )}
       </div>
       
-      <div className="space-y-4">
+      <div className="space-y-3 md:space-y-4">
         {hasData ? data.map((item, index) => (
           <div key={index} className="flex items-center justify-between group cursor-default">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3 overflow-hidden">
               <div 
-                className="w-3 h-3 rounded-full transition-transform group-hover:scale-125" 
+                className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full transition-transform group-hover:scale-125 shrink-0" 
                 style={{backgroundColor: item.color}}
               ></div>
-              <span className="text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors">
+              <span className="text-xs md:text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors truncate">
                 {item.name}
               </span>
             </div>
-            <span className="text-sm font-bold text-slate-800">
+            <span className="text-xs md:text-sm font-bold text-slate-800 whitespace-nowrap ml-2">
               {item.value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
             </span>
           </div>
         )) : (
             <div className="text-center py-4 bg-slate-50 rounded-xl">
-                <span className="text-xs text-slate-400">Nenhuma despesa registrada no período.</span>
+                <span className="text-xs text-slate-400">Nenhuma despesa.</span>
             </div>
         )}
       </div>

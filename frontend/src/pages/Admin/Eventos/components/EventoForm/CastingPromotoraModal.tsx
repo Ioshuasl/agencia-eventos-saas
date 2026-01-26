@@ -1,13 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
-  X, 
-  Search, 
-  UserPlus, 
-  Check, 
-  Users,
-  AlertCircle
+  X, Search, UserPlus, Check, Users, AlertCircle
 } from 'lucide-react';
-
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import type { PromotoraInterface } from '@/types/Promotora/PromotoraInterface';
@@ -16,40 +10,27 @@ interface CastingPromotoraModalProps {
   isOpen: boolean;
   onClose: () => void;
   allPromotoras: PromotoraInterface[];
-  existingPromotoraIds: number[]; // IDs que já estão no evento para não duplicar
+  existingPromotoraIds: number[];
   onConfirm: (selectedIds: number[]) => void;
 }
 
 const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({ 
-  isOpen, 
-  onClose, 
-  allPromotoras, 
-  existingPromotoraIds,
-  onConfirm 
+  isOpen, onClose, allPromotoras, existingPromotoraIds, onConfirm 
 }) => {
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
-  // Fechar com ESC
   useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const handleEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     if (isOpen) window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [isOpen, onClose]);
 
-  // Bloquear scroll do body
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    document.body.style.overflow = isOpen ? 'hidden' : 'unset';
     return () => { document.body.style.overflow = 'unset'; };
   }, [isOpen]);
 
-  // Filtra promotoras: busca por nome E remove as que já estão no evento
   const filteredPromotoras = useMemo(() => {
     return allPromotoras.filter(p => {
       const nome = p.nome || '';
@@ -60,112 +41,108 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
   }, [search, allPromotoras, existingPromotoraIds]);
 
   const toggleSelection = (id: number) => {
-    setSelectedIds(prev => 
-      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
-    );
+    setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
   };
 
   const handleConfirm = () => {
     onConfirm(selectedIds);
-    setSelectedIds([]); // Limpa seleção
-    setSearch(''); // Limpa busca
+    setSelectedIds([]);
+    setSearch('');
     onClose();
   };
 
   if (!isOpen) return null;
 
   return (
-    // 1. OVERLAY (Fundo escuro)
-    <div 
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-      onClick={onClose}
-    >
-      {/* 2. CONTAINER (Modal Nativo) */}
-      <div 
-        className="bg-white w-full max-w-5xl h-[85vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
+      <div className="bg-white w-full max-w-5xl h-[95vh] sm:h-[85vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-200">
         
         {/* HEADER */}
-        <div className="px-6 py-4 border-b border-gray-100 bg-[#1a1a1a] text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/10 text-[#e30613] rounded-xl flex items-center justify-center border border-white/10">
+        <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 bg-white/10 text-[#e30613] rounded-xl flex items-center justify-center border border-white/10 shadow-inner">
               <Users size={20} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Casting de Promotoras</h2>
-              <p className="text-xs text-gray-400">Seleção múltipla para o evento</p>
+              <h2 className="text-lg font-bold leading-tight">Casting de Promotoras</h2>
+              <p className="text-xs text-gray-400">Selecione para adicionar ao evento</p>
             </div>
           </div>
-          <button 
-            type="button"
-            onClick={onClose} 
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-gray-400 hover:text-white transition-colors"
-          >
-            <X size={18} />
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors">
+            <X size={18} className="text-gray-300" />
           </button>
         </div>
 
-        {/* BARRA DE BUSCA */}
-        <div className="px-6 py-4 bg-white border-b border-gray-100 flex gap-4 items-center shrink-0">
-          <div className="relative flex-1">
+        {/* SEARCH BAR */}
+        <div className="px-6 py-4 bg-white border-b border-gray-100 flex flex-col sm:flex-row gap-3 items-center shrink-0 shadow-sm z-10">
+          <div className="relative flex-1 w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input 
               type="text" 
-              placeholder="Buscar promotora..." 
+              placeholder="Buscar por nome..." 
               value={search} 
+              autoFocus
               onChange={(e) => setSearch(e.target.value)} 
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#e30613]/20 focus:border-[#e30613] outline-none transition-all placeholder:text-gray-400" 
+              className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#e30613]/20 focus:border-[#e30613] outline-none transition-all placeholder:text-gray-400" 
             />
           </div>
-          <div className="text-xs font-bold text-gray-500 uppercase tracking-wide bg-gray-100 px-3 py-1.5 rounded-lg">
-            {filteredPromotoras.length} Disponíveis
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+             <span className="text-xs font-bold text-gray-500 uppercase tracking-wide bg-gray-100 px-3 py-2 rounded-lg whitespace-nowrap">
+                {filteredPromotoras.length} Disponíveis
+             </span>
+             {selectedIds.length > 0 && (
+               <span className="sm:hidden text-xs font-bold text-[#e30613] bg-red-50 px-3 py-2 rounded-lg border border-red-100">
+                 {selectedIds.length} selecionadas
+               </span>
+             )}
           </div>
         </div>
 
-        {/* LISTA DE CARDS (Grid) */}
-        <div className="flex-1 overflow-y-auto p-6 bg-slate-50 custom-scrollbar">
+        {/* LIST / GRID */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50 custom-scrollbar">
           {filteredPromotoras.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-gray-400 opacity-60">
-              <AlertCircle size={48} className="mb-2" />
+              <AlertCircle size={48} className="mb-3" />
               <p className="font-medium">Nenhuma promotora encontrada.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
               {filteredPromotoras.map(promotora => {
                 const isSelected = selectedIds.includes(promotora.id);
-                
                 return (
                   <div 
                     key={promotora.id} 
                     onClick={() => toggleSelection(promotora.id)} 
                     className={cn(
-                      "cursor-pointer relative flex items-center p-3 rounded-2xl border transition-all duration-200 select-none",
+                      "cursor-pointer relative flex items-center p-4 rounded-xl border transition-all duration-200 select-none group",
                       isSelected 
-                        ? "bg-white border-[#e30613] shadow-[0_0_0_1px_#e30613] shadow-red-100/50" 
-                        : "bg-white border-gray-200 hover:border-gray-300 hover:shadow-md"
+                        ? "bg-red-50/50 border-[#e30613] shadow-[0_0_0_1px_#e30613]" 
+                        : "bg-white border-gray-200 hover:border-gray-300 hover:shadow-md active:scale-[0.98]"
                     )}
                   >
-                    
-
-                    {/* APENAS O NOME */}
-                    <div className="flex-1 min-w-0 pr-6">
-                      <h4 className={cn(
-                        "text-sm font-bold truncate transition-colors",
-                        isSelected ? "text-[#e30613]" : "text-gray-700"
-                      )}>
-                        {promotora.nome}
-                      </h4>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                        {/* Avatar Placeholder */}
+                        <div className={cn(
+                            "w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border transition-colors shrink-0",
+                            isSelected ? "bg-[#e30613] text-white border-[#e30613]" : "bg-gray-100 text-gray-500 border-gray-200"
+                        )}>
+                            {promotora.nome.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <h4 className={cn("text-sm font-semibold truncate", isSelected ? "text-[#e30613]" : "text-gray-700")}>
+                                {promotora.nome}
+                            </h4>
+                            <p className="text-[10px] text-gray-400 truncate">Clique para selecionar</p>
+                        </div>
                     </div>
 
-                    {/* Checkbox Visual Absoluto */}
                     <div className={cn(
-                      "absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center transition-all",
+                      "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ml-2",
                       isSelected 
-                        ? "bg-[#e30613] border-[#e30613] text-white" 
-                        : "border-gray-300 text-transparent bg-gray-50"
+                        ? "bg-[#e30613] border-[#e30613] text-white scale-100" 
+                        : "border-gray-200 text-transparent bg-transparent scale-90 opacity-50 group-hover:opacity-100 group-hover:scale-100"
                     )}>
-                      <Check size={12} strokeWidth={4} />
+                      <Check size={12} strokeWidth={3} />
                     </div>
                   </div>
                 );
@@ -175,16 +152,18 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
         </div>
 
         {/* FOOTER */}
-        <div className="px-6 py-5 bg-white border-t border-gray-100 flex justify-between items-center shrink-0">
-          <div className="text-sm text-gray-500 font-medium">
-            <span className="font-bold text-[#e30613] text-lg">{selectedIds.length}</span> selecionadas
+        <div className="px-6 py-5 bg-white border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center shrink-0 gap-4">
+          <div className="hidden sm:block text-sm text-gray-500">
+            <span className="font-bold text-[#e30613] text-lg mr-1">{selectedIds.length}</span> 
+            promotoras selecionadas
           </div>
-          <div className="flex gap-3">
+          
+          <div className="flex w-full sm:w-auto gap-3">
             <Button 
                 type="button"
                 variant="ghost" 
                 onClick={onClose}
-                className="text-gray-500 hover:text-gray-900"
+                className="flex-1 sm:flex-none text-gray-500 hover:text-gray-900 h-12 sm:h-10"
             >
               Cancelar
             </Button>
@@ -192,14 +171,13 @@ const CastingPromotoraModal: React.FC<CastingPromotoraModalProps> = ({
               type="button"
               onClick={handleConfirm} 
               disabled={selectedIds.length === 0}
-              className="bg-[#e30613] hover:bg-[#e30613]/90 text-white min-w-[160px] rounded-xl font-bold uppercase tracking-wide text-xs h-10 shadow-lg shadow-red-100"
+              className="flex-1 sm:flex-none bg-[#e30613] hover:bg-[#e30613]/90 text-white min-w-[140px] rounded-xl font-bold uppercase tracking-wide text-xs h-12 sm:h-10 shadow-lg shadow-red-100"
             >
               <UserPlus size={16} className="mr-2" />
-              Adicionar
+              Adicionar ({selectedIds.length})
             </Button>
           </div>
         </div>
-
       </div>
     </div>
   );

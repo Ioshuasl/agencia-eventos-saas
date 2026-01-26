@@ -1,14 +1,8 @@
 import React, { useEffect } from 'react';
 import {
-    XIcon,
-    PackageIcon,
-    DollarSignIcon,
-    CalendarIcon,
-    TrashIcon,
-    PlusCircleIcon,
-    FileTextIcon
+    X, Package, DollarSign, Calendar, Trash2, Plus, 
+    FileText, CheckSquare, Truck, ArrowRight
 } from 'lucide-react';
-
 import {
     type Control,
     type UseFormRegister,
@@ -18,11 +12,7 @@ import {
 } from 'react-hook-form';
 
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { MaskedInput } from '@/components/ui/MaskedInput';
-import { Separator } from "@/components/ui/separator";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { cn } from '@/lib/utils';
 import { type EventoFormData } from '@/schemas/EventoSchema';
 
@@ -37,150 +27,130 @@ interface FornecedorDetalhesModalProps {
 }
 
 export const FornecedorDetalhesModal: React.FC<FornecedorDetalhesModalProps> = ({
-    isOpen,
-    onClose,
-    supplierIndex,
-    supplierName,
-    control,
-    register,
-    errors
+    isOpen, onClose, supplierIndex, supplierName, control, register, errors
 }) => {
-    const {
-        fields: itemFields,
-        append: appendItem,
-        remove: removeItem,
-    } = useFieldArray({
+    const { fields: itemFields, append: appendItem, remove: removeItem } = useFieldArray({
         control,
         name: `fornecedores.${supplierIndex}.itens_entrega` as const,
     });
 
     useEffect(() => {
-        const handleEsc = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
+        const handleEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
         if (isOpen) window.addEventListener('keydown', handleEsc);
         return () => window.removeEventListener('keydown', handleEsc);
     }, [isOpen, onClose]);
 
-    useEffect(() => {
-        if (isOpen) {
-            document.body.style.overflow = 'hidden';
-        } else {
-            document.body.style.overflow = 'unset';
-        }
-        return () => { document.body.style.overflow = 'unset'; };
-    }, [isOpen]);
-
     if (!isOpen) return null;
 
-    const focusStyle = 'focus-visible:border-[#e30613] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#e30613] focus-visible:outline-none';
-
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div
-                className="relative bg-white w-full max-w-7xl h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 border border-gray-100"
-                role="dialog"
-                aria-modal="true"
-            >
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
+            <div className="bg-white w-full max-w-7xl h-[100dvh] sm:h-[90vh] sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
+                
                 {/* HEADER */}
-                <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 bg-white border border-gray-200 text-[#e30613] rounded-xl flex items-center justify-center shadow-sm">
-                            <PackageIcon size={20} />
+                <div className="px-4 sm:px-6 py-4 bg-white border-b border-gray-100 flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-red-50 text-[#e30613] border border-red-100 flex items-center justify-center shadow-sm shrink-0">
+                            <Truck size={20} />
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-gray-800 leading-tight">Gerenciar Entregas e Pagamento</h2>
-                            <p className="text-sm text-gray-500">
-                                Fornecedor: <span className="font-semibold text-gray-700">{supplierName || 'Não identificado'}</span>
-                            </p>
+                            <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-tight">Gestão de Entregas</h2>
+                            <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Fornecedor:</span>
+                                <span className="text-sm font-bold text-[#e30613]">{supplierName || 'Não identificado'}</span>
+                            </div>
                         </div>
                     </div>
-
-                    <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors">
-                        <XIcon size={20} />
+                    <button type="button" onClick={onClose} className="p-2 text-gray-400 hover:text-[#e30613] hover:bg-red-50 rounded-full transition-all">
+                        <X size={20} />
                     </button>
                 </div>
 
-                {/* BODY */}
-                <div className="flex flex-1 overflow-hidden flex-col md:flex-row">
-
-                    {/* LADO ESQUERDO: ITENS DE ENTREGA + OBSERVAÇÕES */}
-                    <div className="flex-1 flex flex-col bg-slate-50/50 border-r border-gray-200 min-h-0">
-                        
-                        {/* 1. Header da Lista */}
-                        <div className="px-6 py-3 border-b bg-white flex justify-between items-center shadow-sm z-10 shrink-0">
-                            <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wide flex items-center gap-2">
-                                Lista de Itens ({itemFields.length})
+                {/* BODY (Split Layout) */}
+                <div className="flex flex-col lg:flex-row flex-1 overflow-hidden bg-slate-50">
+                    
+                    {/* ESQUERDA: LISTA DE ITENS */}
+                    <div className="flex-1 flex flex-col min-h-0 bg-white lg:bg-slate-50 border-r border-gray-200">
+                        {/* Toolbar */}
+                        <div className="px-4 sm:px-6 py-3 border-b border-gray-100 bg-white/95 backdrop-blur z-10 sticky top-0 flex justify-between items-center">
+                            <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                                <Package size={14} /> Itens ({itemFields.length})
                             </h3>
                             <Button
                                 type="button"
-                                variant="outline"
+                                variant="ghost"
                                 size="sm"
                                 onClick={() => appendItem({ nome_produto: '', data_hora_entrega: '', entregue: false })}
-                                className="text-[#e30613] border-[#e30613]/30 hover:bg-[#e30613]/10 h-8 text-xs font-semibold"
+                                className="text-[#e30613] hover:bg-red-50 hover:text-[#c40510] h-8 text-xs font-bold uppercase tracking-wide"
                             >
-                                <PlusCircleIcon className="w-3.5 h-3.5 mr-2" />
-                                ADICIONAR ITEM
+                                <Plus size={14} className="mr-1.5" /> Adicionar
                             </Button>
                         </div>
 
-                        {/* 2. Área de Scroll dos Itens (Barra de scroll oculta visualmente) */}
-                        <div className="flex-1 overflow-y-auto p-6 space-y-3 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                        {/* Lista Scrollável */}
+                        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 custom-scrollbar">
                             {itemFields.length === 0 ? (
-                                <div className="h-full flex flex-col items-center justify-center text-gray-400 opacity-60">
-                                    <PackageIcon size={48} strokeWidth={1} className="mb-3" />
-                                    <p className="font-medium">Nenhum item de entrega cadastrado.</p>
-                                    <p className="text-sm">Clique em adicionar para começar.</p>
+                                <div className="h-full flex flex-col items-center justify-center text-gray-400 opacity-60 min-h-[200px]">
+                                    <Package size={48} className="mb-3 opacity-50" />
+                                    <p className="font-medium text-sm">Nenhum item de entrega.</p>
                                 </div>
                             ) : (
                                 itemFields.map((item, idx) => (
-                                    <div key={item.id} className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:border-red-200 hover:shadow-md transition-all group">
-                                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                                            <div className="md:col-span-5">
-                                                <Label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Descrição do Produto</Label>
-                                                <Input
-                                                    label={null} {...register(`fornecedores.${supplierIndex}.itens_entrega.${idx}.nome_produto`)}
+                                    <div key={item.id} className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm hover:border-[#e30613]/30 transition-all group">
+                                        <div className="flex flex-col sm:flex-row gap-4 items-start">
+                                            {/* Descrição */}
+                                            <div className="flex-1 w-full">
+                                                <label className="text-[9px] font-black text-gray-400 uppercase mb-1 block">Produto / Serviço</label>
+                                                <input
+                                                    {...register(`fornecedores.${supplierIndex}.itens_entrega.${idx}.nome_produto`)}
                                                     placeholder="Ex: 500un Copos Personalizados"
-                                                    className={cn("bg-gray-50/50 h-9 text-sm", focusStyle)} />
+                                                    className="w-full h-9 bg-gray-50 border border-gray-200 rounded-lg px-3 text-sm font-medium focus:border-[#e30613] focus:ring-1 focus:ring-[#e30613] outline-none transition-all"
+                                                />
                                             </div>
-                                            <div className="md:col-span-4">
-                                                <Label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Prev. Entrega</Label>
-                                                <Input
-                                                    label={null} type="datetime-local"
+
+                                            {/* Data/Hora */}
+                                            <div className="w-full sm:w-48">
+                                                <label className="text-[9px] font-black text-gray-400 uppercase mb-1 block">Prev. Entrega</label>
+                                                <input
+                                                    type="datetime-local"
                                                     {...register(`fornecedores.${supplierIndex}.itens_entrega.${idx}.data_hora_entrega`)}
-                                                    className={cn("bg-gray-50/50 h-9 text-sm", focusStyle)} />
+                                                    className="w-full h-9 bg-gray-50 border border-gray-200 rounded-lg px-3 text-xs font-medium focus:border-[#e30613] focus:ring-1 focus:ring-[#e30613] outline-none transition-all"
+                                                />
                                             </div>
-                                            <div className="md:col-span-2 flex items-center justify-center h-full pt-4">
+
+                                            {/* Checkbox Entregue */}
+                                            <div className="pt-5">
                                                 <Controller
                                                     control={control}
                                                     name={`fornecedores.${supplierIndex}.itens_entrega.${idx}.entregue`}
-                                                    render={({ field }) => {
-                                                        const checkboxId = `chk-${supplierIndex}-${idx}`;
-                                                        return (
-                                                            <div className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-50 transition-colors">
-                                                                <Checkbox
-                                                                    id={checkboxId}
-                                                                    checked={field.value}
-                                                                    onCheckedChange={field.onChange}
-                                                                    className="data-[state=checked]:bg-[#e30613] data-[state=checked]:border-[#e30613]"
-                                                                />
-                                                                <Label
-                                                                    htmlFor={checkboxId}
-                                                                    className={cn(
-                                                                        "text-xs font-bold select-none cursor-pointer",
-                                                                        field.value ? "text-green-600" : "text-gray-400"
-                                                                    )}
-                                                                >
-                                                                    {field.value ? 'ENTREGUE' : 'PENDENTE'}
-                                                                </Label>
+                                                    render={({ field }) => (
+                                                        <label className="flex items-center gap-2 cursor-pointer select-none group/chk px-2 py-1 rounded-lg hover:bg-gray-50 border border-transparent hover:border-gray-100 transition-all">
+                                                            <div className={cn(
+                                                                "w-5 h-5 rounded border flex items-center justify-center transition-all",
+                                                                field.value ? "bg-green-500 border-green-500 text-white" : "border-gray-300 bg-white"
+                                                            )}>
+                                                                {field.value && <CheckSquare size={12} />}
                                                             </div>
-                                                        );
-                                                    }}
+                                                            <span className={cn(
+                                                                "text-xs font-bold uppercase",
+                                                                field.value ? "text-green-600" : "text-gray-400"
+                                                            )}>
+                                                                {field.value ? 'Entregue' : 'Pendente'}
+                                                            </span>
+                                                            <input 
+                                                                type="checkbox" 
+                                                                checked={field.value} 
+                                                                onChange={field.onChange} 
+                                                                className="hidden" 
+                                                            />
+                                                        </label>
+                                                    )}
                                                 />
                                             </div>
-                                            <div className="md:col-span-1 flex justify-end pt-4">
-                                                <button type="button" onClick={() => removeItem(idx)} className="text-gray-300 hover:text-red-600 transition-colors p-1" title="Remover item">
-                                                    <TrashIcon size={16} />
+
+                                            {/* Delete */}
+                                            <div className="pt-5">
+                                                <button type="button" onClick={() => removeItem(idx)} className="text-gray-300 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors">
+                                                    <Trash2 size={16} />
                                                 </button>
                                             </div>
                                         </div>
@@ -189,98 +159,88 @@ export const FornecedorDetalhesModal: React.FC<FornecedorDetalhesModalProps> = (
                             )}
                         </div>
 
-                        {/* 3. Área de Observações (Fixa no rodapé da esquerda) */}
+                        {/* Obs Footer */}
                         <div className="p-4 bg-white border-t border-gray-200 shrink-0">
-                             <Label className="text-gray-700 font-bold mb-2 flex items-center gap-2 text-xs uppercase tracking-wide">
-                                <FileTextIcon className="w-3 h-3 text-gray-400" /> 
-                                Observações do Fornecedor
-                            </Label>
+                             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 flex items-center gap-1">
+                                <FileText size={12} /> Observações Gerais
+                            </label>
                             <textarea
                                 {...register(`fornecedores.${supplierIndex}.observacao`)}
-                                placeholder="Ex: Entregar na portaria dos fundos; Necessita ponto de energia 220v..."
-                                className={cn(
-                                    "flex min-h-[80px] w-full rounded-md border border-gray-300 bg-slate-50 px-3 py-2 text-sm placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e30613] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 resize-none",
-                                    "focus:bg-white transition-colors"
-                                )}
+                                placeholder="Instruções de entrega, contato do motorista, etc..."
+                                className="w-full min-h-[80px] rounded-xl border border-gray-200 bg-slate-50 px-3 py-2 text-sm focus:bg-white focus:border-[#e30613] focus:ring-1 focus:ring-[#e30613] outline-none transition-all resize-none"
                             />
                         </div>
                     </div>
 
-                    {/* LADO DIREITO: DADOS FINANCEIROS */}
-                    <div className="w-full md:w-[380px] lg:w-[420px] flex-shrink-0 bg-white flex flex-col h-full shadow-[-4px_0_20px_-5px_rgba(0,0,0,0.05)] z-20">
-                        <div className="p-5 border-b bg-white">
-                            <h3 className="font-bold text-gray-800 flex items-center gap-2 text-lg">
-                                <DollarSignIcon className="text-[#e30613]" size={20} />
-                                Financeiro
+                    {/* DIREITA: DADOS FINANCEIROS */}
+                    <div className="w-full lg:w-[380px] bg-white border-t lg:border-t-0 lg:border-l border-gray-100 flex flex-col shadow-[-4px_0_20px_-5px_rgba(0,0,0,0.05)] z-20 shrink-0">
+                        <div className="p-5 border-b border-gray-100">
+                            <h3 className="font-bold text-gray-900 flex items-center gap-2 text-base">
+                                <DollarSign className="text-[#e30613]" size={18} />
+                                Dados Financeiros
                             </h3>
                             <p className="text-xs text-gray-500 mt-1">Valores e previsão de pagamento.</p>
                         </div>
 
-                        <div className="p-6 space-y-6 flex-1 overflow-y-auto bg-white custom-scrollbar">
-
-                            {/* Card Informativo */}
-                            <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl">
-                                <p className="text-sm text-blue-800 leading-relaxed">
-                                    <span className="font-bold">Nota:</span> O valor inserido aqui será contabilizado no custo total do evento.
-                                </p>
-                            </div>
-
-                            {/* Input Valor */}
-                            <div>
-                                <Label className="text-gray-700 font-bold mb-2 block">Valor Total (Custo)</Label>
+                        <div className="p-6 space-y-6 flex-1 overflow-y-auto custom-scrollbar">
+                            
+                            {/* Valor Total */}
+                            <div className="bg-[#e30613]/5 rounded-xl p-4 border border-[#e30613]/10">
+                                <label className="text-xs font-bold text-[#e30613] uppercase mb-1 block">Custo Total</label>
                                 <div className="relative group">
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#e30613] font-bold text-lg">R$</span>
                                     <Controller
                                         name={`fornecedores.${supplierIndex}.valor`}
                                         control={control}
                                         render={({ field: { onChange, onBlur, value, ref } }) => (
                                             <MaskedInput
-                                                label=''
                                                 mask={Number}
                                                 thousandsSeparator="."
                                                 radix=","
                                                 scale={2}
                                                 padFractionalZeros={true}
-                                                prefix="R$ "
                                                 unmask={true}
                                                 value={String(value ?? '')}
                                                 onAccept={(val) => onChange(val)}
                                                 onBlur={onBlur}
                                                 ref={ref}
-                                                className={cn("text-2xl font-bold py-7 pl-4 text-gray-800 border-gray-300 group-hover:border-[#e30613] transition-colors", focusStyle)}
+                                                className="w-full pl-10 pr-4 py-3 bg-white border border-red-100 rounded-lg text-2xl font-black text-gray-900 focus:ring-2 focus:ring-[#e30613]/20 focus:border-[#e30613] outline-none transition-all"
                                                 placeholder="0,00"
                                             />
                                         )}
                                     />
-                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 bg-gray-100 text-gray-500 px-2 py-1 rounded text-xs font-bold pointer-events-none">BRL</div>
                                 </div>
                                 {errors.fornecedores?.[supplierIndex]?.valor && (
-                                    <p className="mt-2 text-sm text-red-600">{errors.fornecedores[supplierIndex]?.valor?.message}</p>
+                                    <p className="mt-1 text-xs text-red-600 font-medium">{errors.fornecedores[supplierIndex]?.valor?.message}</p>
                                 )}
                             </div>
 
-                            <Separator className="bg-gray-100" />
-
-                            {/* Input Data */}
+                            {/* Data Pagamento */}
                             <div>
-                                <Label className="text-gray-700 font-bold mb-2 block">Previsão de Pagamento</Label>
+                                <label className="text-xs font-bold text-gray-500 uppercase mb-1.5 block">Previsão de Pagamento</label>
                                 <div className="relative">
-                                    <Input
-                                        label={null} type="date"
+                                    <input
+                                        type="date"
                                         {...register(`fornecedores.${supplierIndex}.data_previsao_pagamento`)}
-                                        className={cn("py-6 border-gray-300", focusStyle)} />
-                                    <CalendarIcon className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
+                                        className="w-full h-11 pl-3 pr-10 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 focus:border-[#e30613] focus:ring-1 focus:ring-[#e30613] outline-none transition-all" 
+                                    />
+                                    <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
                                 </div>
                                 {errors.fornecedores?.[supplierIndex]?.data_previsao_pagamento && (
-                                    <p className="mt-2 text-sm text-red-600">{errors.fornecedores[supplierIndex]?.data_previsao_pagamento?.message}</p>
+                                    <p className="mt-1 text-xs text-red-600">{errors.fornecedores[supplierIndex]?.data_previsao_pagamento?.message}</p>
                                 )}
                             </div>
                         </div>
 
-                        {/* Footer do Lado Direito */}
+                        {/* Footer */}
                         <div className="p-5 border-t border-gray-100 bg-gray-50 mt-auto">
-                            <Button onClick={onClose} className="w-full h-11 bg-gray-900 text-white hover:bg-gray-800 shadow-lg shadow-gray-200 rounded-xl font-bold tracking-wide">
-                                CONCLUIR EDIÇÃO
-                            </Button>
+                            <button 
+                                type="button"
+                                onClick={onClose} 
+                                className="w-full py-3 bg-[#1a1a1a] text-white hover:bg-black shadow-lg shadow-gray-200 rounded-xl text-xs font-black uppercase tracking-widest transition-all active:scale-95 flex items-center justify-center gap-2"
+                            >
+                                Salvar e Fechar <ArrowRight size={16} />
+                            </button>
                         </div>
                     </div>
                 </div>

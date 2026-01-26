@@ -133,6 +133,7 @@ const FinanceiroTab = ({
              </div>
              
              <Button 
+                type="button"
                 onClick={handleNovoLancamento} 
                 size="sm" 
                 className="bg-[#e30613] text-white hover:bg-[#e30613]/90 shadow-sm transition-all"

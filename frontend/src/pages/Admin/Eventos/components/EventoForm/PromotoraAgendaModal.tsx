@@ -1,14 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, Calendar, ChevronLeft, ChevronRight, 
   Trash2, ArrowRight, Copy, DollarSign, 
-  Clock, CheckSquare
+  Clock, CheckSquare, Repeat, CheckCircle2
 } from 'lucide-react';
-import { 
-  useWatch, 
-  type Control, 
-  type UseFormSetValue 
-} from "react-hook-form";
+import { useWatch, type Control, type UseFormSetValue } from "react-hook-form";
 import { format, addMonths, subMonths, getDaysInMonth, startOfMonth, getDay, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -17,7 +13,6 @@ import type { EventoFormData } from "@/schemas/EventoSchema";
 import { MaskedInput } from "@/components/ui/MaskedInput";
 import { Button } from '@/components/ui/Button';
 
-// Definindo a interface para o item de diária
 interface DiariaItem {
   data_trabalho: string;
   cache_dia: number | null;
@@ -41,26 +36,32 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
   isOpen, onClose, control, setValue, parentIndex, promotoraName, promotoraPhoto
 }) => {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null); // Feedback visual de ação
 
-  // 1. Obtém os valores iniciais do formulário (apenas leitura inicial)
   const initialDiarias = useWatch({
     control,
     name: `promotoras.${parentIndex}.diarias`
   }) || [];
 
-  // 2. Estado Local (Rascunho)
   const [localDiarias, setLocalDiarias] = useState<DiariaItem[]>([]);
 
-  // Sincroniza o estado local quando o modal abre
   useEffect(() => {
     if (isOpen) {
       setLocalDiarias(JSON.parse(JSON.stringify(initialDiarias)));
     }
-  }, [isOpen]);
+  }, [isOpen, initialDiarias]);
+
+  // Limpa feedback após 3 segundos
+  useEffect(() => {
+    if (feedbackMsg) {
+      const timer = setTimeout(() => setFeedbackMsg(null), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [feedbackMsg]);
 
   if (!isOpen) return null;
 
-  // --- AÇÕES DO ESTADO LOCAL ---
+  // --- Actions ---
 
   const updateDiariaField = (index: number, field: keyof DiariaItem, value: any) => {
     setLocalDiarias(prev => {
@@ -75,48 +76,14 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
   };
 
   const handleSaveToForm = () => {
-    setValue(`promotoras.${parentIndex}.diarias`, localDiarias, { 
-      shouldDirty: true, 
-      shouldValidate: true 
-    });
+    setValue(`promotoras.${parentIndex}.diarias`, localDiarias, { shouldDirty: true, shouldValidate: true });
     onClose();
   };
 
-  // --- LÓGICA DO CALENDÁRIO ---
-  
-  const daysInMonth = getDaysInMonth(currentDate);
-  const firstDayOfWeek = getDay(startOfMonth(currentDate));
+  // --- Lógica de Replicação Avançada ---
 
-  const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
-  const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
-
-  const toggleDate = (day: number) => {
-    const dateObj = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    const dateStr = format(dateObj, 'yyyy-MM-dd');
-
-    const existingIndex = localDiarias.findIndex(d => 
-      d.data_trabalho && d.data_trabalho.startsWith(dateStr)
-    );
-
-    if (existingIndex >= 0) {
-      removeDiaria(existingIndex);
-    } else {
-      const lastDiaria = localDiarias.length > 0 ? localDiarias[localDiarias.length - 1] : null;
-
-      const newItem: DiariaItem = {
-        data_trabalho: new Date(dateObj).toISOString(),
-        cache_dia: lastDiaria?.cache_dia ?? null,
-        horario_inicio_previsto: lastDiaria?.horario_inicio_previsto || '08:00',
-        horario_fim_previsto: lastDiaria?.horario_fim_previsto || '18:00',
-        permite_intervalo: lastDiaria?.permite_intervalo ?? true,
-        tempo_intervalo_minutos: lastDiaria?.tempo_intervalo_minutos ?? 60,
-      };
-
-      setLocalDiarias(prev => [...prev, newItem]);
-    }
-  };
-
-  const handleReplicate = (indexSource: number) => {
+  // 1. Replicar para TODOS (Existente)
+  const handleReplicateToAll = (indexSource: number) => {
     const source = localDiarias[indexSource];
     if (!source) return;
 
@@ -131,13 +98,80 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
         tempo_intervalo_minutos: source.tempo_intervalo_minutos
       };
     }));
+    setFeedbackMsg(`Valores replicados para todos os ${localDiarias.length} dias!`);
+  };
+
+  // 2. Replicar por DIA DA SEMANA (Novo)
+  const handleReplicateWeekday = (indexSource: number) => {
+    const source = localDiarias[indexSource];
+    if (!source) return;
+
+    // Descobre qual o dia da semana do item de origem (0 = Domingo, 1 = Segunda...)
+    const sourceDate = parseISO(source.data_trabalho);
+    const sourceDayOfWeek = getDay(sourceDate);
+    const weekDayName = format(sourceDate, 'EEEE', { locale: ptBR });
+
+    let count = 0;
+
+    setLocalDiarias(prev => prev.map((item, idx) => {
+      if (idx === indexSource) return item; // Pula o próprio item
+
+      const currentItemDate = parseISO(item.data_trabalho);
+      const currentDayOfWeek = getDay(currentItemDate);
+
+      // Se for o mesmo dia da semana, copia
+      if (currentDayOfWeek === sourceDayOfWeek) {
+        count++;
+        return {
+          ...item,
+          cache_dia: source.cache_dia,
+          horario_inicio_previsto: source.horario_inicio_previsto,
+          horario_fim_previsto: source.horario_fim_previsto,
+          permite_intervalo: source.permite_intervalo,
+          tempo_intervalo_minutos: source.tempo_intervalo_minutos
+        };
+      }
+      return item;
+    }));
+
+    setFeedbackMsg(`Aplicado para todas as ${weekDayName}s (${count} dias afetados)`);
+  };
+
+  // --- Totals Calculation ---
+  const totalCache = useMemo(() => {
+    return localDiarias.reduce((acc, item) => acc + (Number(item.cache_dia) || 0), 0);
+  }, [localDiarias]);
+
+  // --- Calendar Logic ---
+  const daysInMonth = getDaysInMonth(currentDate);
+  const firstDayOfWeek = getDay(startOfMonth(currentDate));
+  const handlePrevMonth = () => setCurrentDate(subMonths(currentDate, 1));
+  const handleNextMonth = () => setCurrentDate(addMonths(currentDate, 1));
+
+  const toggleDate = (day: number) => {
+    const dateObj = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+    const dateStr = format(dateObj, 'yyyy-MM-dd');
+    const existingIndex = localDiarias.findIndex(d => d.data_trabalho && d.data_trabalho.startsWith(dateStr));
+
+    if (existingIndex >= 0) {
+      removeDiaria(existingIndex);
+    } else {
+      const lastDiaria = localDiarias.length > 0 ? localDiarias[localDiarias.length - 1] : null;
+      const newItem: DiariaItem = {
+        data_trabalho: new Date(dateObj).toISOString(),
+        cache_dia: lastDiaria?.cache_dia ?? null,
+        horario_inicio_previsto: lastDiaria?.horario_inicio_previsto || '08:00',
+        horario_fim_previsto: lastDiaria?.horario_fim_previsto || '18:00',
+        permite_intervalo: lastDiaria?.permite_intervalo ?? true,
+        tempo_intervalo_minutos: lastDiaria?.tempo_intervalo_minutos ?? 60,
+      };
+      setLocalDiarias(prev => [...prev, newItem]);
+    }
   };
 
   const sortedDiariasMap = localDiarias.map((item, index) => {
      let dateObj: Date | null = null;
-     try {
-       dateObj = item.data_trabalho ? parseISO(item.data_trabalho) : null;
-     } catch (e) { dateObj = null; }
+     try { dateObj = item.data_trabalho ? parseISO(item.data_trabalho) : null; } catch (e) { dateObj = null; }
      return { item, index, dateObj };
   }).sort((a, b) => {
      if (!a.dateObj) return 1;
@@ -146,210 +180,260 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-6xl rounded-[2rem] shadow-2xl overflow-hidden flex flex-col h-[90vh] animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200">
+      
+      <div className="bg-white w-full max-w-7xl h-[100dvh] sm:h-[90vh] sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
         
         {/* HEADER */}
-        <div className="px-8 py-6 bg-[#1a1a1a] text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-5">
-            <div className="w-14 h-14 rounded-xl bg-white/10 border border-white/20 overflow-hidden flex items-center justify-center text-xl font-bold uppercase text-white">
+        <div className="px-4 sm:px-6 py-4 bg-white border-b border-gray-100 flex items-center justify-between shrink-0 relative">
+          
+          {/* Feedback Flutuante (Toast style) */}
+          {feedbackMsg && (
+             <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white px-4 py-2 rounded-full text-xs font-bold shadow-lg flex items-center gap-2 animate-in slide-in-from-top-2 fade-in">
+                <CheckCircle2 size={14} className="text-green-400" />
+                {feedbackMsg}
+             </div>
+          )}
+
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-red-50 border border-red-100 overflow-hidden flex items-center justify-center text-sm sm:text-lg font-bold uppercase text-[#e30613] shrink-0">
               {promotoraPhoto ? (
                 <img src={promotoraPhoto} alt="" className="w-full h-full object-cover" />
               ) : (
                 (promotoraName || '?').charAt(0)
               )}
             </div>
-            <div>
-              <h3 className="text-xl font-bold">{promotoraName || 'Sem Nome'}</h3>
-              <p className="text-[#e30613] text-[10px] font-black uppercase tracking-widest mt-1">Gestão de Escala Individual (Rascunho)</p>
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-bold leading-tight truncate max-w-[200px] sm:max-w-md text-gray-900">
+                {promotoraName || 'Sem Nome'}
+              </h3>
+              
+              <div className="flex items-center gap-3 mt-1">
+                 <div className="flex items-center gap-1.5 bg-green-50 px-2 py-0.5 rounded-md border border-green-100">
+                    <DollarSign size={10} className="text-green-700" />
+                    <span className="text-[10px] font-bold text-green-800 uppercase tracking-wide">
+                        Total: {totalCache.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    </span>
+                 </div>
+                 <span className="text-gray-400 text-[10px] hidden sm:inline-block">| {localDiarias.length} diárias</span>
+              </div>
             </div>
           </div>
-          {/* CORREÇÃO: type="button" adicionado */}
-          <button type="button" onClick={onClose} className="p-2 bg-white/10 hover:bg-white/20 rounded-full transition-all text-white">
+          
+          <button type="button" onClick={onClose} className="p-2 text-gray-400 hover:text-[#e30613] hover:bg-red-50 rounded-full transition-all shrink-0">
             <X size={20} />
           </button>
         </div>
 
-        {/* BODY */}
-        <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
+        {/* CONTEÚDO */}
+        <div className="flex-1 overflow-hidden flex flex-col lg:flex-row bg-slate-50">
           
           {/* ESQUERDA: Calendário */}
-          <div className="flex-1 p-6 bg-slate-50 border-r border-slate-100 overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <h4 className="text-xs font-black text-slate-400 uppercase flex items-center gap-2">
-                <Calendar size={16} /> Seleção de Datas
-              </h4>
-              <div className="flex items-center gap-1 bg-white p-1 rounded-lg shadow-sm border border-slate-200">
-                {/* CORREÇÃO: type="button" adicionado nas setas */}
-                <button type="button" onClick={handlePrevMonth} className="p-1.5 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-md transition-colors"><ChevronLeft size={16} /></button>
-                <span className="text-xs font-black uppercase px-3 w-32 text-center text-slate-700 select-none">
+          <div className="w-full lg:w-[45%] p-4 border-b lg:border-b-0 lg:border-r border-slate-200 overflow-y-auto shrink-0 bg-white lg:bg-slate-50">
+            <div className="flex items-center justify-between mb-4 bg-white lg:bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
+                <button type="button" onClick={handlePrevMonth} className="p-2 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-lg transition-colors"><ChevronLeft size={20} /></button>
+                <span className="text-sm font-black uppercase text-slate-800 tracking-wide select-none">
                   {format(currentDate, 'MMMM yyyy', { locale: ptBR })}
                 </span>
-                <button type="button" onClick={handleNextMonth} className="p-1.5 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-md transition-colors"><ChevronRight size={16} /></button>
-              </div>
+                <button type="button" onClick={handleNextMonth} className="p-2 text-slate-400 hover:bg-slate-50 hover:text-[#e30613] rounded-lg transition-colors"><ChevronRight size={20} /></button>
             </div>
 
-            <div className="grid grid-cols-7 gap-2">
-              {['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'].map(d => (
-                <div key={d} className="text-center text-[10px] font-black text-slate-300 uppercase py-2">{d}</div>
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+              {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => (
+                <div key={d} className="text-center text-[10px] font-black text-slate-400 uppercase py-1">{d}</div>
               ))}
-              
-              {Array.from({ length: firstDayOfWeek }).map((_, i) => <div key={`empty-${i}`} className="h-20" />)}
-              
+              {Array.from({ length: firstDayOfWeek }).map((_, i) => <div key={`empty-${i}`} className="aspect-square" />)}
               {Array.from({ length: daysInMonth }).map((_, i) => {
                 const day = i + 1;
                 const dateObj = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
                 const dateStr = format(dateObj, 'yyyy-MM-dd');
-                
                 const diariaFound = localDiarias.find(d => d.data_trabalho && d.data_trabalho.startsWith(dateStr));
                 const isSelected = !!diariaFound;
+                const isZeroValue = isSelected && (!diariaFound.cache_dia || diariaFound.cache_dia === 0);
 
                 return (
-                  // CORREÇÃO: type="button" adicionado aqui! Este era o principal causador do bug.
                   <button 
                     type="button" 
                     key={day} 
                     onClick={() => toggleDate(day)} 
                     className={cn(
-                      "h-20 rounded-xl border transition-all flex flex-col p-2 relative group text-left",
+                      "aspect-square sm:aspect-auto sm:h-24 rounded-lg sm:rounded-xl border transition-all flex flex-col items-center sm:items-start justify-center sm:justify-start p-1 sm:p-2 relative group",
                       isSelected 
-                        ? "bg-[#e30613] border-[#e30613] text-white shadow-lg shadow-red-200 z-10 scale-[1.02]" 
-                        : "bg-white border-slate-200 hover:border-[#e30613]/50 hover:shadow-md"
+                        ? "bg-[#e30613] border-[#e30613] text-white shadow-md z-10" 
+                        : "bg-white border-slate-100 hover:border-[#e30613]/50 hover:shadow-sm text-slate-700",
+                      isZeroValue && isSelected && "ring-2 ring-yellow-400 border-yellow-400"
                     )}
                   >
-                    <span className={cn("text-xs font-bold", isSelected ? "text-white" : "text-slate-700")}>{day}</span>
+                    <span className={cn("text-sm sm:text-base font-bold", isSelected ? "text-white" : "text-slate-700")}>{day}</span>
+                    
                     {isSelected && (
-                      <div className="mt-auto space-y-0.5 animate-in slide-in-from-bottom-1 duration-200">
+                      <div className="mt-auto w-full hidden sm:block space-y-0.5 animate-in slide-in-from-bottom-1 duration-200">
                          <div className="flex items-center gap-1 opacity-90">
-                            <Clock size={8} />
-                            <span className="text-[9px] font-medium">{diariaFound?.horario_inicio_previsto?.substring(0,5)}</span>
+                            <Clock size={10} />
+                            <span className="text-[10px] font-medium leading-none">{diariaFound?.horario_inicio_previsto?.substring(0,5)}</span>
                          </div>
                          <div className="flex items-center gap-1 opacity-90">
-                            <DollarSign size={8} />
-                            <span className="text-[9px] font-medium">{Number(diariaFound?.cache_dia || 0).toLocaleString('pt-BR')}</span>
+                            <DollarSign size={10} />
+                            <span className="text-[10px] font-medium leading-none">{Number(diariaFound?.cache_dia || 0).toLocaleString('pt-BR')}</span>
                          </div>
                       </div>
                     )}
+                    {isSelected && <div className={cn("sm:hidden w-1.5 h-1.5 rounded-full mt-1", isZeroValue ? "bg-yellow-300" : "bg-white")} />}
                   </button>
                 );
               })}
             </div>
             
-            <p className="text-[10px] text-gray-400 mt-4 text-center">
-              As alterações feitas aqui só serão salvas ao clicar em "Concluir e Salvar".
-            </p>
+            <div className="mt-4 flex items-center justify-center lg:justify-start gap-4">
+                <div className="flex items-center gap-1.5">
+                   <div className="w-2 h-2 rounded-full bg-[#e30613]"></div>
+                   <span className="text-[10px] text-gray-400">Selecionado</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                   <div className="w-2 h-2 rounded-full bg-yellow-400"></div>
+                   <span className="text-[10px] text-gray-400">Sem Valor (R$ 0)</span>
+                </div>
+            </div>
           </div>
 
           {/* DIREITA: Lista de Edição */}
-          <div className="w-full md:w-[450px] bg-white flex flex-col border-l border-slate-100">
-             <div className="p-6 pb-2 border-b border-gray-100 flex justify-between items-center bg-white z-10">
-                <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                  Detalhamento ({localDiarias.length} dias)
+          <div className="w-full lg:w-[55%] flex-1 bg-white flex flex-col border-l border-slate-200 overflow-hidden">
+             
+             {/* Sticky Toolbar */}
+             <div className="px-4 sm:px-6 py-3 border-b border-gray-100 bg-white/95 backdrop-blur z-10 sticky top-0 shadow-sm shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h4 className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <CheckSquare size={16} className="text-[#e30613]" />
+                  Configurar Dias ({localDiarias.length})
                 </h4>
              </div>
 
-             <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/30">
+             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/50 pb-24 lg:pb-6 custom-scrollbar">
                 {sortedDiariasMap.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-gray-300 space-y-2">
+                  <div className="h-full flex flex-col items-center justify-center text-gray-300 space-y-3 py-10">
                     <Calendar size={48} className="opacity-20" />
-                    <p className="text-sm font-medium">Nenhum dia selecionado.</p>
+                    <p className="text-sm font-medium text-center px-6">
+                      Selecione dias no calendário para configurar.
+                    </p>
                   </div>
                 ) : (
                   sortedDiariasMap.map(({ item, index, dateObj }) => (
-                      <div key={index} className="bg-white rounded-[1.5rem] p-5 border border-slate-100 shadow-sm hover:shadow-md hover:border-[#e30613]/20 transition-all group">
-                         <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-50">
+                      <div key={index} className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm relative group hover:border-[#e30613]/30 transition-colors">
+                         
+                         {/* Header do Card */}
+                         <div className="flex items-start justify-between mb-4 pb-3 border-b border-slate-50">
                             <div className="flex items-center gap-3">
-                               <div className="bg-red-50 text-[#e30613] p-2 rounded-lg">
-                                  <Calendar size={18} />
+                               <div className="bg-red-50 text-[#e30613] w-10 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 border border-red-100">
+                                  <span className="text-[9px] font-black uppercase leading-none">
+                                     {dateObj ? format(dateObj, 'MMM', { locale: ptBR }).replace('.', '') : ''}
+                                  </span>
+                                  <span className="text-base font-black leading-none mt-0.5">
+                                     {dateObj ? format(dateObj, 'dd') : ''}
+                                  </span>
                                </div>
                                <div>
-                                  <span className="text-[10px] font-black text-[#e30613] uppercase tracking-wider block">
-                                    {dateObj ? format(dateObj, 'EEEE', { locale: ptBR }) : 'Data Inválida'}
+                                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wide block">
+                                    {dateObj ? format(dateObj, 'EEEE', { locale: ptBR }) : '-'}
                                   </span>
-                                  <span className="text-sm font-black text-slate-800">
-                                    {dateObj ? format(dateObj, "dd 'de' MMMM", { locale: ptBR }) : '---'}
-                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-medium">Horário & Cachê</span>
                                </div>
                             </div>
-                            <div className="flex gap-1">
-                               {/* CORREÇÃO: type="button" não é estritamente necessário no Button do shadcn se variant="ghost", mas é boa prática */}
-                               <Button type="button" variant="ghost" size="icon" onClick={() => handleReplicate(index)} title="Replicar valores" className="h-8 w-8 text-slate-300 hover:text-blue-600 hover:bg-blue-50">
+                            
+                            {/* AÇÕES AVANÇADAS DO CARD */}
+                            <div className="flex items-center gap-1">
+                               {/* Botão de Replicar Padrão (Semana) */}
+                               <button 
+                                  type="button" 
+                                  onClick={() => handleReplicateWeekday(index)}
+                                  className="h-8 px-2 flex items-center gap-1.5 text-[10px] font-bold uppercase text-blue-600 hover:bg-blue-50 rounded-lg border border-transparent hover:border-blue-100 transition-all"
+                                  title={`Copiar para todas as ${dateObj ? format(dateObj, 'EEEE', { locale: ptBR }) : '...'}s`}
+                               >
+                                  <Repeat size={14} />
+                                  <span className="hidden sm:inline">Rep. {dateObj ? format(dateObj, 'EEE', { locale: ptBR }) : 'Dia'}</span>
+                               </button>
+
+                               {/* Botão de Replicar Tudo */}
+                               <button 
+                                  type="button" 
+                                  onClick={() => handleReplicateToAll(index)} 
+                                  className="h-8 w-8 flex items-center justify-center text-slate-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+                                  title="Copiar para TODOS os dias da lista"
+                               >
                                   <Copy size={14} />
-                               </Button>
-                               <Button type="button" variant="ghost" size="icon" onClick={() => removeDiaria(index)} className="h-8 w-8 text-slate-300 hover:text-red-600 hover:bg-red-50">
+                               </button>
+
+                               {/* Deletar */}
+                               <button 
+                                  type="button" 
+                                  onClick={() => removeDiaria(index)} 
+                                  className="h-8 w-8 flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors ml-1"
+                               >
                                   <Trash2 size={14} />
-                               </Button>
+                               </button>
                             </div>
                          </div>
 
-                         <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-3">
-                               <div>
-                                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">Início</label>
+                         {/* Inputs (Horários e Valor) */}
+                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 focus-within:border-[#e30613]/50 focus-within:bg-white transition-colors">
+                               <div className="flex-1">
+                                  <label className="text-[9px] text-slate-400 font-bold uppercase block mb-0.5">Entrada</label>
                                   <input 
                                      type="time" 
                                      value={item.horario_inicio_previsto}
                                      onChange={(e) => updateDiariaField(index, 'horario_inicio_previsto', e.target.value)}
-                                     className="w-full pl-3 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#e30613]/10 focus:border-[#e30613]"
+                                     className="w-full bg-transparent text-sm font-bold text-slate-700 focus:outline-none p-0"
                                   />
                                </div>
-                               <div>
-                                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">Fim</label>
+                               <span className="text-slate-300 pt-3">-</span>
+                               <div className="flex-1 text-right">
+                                  <label className="text-[9px] text-slate-400 font-bold uppercase block mb-0.5 text-right">Saída</label>
                                   <input 
                                      type="time" 
                                      value={item.horario_fim_previsto}
                                      onChange={(e) => updateDiariaField(index, 'horario_fim_previsto', e.target.value)}
-                                     className="w-full pl-3 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#e30613]/10 focus:border-[#e30613]"
+                                     className="w-full bg-transparent text-sm font-bold text-slate-700 focus:outline-none text-right p-0"
                                   />
                                </div>
                             </div>
 
-                            <div>
-                               <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 block">Valor do Cachê</label>
-                               <div className="relative">
-                                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-green-600" size={14} />
-                                  <MaskedInput
-                                    label=''
-                                    mask={Number as any}
-                                    thousandsSeparator="."
-                                    radix=","
-                                    scale={2}
-                                    padFractionalZeros={true}
-                                    unmask={true}
-                                    value={String(item.cache_dia ?? '')}
-                                    onAccept={(val) => updateDiariaField(index, 'cache_dia', val)}
-                                    className="w-full pl-8 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-800 focus:outline-none focus:ring-2 focus:ring-green-500/10 focus:border-green-500"
-                                  />
-                               </div>
+                            <div className="relative group/input">
+                               <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none group-focus-within/input:text-[#e30613]">R$</div>
+                               <MaskedInput
+                                 mask={Number as any}
+                                 thousandsSeparator="."
+                                 radix=","
+                                 scale={2}
+                                 value={String(item.cache_dia ?? '')}
+                                 onAccept={(val) => updateDiariaField(index, 'cache_dia', val)}
+                                 className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-800 focus:ring-1 focus:ring-[#e30613] focus:border-[#e30613] outline-none transition-all h-[42px]"
+                                 placeholder="0,00"
+                               />
+                               <label className="absolute -top-1.5 left-2 px-1 bg-white text-[9px] font-bold text-slate-400 group-focus-within/input:text-[#e30613] uppercase pointer-events-none transition-colors">Cachê</label>
                             </div>
-
-                            <div className="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
-                               <label className="cursor-pointer flex items-center gap-2 select-none">
-                                  <input 
-                                    type="checkbox" 
-                                    checked={item.permite_intervalo}
-                                    onChange={(e) => updateDiariaField(index, 'permite_intervalo', e.target.checked)}
-                                    className="hidden peer"
-                                  />
-                                  <div className="w-5 h-5 rounded border border-slate-300 bg-white flex items-center justify-center text-white peer-checked:bg-[#e30613] peer-checked:border-[#e30613] transition-all">
-                                     <CheckSquare size={12} className="opacity-0 peer-checked:opacity-100" />
-                                  </div>
-                                  <span className="text-[10px] font-bold text-slate-600 uppercase">Intervalo</span>
-                               </label>
-                               
-                               {item.permite_intervalo && (
-                                  <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-2">
-                                     <input 
-                                        type="number"
-                                        placeholder="Min"
-                                        value={item.tempo_intervalo_minutos || ''}
-                                        onChange={(e) => updateDiariaField(index, 'tempo_intervalo_minutos', parseFloat(e.target.value) || 0)}
-                                        className="w-16 py-1 px-2 text-center text-xs font-bold border border-slate-200 rounded-lg bg-white focus:border-[#e30613] outline-none"
-                                     />
-                                     <span className="text-[10px] text-slate-400">min</span>
-                                  </div>
-                               )}
-                            </div>
+                         </div>
+                         
+                         {/* Intervalo */}
+                         <div className="mt-3 pt-3 border-t border-slate-50 flex items-center gap-4">
+                            <label className="flex items-center gap-2 cursor-pointer select-none group/chk">
+                                <input 
+                                  type="checkbox" 
+                                  checked={item.permite_intervalo}
+                                  onChange={(e) => updateDiariaField(index, 'permite_intervalo', e.target.checked)}
+                                  className="accent-[#e30613] w-4 h-4 rounded-md cursor-pointer"
+                                />
+                                <span className="text-xs font-bold text-slate-500 group-hover/chk:text-slate-800 transition-colors">Com Intervalo</span>
+                            </label>
+                            {item.permite_intervalo && (
+                                <div className="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded border border-slate-100 ml-auto animate-in fade-in">
+                                   <input 
+                                      type="number" 
+                                      value={item.tempo_intervalo_minutos || ''}
+                                      onChange={(e) => updateDiariaField(index, 'tempo_intervalo_minutos', parseFloat(e.target.value))}
+                                      className="w-10 bg-transparent text-xs font-bold text-center outline-none border-b border-transparent focus:border-[#e30613]"
+                                   />
+                                   <span className="text-[10px] text-slate-400">min</span>
+                                </div>
+                            )}
                          </div>
                       </div>
                   ))
@@ -359,23 +443,17 @@ const PromotoraAgendaModal: React.FC<PromotoraAgendaModalProps> = ({
         </div>
 
         {/* FOOTER */}
-        <div className="px-8 py-5 bg-white border-t border-slate-100 flex justify-end shrink-0">
-           {/* CORREÇÃO: type="button" no cancelar */}
-           <Button 
-             type="button" 
-             variant="ghost" 
-             onClick={onClose} 
-             className="mr-4 text-slate-500 hover:text-slate-800"
-           >
+        <div className="px-4 sm:px-6 py-4 bg-white border-t border-slate-200 flex justify-between sm:justify-end items-center shrink-0 z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+           <Button type="button" variant="ghost" onClick={onClose} className="mr-auto sm:mr-4 text-slate-500 hover:text-slate-800 h-10 sm:h-auto">
              Cancelar
            </Button>
-           {/* CORREÇÃO: type="button" no concluir para evitar submit duplo, embora aqui ele executa uma ação manual */}
            <button 
              type="button"
              onClick={handleSaveToForm} 
-             className="px-8 py-3 bg-[#e30613] text-white rounded-full text-xs font-black uppercase tracking-widest shadow-lg shadow-red-200 hover:bg-[#c40510] hover:shadow-xl transition-all flex items-center gap-2 active:scale-95"
+             className="px-6 py-2.5 sm:py-3 bg-[#e30613] text-white rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wide shadow-md shadow-red-100 hover:bg-[#c40510] hover:shadow-lg transition-all flex items-center gap-2 active:scale-95"
            >
-             Concluir e Salvar <ArrowRight size={16} />
+             Salvar Escala
+             <ArrowRight size={16} />
            </button>
         </div>
 

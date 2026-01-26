@@ -98,7 +98,7 @@ const EditarEventoPage = () => {
   // --- RENDERIZAÇÃO PRINCIPAL ---
   // O EventoForm receberá o contexto e deve lidar com sua própria responsividade interna
   return (
-    <div className="container mx-auto max-w-5xl animate-in fade-in duration-300">
+    <div className="container w-full animate-in fade-in duration-300">
       <EventoForm
         isEditing={true}
         initialData={initialData}
