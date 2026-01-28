@@ -14,6 +14,16 @@ export const getInstancias = async (): Promise<InstanciaWhatsappInterface[]> => 
 };
 
 /**
+ * Busca o status de conexão em tempo real da Evolution API.
+ * @param instanceName Nome da instância na Evolution
+ */
+export const getConnectionStatus = async (instanceName: string): Promise<{ instance: { state: string } }> => {
+  // Rota definida no passo anterior (backend)
+  const response = await api.get(`/status/${instanceName}`);
+  return response.data;
+};
+
+/**
  * Busca os dados de uma instância específica pelo ID.
  * @param id O ID da instância.
  * @returns Uma Promise que resolve com o objeto da instância.

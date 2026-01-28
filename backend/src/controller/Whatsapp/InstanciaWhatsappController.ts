@@ -1,7 +1,11 @@
+import { Request, Response } from 'express';
 import sequelize from '../../config/database';
 import InstanciaWhatsapp from '../../models/Whatsapp/InstanciaWhatsappModels';
 import { Op } from 'sequelize';
 import { InstanciaWhatsappCreationAttributes } from '../../interfaces/Whatsapp/InstanciaWhatsappInterface';
+import { EvolutionService } from '../../services/EvolutionService';
+
+const evolutionService = new EvolutionService();
 
 class InstanciaWhatsappController {
 
@@ -41,6 +45,28 @@ class InstanciaWhatsappController {
     } catch (error: any) {
       console.error("Erro ao buscar instâncias:", error);
       return { error: true, message: error.message || "Erro desconhecido ao buscar instâncias." };
+    }
+  }
+
+  /**
+   * GET /whatsapp/status/:instanceName
+   */
+  public async getConnectionStatus(req: Request, res: Response): Promise<Response> {
+    const { instanceName } = req.params;
+
+    if (!instanceName) {
+      return res.status(400).json({ error: 'Nome da instância é obrigatório.' });
+    }
+
+    try {
+      const data = await evolutionService.getConnectionState(instanceName);
+      return res.status(200).json(data);
+    } catch (error: any) {
+      // Se a Evolution retornar erro, repassamos o status ou retornamos 500
+      const status = error.response?.status || 500;
+      const message = error.response?.data || { error: error.message };
+      
+      return res.status(status).json(message);
     }
   }
 

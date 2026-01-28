@@ -194,6 +194,45 @@ export class EvolutionService {
     }
   }
 
+  async sendMediaGroup(
+    instanceName: string,
+    groupJids: string | string[],
+    midia: IMediaOptions,
+    delay: number = 0
+  ): Promise<void> {
+    const listaGrupos = Array.isArray(groupJids) ? groupJids : [groupJids];
+    const endpoint = `/message/sendMedia/${instanceName}`;
+
+    for (const jid of listaGrupos) {
+      console.log(`\n📤 [EvolutionService] Enviando mídia GRUPO (${midia.mediatype}) para: ${jid}`);
+
+      // Validação básica de JID de grupo
+      if (!jid.includes("@g.us")) {
+        console.warn(`   ⚠️ O ID '${jid}' não parece ser um grupo válido.`);
+      }
+
+      try {
+        const payload = {
+          number: jid, // NÃO FORMATAR O NÚMERO AQUI
+          mediatype: midia.mediatype,
+          mimetype: midia.mimetype,
+          caption: midia.caption || "",
+          media: midia.media,
+          fileName: midia.fileName,
+          delay: delay
+        };
+
+        await this.http.post(endpoint, payload);
+        console.log("   ✔️ Mídia em grupo enviada com sucesso!");
+
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+
+      } catch (error: any) {
+        console.error(`   ❌ Erro ao enviar mídia grupo para ${jid}:`, error.response?.data || error.message);
+      }
+    }
+  }
+
   async sendLocalFile(
     instanceName: string,
     numeros: string | string[],
@@ -256,6 +295,28 @@ export class EvolutionService {
       return response.data;
     } catch (error: any) {
       console.error("❌ Erro ao conectar instância:", error.response?.data || error.message);
+      throw error;
+    }
+  }
+
+  /**
+   * Verifica o status da conexão da instância (conectado, desconectado, connecting, etc.)
+   * Endpoint: /instance/connectionState/{instance}
+   */
+  async getConnectionState(instanceName: string): Promise<any> {
+    const endpoint = `/instance/connectionState/${instanceName}`;
+
+    try {
+      
+      const response = await this.http.get(endpoint);
+      
+      // Geralmente retorna: { instance: { state: 'open' | 'close' | 'connecting' } }
+      const state = response.data?.instance?.state || 'desconhecido';
+
+      return response.data;
+    } catch (error: any) {
+      console.error(`   ❌ Erro ao verificar conexão de ${instanceName}:`, error.response?.data || error.message);
+      // Opcional: Se der 404, pode significar que a instância não existe ou está desligada
       throw error;
     }
   }

@@ -520,6 +520,8 @@ class EventoController {
     try {
       const evento = await Evento.findByPk(id, { transaction: t });
 
+      const cliente = await Cliente.findByPk(evento?.cliente_id);
+
       if (!evento) {
         await t.rollback();
         return { error: true, message: "Evento não encontrado." };
@@ -536,7 +538,7 @@ class EventoController {
         tipo: LancamentoTipoEnum.Receber,
         categoria_entidade: CategoriaEntidadeEnum.Cliente,
         entidade_id: evento.cliente_id,
-        descricao: `Recebimento ${evento.cliente?.nome_fantasia}`,
+        descricao: `Recebimento ${cliente?.nome_fantasia}`,
         valor: evento.valor,
         data_vencimento: evento.previsao_recebimento,
         usuario_lancamento: usuarioId,
@@ -579,7 +581,11 @@ class EventoController {
                   { model: AjusteDiaria, as: 'ajustes' }
                 ],
                 separate: true,
-              }
+              },
+              { 
+                model: Promotora, 
+                as: 'promotora', 
+                attributes: { exclude: ['senha'] } }
             ],
             separate: true,
           },
@@ -587,6 +593,12 @@ class EventoController {
             model: EventoFornecedor,
             as: 'detalhesFornecedores',
             separate: true,
+            include: [
+              { 
+                model: Fornecedor, 
+                as: 'fornecedor' 
+              }
+            ]
           }
         ],
         transaction: t,

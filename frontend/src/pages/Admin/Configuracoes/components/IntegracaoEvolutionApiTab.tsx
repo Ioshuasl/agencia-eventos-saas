@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
-import { Plus, Smartphone, Signal, Pencil, Trash, QrCode, Search, Copy, Check } from 'lucide-react';
+// src/components/Whatsapp/IntegracaoEvolutionApiTab.tsx
 
-import { getInstancias, deleteInstancia } from '@/api/Whatsapp/instanciaWhatsappService';
+import { useEffect, useState, useCallback } from 'react';
+import { toast } from 'sonner';
+import { Plus, Smartphone, Signal, Pencil, Trash, QrCode, Search, Copy, Check, RefreshCw } from 'lucide-react';
+
+import { getInstancias, deleteInstancia, getConnectionStatus } from '@/api/Whatsapp/instanciaWhatsappService';
 import { type InstanciaWhatsappInterface } from '@/types/Whatsapp/InstanciaWhatsappInterface';
 import InstanciaFormModal from './InstanciaFormModal';
 import ConnectInstanceModal from './ConnectInstanceModal';
@@ -35,6 +37,11 @@ const TableSkeleton = () => (
 const IntegracaoEvolutionApiTab = () => {
   const [instancias, setInstancias] = useState<InstanciaWhatsappInterface[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // Estado para controlar status individualmente
+  const [connectionStates, setConnectionStates] = useState<Record<string, string>>({});
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -48,11 +55,39 @@ const IntegracaoEvolutionApiTab = () => {
   const [isConnectOpen, setIsConnectOpen] = useState(false);
   const [connectingInstancia, setConnectingInstancia] = useState<InstanciaWhatsappInterface | null>(null);
 
+  // Função para buscar status em tempo real
+  const fetchStatuses = useCallback(async (listaInstancias: InstanciaWhatsappInterface[]) => {
+    setIsLoadingStatus(true);
+    const novosStatus: Record<string, string> = {};
+
+    // Filtra apenas instâncias que estão marcadas como "Ativa" no banco
+    const instanciasAtivas = listaInstancias.filter(i => i.ativa);
+
+    try {
+      const promises = instanciasAtivas.map(async (inst) => {
+        try {
+          const data = await getConnectionStatus(inst.nome_api);
+          novosStatus[inst.nome_api] = data.instance?.state || 'unknown';
+        } catch (error) {
+          novosStatus[inst.nome_api] = 'error'; 
+        }
+      });
+
+      await Promise.all(promises);
+      setConnectionStates(prev => ({ ...prev, ...novosStatus }));
+    } catch (err) {
+      console.error("Erro ao buscar status em lote", err);
+    } finally {
+      setIsLoadingStatus(false);
+    }
+  }, []);
+
   const fetchInstancias = async () => {
     setIsLoading(true);
     try {
       const data = await getInstancias();
       setInstancias(data);
+      fetchStatuses(data);
     } catch (error) {
       toast.error("Erro no carregamento", { description: "Não foi possível buscar as instâncias." });
     } finally {
@@ -62,7 +97,6 @@ const IntegracaoEvolutionApiTab = () => {
 
   useEffect(() => { fetchInstancias(); }, []);
 
-  // Lógica de Filtro
   const filteredInstancias = instancias.filter(inst => 
     inst.nome_api.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (inst.numero_telefone && inst.numero_telefone.includes(searchTerm))
@@ -114,6 +148,66 @@ const IntegracaoEvolutionApiTab = () => {
     if (lower.includes('suporte') || lower.includes('sac')) return 'bg-sky-50 text-sky-700 border-sky-200';
     if (lower.includes('erro') || lower.includes('alerta')) return 'bg-rose-50 text-rose-700 border-rose-200';
     return 'bg-gray-50 text-gray-600 border-gray-200';
+  };
+
+  const renderStatus = (instancia: InstanciaWhatsappInterface) => {
+    if (!instancia.ativa) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-500/10">
+          <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+          Desativada
+        </span>
+      );
+    }
+
+    const state = connectionStates[instancia.nome_api];
+
+    if (state === undefined && isLoadingStatus) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-600/20">
+          <RefreshCw className="w-3 h-3 animate-spin" />
+          Verificando...
+        </span>
+      );
+    }
+
+    switch (state) {
+      case 'open':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse"></span>
+            Conectado
+          </span>
+        );
+      case 'close':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-600"></span>
+            Desconectado
+          </span>
+        );
+      case 'connecting':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse"></span>
+            Conectando...
+          </span>
+        );
+      case 'error':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-50 text-yellow-700 ring-1 ring-inset ring-yellow-600/20" title="Instância pode estar desligada na API">
+            <span className="w-1.5 h-1.5 rounded-full bg-yellow-600"></span>
+            Offline API
+          </span>
+        );
+      default:
+        return (
+           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-500/10">
+            <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+            Aguardando
+          </span>
+        );
+    }
   };
 
   return (
@@ -173,87 +267,101 @@ const IntegracaoEvolutionApiTab = () => {
             )}
           </div>
         ) : (
-          filteredInstancias.map(instancia => (
-            <div 
-              key={instancia.id} 
-              onClick={() => handleEdit(instancia)}
-              className="group relative bg-white border border-gray-200 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all cursor-pointer"
-            >
-              {/* Info + Copy */}
-              <div className="flex items-center gap-4 min-w-[220px]">
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-colors ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
-                  <Smartphone className="w-6 h-6" />
+          filteredInstancias.map(instancia => {
+            // Recupera o status atual
+            const status = connectionStates[instancia.nome_api];
+            
+            return (
+              <div 
+                key={instancia.id} 
+                onClick={() => handleEdit(instancia)}
+                className="group relative bg-white border border-gray-200 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all cursor-pointer"
+              >
+                {/* Info + Copy */}
+                <div className="flex items-center gap-4 min-w-[220px]">
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-colors ${instancia.ativa ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400'}`}>
+                    <Smartphone className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-900 group-hover:text-[#e30613] transition-colors line-clamp-1">
+                      {instancia.nome_api}
+                    </h4>
+                    <div 
+                      className="flex items-center gap-1.5 mt-0.5 text-gray-500 hover:text-gray-800 transition-colors group/copy"
+                      onClick={(e) => { e.stopPropagation(); copyToClipboard(instancia.numero_telefone || '', `phone-${instancia.id}`); }}
+                      title="Clique para copiar"
+                    >
+                      <p className="text-sm font-mono">{instancia.numero_telefone || 'Sem número'}</p>
+                      {copiedId === `phone-${instancia.id}` ? (
+                        <Check className="w-3 h-3 text-green-500" />
+                      ) : (
+                        <Copy className="w-3 h-3 opacity-0 group-hover/copy:opacity-100 transition-opacity" />
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-bold text-gray-900 group-hover:text-[#e30613] transition-colors line-clamp-1">
-                    {instancia.nome_api}
-                  </h4>
-                  <div 
-                    className="flex items-center gap-1.5 mt-0.5 text-gray-500 hover:text-gray-800 transition-colors group/copy"
-                    onClick={(e) => { e.stopPropagation(); copyToClipboard(instancia.numero_telefone || '', `phone-${instancia.id}`); }}
-                    title="Clique para copiar"
-                  >
-                    <p className="text-sm font-mono">{instancia.numero_telefone || 'Sem número'}</p>
-                    {copiedId === `phone-${instancia.id}` ? (
-                      <Check className="w-3 h-3 text-green-500" />
-                    ) : (
-                      <Copy className="w-3 h-3 opacity-0 group-hover/copy:opacity-100 transition-opacity" />
+
+                {/* Badges */}
+                <div className="flex-1 flex flex-wrap gap-2">
+                  {(instancia.funcoes_vinculadas || []).map((key, idx) => {
+                    const label = NOTIFICACAO_OPCOES[key] || key;
+                    return (
+                      <span 
+                        key={idx} 
+                        className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border ${getBadgeStyle(label)}`}
+                      >
+                        {label}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {/* Status & Actions */}
+                <div className="flex items-center justify-between w-full md:w-auto gap-6 mt-2 md:mt-0 pl-0 md:pl-6 md:border-l md:border-gray-100">
+                  <div className="flex flex-col items-end min-w-[80px]">
+                    <span className="text-[10px] uppercase font-bold text-gray-400 mb-1 flex items-center gap-1">
+                      Status
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); fetchStatuses(instancias); }}
+                        className="hover:text-[#e30613] transition-colors"
+                        title="Atualizar status"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${isLoadingStatus ? 'animate-spin' : ''}`} />
+                      </button>
+                    </span>
+                    
+                    {renderStatus(instancia)}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {/* EXIBIÇÃO CONDICIONAL DO BOTÃO QR CODE:
+                       Se status for 'open' (conectado), não renderiza o botão.
+                       Mostra em 'close', 'connecting' ou se ainda for undefined/error.
+                    */}
+                    {status !== 'open' && (
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleConnect(instancia); }} 
+                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" 
+                        title="Conectar"
+                      >
+                        <QrCode className="w-5 h-5" />
+                      </button>
                     )}
+                    
+                    <button onClick={(e) => { e.stopPropagation(); handleEdit(instancia); }} className="p-2 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" title="Editar">
+                      <Pencil className="w-5 h-5" />
+                    </button>
+                    <button onClick={(e) => { e.stopPropagation(); handleDelete(instancia); }} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Excluir">
+                      <Trash className="w-5 h-5" />
+                    </button>
                   </div>
                 </div>
               </div>
-
-              {/* Badges */}
-              <div className="flex-1 flex flex-wrap gap-2">
-                {(instancia.funcoes_vinculadas || []).map((key, idx) => {
-                  const label = NOTIFICACAO_OPCOES[key] || key;
-                  return (
-                    <span 
-                      key={idx} 
-                      className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border ${getBadgeStyle(label)}`}
-                    >
-                      {label}
-                    </span>
-                  );
-                })}
-              </div>
-
-              {/* Status & Actions */}
-              <div className="flex items-center justify-between w-full md:w-auto gap-6 mt-2 md:mt-0 pl-0 md:pl-6 md:border-l md:border-gray-100">
-                <div className="flex flex-col items-end min-w-[80px]">
-                  <span className="text-[10px] uppercase font-bold text-gray-400 mb-1">Status</span>
-                  {instancia.ativa ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse"></span>
-                      Ativa
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-600 ring-1 ring-inset ring-gray-500/10">
-                      <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
-                      Inativa
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button onClick={(e) => { e.stopPropagation(); handleConnect(instancia); }} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Conectar">
-                    <QrCode className="w-5 h-5" />
-                  </button>
-                  <button onClick={(e) => { e.stopPropagation(); handleEdit(instancia); }} className="p-2 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors" title="Editar">
-                    <Pencil className="w-5 h-5" />
-                  </button>
-                  <button onClick={(e) => { e.stopPropagation(); handleDelete(instancia); }} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Excluir">
-                    <Trash className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
-      {/* --- MODAIS --- */}
-      
       <InstanciaFormModal 
         isOpen={isFormOpen} 
         onClose={() => setIsFormOpen(false)} 
@@ -263,14 +371,13 @@ const IntegracaoEvolutionApiTab = () => {
       
       <ConnectInstanceModal 
         isOpen={isConnectOpen} 
-        onClose={() => setIsConnectOpen(false)} 
+        onClose={() => {
+            setIsConnectOpen(false);
+            fetchStatuses(instancias);
+        }} 
         instancia={connectingInstancia} 
       />
       
-      {/* 👇 Uso do Componente ConfirmModal 
-         Note que usamos aspas na prop message para destacar o nome da instância,
-         já que o componente recebe apenas string pura.
-      */}
       <ConfirmModal
         isOpen={isDeleteOpen}
         onCancel={() => setIsDeleteOpen(false)}

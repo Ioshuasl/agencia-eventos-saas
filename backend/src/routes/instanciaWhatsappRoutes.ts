@@ -34,6 +34,8 @@ instanciaWhatsappRoutes.get(
   }
 );
 
+instanciaWhatsappRoutes.get('/status/:instanceName', InstanciaWhatsappController.getConnectionStatus.bind(InstanciaWhatsappController));
+
 // Rota para buscar uma instância por ID
 instanciaWhatsappRoutes.get(
   '/instancias/:id',
