@@ -17,6 +17,8 @@ import { TipoNotificacaoEnum } from '../enum/TipoNotificacaoEnum';
 import InstanciaWhatsapp from '../models/Whatsapp/InstanciaWhatsappModels';
 import { AjusteDiariaTipoEnum } from '../enum/AjusteDiariaTipoEnum';
 import GrupoWhatsapp from '../models/Whatsapp/GrupoWhatsappModels';
+import MensagemTemplate from '../models/Whatsapp/MensagemTemplateModels';
+import { NotificationPayload } from '../config/NotificationDefinitions';
 
 
 class NotificationService {
@@ -60,6 +62,37 @@ class NotificationService {
     // Regex: Procura asterisco, seguido de espaço(s), conteúdo, espaço(s), asterisco.
     // Substitui por *conteudo* (sem espaços).
     return mensagem.replace(/\*\s+([^*]+?)\s+\*/g, '*$1*');
+  }
+
+  private async processarMensagem<T extends TipoNotificacaoEnum>(
+    tipo: TipoNotificacaoEnum,
+    variante: string, // <--- Importante: Agora pedimos a variante
+    variaveis: NotificationPayload<T>,
+    mensagemPadrao: string
+  ): Promise<string> {
+    try {
+      // Busca template específico (ex: Contagem Regressiva -> Variante: 'equipe')
+      const template = await MensagemTemplate.findOne({ 
+        where: { tipo, variante, ativo: true } 
+      });
+
+      if (template && template.conteudo) {
+        let textoFinal = template.conteudo;
+        
+        Object.keys(variaveis).forEach(chave => {
+          const valor = variaveis[chave] !== undefined && variaveis[chave] !== null ? String(variaveis[chave]) : '';
+          const regex = new RegExp(`{{${chave}}}`, 'g');
+          textoFinal = textoFinal.replace(regex, valor);
+        });
+
+        return this.corrigirFormatacaoWhatsapp(textoFinal);
+      }
+    } catch (error) {
+      console.warn(`[Notification] Template não encontrado para ${tipo}/${variante}, usando hardcoded.`);
+    }
+
+    // Se não achar no banco, usa o padrão hardcoded para não quebrar o sistema
+    return this.corrigirFormatacaoWhatsapp(mensagemPadrao);
   }
 
   // ----------------------
@@ -153,13 +186,26 @@ class NotificationService {
       const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
       const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
-      const mensagem =
-        `*Orçamento aprovado*
-*Evento:* ${clienteNome} – ${tipoEventoNome}
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        clienteNome,
+        tipoEventoNome
+      };
+
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao =
+`*Orçamento aprovado*
+*Evento:* {{clienteNome}} – {{tipoEventoNome}}
 
 📄 PDF do Orçamento da ação:`;
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 3. Processar Template (Busca no banco ou usa fallback)
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.ORCAMENTO_APROVADO,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
       const fileName = `Orçamento ${clienteNome}.pdf`;
       console.log(`[Notification] Gerando PDF para aprovação (Buffer)...`);
@@ -267,7 +313,6 @@ class NotificationService {
         if (uniforme.beleza_acessorios) partes.push(`Acessórios: ${uniforme.beleza_acessorios}`);
 
         if (partes.length > 0) {
-          // Ex: "Uniforme: Superior: Camiseta, Inferior: Calça"
           textoUniforme = `Uniforme: ${partes.join(', ')}`;
         }
       }
@@ -289,29 +334,74 @@ class NotificationService {
 
       const linkConfirmacao = this.baseUrlFrontend;
 
-      // --- Montagem da Mensagem (Novo Formato) ---
-      // Se tiver uniforme, adiciona duas quebras de linha antes dele. Se não, string vazia.
-      const blocoUniforme = textoUniforme ? `\n\n${textoUniforme}` : '';
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome,
+        listaDatas,
+        textoUniforme,
+        linkConfirmacao
+      };
 
-      const mensagem =
-        `Olá ${promotoraNome}, você foi selecionada para participar do evento *${(clienteNome)?.toLowerCase()} – ${(tipoEventoNome)?.toLowerCase()}* nos dias
+      // =======================================================================
+      // CANAL 1: AVISO PARA EQUIPE INTERNA (Users + Grupos)
+      // =======================================================================
 
-${listaDatas}${blocoUniforme}
+      const msgEquipePadrao = `ℹ️ *Aviso*: A promotora *{{promotoraNome}}* foi pré-selecionada para o evento *{{clienteNome}}* – {{tipoEventoNome}}.`;
 
-confirme sua presença no link: ${linkConfirmacao}`;
+      // Busca Template Variante 'equipe'
+      const msgEquipeFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA,
+        'equipe',
+        variaveis,
+        msgEquipePadrao
+      );
 
-      console.log(`[Notification] Enviando convite para Promotora ${promotoraNome} via ${nomeInstancia}`);
+      // Envio Equipe -> Users
+      const destUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
+      if (destUsers.length > 0) {
+        await this.whatsapp.sendText(nomeInstancia, destUsers, msgEquipeFinal);
+      }
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
-      await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
+      // Envio Equipe -> Grupos
+      const destGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA);
+      if (destGrupos.length > 0) {
+        await this.whatsapp.sendTextGroup(nomeInstancia, destGrupos, msgEquipeFinal);
+      }
 
-      if (uniforme?.foto_url) {
-        await this.whatsapp.sendMedia(nomeInstancia, promotora.telefone, {
-          mediatype: "image",
-          mimetype: "image/jpeg",
-          media: uniforme.foto_url,
-          caption: "Foto do uniforme."
-        });
+      // =======================================================================
+      // CANAL 2: CONVITE PARA PROMOTORA (Pessoal)
+      // =======================================================================
+
+      if (promotora.telefone) {
+        const blocoUniforme = textoUniforme ? `\n\n{{textoUniforme}}` : '';
+        const mensagemPadrao =
+`Olá {{promotoraNome}}, você foi selecionada para participar do evento *{{clienteNome}} – {{tipoEventoNome}}* nos dias
+
+{{listaDatas}}${blocoUniforme}
+
+confirme sua presença no link: {{linkConfirmacao}}`;
+
+        // Busca Template Variante 'padrao'
+        const msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.PROMOTORA_PRE_SELECIONADA,
+          'padrao',
+          variaveis,
+          mensagemPadrao
+        );
+
+        console.log(`[Notification] Enviando convite para Promotora ${promotoraNome} via ${nomeInstancia}`);
+        await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
+
+        if (uniforme?.foto_url) {
+          await this.whatsapp.sendMedia(nomeInstancia, promotora.telefone, {
+            mediatype: "image",
+            mimetype: "image/jpeg",
+            media: uniforme.foto_url,
+            caption: "Foto do uniforme."
+          });
+        }
       }
 
     } catch (error: any) {
@@ -392,17 +482,34 @@ confirme sua presença no link: ${linkConfirmacao}`;
         }).join('\n');
       }
 
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome,
+        listaDatas,
+        textoUniforme
+      };
 
-      // --- Montagem da Mensagem (Padrão Unificado) ---
-      const blocoUniforme = textoUniforme ? `\n\n${textoUniforme}` : '';
-
-      const mensagem =
-        `Teve uma alteração na sua escala do evento *${(clienteNome)?.toLowerCase()} – ${(tipoEventoNome)?.toLowerCase()}*. Essas são as novas datas:
+      // 2. Mensagem Padrão (Fallback)
+      // Nota: Mantive a estrutura original. Caso queira o blocoUniforme com quebras de linha condicionais perfeitas, 
+      // recomenda-se ajustar isso dentro do conteúdo do template no banco ou aceitar o padrão abaixo.
+      const mensagemPadrao =
+`Teve uma alteração na sua escala do evento *{{clienteNome}} – {{tipoEventoNome}}*. Essas são as novas datas:
         
-${listaDatas}${blocoUniforme}`;
+{{listaDatas}}
+
+{{textoUniforme}}`;
+
+      // 3. Processar Template (Busca no banco ou usa fallback)
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.ESCALA_ALTERADA,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
       console.log(`[Notification] Enviando aviso de alteração para ${promotoraNome}`);
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
       await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
 
       if (uniforme?.foto_url) {
@@ -432,16 +539,30 @@ ${listaDatas}${blocoUniforme}`;
         return `• ${cliente} – ${tipo}`;
       }).join('\n');
 
-      const mensagem = `*Eventos de Amanhã:*\n\n${listaEventos}`;
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        listaEventos,
+        totalEventos: eventos.length // Disponibilizei o total caso queira usar no template futuro
+      };
 
-      // 1. Envio para USUÁRIOS
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao = `*Eventos de Amanhã:*\n\n{{listaEventos}}`;
+
+      // 3. Processar Template (Busca no banco ou usa fallback)
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
+
+      // 4. Envio para USUÁRIOS
       const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
       if (destinatariosUsers.length > 0) {
         await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
       }
 
-      // 2. Envio para GRUPOS
+      // 5. Envio para GRUPOS
       const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
       if (destinatariosGrupos.length > 0) {
         await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
@@ -453,8 +574,11 @@ ${listaDatas}${blocoUniforme}`;
 
   async notificarLembretePromotoraAmanha(evento: Evento, promotora: Promotora, diaria: DiaTrabalhoPromotora) {
     try {
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.RESUMO_AMANHA_EQUIPE);
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_LEMBRETE_AMANHA);
       if (!nomeInstancia) return;
+
+      // Verificação de segurança para o telefone (boa prática)
+      if (!promotora.telefone) return;
 
       const inicio = String(diaria.horario_inicio_previsto).substring(0, 5);
       const fim = String(diaria.horario_fim_previsto).substring(0, 5);
@@ -463,11 +587,30 @@ ${listaDatas}${blocoUniforme}`;
       const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
       const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
-      const mensagem =
-        `Olá ${promotoraNome}, lembrando que amanhã você vai participar do evento *${clienteNome}* – ${tipoEventoNome} das *${inicio} às ${fim}*`;
+      // 1. Preparar Variáveis
+      const variaveis = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome,
+        horarioInicio: inicio,
+        horarioFim: fim
+      };
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao =
+        `Olá {{promotoraNome}}, lembrando que amanhã você vai participar do evento *{{clienteNome}}* – {{tipoEventoNome}} das *{{horarioInicio}} às {{horarioFim}}*`;
+
+      // 3. Processar Template
+      // Usamos uma variante específica ('promotora_lembrete') para não conflitar com o resumo da equipe
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.PROMOTORA_LEMBRETE_AMANHA,
+        'promotora_lembrete',
+        variaveis,
+        mensagemPadrao
+      );
+
       await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgFinal);
+
     } catch (error: any) {
       console.error(`[Notification] Erro ao lembrar promotora ${promotora.nome}: ${error.message}`);
     }
@@ -480,7 +623,7 @@ ${listaDatas}${blocoUniforme}`;
     horaInicio: string
   ) {
     try {
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.PROMOTORA_CONTAGEM_REGRESSIVA);
       if (!nomeInstancia) return;
 
       const horaFormatada = horaInicio.substring(0, 5);
@@ -496,11 +639,68 @@ ${listaDatas}${blocoUniforme}`;
       else if (tipo === '1h') tempoStr = "1 hora";
       else tempoStr = "agora";
 
-      const mensagemEquipe =
-        `⏰ *Aviso*: A promotora *${promotoraNome}* vai começar a diária do evento ${nomeEventoStr} em ${tempoStr === 'agora' ? 'instantes' : tempoStr} (às ${horaFormatada}).`;
+      // 1. Preparar Variáveis Comuns
+      const variaveisBase = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome,
+        nomeEventoStr, // Passamos a string formatada para facilitar o fallback
+        horaInicio: horaFormatada,
+        linkApp: this.baseUrlFrontend
+      };
 
-      const mensagemPromotora = tipo === 'agora'
-        ? `🔴 Olá *${promotoraNome}*, o seu turno na ação ${nomeEventoStr} vai começar agora.
+      // =======================================================================
+      // CANAL 1: EQUIPE (Users + Grupos)
+      // =======================================================================
+      
+      // Ajuste específico do texto de tempo para a equipe ("instantes" vs "agora")
+      const variaveisEquipe = {
+        ...variaveisBase,
+        tempoRestante: tipo === 'agora' ? 'instantes' : tempoStr
+      };
+
+      const mensagemEquipePadrao = 
+        `⏰ *Aviso*: A promotora *{{promotoraNome}}* vai começar a diária do evento {{nomeEventoStr}} em {{tempoRestante}} (às {{horaInicio}}).`;
+
+      // Variante: 'equipe'
+      const msgEquipeFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.PROMOTORA_CONTAGEM_REGRESSIVA,
+        'equipe',
+        variaveisEquipe,
+        mensagemEquipePadrao
+      );
+
+      // Envio EQUIPE -> USUÁRIOS
+      const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.PROMOTORA_CONTAGEM_REGRESSIVA);
+      if (destinatariosEquipe.length > 0) {
+        await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, msgEquipeFinal);
+      }
+
+      // Envio EQUIPE -> GRUPOS
+      const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.PROMOTORA_CONTAGEM_REGRESSIVA);
+      if (destinatariosGrupos.length > 0) {
+        await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgEquipeFinal);
+      }
+
+      // =======================================================================
+      // CANAL 2: PROMOTORA (Individual)
+      // =======================================================================
+
+      if (promotora.telefone) {
+        // Ajuste específico do texto de tempo para a promotora
+        const variaveisPromotora = {
+            ...variaveisBase,
+            tempoRestante: tempoStr
+        };
+
+        // Define variante e mensagem padrão baseado no tipo
+        let variantePromotora = 'promotora_lembrete';
+        let mensagemPromotoraPadrao = `⏰ Olá *{{promotoraNome}}*, lembrando que seu turno na ação {{nomeEventoStr}} começa em {{tempoRestante}}`;
+
+        if (tipo === 'agora') {
+          variantePromotora = 'promotora_agora';
+          mensagemPromotoraPadrao = 
+`🔴 Olá *{{promotoraNome}}*, o seu turno na ação {{nomeEventoStr}} vai começar agora.
 
 Não se esqueça de:
 - registrar o ponto de entrada e tirar uma selfie
@@ -508,26 +708,16 @@ Não se esqueça de:
 - registrar os descontos ou gasto extra se tiver
 - registrar o ponto de saída
 
-Acesse pelo link: ${this.baseUrlFrontend}`
-        : `⏰ Olá *${promotoraNome}*, lembrando que seu turno na ação ${nomeEventoStr} começa em ${tempoStr}`;
+Acesse pelo link: {{linkApp}}`;
+        }
 
-      // 1. Envio EQUIPE -> USUÁRIOS
-      const destinatariosEquipe = await this.buscarDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-      if (destinatariosEquipe.length > 0) {
-        const msgEquipeFinal = this.corrigirFormatacaoWhatsapp(mensagemEquipe);
-        await this.whatsapp.sendText(nomeInstancia, destinatariosEquipe, msgEquipeFinal);
-      }
+        const msgPromotoraFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.PROMOTORA_CONTAGEM_REGRESSIVA,
+          variantePromotora,
+          variaveisPromotora,
+          mensagemPromotoraPadrao
+        );
 
-      // 2. Envio EQUIPE -> GRUPOS
-      const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.LEMBRETE_CONTAGEM_REGRESSIVA);
-      if (destinatariosGrupos.length > 0) {
-        const msgEquipeFinal = this.corrigirFormatacaoWhatsapp(mensagemEquipe);
-        await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgEquipeFinal);
-      }
-
-      // 3. Envio PROMOTORA
-      if (promotora.telefone) {
-        const msgPromotoraFinal = this.corrigirFormatacaoWhatsapp(mensagemPromotora);
         await this.whatsapp.sendText(nomeInstancia, promotora.telefone, msgPromotoraFinal);
       }
 
@@ -584,10 +774,28 @@ Acesse pelo link: ${this.baseUrlFrontend}`
           titulo = "Registro de Ponto 📍"; acaoDescricao = "registrou ponto no evento";
       }
 
-      const mensagem = `*${titulo}*\nPromotora *${promotoraNome}* ${acaoDescricao} na ação ${clienteNome}* – ${tipoEventoNome} às ${hora}.`;
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome,
+        horaRegistro: hora,
+        tituloAcao: titulo,
+        descricaoAcao: acaoDescricao
+      };
 
-      // 1. USUÁRIOS
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao = `*{{tituloAcao}}*\nPromotora *{{promotoraNome}}* {{descricaoAcao}} na ação {{clienteNome}}* – {{tipoEventoNome}} às {{horaRegistro}}.`;
+
+      // 3. Processar Template (Variante: 'padrao')
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.REGISTRO_PONTO,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
+
+      // 4. USUÁRIOS
       const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
       if (destinatariosUsers.length > 0) {
         await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
@@ -598,7 +806,7 @@ Acesse pelo link: ${this.baseUrlFrontend}`
         }
       }
 
-      // 2. GRUPOS
+      // 5. GRUPOS
       const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.REGISTRO_PONTO);
       if (destinatariosGrupos.length > 0) {
         await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
@@ -680,15 +888,32 @@ Acesse pelo link: ${this.baseUrlFrontend}`
       const lucroLiquido = lucroBruto - impostos;
       const fmt = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
-      const mensagem =
-        `A ação *${clienteNome}* – ${tipoEventoNome}* foi finalizada!
-💵 *VALOR RECEBIDO:* ${fmt(valorRecebido)}
-💰 *LUCRO BRUTO:* ${fmt(lucroBruto)}
-🏛️ *IMPOSTOS/NF (15%):* -${fmt(impostos)}
-✅ *LUCRO LÍQUIDO:* ${fmt(lucroLiquido)}`;
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        clienteNome,
+        tipoEventoNome,
+        valorRecebido: fmt(valorRecebido),
+        lucroBruto: fmt(lucroBruto),
+        impostos: fmt(impostos),
+        lucroLiquido: fmt(lucroLiquido)
+      };
 
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao =
+`A ação *{{clienteNome}}* – {{tipoEventoNome}}* foi finalizada!
+💵 *VALOR RECEBIDO:* {{valorRecebido}}
+💰 *LUCRO BRUTO:* {{lucroBruto}}
+🏛️ *IMPOSTOS/NF (15%):* -{{impostos}}
+✅ *LUCRO LÍQUIDO:* {{lucroLiquido}}`;
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 3. Processar Template (Variante: 'padrao')
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.RELATORIO_FECHAMENTO,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
+
       const fileName = `Relatório Evento - ${clienteNome}.pdf`;
       console.log(`[Notification] Gerando PDF Relatório...`);
       const pdfBuffer = await pdfService.gerarPdfRelatorio(evento.toJSON());
@@ -728,6 +953,7 @@ Acesse pelo link: ${this.baseUrlFrontend}`
       const aReceber = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Receber);
       const aPagar = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
 
+      // --- Lógica de Recebimentos ---
       let textoReceber = "";
       let totalReceber = 0;
       if (aReceber.length > 0) {
@@ -737,6 +963,7 @@ Acesse pelo link: ${this.baseUrlFrontend}`
         }).join('\n');
       }
 
+      // --- Lógica de Pagamentos ---
       let textoPagar = "";
       let totalPagar = 0;
       if (aPagar.length > 0) {
@@ -746,15 +973,41 @@ Acesse pelo link: ${this.baseUrlFrontend}`
         }).join('\n');
       }
 
+      // --- Construção do Corpo da Mensagem ---
       let corpoMensagem = "";
       if (textoReceber) corpoMensagem += `\n💰 *CONTAS A RECEBER: ${fmt(totalReceber)}*\n${textoReceber}\n`;
       if (textoPagar) corpoMensagem += `\n💸 *CONTAS A PAGAR: ${fmt(totalPagar)}*\n${textoPagar}\n`;
 
-      const mensagem = lancamentos.length === 0
-        ? "*Relatório Diário* ☀️\nBom dia! Nenhuma conta vence hoje."
-        : `*Relatório Diário* ☀️\n ${corpoMensagem}`
+      let msgFinal = "";
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // CASO 1: SEM MOVIMENTO
+      if (lancamentos.length === 0) {
+        const variaveis = { dataHoje: hoje };
+        const mensagemPadrao = "*Relatório Diário* ☀️\nBom dia! Nenhuma conta vence hoje.";
+
+        msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.FINANCEIRO_DIARIO,
+          'sem_movimento',
+          variaveis,
+          mensagemPadrao
+        );
+      }
+      // CASO 2: COM MOVIMENTO (PADRÃO)
+      else {
+        const variaveis = {
+          dataHoje: hoje,
+          corpoRelatorio: corpoMensagem
+        };
+
+        const mensagemPadrao = `*Relatório Diário* ☀️\n ${corpoMensagem}`;
+
+        msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.FINANCEIRO_DIARIO,
+          'padrao',
+          variaveis,
+          mensagemPadrao
+        );
+      }
 
       // 1. USUÁRIOS
       const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
@@ -807,21 +1060,33 @@ Acesse pelo link: ${this.baseUrlFrontend}`
       if (textoReceber) corpoMensagem += `\n💰 *CONTAS A RECEBER: ${fmtValor(totalReceber)}*\n${textoReceber}\n`;
       if (textoPagar) corpoMensagem += `\n💸 *CONTAS A PAGAR: ${fmtValor(totalPagar)}*\n${textoPagar}\n`;
 
-      const mensagem =
-        `*Previsão dessa semana*\n
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        periodo, // Disponível para uso: {{periodo}}
+        corpoMensagem,
+        totalReceber: fmtValor(totalReceber),
+        totalPagar: fmtValor(totalPagar)
+      };
 
-${corpoMensagem}`;
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao = `*Previsão dessa semana*\n\n{{corpoMensagem}}`;
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 3. Processar Template
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.FINANCEIRO_SEMANAL,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
-      // 1. USUÁRIOS
-      const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
+      // 1. USUÁRIOS (Mantido FINANCEIRO_DIARIO conforme seu snippet original)
+      const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
       if (destinatariosUsers.length > 0) {
         await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
       }
 
-      // 2. GRUPOS
-      const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
+      // 2. GRUPOS (Mantido FINANCEIRO_DIARIO conforme seu snippet original)
+      const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.FINANCEIRO_SEMANAL);
       if (destinatariosGrupos.length > 0) {
         await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
       }
@@ -857,21 +1122,30 @@ ${corpoMensagem}`;
         return `${icone} [${tipo}] – ${fmtValor(Number(l.valor))} – ${nomeEntidade} – ${fmtData(l.data_vencimento!)}`;
       }).join('\n');
 
-      const mensagem =
-        `*Contas Vencidas* ⚠️\n
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        listaVencidos
+      };
 
-${listaVencidos}.`;
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao = `*Contas Vencidas* ⚠️\n\n\n{{listaVencidos}}.`;
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 3. Processar Template
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.CONTAS_VENCIDAS,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
-      // 1. USUÁRIOS
-      const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
+      // 1. USUÁRIOS (Mantido FINANCEIRO_DIARIO conforme seu snippet original)
+      const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.CONTAS_VENCIDAS);
       if (destinatariosUsers.length > 0) {
         await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
       }
 
-      // 2. GRUPOS
-      const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
+      // 2. GRUPOS (Mantido FINANCEIRO_DIARIO conforme seu snippet original)
+      const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.CONTAS_VENCIDAS);
       if (destinatariosGrupos.length > 0) {
         await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
       }
@@ -919,15 +1193,36 @@ ${listaVencidos}.`;
 
       const tipoFormatado = ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? 'gasto extra' : 'desconto';
       const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(ajuste.valor));
+      
+      // Lógica para o texto condicional do comprovante
+      const textoComprovante = ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue abaixo.*' : '';
 
-      const mensagem =
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome,
+        tipoAjuste: tipoFormatado,
+        valor: valorFormatado,
+        motivo: ajuste.descricao || '',
+        textoComprovante
+      };
+
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao =
         `*Aviso* 📝\n
-        A promotora ${promotoraNome} registrou ${tipoFormatado} no valor de ${valorFormatado} na ação *${clienteNome}* – ${tipoEventoNome}.\n
-        Motivo do ${tipoFormatado}: ${ajuste.descricao}
+        A promotora {{promotoraNome}} registrou {{tipoAjuste}} no valor de {{valor}} na ação *{{clienteNome}}* – {{tipoEventoNome}}.\n
+        Motivo do {{tipoAjuste}}: {{motivo}}
 
-${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue abaixo.*' : ''}`;
+{{textoComprovante}}`;
 
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+      // 3. Processar Template
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.AJUSTE_DIARIA,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
       // 1. USUÁRIOS
       const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
@@ -976,17 +1271,32 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const clienteNome = this.sanitizar(evento.cliente?.nome_fantasia);
       const tipoEventoNome = this.sanitizar(evento.tipo_evento?.nome);
 
-      const mensagem =
-        `Foto enviada pela *${promotoraNome}*\n
-        Evento: *${clienteNome}* – ${tipoEventoNome}.`;
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        promotoraNome,
+        clienteNome,
+        tipoEventoNome
+      };
+
+      // 2. Mensagem Padrão (Fallback)
+      const mensagemPadrao =
+        `Foto enviada pela *{{promotoraNome}}*\nEvento: *{{clienteNome}}* – {{tipoEventoNome}}.`;
+
+      // 3. Processar Template (Variante: 'padrao')
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
       // 1. USUÁRIOS
       const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
       if (destinatariosUsers.length > 0) {
-        // await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, mensagem); // Opcional mandar texto antes
+        // Envia cada foto com a legenda do template
         for (const url of fotoUrls) {
           await this.whatsapp.sendMedia(nomeInstancia, destinatariosUsers, {
-            mediatype: "image", mimetype: "image/jpeg", media: url, caption: mensagem
+            mediatype: "image", mimetype: "image/jpeg", media: url, caption: msgFinal
           });
         }
       }
@@ -994,9 +1304,10 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       // 2. GRUPOS
       const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.EVENTO_FOTOS_ENVIADAS);
       if (destinatariosGrupos.length > 0) {
+        // Envia cada foto com a legenda do template
         for (const url of fotoUrls) {
           await this.whatsapp.sendMediaGroup(nomeInstancia, destinatariosGrupos, {
-            mediatype: "image", mimetype: "image/jpeg", media: url, caption: mensagem
+            mediatype: "image", mimetype: "image/jpeg", media: url, caption: msgFinal
           });
         }
       }
@@ -1010,9 +1321,13 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
    * Envia alertas de contas que vencem AMANHÃ (Preventivo)
    * Separa mensagens de Pagar e Receber.
    */
+  /**
+   * Envia alertas de contas que vencem AMANHÃ (Preventivo)
+   * Separa mensagens de Pagar e Receber.
+   */
   async notificarAvisosPreventivos(lancamentos: LancamentoFinanceiro[]) {
     try {
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.FINANCEIRO_DIARIO);
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO);
       if (!nomeInstancia) return;
 
       const aPagar = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
@@ -1020,6 +1335,7 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
 
       const fmtValor = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
+      // --- BLOCO 1: CONTAS A PAGAR ---
       if (aPagar.length > 0) {
         let total = 0;
         const lista = aPagar.map(l => {
@@ -1029,23 +1345,34 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
           return `🔴 ${fmtValor(Number(l.valor))} - ${entidade} - ${l.descricao}`;
         }).join('\n');
 
-        const mensagem = `🔔 *Aviso*\n\nContas a PAGAR amanhã:\n\n${lista}\n\n💸 *Total Previsto: ${fmtValor(total)}*`;
+        const variaveis = {
+          lista,
+          total: fmtValor(total)
+        };
 
-        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        const mensagemPadrao = `🔔 *Aviso*\n\nContas a PAGAR amanhã:\n\n{{lista}}\n\n💸 *Total Previsto: {{total}}*`;
+
+        const msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO,
+          'preventivo_pagar',
+          variaveis,
+          mensagemPadrao
+        );
 
         // 1. USUÁRIOS
-        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO);
         if (destinatariosUsers.length > 0) {
           await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
         }
 
         // 2. GRUPOS
-        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO);
         if (destinatariosGrupos.length > 0) {
           await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
         }
       }
 
+      // --- BLOCO 2: CONTAS A RECEBER ---
       if (aReceber.length > 0) {
         let total = 0;
         const lista = aReceber.map(l => {
@@ -1054,17 +1381,28 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
           return `🟢 ${fmtValor(Number(l.valor))} - ${entidade} - ${l.descricao}`;
         }).join('\n');
 
-        const mensagem = `🔔 *Aviso*\n\nValores a RECEBER amanhã:\n\n${lista}\n\n💰 *Total Previsto: ${fmtValor(total)}*`;
-        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        const variaveis = {
+          lista,
+          total: fmtValor(total)
+        };
+
+        const mensagemPadrao = `🔔 *Aviso*\n\nValores a RECEBER amanhã:\n\n{{lista}}\n\n💰 *Total Previsto: {{total}}*`;
+
+        const msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO,
+          'preventivo_receber',
+          variaveis,
+          mensagemPadrao
+        );
 
         // 1. USUÁRIOS
-        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO);
         if (destinatariosUsers.length > 0) {
           await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
         }
 
         // 2. GRUPOS
-        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.FINANCEIRO_PREVENTIVO);
         if (destinatariosGrupos.length > 0) {
           await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
         }
@@ -1077,7 +1415,7 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
 
   async notificarContasAtrasadas(lancamentos: LancamentoFinanceiro[]) {
     try {
-      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.CONTAS_VENCIDAS);
+      const nomeInstancia = await this.resolverInstancia(TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS);
       if (!nomeInstancia) return;
 
       const aPagar = lancamentos.filter(l => l.tipo === LancamentoTipoEnum.Pagar);
@@ -1086,6 +1424,7 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       const fmtValor = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
       const fmtData = (d: any) => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
+      // --- BLOCO 1: CONTAS A PAGAR ATRASADAS ---
       if (aPagar.length > 0) {
         let total = 0;
         const lista = aPagar.map(l => {
@@ -1095,22 +1434,35 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
           return `🔥 ${fmtValor(Number(l.valor))} - ${entidade} (Venc: ${fmtData(l.data_vencimento)})`;
         }).join('\n');
 
-        const mensagem = `⚠️ Essas contas para pagar estão atrasadas\n\n${lista}\n\n💸 *Total em Atraso: ${fmtValor(total)}*\nPor favor, verifique o sistema.`;
-        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        const variaveis = {
+          lista,
+          total: fmtValor(total)
+        };
+
+        const mensagemPadrao = `⚠️ Essas contas para pagar estão atrasadas\n\n{{lista}}\n\n💸 *Total em Atraso: {{total}}*\nPor favor, verifique o sistema.`;
+
+        // Processar Template (Variante: 'atraso_pagar')
+        const msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS,
+          'atraso_pagar',
+          variaveis,
+          mensagemPadrao
+        );
 
         // 1. USUÁRIOS
-        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS);
         if (destinatariosUsers.length > 0) {
           await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
         }
 
         // 2. GRUPOS
-        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS);
         if (destinatariosGrupos.length > 0) {
           await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
         }
       }
 
+      // --- BLOCO 2: CONTAS A RECEBER ATRASADAS ---
       if (aReceber.length > 0) {
         let total = 0;
         const lista = aReceber.map(l => {
@@ -1119,17 +1471,29 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
           return `⚠️ ${fmtValor(Number(l.valor))} - ${entidade} (Venc: ${fmtData(l.data_vencimento)})`;
         }).join('\n');
 
-        const mensagem = `⚠️ Essas contas para receber estão atrasadas\n\n${lista}\n\n💰 *Total Pendente: ${fmtValor(total)}*`;
-        const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
+        const variaveis = {
+          lista,
+          total: fmtValor(total)
+        };
+
+        const mensagemPadrao = `⚠️ Essas contas para receber estão atrasadas\n\n{{lista}}\n\n💰 *Total Pendente: {{total}}*`;
+
+        // Processar Template (Variante: 'atraso_receber')
+        const msgFinal = await this.processarMensagem(
+          TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS,
+          'atraso_receber',
+          variaveis,
+          mensagemPadrao
+        );
 
         // 1. USUÁRIOS
-        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS);
         if (destinatariosUsers.length > 0) {
           await this.whatsapp.sendText(nomeInstancia, destinatariosUsers, msgFinal);
         }
 
         // 2. GRUPOS
-        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.AJUSTE_DIARIA);
+        const destinatariosGrupos = await this.buscarGruposDestinatarios(TipoNotificacaoEnum.ALERTA_CONTAS_ATRASADAS);
         if (destinatariosGrupos.length > 0) {
           await this.whatsapp.sendTextGroup(nomeInstancia, destinatariosGrupos, msgFinal);
         }
@@ -1159,11 +1523,30 @@ ${ajuste.tipo === AjusteDiariaTipoEnum.GASTO_EXTRA ? '📄 *Comprovante segue ab
       // Define a ação esperada
       const acao = tipoPonto === 'Entrada' ? 'realizar o Check-in' : 'realizar o Check-out';
 
-      const mensagem =
-        `${emoji} A promotora *${promotoraNome}* ainda bateu o ponto de entrada na ação ${eventoNome}, está *${minutosAtraso} minutos* atrasada, pode verificar com ela por favor.`;
+      // 1. Preparar Variáveis para o Template
+      const variaveis = {
+        promotoraNome,
+        eventoNome,
+        minutosAtraso,
+        emoji,
+        tipoPonto,
+        acao // Ex: "realizar o Check-in"
+      };
+
+      // 2. Mensagem Padrão (Fallback)
+      // Ajustado para usar a variável {{acao}}, corrigindo o texto fixo "ponto de entrada" do original
+      const mensagemPadrao =
+        `{{emoji}} A promotora *{{promotoraNome}}* ainda não realizou a ação de {{acao}} na ação {{eventoNome}}, está *{{minutosAtraso}} minutos* atrasada, pode verificar com ela por favor.`;
+
+      // 3. Processar Template
+      const msgFinal = await this.processarMensagem(
+        TipoNotificacaoEnum.ALERTA_ATRASO_PONTO,
+        'padrao',
+        variaveis,
+        mensagemPadrao
+      );
 
       console.log(`[Notification] Enviando alerta de atraso (${minutosAtraso}min - ${tipoPonto}) para ${promotoraNome}`);
-      const msgFinal = this.corrigirFormatacaoWhatsapp(mensagem);
 
       // 1. USUÁRIOS
       const destinatariosUsers = await this.buscarDestinatarios(TipoNotificacaoEnum.ALERTA_ATRASO_PONTO);

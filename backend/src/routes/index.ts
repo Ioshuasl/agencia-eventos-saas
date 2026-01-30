@@ -28,12 +28,14 @@ import uniformeRoutes from './UniformeRoutes';
 import webhookRoutes from './WebhookRoutes';
 import notaFiscalRoutes from './NotaFiscalRoutes';
 import grupoWhatsappRoutes from './GrupoWhatsappRoutes';
+import messagemTemplateRouter from './MensagemTemplateRoutes';
 
 const router = Router();
 
 router.use(cors())
 
 // Use todas as rotas importadas
+router.use(messagemTemplateRouter)
 router.use(grupoWhatsappRoutes)
 router.use(perfilPromotoraRoutes)
 router.use(avaliacaoRoutes);
