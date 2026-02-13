@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { toast } from 'sonner';
-import { Search, Download, Loader2, Check, X, Users, RefreshCw } from 'lucide-react';
+import { Search, Download, Loader2, Check, X, RefreshCw } from 'lucide-react';
 import { getRemoteGroups, importSelectedGroups, type RemoteGroup } from '@/api/Whatsapp/grupoWhatsappService';
 import { type InstanciaWhatsappInterface } from '@/types/Whatsapp/InstanciaWhatsappInterface';
 

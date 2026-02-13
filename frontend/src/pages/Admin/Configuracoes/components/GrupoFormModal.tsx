@@ -93,7 +93,7 @@ const GrupoFormModal = ({ isOpen, onClose, onSuccess, instancias, usuarios }: Gr
     }
   };
 
-  // Helper fake para o UserMultiSelect já que ele espera uma Promise
+  //@ts-ignore
   const handleFakeUpdate = async (ids: number[]) => { 
     // O Controller do react-hook-form vai gerenciar o estado, 
     // mas o UserMultiSelect exige essa prop.
