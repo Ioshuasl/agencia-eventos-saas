@@ -1,31 +1,20 @@
-// src/app.ts
-
 import express from 'express';
-import dotenv from 'dotenv';
-import allRoutes from './routes/index';
 import cors from 'cors';
-
-dotenv.config();
+import apiRoutes from './routes/index.js';
 
 const app = express();
 
-// Configurações Básicas
-app.use(express.json());
 app.use(cors());
+app.use(express.json());
 
-// Rotas de Health Check
-app.get('/api', (req, res) => {
-  res.status(200).send('Hello World');
+app.get('/api', (_req, res) => {
+  res.status(200).json({ message: 'Oppus API' });
 });
 
-app.get('/api/health', (req, res) => {
-  res.status(200).send('Servidor estável');
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
 });
 
-// Rotas da Aplicação
-app.use('/api', allRoutes);
-
-// REMOVIDO: A lógica de sequelize.authenticate() e sync() foi movida para o server.ts
-// para centralizar a inicialização em um único lugar.
+app.use('/api', apiRoutes);
 
 export default app;
