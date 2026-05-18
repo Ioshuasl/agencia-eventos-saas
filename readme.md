@@ -73,7 +73,7 @@ A entidade **evento** é o hub operacional; **ponto** concentra diária, formul�
 | `schemas` | Validação **Zod** nos limites HTTP (entrada/query/body) |
 | `interfaces` | Contratos **TypeScript** do domínio (`interface` / `type`): entidades lógicas, payloads de service, retornos tipados entre camadas |
 
-**Regra de dependência (backend):** `routes → controllers → services → repositories → models`. Tipos em `interfaces/` podem ser usados por qualquer camada **do mesmo módulo**, mas não referenciam implementações (sem import de Sequelize nos arquivos `*.interface.ts` quando possível).
+**Regra de dependência (backend):** `routes → controllers → services → repositories → models`. Tipos em `interfaces/` podem ser usados por qualquer camada **do mesmo módulo**, mas não referenciam implementações (sem import de Sequelize nos arquivos `*_interface.ts` quando possível).
 
 Módulos **não importam** implementação interna de outros módulos — apenas contratos públicos (`services` exportados ou eventos internos futuros).
 
@@ -145,7 +145,7 @@ backend/src/
 
 Os módulos **clientes**, **orcamentos**, **eventos**, **equipe**, **formularios**, **financeiro**, **fornecedores**, **checklist** e **relatorios** seguem a mesma fatia que **users**: `interfaces/` + demais camadas acima.
 
-O `routes/index.ts` permanece como **composition root**: importa apenas `*.routes.ts` de cada módulo e monta o prefixo `/api`.
+O `routes/index.ts` permanece como **composition root**: importa apenas `*_routes.ts` de cada módulo e monta o prefixo `/api`.
 
 ### Estrutura de pastas planejada — Frontend
 

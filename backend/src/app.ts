@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import apiRoutes from './routes/index.js';
+import { errorHandler } from './shared/middlewares/error_handler.js';
 
 const app = express();
 
@@ -16,5 +17,11 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api', apiRoutes);
+
+app.use((_req, res) => {
+  res.status(404).json({ message: 'Rota não encontrada' });
+});
+
+app.use(errorHandler);
 
 export default app;

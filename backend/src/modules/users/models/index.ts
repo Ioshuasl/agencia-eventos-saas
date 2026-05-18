@@ -1,11 +1,11 @@
-import { Cargo } from './cargo.model.js';
-import { Membro } from './membro.model.js';
-import { Permission } from './permission.model.js';
-import { Role } from './role.model.js';
-import { RolePermission } from './role-permission.model.js';
-import { User } from './user.model.js';
-import { UsuarioAdmin } from './usuario-admin.model.js';
-import { UserRole } from './user-role.model.js';
+import { Cargo } from './cargo_model.js';
+import { Membro } from './membro_model.js';
+import { Permission } from './permission_model.js';
+import { Role } from './role_model.js';
+import { RolePermission } from './role_permission_model.js';
+import { User } from './user_model.js';
+import { UsuarioAdmin } from './usuario_admin_model.js';
+import { UserRole } from './user_role_model.js';
 
 /**
  * Associações somente dentro do módulo `users`.
@@ -61,9 +61,9 @@ export {
   UserRole,
 };
 
-export type { CargoCreationAttributes } from './cargo.model.js';
-export type { MembroCreationAttributes } from './membro.model.js';
-export type { PermissionCreationAttributes } from './permission.model.js';
-export type { RoleCreationAttributes } from './role.model.js';
-export type { UserCreationAttributes } from './user.model.js';
-export type { UsuarioAdminCreationAttributes } from './usuario-admin.model.js';
+export type { CargoCreationAttributes } from './cargo_model.js';
+export type { MembroCreationAttributes } from './membro_model.js';
+export type { PermissionCreationAttributes } from './permission_model.js';
+export type { RoleCreationAttributes } from './role_model.js';
+export type { UserCreationAttributes } from './user_model.js';
+export type { UsuarioAdminCreationAttributes } from './usuario_admin_model.js';
