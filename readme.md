@@ -2,6 +2,8 @@
 
 Sistema de gestão de eventos, promotoras, fornecedores, financeiro e notificações. O repositório é um monorepo com **backend** (API REST) e **frontend** (SPA).
 
+> **Backend:** toda implementação, refatoração ou manutenção em `backend/` deve consultar o guia canônico no vault Obsidian: `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\agente-backend.md` (espelho: [`agent_backend.md`](./agent_backend.md)).
+
 ## Estrutura do repositório
 
 ```

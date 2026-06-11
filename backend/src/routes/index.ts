@@ -1,9 +1,46 @@
 import { Router } from 'express';
+import { enderecoRoutes } from '../modules/enderecos/routes/endereco_routes.js';
+import { clienteRoutes } from '../modules/clientes/routes/cliente_routes.js';
+import { authRoutes } from '../modules/users/routes/auth_routes.js';
+import { cargoRoutes } from '../modules/users/routes/cargo_routes.js';
+import { permissionRoutes } from '../modules/users/routes/permission_routes.js';
+import { roleRoutes } from '../modules/users/routes/role_routes.js';
+import { userChecklistDiarioRoutes } from '../modules/users/routes/user_checklist_diario_routes.js';
+import { userActivityLogRoutes } from '../modules/users/routes/user_activity_log_routes.js';
+import { usuarioAdminRoutes } from '../modules/users/routes/usuario_admin_routes.js';
+import { userRoutes } from '../modules/users/routes/user_routes.js';
+import { orcamentoRoutes } from '../modules/orcamentos/routes/orcamento_routes.js';
+import { eventoRoutes } from '../modules/eventos/routes/evento_routes.js';
+import { centroCustoRoutes } from '../modules/eventos/routes/evento_budget_routes.js';
+import { fornecedorRoutes } from '../modules/fornecedores/routes/fornecedor_routes.js';
+import { configuracoesRoutes } from '../modules/configuracoes/routes/configuracoes_routes.js';
+import { funcaoRoutes } from '../modules/equipe/routes/funcao_routes.js';
+import { membroRoutes } from '../modules/equipe/routes/membro_routes.js';
+import { membroTagRoutes } from '../modules/equipe/routes/membro_tag_routes.js';
+import { receitaRoutes } from '../modules/financeiro/routes/receita_routes.js';
+import { despesaRoutes } from '../modules/financeiro/routes/despesa_routes.js';
 
 const router = Router();
 
-// Registrar routers dos módulos aqui:
-// import { usersRoutes } from '../modules/users/routes/users_routes.js';
-// router.use('/users', usersRoutes);
+router.use('/auth', authRoutes);
+router.use('/users/admins', usuarioAdminRoutes);
+router.use('/users/activity-log', userActivityLogRoutes);
+router.use('/users/checklist-diario', userChecklistDiarioRoutes);
+router.use('/users/cargos', cargoRoutes);
+router.use('/users/permissions', permissionRoutes);
+router.use('/users/roles', roleRoutes);
+router.use('/users', userRoutes);
+router.use('/enderecos', enderecoRoutes);
+router.use('/clientes', clienteRoutes);
+router.use('/orcamentos', orcamentoRoutes);
+router.use('/centros-custo', centroCustoRoutes);
+router.use('/fornecedores', fornecedorRoutes);
+router.use('/configuracoes', configuracoesRoutes);
+router.use('/equipe/funcoes', funcaoRoutes);
+router.use('/equipe/membros', membroRoutes);
+router.use('/equipe/membro-tags', membroTagRoutes);
+router.use('/receitas', receitaRoutes);
+router.use('/despesas', despesaRoutes);
+router.use('/eventos', eventoRoutes);
 
 export default router;

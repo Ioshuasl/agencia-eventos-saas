@@ -1,0 +1,7 @@
+{
+  "orcamento_id": 0,
+  "nome": "Evento Cronograma EVT-03",
+  "descricao": "Teste cronograma",
+  "data_inicio": "2026-10-01T09:00:00.000Z",
+  "data_fim": "2026-10-02T18:00:00.000Z"
+}

@@ -1,0 +1,17 @@
+{
+  "razao_social": "Oppus Eventos Ltda",
+  "nome_fantasia": "Oppus",
+  "cnpj": "11222333000181",
+  "email": "contato@oppus.local",
+  "telefone": "4833334444",
+  "cor_primaria": "#1A2B3C",
+  "cor_secundaria": "#FFFFFF",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua da Empresa",
+    "numero": "50",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

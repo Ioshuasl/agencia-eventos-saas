@@ -1,10 +1,11 @@
+> **DEPRECADO** � Nao editar. Fonte unica: vault Obsidian `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\`
 # Checklist — Módulo `users`
 
 **Pasta:** `backend/src/modules/users/`  
 **RFs:** RF051–054, RF054a–d, RF012 (login membro), parte de RF070–072  
 **Tabelas:** `users`, `usuarios_admin`, `membros`, `cargos`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_activity_log`, `user_checklist_diario`
 
-> Models/interfaces ACL já existem — camadas HTTP e `sync` pendentes.
+> USR-00 e USR-01 concluídos. Login admin/membro via email, username ou CPF. Cliente/fornecedor (CPF/CNPJ) aguarda módulos CLI/FOR.
 
 ---
 
@@ -12,10 +13,12 @@
 
 **Depende:** TX-00
 
-- [~] `*_interface.ts` — cargo, membro, permission, role, role_permission, user, usuario_admin, user_role
-- [~] `*_model.ts` — mesmas entidades + `models/index.ts` (tabelas via `sequelize.sync()`)
-- [ ] associações Sequelize entre models
-- [ ] seed mínimo: permissions + roles admin
+- [x] `*_interface.ts` — cargo, membro, permission, role, role_permission, user, usuario_admin, user_role, activity_log, checklist_diario
+- [x] `*_model.ts` — 10 entidades + `models/index.ts` alinhados à modelagem
+- [x] associações Sequelize entre models (`associateUsersModels()`)
+- [x] `enum/` — `user_tipo`, `membro_tipo`, `pix_tipo` + barrel
+- [x] seed mínimo: permissions + role admin + usuário admin dev (`seed_users_acl.ts`)
+- [x] models `user_activity_log`, `user_checklist_diario`
 
 ---
 
@@ -23,14 +26,18 @@
 
 **RFs:** RF054, RF054c, RF054d, RF012 | **Depende:** USR-00, TX-00
 
-- [ ] `auth_interface.ts` — payload JWT, resultado login, identificadores
-- [ ] `auth_schema.ts` — `login_schema` (email | username | cpf | cnpj + senha)
-- [ ] `auth_repository.ts` — resolver usuário: email → username → CPF → CNPJ (perfil)
-- [ ] `auth_service.ts` — bcrypt, JWT, validar `users.ativo` + perfil `.ativo`
-- [ ] `auth_controller.ts`
-- [ ] `auth_routes.ts` — `POST /api/auth/login`, `POST /api/auth/refresh` (se aplicável)
-- [ ] `shared/utils/normalize_login.ts` — normalizar CPF/CNPJ/email
-- [ ] testes: login por cada identificador
+- [x] `shared/types/auth_types.ts` — payload JWT ✅
+- [x] `shared/middlewares/authenticate_middleware.ts` — valida Bearer JWT ✅
+- [x] `auth_interface.ts` — resultado login, identificadores
+- [x] `auth_schema.ts` — `login_schema` (login + senha)
+- [x] `auth_repository.ts` — resolver usuário: email → username → CPF → CNPJ (perfil)
+- [x] `auth_service.ts` — bcrypt, JWT, validar `users.ativo` + perfil `.ativo`
+- [x] `auth_controller.ts`
+- [x] `auth_routes.ts` — `POST /api/auth/login`
+- [x] `shared/utils/normalize_login.ts` — normalizar CPF/CNPJ/email/username
+- [x] `users_public.ts` — exporta `AuthService`, tipos públicos
+- [ ] `POST /api/auth/refresh` (futuro)
+- [ ] testes automatizados: login por cada identificador
 
 ---
 
@@ -38,12 +45,12 @@
 
 **RFs:** RF051 | **Depende:** USR-01
 
-- [ ] `user_schema.ts` — create/update (tipo, email, username, senha)
-- [ ] `user_repository.ts`
-- [ ] `user_service.ts` — unicidade email/username, hash senha
-- [ ] `user_controller.ts`
-- [ ] `user_routes.ts` — CRUD admin `/api/users`
-- [ ] testes
+- [x] `user_schema.ts` — create/update/list (tipo, email, username, senha)
+- [x] `user_repository.ts`
+- [x] `user_service.ts` — unicidade email/username, hash senha
+- [x] `user_controller.ts`
+- [x] `user_routes.ts` — CRUD admin `/api/users` + JWT + ACL
+- [ ] testes automatizados
 
 ---
 
@@ -51,13 +58,13 @@
 
 **RFs:** RF051, RF052 | **Depende:** USR-02
 
-- [ ] `usuario_admin_interface.ts` — revisar/alinhar com model
-- [ ] `usuario_admin_schema.ts`
-- [ ] `usuario_admin_repository.ts`
-- [ ] `usuario_admin_service.ts` — vincular `users` ADMIN + cargo
-- [ ] `usuario_admin_controller.ts`
-- [ ] `usuario_admin_routes.ts`
-- [ ] testes
+- [x] `usuario_admin_interface.ts` — revisar/alinhar com model
+- [x] `usuario_admin_schema.ts`
+- [x] `usuario_admin_repository.ts`
+- [x] `usuario_admin_service.ts` — vincular `users` ADMIN + cargo
+- [x] `usuario_admin_controller.ts`
+- [x] `usuario_admin_routes.ts` — `/api/users/admins` + JWT + ACL
+- [ ] testes automatizados
 
 ---
 
@@ -65,11 +72,12 @@
 
 **RFs:** RF052 | **Tabelas:** `cargos` | **Depende:** USR-00
 
-- [ ] `cargo_schema.ts`
-- [ ] `cargo_repository.ts`
-- [ ] `cargo_service.ts`
-- [ ] `cargo_controller.ts`
-- [ ] `cargo_routes.ts` — `/api/users/cargos`
+- [x] `cargo_schema.ts`
+- [x] `cargo_repository.ts`
+- [x] `cargo_service.ts` — unicidade nome; bloqueio delete se admin vinculado
+- [x] `cargo_controller.ts`
+- [x] `cargo_routes.ts` — `/api/users/cargos` + JWT + ACL
+- [ ] testes automatizados
 
 ---
 
@@ -77,15 +85,15 @@
 
 **RFs:** RF053 | **Tabelas:** `roles`, `permissions`, `role_permissions`, `user_roles` | **Depende:** USR-02
 
-- [ ] `role_interface.ts`, `permission_interface.ts` — revisar
-- [ ] `role_schema.ts`, `permission_schema.ts`, `assign_role_schema.ts`
-- [ ] `role_repository.ts`, `permission_repository.ts`
-- [ ] `role_service.ts` — vincular permissions ↔ roles ↔ users
-- [ ] `role_controller.ts`, `permission_controller.ts`
-- [ ] `role_routes.ts`, `permission_routes.ts`
-- [ ] `shared/middlewares/authorize_middleware.ts` — `authorize('recurso:acao')`
-- [ ] aplicar ACL nas rotas admin existentes
-- [ ] testes ACL
+- [x] `role_interface.ts`, `permission_interface.ts` — revisar
+- [x] `role_schema.ts`, `permission_schema.ts`, `assign_role_schema.ts`
+- [x] `role_repository.ts`, `permission_repository.ts`
+- [x] `role_service.ts` — vincular permissions ↔ roles ↔ users
+- [x] `role_controller.ts`, `permission_controller.ts`
+- [x] `role_routes.ts`, `permission_routes.ts`
+- [x] `shared/middlewares/authorize_middleware.ts` — `authorize('recurso:acao')`
+- [x] aplicar ACL nas rotas admin existentes (`/api/enderecos`)
+- [ ] testes automatizados
 
 ---
 
@@ -93,13 +101,13 @@
 
 **RFs:** RF054a | **Tabelas:** `user_activity_log` | **Depende:** USR-01
 
-- [ ] `user_activity_log_interface.ts`
-- [ ] `user_activity_log_model.ts`
-- [ ] `user_activity_log_repository.ts`
-- [ ] `user_activity_log_service.ts` — registrar ações relevantes
-- [ ] `user_activity_log_controller.ts`
-- [ ] `user_activity_log_routes.ts` — consulta admin
-- [ ] hook/helper chamado por controllers críticos
+- [x] `user_activity_log_interface.ts`
+- [x] `user_activity_log_model.ts`
+- [x] `user_activity_log_repository.ts`
+- [x] `user_activity_log_service.ts` — registrar ações relevantes
+- [x] `user_activity_log_controller.ts`
+- [x] `user_activity_log_routes.ts` — consulta admin
+- [x] hook/helper chamado por controllers críticos
 
 ---
 
@@ -109,13 +117,13 @@
 
 > Distinto do checklist de **evento** (`modules/checklist`).
 
-- [ ] `user_checklist_diario_interface.ts`
-- [ ] `user_checklist_diario_model.ts`
-- [ ] `user_checklist_diario_schema.ts`
-- [ ] `user_checklist_diario_repository.ts`
-- [ ] `user_checklist_diario_service.ts`
-- [ ] `user_checklist_diario_controller.ts`
-- [ ] `user_checklist_diario_routes.ts`
+- [x] `user_checklist_diario_interface.ts`
+- [x] `user_checklist_diario_model.ts`
+- [x] `user_checklist_diario_schema.ts`
+- [x] `user_checklist_diario_repository.ts`
+- [x] `user_checklist_diario_service.ts`
+- [x] `user_checklist_diario_controller.ts`
+- [x] `user_checklist_diario_routes.ts`
 
 ---
 

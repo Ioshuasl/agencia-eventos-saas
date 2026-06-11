@@ -1,3 +1,4 @@
+> **DEPRECADO** � Nao editar. Fonte unica: vault Obsidian `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\`
 # Checklist — Módulo `checklist` (produtividade por evento)
 
 **Pasta:** `backend/src/modules/checklist/`  

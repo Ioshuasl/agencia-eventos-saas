@@ -1,3 +1,4 @@
+> **DEPRECADO** � Nao editar. Fonte unica: vault Obsidian `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\`
 # Checklist — Dashboard (API agregada)
 
 **Pasta sugerida:** `backend/src/modules/dashboard/` *(criar módulo)* ou endpoints em `relatorios` até separar  

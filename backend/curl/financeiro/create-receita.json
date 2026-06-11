@@ -1,0 +1,16 @@
+{
+  "evento_id": 1,
+  "cliente_id": 1,
+  "orcamento_id": 1,
+  "valor_total": 10000,
+  "parcelas": [
+    {
+      "valor": 5000,
+      "vencimento": "2026-07-15"
+    },
+    {
+      "valor": 5000,
+      "vencimento": "2026-08-15"
+    }
+  ]
+}

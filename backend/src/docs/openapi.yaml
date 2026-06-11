@@ -1,0 +1,6392 @@
+openapi: 3.0.3
+info:
+  title: Oppus API
+  description: |
+    API REST do Oppus — gestão de eventos.
+
+    **Ambiente local:** `http://localhost:3000`
+
+    Atualize este arquivo ao expor novos endpoints (`backend/src/docs/openapi.yaml`).
+  version: 1.0.0
+  contact:
+    name: Oppus
+
+servers:
+  - url: http://localhost:3000
+    description: Desenvolvimento (Docker)
+
+tags:
+  - name: Health
+    description: Disponibilidade da API
+  - name: Auth
+    description: Autenticação JWT
+  - name: Users
+    description: CRUD usuários base (USR-02)
+  - name: Cargos
+    description: CRUD cargos internos (USR-04)
+  - name: Usuários Admin
+    description: CRUD perfis administrativos (USR-03)
+  - name: Roles
+    description: CRUD roles e vínculos ACL (USR-05)
+  - name: Permissions
+    description: CRUD permissions ACL (USR-05)
+  - name: Activity Log
+    description: Log de atividades do usuário (USR-06)
+  - name: Checklist Diário
+    description: Checklist diário pessoal do usuário interno (USR-07)
+  - name: Endereços
+    description: CRUD de endereços (TX-01)
+  - name: Clientes
+    description: CRUD clientes PF/PJ (CLI-01)
+  - name: Eventos
+    description: CRUD eventos e vínculo orçamento (EVT-01)
+  - name: Equipe
+    description: Funções e membros da equipe operacional (EQU-02+)
+  - name: Financeiro
+    description: Receitas e parcelas (FIN-01a)
+
+paths:
+  /api:
+    get:
+      tags: [Health]
+      summary: Raiz da API
+      operationId: getApiRoot
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiRootResponse'
+
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: API disponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login multi-identificador
+      description: |
+        Autentica por **email**, **username**, **CPF** (11 dígitos) ou **CNPJ** (14 dígitos).
+        Retorna JWT com permissions do usuário.
+
+        Ordem de resolução: email → username → CPF → CNPJ (perfil).
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              email:
+                summary: Login por e-mail
+                value:
+                  login: admin@oppus.local
+                  senha: admin123
+              username:
+                summary: Login por username
+                value:
+                  login: admin
+                  senha: admin123
+              cpf:
+                summary: Login por CPF (admin/membro)
+                value:
+                  login: '00000000000'
+                  senha: admin123
+      responses:
+        '200':
+          description: Autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Credenciais inválidas ou usuário/perfil inativo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Payload inválido (Zod)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: Listar usuários
+      operationId: listUsers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: tipo
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserTipo'
+        - name: ativo
+          in: query
+          schema:
+            type: string
+            enum: [true, false]
+        - name: q
+          in: query
+          description: Busca parcial em e-mail ou username
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsersResponse'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Users]
+      summary: Criar usuário
+      operationId: createUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+            example:
+              email: membro@oppus.local
+              username: membro1
+              senha: senha123
+              tipo: MEMBRO
+              ativo: true
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '409':
+          description: E-mail ou username duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/me:
+    get:
+      tags: [Users]
+      summary: Perfil do usuário autenticado
+      description: Retorna os dados do usuário logado (JWT). Não exige `users:read`.
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil do usuário autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMeResponse'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Usuário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users]
+      summary: Buscar usuário por ID
+      operationId: getUserById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuário encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Users]
+      summary: Atualizar usuário
+      operationId: updateUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: E-mail ou username duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Users]
+      summary: Desativar usuário
+      description: Soft delete — define `ativo = false`. Não permite desativar a si mesmo.
+      operationId: deactivateUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuário desativado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+        '400':
+          description: Tentativa de desativar o próprio usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/{id}/roles:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Roles]
+      summary: Listar roles do usuário
+      operationId: getUserRoles
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Roles e permissions do usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRolesResponse'
+        '404':
+          description: Usuário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Roles]
+      summary: Definir roles do usuário
+      description: Substitui todas as roles do usuário (sync).
+      operationId: setUserRoles
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetUserRolesRequest'
+            example:
+              role_ids: [1]
+      responses:
+        '200':
+          description: Roles atualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRolesResponse'
+        '404':
+          description: Usuário ou role não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/cargos:
+    get:
+      tags: [Cargos]
+      summary: Listar cargos
+      operationId: listCargos
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: Busca parcial por nome
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCargosResponse'
+    post:
+      tags: [Cargos]
+      summary: Criar cargo
+      operationId: createCargo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCargoRequest'
+            example:
+              nome: Coordenador de Eventos
+      responses:
+        '201':
+          description: Cargo criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/cargos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CargoId'
+    get:
+      tags: [Cargos]
+      summary: Buscar cargo por ID
+      operationId: getCargoById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cargo encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Cargos]
+      summary: Atualizar cargo
+      operationId: updateCargo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCargoRequest'
+      responses:
+        '200':
+          description: Cargo atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Cargos]
+      summary: Excluir cargo
+      description: Bloqueia exclusão se houver `usuarios_admin` vinculados.
+      operationId: deleteCargo
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Cargo em uso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/admins:
+    get:
+      tags: [Usuários Admin]
+      summary: Listar usuários admin
+      operationId: listUsuariosAdmin
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cargo_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: ativo
+          in: query
+          schema:
+            type: string
+            enum: [true, false]
+        - name: q
+          in: query
+          description: Busca parcial por nome ou CPF
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsuariosAdminResponse'
+    post:
+      tags: [Usuários Admin]
+      summary: Criar usuário admin
+      description: |
+        Cria `users` (tipo ADMIN) + perfil `usuarios_admin` em transação,
+        ou vincula perfil a um `user_id` existente.
+      operationId: createUsuarioAdmin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUsuarioAdminRequest'
+            example:
+              email: coordenador@oppus.local
+              username: coordenador
+              senha: senha123
+              nome: Coordenador Oppus
+              cpf: '12345678901'
+              cargo_id: 1
+      responses:
+        '201':
+          description: Usuário admin criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioAdmin'
+        '404':
+          description: Cargo ou endereço não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: E-mail, username, CPF duplicado ou perfil já existente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/admins/{id}:
+    parameters:
+      - $ref: '#/components/parameters/UsuarioAdminId'
+    get:
+      tags: [Usuários Admin]
+      summary: Buscar usuário admin por ID
+      operationId: getUsuarioAdminById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuário admin encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioAdmin'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Usuários Admin]
+      summary: Atualizar usuário admin
+      description: Atualiza perfil e campos do usuário base (e-mail, username, senha, ativo).
+      operationId: updateUsuarioAdmin
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUsuarioAdminRequest'
+      responses:
+        '200':
+          description: Usuário admin atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioAdmin'
+        '400':
+          description: Tentativa de desativar o próprio usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: E-mail, username ou CPF duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Usuários Admin]
+      summary: Excluir perfil admin
+      description: Remove o perfil e desativa o usuário base (`ativo=false`). Não permite excluir a si mesmo.
+      operationId: deleteUsuarioAdmin
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '400':
+          description: Tentativa de excluir o próprio perfil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/permissions:
+    get:
+      tags: [Permissions]
+      summary: Listar permissions
+      operationId: listPermissions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: Busca parcial por nome
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPermissionsResponse'
+    post:
+      tags: [Permissions]
+      summary: Criar permission
+      operationId: createPermission
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePermissionRequest'
+            example:
+              nome: eventos:read
+      responses:
+        '201':
+          description: Permission criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/permissions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PermissionId'
+    get:
+      tags: [Permissions]
+      summary: Buscar permission por ID
+      operationId: getPermissionById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Permission encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+        '404':
+          description: Não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Permissions]
+      summary: Atualizar permission
+      operationId: updatePermission
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePermissionRequest'
+      responses:
+        '200':
+          description: Permission atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Permission'
+        '404':
+          description: Não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Permissions]
+      summary: Excluir permission
+      description: Bloqueia exclusão se vinculada a roles.
+      operationId: deletePermission
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removida
+        '404':
+          description: Não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Permission em uso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/roles:
+    get:
+      tags: [Roles]
+      summary: Listar roles
+      operationId: listRoles
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada com permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRolesResponse'
+    post:
+      tags: [Roles]
+      summary: Criar role
+      operationId: createRole
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+            example:
+              nome: coordenador
+      responses:
+        '201':
+          description: Role criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/roles/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+    get:
+      tags: [Roles]
+      summary: Buscar role por ID
+      operationId: getRoleById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Role com permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Roles]
+      summary: Atualizar role
+      operationId: updateRole
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+      responses:
+        '200':
+          description: Role atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Roles]
+      summary: Excluir role
+      description: Bloqueia exclusão se vinculada a usuários.
+      operationId: deleteRole
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removida
+        '404':
+          description: Não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Role em uso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/roles/{id}/permissions:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+    put:
+      tags: [Roles]
+      summary: Definir permissions da role
+      description: Substitui todas as permissions da role (sync).
+      operationId: setRolePermissions
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRolePermissionsRequest'
+            example:
+              permission_ids: [2, 3, 4]
+      responses:
+        '200':
+          description: Role atualizada com permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '404':
+          description: Role ou permission não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/activity-log:
+    get:
+      tags: [Activity Log]
+      summary: Listar log de atividades
+      description: Consulta admin — registros ordenados por `created_at` desc.
+      operationId: listActivityLog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: user_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: entidade
+          in: query
+          schema:
+            type: string
+          example: users
+        - name: acao
+          in: query
+          schema:
+            type: string
+          example: login
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedActivityLogResponse'
+
+  /api/users/activity-log/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ActivityLogId'
+    get:
+      tags: [Activity Log]
+      summary: Buscar registro por ID
+      operationId: getActivityLogById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Registro encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLogEntry'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/checklist-diario:
+    get:
+      tags: [Checklist Diário]
+      summary: Listar checklist diário
+      description: |
+        Lista itens do usuário autenticado. Com `user_id` em query, exige `users:read`.
+      operationId: listChecklistDiario
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: data
+          in: query
+          description: Filtrar por data (YYYY-MM-DD)
+          schema:
+            type: string
+            format: date
+        - name: concluido
+          in: query
+          schema:
+            type: string
+            enum: [true, false]
+        - name: user_id
+          in: query
+          description: Consultar checklist de outro usuário (admin)
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChecklistDiarioResponse'
+        '403':
+          description: Sem permissão para consultar outro usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Checklist Diário]
+      summary: Criar item do checklist
+      operationId: createChecklistDiarioItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChecklistDiarioRequest'
+            example:
+              data: '2026-06-06'
+              descricao: Revisar orçamentos pendentes
+              concluido: false
+      responses:
+        '201':
+          description: Item criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistDiarioItem'
+
+  /api/users/checklist-diario/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ChecklistDiarioId'
+    get:
+      tags: [Checklist Diário]
+      summary: Buscar item por ID
+      operationId: getChecklistDiarioItemById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Item encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistDiarioItem'
+        '403':
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Checklist Diário]
+      summary: Atualizar item
+      description: Ao marcar `concluido=true`, preenche `concluido_em` automaticamente.
+      operationId: updateChecklistDiarioItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChecklistDiarioRequest'
+      responses:
+        '200':
+          description: Item atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistDiarioItem'
+        '403':
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Checklist Diário]
+      summary: Excluir item
+      operationId: deleteChecklistDiarioItem
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '403':
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/enderecos:
+    post:
+      tags: [Endereços]
+      summary: Criar endereço
+      operationId: createEndereco
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEnderecoRequest'
+            example:
+              cep: '88010000'
+              logradouro: Rua Felipe Schmidt
+              numero: '100'
+              complemento: null
+              bairro: Centro
+              cidade: Florianópolis
+              uf: SC
+      responses:
+        '201':
+          description: Endereço criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endereco'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/enderecos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EnderecoId'
+    get:
+      tags: [Endereços]
+      summary: Buscar endereço por ID
+      operationId: getEnderecoById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Endereço encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endereco'
+        '404':
+          description: Endereço não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Endereços]
+      summary: Atualizar endereço
+      operationId: updateEndereco
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEnderecoRequest'
+            example:
+              complemento: Sala 202
+      responses:
+        '200':
+          description: Endereço atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endereco'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '404':
+          description: Endereço não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Endereços]
+      summary: Remover endereço
+      operationId: deleteEndereco
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido com sucesso
+        '404':
+          description: Endereço não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/clientes:
+    get:
+      tags: [Clientes]
+      summary: Listar clientes (PF e PJ)
+      operationId: listClientes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: tipo
+          in: query
+          schema:
+            $ref: '#/components/schemas/ClienteTipo'
+        - name: classificacao
+          in: query
+          schema:
+            $ref: '#/components/schemas/ClienteClassificacao'
+        - name: ativo
+          in: query
+          schema:
+            type: string
+            enum: [true, false]
+        - name: q
+          in: query
+          description: Busca parcial em nome, razão social, e-mail, CPF ou CNPJ
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedClientesResponse'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Sem permissão clientes:read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Clientes]
+      summary: Criar cliente PF ou PJ
+      operationId: createCliente
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClienteRequest'
+            examples:
+              pf:
+                summary: Cliente pessoa física
+                value:
+                  tipo: PF
+                  nome: Maria Silva
+                  cpf: '52998224725'
+                  email: maria@example.com
+                  telefone: '48999990000'
+                  classificacao: corporativo
+                  endereco:
+                    cep: '88010000'
+                    logradouro: Rua Felipe Schmidt
+                    numero: '100'
+                    bairro: Centro
+                    cidade: Florianópolis
+                    uf: SC
+              pj:
+                summary: Cliente pessoa jurídica
+                value:
+                  tipo: PJ
+                  razao_social: Eventos Ltda
+                  nome_fantasia: Eventos SC
+                  cnpj: '11222333000181'
+                  classificacao: artistico
+      responses:
+        '201':
+          description: Cliente criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '409':
+          description: CPF/CNPJ duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/clientes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ClienteId'
+    get:
+      tags: [Clientes]
+      summary: Buscar cliente por ID
+      operationId: getClienteById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cliente encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Clientes]
+      summary: Atualizar cliente
+      operationId: updateCliente
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateClienteRequest'
+            example:
+              telefone: '48988887777'
+              classificacao: social
+      responses:
+        '200':
+          description: Cliente atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflito (CPF/CNPJ duplicado)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Clientes]
+      summary: Excluir cliente
+      operationId: deleteCliente
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Cliente com user vinculado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/clientes/{id}/historico:
+    parameters:
+      - $ref: '#/components/parameters/ClienteId'
+    get:
+      tags: [Clientes]
+      summary: Histórico consolidado do cliente
+      description: |
+        RF001a — orçamentos vinculados, eventos (via orçamento) e alterações cadastrais (read-only).
+      operationId: getClienteHistorico
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Histórico consolidado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteHistoricoResponse'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/clientes/{clienteId}/representantes:
+    parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do cliente PJ
+    get:
+      tags: [Clientes]
+      summary: Listar representantes do cliente PJ
+      operationId: listClienteRepresentantes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de representantes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClienteRepresentante'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Cliente não é PJ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Clientes]
+      summary: Criar representante
+      operationId: createClienteRepresentante
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClienteRepresentanteRequest'
+            example:
+              nome: João Representante
+              cpf: '39053344705'
+              email: joao@example.com
+              cargo: Sócio
+              principal: true
+      responses:
+        '201':
+          description: Representante criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteRepresentante'
+        '409':
+          description: CPF duplicado ou cliente não PJ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/clientes/{clienteId}/representantes/{id}:
+    parameters:
+      - name: clienteId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do representante
+    get:
+      tags: [Clientes]
+      summary: Buscar representante por ID
+      operationId: getClienteRepresentanteById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Representante encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteRepresentante'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Clientes]
+      summary: Atualizar representante
+      operationId: updateClienteRepresentante
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateClienteRepresentanteRequest'
+            example:
+              principal: true
+              cargo: Diretor
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteRepresentante'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Clientes]
+      summary: Excluir representante
+      operationId: deleteClienteRepresentante
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Representante com user vinculado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/configuracoes/empresa:
+    get:
+      tags: [Configurações]
+      summary: Obter dados da empresa
+      description: RF066, RF067 — cadastro único da empresa operadora (singleton).
+      operationId: getEmpresaConfig
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Configuração da empresa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpresaConfig'
+        '403':
+          description: Sem permissão configuracoes:read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Configurações]
+      summary: Atualizar dados e identidade visual da empresa
+      description: RF066, RF067 — razão social, contatos, endereço, cores (logo via POST /logo).
+      operationId: updateEmpresaConfig
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEmpresaConfigRequest'
+            example:
+              razao_social: Oppus Eventos Ltda
+              nome_fantasia: Oppus
+              cnpj: '11222333000181'
+              email: contato@oppus.local
+              telefone: '4833334444'
+              cor_primaria: '#1A2B3C'
+              cor_secundaria: '#FFFFFF'
+      responses:
+        '200':
+          description: Configuração atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpresaConfig'
+        '404':
+          description: Endereço não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/configuracoes/empresa/logo:
+    post:
+      tags: [Configurações]
+      summary: Upload do logo da empresa
+      description: RF067 — envia imagem para S3 e atualiza `logo_url`.
+      operationId: uploadEmpresaLogo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [logo]
+              properties:
+                logo:
+                  type: string
+                  format: binary
+                  description: PNG, JPEG, WebP ou SVG (máx. 10 MB)
+      responses:
+        '200':
+          description: Logo atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmpresaConfig'
+        '400':
+          description: Arquivo ausente ou tipo inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: S3 não configurado no ambiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/configuracoes/autocadastro:
+    get:
+      tags: [Configurações]
+      summary: Obter regras de auto-cadastro
+      description: RF069a — status inicial ativo/inativo por perfil no auto-cadastro.
+      operationId: getAutocadastroConfig
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Flags de auto-cadastro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutocadastroConfig'
+    put:
+      tags: [Configurações]
+      summary: Atualizar regras de auto-cadastro
+      description: RF069a, RF072a — define se novo cadastro entra ativo por cliente, fornecedor ou membro.
+      operationId: updateAutocadastroConfig
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAutocadastroConfigRequest'
+            example:
+              autocadastro_cliente_ativo: true
+              autocadastro_fornecedor_ativo: false
+              autocadastro_membro_ativo: true
+      responses:
+        '200':
+          description: Flags atualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutocadastroConfig'
+
+  /api/configuracoes/portais:
+    get:
+      tags: [Configurações]
+      summary: Obter configuração de portais
+      description: RF069b — habilitação dos portais futuros cliente e fornecedor.
+      operationId: getPortaisConfig
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Flags de portais
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortaisConfig'
+    put:
+      tags: [Configurações]
+      summary: Atualizar configuração de portais
+      description: RF069b — habilita ou desabilita portais `cliente/` e `fornecedor/`.
+      operationId: updatePortaisConfig
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePortaisConfigRequest'
+            example:
+              portal_cliente_habilitado: true
+              portal_fornecedor_habilitado: false
+      responses:
+        '200':
+          description: Flags atualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortaisConfig'
+
+  /api/fornecedores:
+    get:
+      tags: [Fornecedores]
+      summary: Listar fornecedores
+      description: RF040 — cadastro interno de fornecedores.
+      operationId: listFornecedores
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: ativo
+          in: query
+          schema:
+            type: string
+            enum: [true, false]
+        - name: q
+          in: query
+          description: Busca parcial em nome, e-mail ou CNPJ
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFornecedoresResponse'
+        '403':
+          description: Sem permissão fornecedores:read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Fornecedores]
+      summary: Criar fornecedor
+      operationId: createFornecedor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFornecedorRequest'
+            example:
+              nome: Som & Luz Eventos Ltda
+              cnpj: '11222333000181'
+              email: contato@someluz.com
+              telefone: '48999990000'
+              endereco:
+                cep: '88010000'
+                logradouro: Rua Felipe Schmidt
+                numero: '200'
+                bairro: Centro
+                cidade: Florianópolis
+                uf: SC
+      responses:
+        '201':
+          description: Fornecedor criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fornecedor'
+        '409':
+          description: CNPJ duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/fornecedores/{id}:
+    parameters:
+      - $ref: '#/components/parameters/FornecedorId'
+    get:
+      tags: [Fornecedores]
+      summary: Buscar fornecedor por ID
+      operationId: getFornecedorById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Fornecedor encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fornecedor'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Fornecedores]
+      summary: Atualizar fornecedor
+      operationId: updateFornecedor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFornecedorRequest'
+      responses:
+        '200':
+          description: Fornecedor atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fornecedor'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: CNPJ duplicado ou usuário inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Fornecedores]
+      summary: Excluir fornecedor
+      operationId: deleteFornecedor
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Fornecedor com conta vinculada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/equipe/funcoes:
+    get:
+      tags: [Equipe]
+      summary: Listar funções da equipe
+      description: RF010 — tipos de membro (promotora, supervisor, etc.).
+      operationId: listFuncoes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: Busca parcial em nome ou descrição
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFuncoesResponse'
+        '403':
+          description: Sem permissão equipe:read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Equipe]
+      summary: Criar função da equipe
+      operationId: createFuncao
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFuncaoRequest'
+            example:
+              nome: Promotora
+              descricao: Atuação em ações promocionais em campo
+      responses:
+        '201':
+          description: Função criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Funcao'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/equipe/funcoes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/FuncaoId'
+    get:
+      tags: [Equipe]
+      summary: Buscar função por ID
+      operationId: getFuncaoById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Função encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Funcao'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Equipe]
+      summary: Atualizar função
+      operationId: updateFuncao
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFuncaoRequest'
+      responses:
+        '200':
+          description: Função atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Funcao'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Equipe]
+      summary: Excluir função
+      description: Bloqueia exclusão se houver `membros` com `funcao_padrao_id` vinculado.
+      operationId: deleteFuncao
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Função vinculada a membros
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/equipe/membros:
+    get:
+      tags: [Equipe]
+      summary: Listar membros da equipe
+      description: RF009 — cadastro interno de colaboradores.
+      operationId: listMembros
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: Busca parcial em nome ou CPF
+          schema:
+            type: string
+        - name: ativo
+          in: query
+          schema:
+            type: string
+            enum: [true, false]
+        - name: tipo
+          in: query
+          schema:
+            $ref: '#/components/schemas/MembroTipo'
+        - name: funcao_padrao_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMembrosResponse'
+    post:
+      tags: [Equipe]
+      summary: Criar membro
+      description: RF011a — inclui dados bancários (Pix) no payload.
+      operationId: createMembro
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMembroRequest'
+      responses:
+        '201':
+          description: Membro criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membro'
+        '409':
+          description: CPF duplicado ou usuário já vinculado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/equipe/membros/{id}:
+    parameters:
+      - $ref: '#/components/parameters/MembroId'
+    get:
+      tags: [Equipe]
+      summary: Buscar membro por ID
+      operationId: getMembroById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Membro encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membro'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Equipe]
+      summary: Atualizar membro
+      operationId: updateMembro
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMembroRequest'
+      responses:
+        '200':
+          description: Membro atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membro'
+
+  /api/equipe/membros/{id}/inativar:
+    parameters:
+      - $ref: '#/components/parameters/MembroId'
+    patch:
+      tags: [Equipe]
+      summary: Inativar membro
+      description: RF011b — preserva histórico; desativa também o `users` vinculado quando houver.
+      operationId: inativarMembro
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Membro inativado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membro'
+
+  /api/equipe/membros/{id}/tags:
+    parameters:
+      - $ref: '#/components/parameters/MembroId'
+    get:
+      tags: [Equipe]
+      summary: Listar tags do membro
+      operationId: getMembroTags
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Tags do membro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembroTagsResponse'
+    put:
+      tags: [Equipe]
+      summary: Atribuir tags ao membro
+      description: RF011c — substitui o conjunto de tags do colaborador.
+      operationId: setMembroTags
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMembroTagsRequest'
+      responses:
+        '200':
+          description: Membro com tags atualizadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membro'
+
+  /api/equipe/membro-tags:
+    get:
+      tags: [Equipe]
+      summary: Listar catálogo de tags
+      operationId: listMembroTags
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMembroTagsResponse'
+    post:
+      tags: [Equipe]
+      summary: Criar tag no catálogo
+      operationId: createMembroTag
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMembroTagRequest'
+      responses:
+        '201':
+          description: Tag criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembroTag'
+
+  /api/receitas:
+    get:
+      tags: [Financeiro]
+      summary: Listar receitas
+      description: RF044–RF046 — contas a receber por evento/cliente.
+      operationId: listReceitas
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: evento_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: cliente_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ReceitaStatus'
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReceitasResponse'
+    post:
+      tags: [Financeiro]
+      summary: Criar receita
+      description: RF044–RF045 — valor total e parcelas opcionais (soma = valor_total).
+      operationId: createReceita
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReceitaRequest'
+      responses:
+        '201':
+          description: Receita criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receita'
+        '409':
+          description: Cliente/evento inconsistentes ou receita duplicada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/receitas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ReceitaId'
+    get:
+      tags: [Financeiro]
+      summary: Buscar receita por ID
+      operationId: getReceitaById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Receita encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receita'
+    put:
+      tags: [Financeiro]
+      summary: Atualizar receita
+      operationId: updateReceita
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReceitaRequest'
+      responses:
+        '200':
+          description: Receita atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receita'
+
+  /api/receitas/{id}/cancelar:
+    parameters:
+      - $ref: '#/components/parameters/ReceitaId'
+    patch:
+      tags: [Financeiro]
+      summary: Cancelar receita
+      operationId: cancelarReceita
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Receita cancelada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receita'
+
+  /api/receitas/{receitaId}/parcelas:
+    parameters:
+      - $ref: '#/components/parameters/ReceitaIdNested'
+    get:
+      tags: [Financeiro]
+      summary: Listar parcelas da receita
+      operationId: listReceitaParcelas
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Parcelas da receita
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceitaParcelasResponse'
+    post:
+      tags: [Financeiro]
+      summary: Adicionar parcela
+      operationId: createReceitaParcela
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReceitaParcelaRequest'
+      responses:
+        '201':
+          description: Parcela criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceitaParcela'
+
+  /api/receitas/{receitaId}/parcelas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ReceitaIdNested'
+      - $ref: '#/components/parameters/ReceitaParcelaId'
+    get:
+      tags: [Financeiro]
+      summary: Buscar parcela por ID
+      operationId: getReceitaParcelaById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Parcela encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceitaParcela'
+    put:
+      tags: [Financeiro]
+      summary: Atualizar parcela
+      operationId: updateReceitaParcela
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReceitaParcelaRequest'
+      responses:
+        '200':
+          description: Parcela atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceitaParcela'
+    delete:
+      tags: [Financeiro]
+      summary: Excluir parcela
+      operationId: deleteReceitaParcela
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removida
+
+  /api/receitas/{receitaId}/parcelas/{id}/pagar:
+    parameters:
+      - $ref: '#/components/parameters/ReceitaIdNested'
+      - $ref: '#/components/parameters/ReceitaParcelaId'
+    patch:
+      tags: [Financeiro]
+      summary: Marcar parcela como paga
+      description: RF046 — baixa de parcela e recálculo do status da receita.
+      operationId: pagarReceitaParcela
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Parcela paga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceitaParcela'
+
+  /api/despesas:
+    get:
+      tags: [Financeiro]
+      summary: Listar despesas
+      description: FIN-02 — contas a pagar por evento (equipe/fornecedor).
+      operationId: listDespesas
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: evento_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: tipo
+          in: query
+          schema:
+            $ref: '#/components/schemas/DespesaTipo'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/DespesaStatus'
+        - name: membro_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: fornecedor_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDespesasResponse'
+    post:
+      tags: [Financeiro]
+      summary: Criar despesa
+      description: FIN-02 — tipos equipe (membro) ou fornecedor vinculados a evento.
+      operationId: createDespesa
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDespesaRequest'
+      responses:
+        '201':
+          description: Despesa criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Despesa'
+
+  /api/despesas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/DespesaId'
+    get:
+      tags: [Financeiro]
+      summary: Buscar despesa por ID
+      operationId: getDespesaById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Despesa encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Despesa'
+    put:
+      tags: [Financeiro]
+      summary: Atualizar despesa
+      operationId: updateDespesa
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDespesaRequest'
+      responses:
+        '200':
+          description: Despesa atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Despesa'
+
+  /api/despesas/{id}/cancelar:
+    parameters:
+      - $ref: '#/components/parameters/DespesaId'
+    patch:
+      tags: [Financeiro]
+      summary: Cancelar despesa
+      operationId: cancelarDespesa
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Despesa cancelada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Despesa'
+
+  /api/despesas/{id}/pagar:
+    parameters:
+      - $ref: '#/components/parameters/DespesaId'
+    patch:
+      tags: [Financeiro]
+      summary: Marcar despesa como paga
+      operationId: pagarDespesa
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Despesa paga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Despesa'
+
+  /api/orcamentos:
+    get:
+      tags: [Orçamentos]
+      summary: Listar orçamentos
+      operationId: listOrcamentos
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cliente_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/OrcamentoStatus'
+        - name: orcamento_raiz_id
+          in: query
+          description: Filtrar cadeia de versões (raiz + derivadas)
+          schema:
+            type: integer
+            minimum: 1
+        - name: q
+          in: query
+          description: Busca parcial em nome do evento ou descrição
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrcamentosResponse'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Orçamentos]
+      summary: Criar orçamento
+      operationId: createOrcamento
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrcamentoRequest'
+            example:
+              cliente_id: 1
+              nome_evento: Convenção Anual 2026
+              descricao: Orçamento preliminar
+              itens:
+                - descricao: Locação de espaço
+                  quantidade: 1
+                  valor_unitario: 5000
+                - descricao: Coffee break
+                  quantidade: 100
+                  valor_unitario: 25
+      responses:
+        '201':
+          description: Orçamento criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Orcamento'
+        '404':
+          description: Cliente não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/orcamentos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrcamentoId'
+    get:
+      tags: [Orçamentos]
+      summary: Buscar orçamento por ID
+      operationId: getOrcamentoById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Orçamento encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Orcamento'
+        '404':
+          description: Orçamento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Orçamentos]
+      summary: Atualizar orçamento
+      operationId: updateOrcamento
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrcamentoRequest'
+      responses:
+        '200':
+          description: Orçamento atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Orcamento'
+        '409':
+          description: Status não permite edição
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Orçamentos]
+      summary: Excluir orçamento
+      operationId: deleteOrcamento
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '409':
+          description: Status não permite exclusão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/orcamentos/{id}/versionar:
+    parameters:
+      - $ref: '#/components/parameters/OrcamentoId'
+    post:
+      tags: [Orçamentos]
+      summary: Criar nova versão do orçamento
+      operationId: versionarOrcamento
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionarOrcamentoRequest'
+      responses:
+        '201':
+          description: Nova versão criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionarOrcamentoResponse'
+        '404':
+          description: Orçamento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Orçamento cancelado ou imutável
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/orcamentos/{id}/versoes:
+    parameters:
+      - $ref: '#/components/parameters/OrcamentoId'
+    get:
+      tags: [Orçamentos]
+      summary: Histórico de versões do orçamento
+      operationId: listOrcamentoVersoes
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Versões na cadeia (raiz + derivadas)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrcamentoVersaoResumo'
+
+  /api/orcamentos/{orcamentoId}/itens:
+    parameters:
+      - name: orcamentoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do orçamento
+    get:
+      tags: [Orçamentos]
+      summary: Listar itens do orçamento
+      operationId: listOrcamentoItens
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de itens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrcamentoItem'
+    post:
+      tags: [Orçamentos]
+      summary: Adicionar item ao orçamento
+      operationId: createOrcamentoItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrcamentoItemRequest'
+      responses:
+        '201':
+          description: Item criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrcamentoItem'
+
+  /api/orcamentos/{orcamentoId}/itens/{id}:
+    parameters:
+      - name: orcamentoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do item
+    get:
+      tags: [Orçamentos]
+      summary: Buscar item por ID
+      operationId: getOrcamentoItemById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Item encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrcamentoItem'
+    put:
+      tags: [Orçamentos]
+      summary: Atualizar item
+      operationId: updateOrcamentoItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrcamentoItemRequest'
+      responses:
+        '200':
+          description: Item atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrcamentoItem'
+    delete:
+      tags: [Orçamentos]
+      summary: Excluir item
+      operationId: deleteOrcamentoItem
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+
+  /api/eventos:
+    get:
+      tags: [Eventos]
+      summary: Listar eventos
+      operationId: listEventos
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cliente_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: orcamento_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EventoStatus'
+        - name: q
+          in: query
+          description: Busca parcial em nome ou descrição
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEventosResponse'
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Eventos]
+      summary: Criar evento
+      operationId: createEvento
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventoRequest'
+            example:
+              orcamento_id: 1
+              nome: Convenção Anual 2026
+              descricao: Evento corporativo
+              data_inicio: '2026-09-01T09:00:00.000Z'
+              data_fim: '2026-09-03T18:00:00.000Z'
+      responses:
+        '201':
+          description: Evento criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '404':
+          description: Orçamento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Orçamento já possui evento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EventoId'
+    get:
+      tags: [Eventos]
+      summary: Buscar evento por ID
+      operationId: getEventoById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Evento encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Eventos]
+      summary: Atualizar evento
+      operationId: updateEvento
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventoRequest'
+      responses:
+        '200':
+          description: Evento atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Status não permite alteração
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Eventos]
+      summary: Excluir evento
+      description: Permitido apenas para eventos em status `planejamento`.
+      operationId: deleteEvento
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Status não permite exclusão
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{id}/cancelar:
+    parameters:
+      - $ref: '#/components/parameters/EventoId'
+    patch:
+      tags: [Eventos]
+      summary: Cancelar evento
+      description: |
+        RF007a — altera status para `cancelado` e registra entrada em `evento_status_log`.
+        Preserva o registro do evento (cancelamento lógico). Permitido em `planejamento` e `em_andamento`.
+      operationId: cancelarEvento
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelarEventoRequest'
+      responses:
+        '200':
+          description: Evento cancelado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Evento já cancelado ou status não permite cancelamento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{eventoId}/cronograma:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do evento
+    get:
+      tags: [Eventos]
+      summary: Listar etapas do cronograma
+      description: RF007b — etapas ordenadas por `ordem`.
+      operationId: listEventoCronograma
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de etapas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventoCronogramaEtapa'
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Eventos]
+      summary: Criar etapa do cronograma
+      operationId: createEventoCronogramaEtapa
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventoCronogramaEtapaRequest'
+            example:
+              titulo: Montagem de palco
+              data_prevista: '2026-08-30T08:00:00.000Z'
+              ordem: 1
+              status: pendente
+      responses:
+        '201':
+          description: Etapa criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoCronogramaEtapa'
+        '404':
+          description: Evento ou responsável não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ordem duplicada ou evento não editável
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{eventoId}/cronograma/{id}:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID da etapa
+    get:
+      tags: [Eventos]
+      summary: Buscar etapa do cronograma
+      operationId: getEventoCronogramaEtapaById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Etapa encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoCronogramaEtapa'
+        '404':
+          description: Evento ou etapa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Eventos]
+      summary: Atualizar etapa do cronograma
+      operationId: updateEventoCronogramaEtapa
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventoCronogramaEtapaRequest'
+      responses:
+        '200':
+          description: Etapa atualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoCronogramaEtapa'
+        '404':
+          description: Evento, etapa ou responsável não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Ordem duplicada ou evento não editável
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Eventos]
+      summary: Excluir etapa do cronograma
+      operationId: deleteEventoCronogramaEtapa
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removida
+        '404':
+          description: Evento ou etapa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Evento não editável
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/centros-custo:
+    get:
+      tags: [Eventos]
+      summary: Listar centros de custo
+      description: RF007c — catálogo de centros de custo para budget de eventos.
+      operationId: listCentrosCusto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: Busca parcial por nome ou descrição
+          schema:
+            type: string
+        - name: ativo
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lista paginada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCentrosCustoResponse'
+    post:
+      tags: [Eventos]
+      summary: Criar centro de custo
+      operationId: createCentroCusto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCentroCustoRequest'
+            example:
+              nome: Produção
+              descricao: Custos de montagem e operação
+              ativo: true
+      responses:
+        '201':
+          description: Centro de custo criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroCusto'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/centros-custo/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CentroCustoId'
+    get:
+      tags: [Eventos]
+      summary: Buscar centro de custo por ID
+      operationId: getCentroCustoById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Centro de custo encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroCusto'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Eventos]
+      summary: Atualizar centro de custo
+      operationId: updateCentroCusto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCentroCustoRequest'
+      responses:
+        '200':
+          description: Centro de custo atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CentroCusto'
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Nome duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Eventos]
+      summary: Excluir centro de custo
+      operationId: deleteCentroCusto
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Centro de custo em uso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{eventoId}/budget:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do evento
+    get:
+      tags: [Eventos]
+      summary: Resumo de budget do evento
+      description: RF007c — totais previsto vs realizado e agrupamento por centro de custo.
+      operationId: getEventoBudgetResumo
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Resumo de budget
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoBudgetResumo'
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{eventoId}/budget/itens:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do evento
+    get:
+      tags: [Eventos]
+      summary: Listar itens de budget do evento
+      operationId: listEventoBudgetItens
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de itens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventoBudgetItem'
+        '404':
+          description: Evento não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Eventos]
+      summary: Criar item de budget
+      operationId: createEventoBudgetItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventoBudgetItemRequest'
+            example:
+              descricao: Aluguel de equipamento de som
+              valor_previsto: 15000
+              valor_realizado: 0
+              centro_custo_id: 1
+      responses:
+        '201':
+          description: Item criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoBudgetItem'
+        '404':
+          description: Evento ou centro de custo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Evento não editável ou centro inativo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/eventos/{eventoId}/budget/itens/{id}:
+    parameters:
+      - name: eventoId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: ID do item de budget
+    get:
+      tags: [Eventos]
+      summary: Buscar item de budget
+      operationId: getEventoBudgetItemById
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Item encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoBudgetItem'
+        '404':
+          description: Evento ou item não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Eventos]
+      summary: Atualizar item de budget
+      operationId: updateEventoBudgetItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventoBudgetItemRequest'
+      responses:
+        '200':
+          description: Item atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoBudgetItem'
+        '404':
+          description: Evento ou item não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Evento não editável ou centro inativo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Eventos]
+      summary: Excluir item de budget
+      operationId: deleteEventoBudgetItem
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removido
+        '404':
+          description: Evento ou item não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Evento não editável
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token obtido em `POST /api/auth/login`
+
+  parameters:
+    EnderecoId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do endereço
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    ClienteId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do cliente
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    FornecedorId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do fornecedor
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    FuncaoId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico da função da equipe
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    MembroId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do membro da equipe
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    ReceitaId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico da receita
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    ReceitaIdNested:
+      name: receitaId
+      in: path
+      required: true
+      description: ID numérico da receita
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    ReceitaParcelaId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico da parcela
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    DespesaId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico da despesa
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    OrcamentoId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do orçamento
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    EventoId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do evento
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do usuário
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    CargoId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do cargo
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    CentroCustoId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do centro de custo
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    UsuarioAdminId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do perfil admin (`usuarios_admin`)
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    RoleId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico da role
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    PermissionId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico da permission
+      schema:
+        type: integer
+        minimum: 1
+      example: 2
+
+    ActivityLogId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do registro de atividade
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+    ChecklistDiarioId:
+      name: id
+      in: path
+      required: true
+      description: ID numérico do item do checklist diário
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+
+  schemas:
+    ApiRootResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Oppus API
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    UserTipo:
+      type: string
+      enum: [ADMIN, MEMBRO, CLIENTE, FORNECEDOR]
+
+    LoginRequest:
+      type: object
+      required: [login, senha]
+      properties:
+        login:
+          type: string
+          description: E-mail, username, CPF ou CNPJ
+          example: admin@oppus.local
+        senha:
+          type: string
+          format: password
+          example: admin123
+
+    AuthUserSummary:
+      type: object
+      required: [id, email, username, tipo, permissions]
+      properties:
+        id:
+          type: integer
+          example: 1
+        email:
+          type: string
+          format: email
+          example: admin@oppus.local
+        username:
+          type: string
+          nullable: true
+          example: admin
+        tipo:
+          $ref: '#/components/schemas/UserTipo'
+        permissions:
+          type: array
+          items:
+            type: string
+          example: ['*', 'users:read', 'enderecos:write']
+
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: JWT Bearer
+        user:
+          $ref: '#/components/schemas/AuthUserSummary'
+
+    UserPublic:
+      type: object
+      required: [id, email, username, tipo, ativo]
+      properties:
+        id:
+          type: integer
+          example: 2
+        email:
+          type: string
+          format: email
+          example: membro@oppus.local
+        username:
+          type: string
+          nullable: true
+          example: membro1
+        tipo:
+          $ref: '#/components/schemas/UserTipo'
+        ativo:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserMeResponse:
+      allOf:
+        - $ref: '#/components/schemas/UserPublic'
+        - type: object
+          required: [permissions]
+          properties:
+            permissions:
+              type: array
+              items:
+                type: string
+              example: ['*', 'users:read', 'users:write']
+
+    CreateUserRequest:
+      type: object
+      required: [email, senha, tipo]
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          nullable: true
+          description: Opcional; único; 3–120 chars [a-zA-Z0-9._-]
+        senha:
+          type: string
+          format: password
+          minLength: 6
+        tipo:
+          $ref: '#/components/schemas/UserTipo'
+        ativo:
+          type: boolean
+          default: true
+
+    UpdateUserRequest:
+      type: object
+      description: Campos parciais para atualização
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          nullable: true
+        senha:
+          type: string
+          format: password
+          minLength: 6
+        tipo:
+          $ref: '#/components/schemas/UserTipo'
+        ativo:
+          type: boolean
+
+    PaginatedUsersResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 1
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPublic'
+
+    Cargo:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: Administrador
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateCargoRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+          example: Coordenador de Eventos
+
+    UpdateCargoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+
+    PaginatedCargosResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cargo'
+
+    CargoSummary:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: Administrador
+
+    UsuarioAdmin:
+      type: object
+      required: [id, user_id, nome, cpf, telefone, cargo_id, endereco_id, user, cargo]
+      properties:
+        id:
+          type: integer
+          example: 1
+        user_id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: Administrador Oppus
+        cpf:
+          type: string
+          example: '00000000000'
+        telefone:
+          type: string
+          nullable: true
+        cargo_id:
+          type: integer
+          nullable: true
+          example: 1
+        endereco_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/UserPublic'
+        cargo:
+          oneOf:
+            - $ref: '#/components/schemas/CargoSummary'
+            - type: 'null'
+
+    CreateUsuarioAdminRequest:
+      type: object
+      required: [nome, cpf]
+      properties:
+        user_id:
+          type: integer
+          description: Vincular a usuário existente (alternativa a email+senha)
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          nullable: true
+        senha:
+          type: string
+          format: password
+          minLength: 6
+        nome:
+          type: string
+        cpf:
+          type: string
+          description: 11 dígitos (com ou sem máscara)
+        telefone:
+          type: string
+          nullable: true
+        cargo_id:
+          type: integer
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+
+    UpdateUsuarioAdminRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          nullable: true
+        senha:
+          type: string
+          format: password
+          minLength: 6
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        cargo_id:
+          type: integer
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        ativo:
+          type: boolean
+
+    PaginatedUsuariosAdminResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsuarioAdmin'
+
+    Permission:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+          example: 2
+        nome:
+          type: string
+          example: users:read
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreatePermissionRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+          description: '"*" ou formato recurso:acao'
+          example: eventos:read
+
+    UpdatePermissionRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+
+    PaginatedPermissionsResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+
+    Role:
+      type: object
+      required: [id, nome, permissions]
+      properties:
+        id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: admin
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+
+    CreateRoleRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+          example: coordenador
+
+    UpdateRoleRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+
+    PaginatedRolesResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+
+    SetRolePermissionsRequest:
+      type: object
+      required: [permission_ids]
+      properties:
+        permission_ids:
+          type: array
+          items:
+            type: integer
+
+    SetUserRolesRequest:
+      type: object
+      required: [role_ids]
+      properties:
+        role_ids:
+          type: array
+          items:
+            type: integer
+
+    UserRolesResponse:
+      type: object
+      required: [user_id, roles]
+      properties:
+        user_id:
+          type: integer
+          example: 1
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+
+    ActivityLogUserSummary:
+      type: object
+      required: [id, email, username]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          nullable: true
+
+    ActivityLogEntry:
+      type: object
+      required: [id, user_id, acao, entidade, entidade_id, metadata, ip, user]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        acao:
+          type: string
+          example: login
+        entidade:
+          type: string
+          example: auth
+        entidade_id:
+          type: integer
+          nullable: true
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+        ip:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/ActivityLogUserSummary'
+
+    PaginatedActivityLogResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityLogEntry'
+
+    ChecklistDiarioItem:
+      type: object
+      required: [id, user_id, data, descricao, concluido, concluido_em]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        data:
+          type: string
+          format: date
+          example: '2026-06-06'
+        descricao:
+          type: string
+          example: Revisar orçamentos pendentes
+        concluido:
+          type: boolean
+          example: false
+        concluido_em:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateChecklistDiarioRequest:
+      type: object
+      required: [data, descricao]
+      properties:
+        data:
+          type: string
+          format: date
+        descricao:
+          type: string
+          maxLength: 500
+        concluido:
+          type: boolean
+          default: false
+
+    UpdateChecklistDiarioRequest:
+      type: object
+      properties:
+        data:
+          type: string
+          format: date
+        descricao:
+          type: string
+          maxLength: 500
+        concluido:
+          type: boolean
+
+    PaginatedChecklistDiarioResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistDiarioItem'
+
+    UfSigla:
+      type: string
+      enum:
+        - AC
+        - AL
+        - AP
+        - AM
+        - BA
+        - CE
+        - DF
+        - ES
+        - GO
+        - MA
+        - MT
+        - MS
+        - MG
+        - PA
+        - PB
+        - PR
+        - PE
+        - PI
+        - RJ
+        - RN
+        - RS
+        - RO
+        - RR
+        - SC
+        - SP
+        - SE
+        - TO
+
+    Endereco:
+      type: object
+      required: [id, cep, logradouro, numero, bairro, cidade, uf]
+      properties:
+        id:
+          type: integer
+          example: 1
+        cep:
+          type: string
+          description: 8 dígitos (sem máscara)
+          example: '01310100'
+        logradouro:
+          type: string
+          example: Avenida Paulista
+        numero:
+          type: string
+          example: '1000'
+        complemento:
+          type: string
+          nullable: true
+          example: Sala 101
+        bairro:
+          type: string
+          example: Bela Vista
+        cidade:
+          type: string
+          example: São Paulo
+        uf:
+          $ref: '#/components/schemas/UfSigla'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateEnderecoRequest:
+      type: object
+      required: [cep, logradouro, numero, bairro, cidade, uf]
+      properties:
+        cep:
+          type: string
+          description: CEP com ou sem máscara (normalizado para 8 dígitos)
+          example: '88010-000'
+        logradouro:
+          type: string
+        numero:
+          type: string
+        complemento:
+          type: string
+          nullable: true
+        bairro:
+          type: string
+        cidade:
+          type: string
+        uf:
+          $ref: '#/components/schemas/UfSigla'
+
+    UpdateEnderecoRequest:
+      type: object
+      description: Campos parciais para atualização
+      properties:
+        cep:
+          type: string
+        logradouro:
+          type: string
+        numero:
+          type: string
+        complemento:
+          type: string
+          nullable: true
+        bairro:
+          type: string
+        cidade:
+          type: string
+        uf:
+          $ref: '#/components/schemas/UfSigla'
+
+    ClienteTipo:
+      type: string
+      enum: [PF, PJ]
+
+    ClienteClassificacao:
+      type: string
+      enum: [corporativo, social, artistico, institucional]
+      nullable: true
+
+    ClientePfData:
+      type: object
+      required: [cliente_id, nome, cpf]
+      properties:
+        cliente_id:
+          type: integer
+        nome:
+          type: string
+        cpf:
+          type: string
+          description: 11 dígitos
+
+    ClientePjData:
+      type: object
+      required: [cliente_id, razao_social, cnpj]
+      properties:
+        cliente_id:
+          type: integer
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+          nullable: true
+        cnpj:
+          type: string
+          description: 14 dígitos
+
+    ClienteBase:
+      type: object
+      required: [id, tipo, ativo]
+      properties:
+        id:
+          type: integer
+        tipo:
+          $ref: '#/components/schemas/ClienteTipo'
+        user_id:
+          type: integer
+          nullable: true
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        classificacao:
+          $ref: '#/components/schemas/ClienteClassificacao'
+        endereco_id:
+          type: integer
+          nullable: true
+        ativo:
+          type: boolean
+        endereco:
+          allOf:
+            - $ref: '#/components/schemas/Endereco'
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ClientePf:
+      allOf:
+        - $ref: '#/components/schemas/ClienteBase'
+        - type: object
+          required: [pf]
+          properties:
+            tipo:
+              type: string
+              enum: [PF]
+            pf:
+              $ref: '#/components/schemas/ClientePfData'
+
+    ClientePj:
+      allOf:
+        - $ref: '#/components/schemas/ClienteBase'
+        - type: object
+          required: [pj]
+          properties:
+            tipo:
+              type: string
+              enum: [PJ]
+            pj:
+              $ref: '#/components/schemas/ClientePjData'
+
+    Cliente:
+      oneOf:
+        - $ref: '#/components/schemas/ClientePf'
+        - $ref: '#/components/schemas/ClientePj'
+
+    PaginatedClientesResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 2
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cliente'
+
+    Fornecedor:
+      type: object
+      required: [id, nome, cnpj, ativo]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+          nullable: true
+        nome:
+          type: string
+        cnpj:
+          type: string
+          description: 14 dígitos
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        ativo:
+          type: boolean
+        nota_media:
+          type: number
+          format: double
+          nullable: true
+          description: Calculada a partir de avaliações (FOR-04)
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        endereco:
+          oneOf:
+            - $ref: '#/components/schemas/Endereco'
+            - type: 'null'
+
+    CreateFornecedorRequest:
+      type: object
+      required: [nome, cnpj]
+      properties:
+        nome:
+          type: string
+        cnpj:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+
+    UpdateFornecedorRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+        cnpj:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+
+    PaginatedFornecedoresResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Fornecedor'
+
+    Funcao:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: Promotora
+        descricao:
+          type: string
+          nullable: true
+          example: Atuação em ações promocionais em campo
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateFuncaoRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+          example: Promotora
+        descricao:
+          type: string
+          nullable: true
+          example: Atuação em ações promocionais em campo
+
+    UpdateFuncaoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+
+    PaginatedFuncoesResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Funcao'
+
+    MembroTipo:
+      type: string
+      enum: [freelancer, fixo]
+
+    PixTipo:
+      type: string
+      enum: [cpf, email, telefone, aleatoria]
+
+    MembroTag:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Membro:
+      type: object
+      required: [id, nome, cpf, tipo, ativo, tags]
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+          nullable: true
+        nome:
+          type: string
+        cpf:
+          type: string
+          description: 11 dígitos
+        telefone:
+          type: string
+          nullable: true
+        tipo:
+          $ref: '#/components/schemas/MembroTipo'
+        funcao_padrao_id:
+          type: integer
+          nullable: true
+        observacoes:
+          type: string
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        ativo:
+          type: boolean
+        pix_chave:
+          type: string
+          nullable: true
+        pix_tipo:
+          allOf:
+            - $ref: '#/components/schemas/PixTipo'
+          nullable: true
+        banco:
+          type: string
+          nullable: true
+        agencia:
+          type: string
+          nullable: true
+        conta:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        endereco:
+          oneOf:
+            - $ref: '#/components/schemas/Endereco'
+            - type: 'null'
+        funcao_padrao:
+          oneOf:
+            - type: object
+              required: [id, nome]
+              properties:
+                id:
+                  type: integer
+                nome:
+                  type: string
+            - type: 'null'
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembroTag'
+
+    CreateMembroRequest:
+      type: object
+      required: [nome, cpf, tipo]
+      properties:
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        tipo:
+          $ref: '#/components/schemas/MembroTipo'
+        funcao_padrao_id:
+          type: integer
+          nullable: true
+        observacoes:
+          type: string
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+        pix_chave:
+          type: string
+          nullable: true
+        pix_tipo:
+          allOf:
+            - $ref: '#/components/schemas/PixTipo'
+          nullable: true
+        banco:
+          type: string
+          nullable: true
+        agencia:
+          type: string
+          nullable: true
+        conta:
+          type: string
+          nullable: true
+
+    UpdateMembroRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        tipo:
+          $ref: '#/components/schemas/MembroTipo'
+        funcao_padrao_id:
+          type: integer
+          nullable: true
+        observacoes:
+          type: string
+          nullable: true
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+        pix_chave:
+          type: string
+          nullable: true
+        pix_tipo:
+          allOf:
+            - $ref: '#/components/schemas/PixTipo'
+          nullable: true
+        banco:
+          type: string
+          nullable: true
+        agencia:
+          type: string
+          nullable: true
+        conta:
+          type: string
+          nullable: true
+
+    PaginatedMembrosResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membro'
+
+    MembroTagsResponse:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembroTag'
+
+    SetMembroTagsRequest:
+      type: object
+      properties:
+        tag_ids:
+          type: array
+          items:
+            type: integer
+          default: []
+
+    CreateMembroTagRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+          example: Disponível fins de semana
+
+    PaginatedMembroTagsResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembroTag'
+
+    ReceitaStatus:
+      type: string
+      enum: [pendente, parcial, quitada, cancelada]
+
+    ReceitaParcelaStatus:
+      type: string
+      enum: [pendente, pago, vencido]
+
+    ReceitaParcela:
+      type: object
+      required: [id, receita_id, valor, vencimento, status]
+      properties:
+        id:
+          type: integer
+        receita_id:
+          type: integer
+        valor:
+          type: number
+          format: double
+        vencimento:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/ReceitaParcelaStatus'
+        categoria_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Receita:
+      type: object
+      required: [id, evento_id, cliente_id, valor_total, status, parcelas]
+      properties:
+        id:
+          type: integer
+        evento_id:
+          type: integer
+        cliente_id:
+          type: integer
+        orcamento_id:
+          type: integer
+          nullable: true
+        valor_total:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/ReceitaStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        parcelas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceitaParcela'
+
+    CreateReceitaRequest:
+      type: object
+      required: [evento_id, cliente_id, valor_total]
+      properties:
+        evento_id:
+          type: integer
+        cliente_id:
+          type: integer
+        orcamento_id:
+          type: integer
+          nullable: true
+        valor_total:
+          type: number
+          format: double
+        parcelas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateReceitaParcelaRequest'
+
+    UpdateReceitaRequest:
+      type: object
+      properties:
+        valor_total:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/ReceitaStatus'
+
+    CreateReceitaParcelaRequest:
+      type: object
+      required: [valor, vencimento]
+      properties:
+        valor:
+          type: number
+          format: double
+        vencimento:
+          type: string
+          format: date
+        categoria_id:
+          type: integer
+          nullable: true
+
+    UpdateReceitaParcelaRequest:
+      type: object
+      properties:
+        valor:
+          type: number
+          format: double
+        vencimento:
+          type: string
+          format: date
+        categoria_id:
+          type: integer
+          nullable: true
+
+    PaginatedReceitasResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Receita'
+
+    ReceitaParcelasResponse:
+      type: object
+      required: [parcelas]
+      properties:
+        parcelas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceitaParcela'
+
+    DespesaTipo:
+      type: string
+      enum: [fornecedor, equipe, recorrente]
+
+    DespesaStatus:
+      type: string
+      enum: [pendente, parcial, paga, cancelada]
+
+    DespesaBeneficiarioResumo:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+
+    Despesa:
+      type: object
+      required: [id, tipo, descricao, valor, status]
+      properties:
+        id:
+          type: integer
+        evento_id:
+          type: integer
+          nullable: true
+        tipo:
+          $ref: '#/components/schemas/DespesaTipo'
+        descricao:
+          type: string
+        valor:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/DespesaStatus'
+        categoria_id:
+          type: integer
+          nullable: true
+        comprovante_url:
+          type: string
+          nullable: true
+        membro_id:
+          type: integer
+          nullable: true
+        fornecedor_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        membro:
+          oneOf:
+            - $ref: '#/components/schemas/DespesaBeneficiarioResumo'
+            - type: 'null'
+        fornecedor:
+          oneOf:
+            - $ref: '#/components/schemas/DespesaBeneficiarioResumo'
+            - type: 'null'
+
+    CreateDespesaRequest:
+      type: object
+      required: [tipo, descricao, valor]
+      properties:
+        evento_id:
+          type: integer
+          nullable: true
+        tipo:
+          $ref: '#/components/schemas/DespesaTipo'
+        descricao:
+          type: string
+        valor:
+          type: number
+          format: double
+        categoria_id:
+          type: integer
+          nullable: true
+        comprovante_url:
+          type: string
+          nullable: true
+        membro_id:
+          type: integer
+          nullable: true
+        fornecedor_id:
+          type: integer
+          nullable: true
+
+    UpdateDespesaRequest:
+      type: object
+      properties:
+        descricao:
+          type: string
+        valor:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/DespesaStatus'
+        categoria_id:
+          type: integer
+          nullable: true
+        comprovante_url:
+          type: string
+          nullable: true
+
+    PaginatedDespesasResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Despesa'
+
+    EmpresaConfig:
+      type: object
+      required:
+        - id
+        - razao_social
+        - nome_fantasia
+        - cnpj
+        - telefone
+        - email
+        - autocadastro_cliente_ativo
+        - autocadastro_fornecedor_ativo
+        - autocadastro_membro_ativo
+        - portal_cliente_habilitado
+        - portal_fornecedor_habilitado
+      properties:
+        id:
+          type: integer
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+        cnpj:
+          type: string
+          description: 14 dígitos
+        telefone:
+          type: string
+        email:
+          type: string
+          format: email
+        endereco_id:
+          type: integer
+          nullable: true
+        logo_url:
+          type: string
+          nullable: true
+        cor_primaria:
+          type: string
+          nullable: true
+          description: Formato #RRGGBB
+        cor_secundaria:
+          type: string
+          nullable: true
+          description: Formato #RRGGBB
+        autocadastro_cliente_ativo:
+          type: boolean
+        autocadastro_fornecedor_ativo:
+          type: boolean
+        autocadastro_membro_ativo:
+          type: boolean
+        portal_cliente_habilitado:
+          type: boolean
+        portal_fornecedor_habilitado:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+        endereco:
+          oneOf:
+            - $ref: '#/components/schemas/Endereco'
+            - type: 'null'
+
+    UpdateEmpresaConfigRequest:
+      type: object
+      properties:
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+        cnpj:
+          type: string
+        telefone:
+          type: string
+        email:
+          type: string
+          format: email
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        cor_primaria:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        cor_secundaria:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+
+    AutocadastroConfig:
+      type: object
+      required:
+        - autocadastro_cliente_ativo
+        - autocadastro_fornecedor_ativo
+        - autocadastro_membro_ativo
+      properties:
+        autocadastro_cliente_ativo:
+          type: boolean
+          description: Status inicial de clientes no auto-cadastro
+        autocadastro_fornecedor_ativo:
+          type: boolean
+          description: Status inicial de fornecedores no auto-cadastro
+        autocadastro_membro_ativo:
+          type: boolean
+          description: Status inicial de membros no auto-cadastro
+
+    UpdateAutocadastroConfigRequest:
+      type: object
+      properties:
+        autocadastro_cliente_ativo:
+          type: boolean
+        autocadastro_fornecedor_ativo:
+          type: boolean
+        autocadastro_membro_ativo:
+          type: boolean
+
+    PortaisConfig:
+      type: object
+      required:
+        - portal_cliente_habilitado
+        - portal_fornecedor_habilitado
+      properties:
+        portal_cliente_habilitado:
+          type: boolean
+          description: Habilita portal do cliente (futuro)
+        portal_fornecedor_habilitado:
+          type: boolean
+          description: Habilita portal do fornecedor (futuro)
+
+    UpdatePortaisConfigRequest:
+      type: object
+      properties:
+        portal_cliente_habilitado:
+          type: boolean
+        portal_fornecedor_habilitado:
+          type: boolean
+
+    CreateClientePfRequest:
+      type: object
+      required: [tipo, nome, cpf]
+      properties:
+        tipo:
+          type: string
+          enum: [PF]
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        classificacao:
+          $ref: '#/components/schemas/ClienteClassificacao'
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+
+    CreateClientePjRequest:
+      type: object
+      required: [tipo, razao_social, cnpj]
+      properties:
+        tipo:
+          type: string
+          enum: [PJ]
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+          nullable: true
+        cnpj:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        classificacao:
+          $ref: '#/components/schemas/ClienteClassificacao'
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+
+    CreateClienteRequest:
+      oneOf:
+        - $ref: '#/components/schemas/CreateClientePfRequest'
+        - $ref: '#/components/schemas/CreateClientePjRequest'
+
+    UpdateClienteRequest:
+      type: object
+      properties:
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        classificacao:
+          $ref: '#/components/schemas/ClienteClassificacao'
+        endereco_id:
+          type: integer
+          nullable: true
+        endereco:
+          $ref: '#/components/schemas/CreateEnderecoRequest'
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+        nome:
+          type: string
+        cpf:
+          type: string
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+          nullable: true
+        cnpj:
+          type: string
+
+    ClienteRepresentante:
+      type: object
+      required: [id, cliente_id, nome, cpf, principal, ativo]
+      properties:
+        id:
+          type: integer
+        cliente_id:
+          type: integer
+        user_id:
+          type: integer
+          nullable: true
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        cargo:
+          type: string
+          nullable: true
+        principal:
+          type: boolean
+        ativo:
+          type: boolean
+
+    CreateClienteRepresentanteRequest:
+      type: object
+      required: [nome, cpf]
+      properties:
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        cargo:
+          type: string
+          nullable: true
+        principal:
+          type: boolean
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+
+    UpdateClienteRepresentanteRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+        cpf:
+          type: string
+        telefone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        cargo:
+          type: string
+          nullable: true
+        principal:
+          type: boolean
+        ativo:
+          type: boolean
+        user_id:
+          type: integer
+          nullable: true
+
+    OrcamentoStatus:
+      type: string
+      enum: [rascunho, pendente, aprovado, cancelado]
+      example: rascunho
+
+    OrcamentoItem:
+      type: object
+      required: [id, orcamento_id, descricao, quantidade, valor_unitario]
+      properties:
+        id:
+          type: integer
+        orcamento_id:
+          type: integer
+        descricao:
+          type: string
+        quantidade:
+          type: integer
+          minimum: 1
+        valor_unitario:
+          type: number
+          format: double
+
+    OrcamentoListItem:
+      type: object
+      required: [id, cliente_id, nome_evento, valor_total, status, versao]
+      properties:
+        id:
+          type: integer
+        cliente_id:
+          type: integer
+        nome_evento:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        valor_total:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/OrcamentoStatus'
+        versao:
+          type: integer
+        orcamento_raiz_id:
+          type: integer
+          nullable: true
+        aprovado_em:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PaginatedOrcamentosResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 2
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrcamentoListItem'
+
+    Orcamento:
+      type: object
+      required: [id, cliente_id, nome_evento, valor_total, status, versao, itens]
+      properties:
+        id:
+          type: integer
+        cliente_id:
+          type: integer
+        nome_evento:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        valor_total:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/OrcamentoStatus'
+        versao:
+          type: integer
+        orcamento_raiz_id:
+          type: integer
+          nullable: true
+        aprovado_em:
+          type: string
+          format: date-time
+          nullable: true
+        itens:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrcamentoItem'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateOrcamentoItemRequest:
+      type: object
+      required: [descricao, quantidade, valor_unitario]
+      properties:
+        descricao:
+          type: string
+        quantidade:
+          type: integer
+          minimum: 1
+        valor_unitario:
+          type: number
+          minimum: 0
+
+    CreateOrcamentoRequest:
+      type: object
+      required: [cliente_id, nome_evento]
+      properties:
+        cliente_id:
+          type: integer
+        nome_evento:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        itens:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateOrcamentoItemRequest'
+
+    UpdateOrcamentoRequest:
+      type: object
+      properties:
+        cliente_id:
+          type: integer
+        nome_evento:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+
+    UpdateOrcamentoItemRequest:
+      type: object
+      properties:
+        descricao:
+          type: string
+        quantidade:
+          type: integer
+          minimum: 1
+        valor_unitario:
+          type: number
+          minimum: 0
+
+    VersionarOrcamentoRequest:
+      type: object
+      properties:
+        nome_evento:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+
+    VersionarOrcamentoResponse:
+      type: object
+      required: [orcamento_raiz_id, versao_anterior_id, nova_versao]
+      properties:
+        orcamento_raiz_id:
+          type: integer
+        versao_anterior_id:
+          type: integer
+        nova_versao:
+          $ref: '#/components/schemas/Orcamento'
+
+    OrcamentoVersaoResumo:
+      type: object
+      required: [id, versao, status, nome_evento, valor_total]
+      properties:
+        id:
+          type: integer
+        orcamento_raiz_id:
+          type: integer
+          nullable: true
+        versao:
+          type: integer
+        status:
+          $ref: '#/components/schemas/OrcamentoStatus'
+        nome_evento:
+          type: string
+        valor_total:
+          type: number
+        aprovado_em:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    EventoStatus:
+      type: string
+      enum: [planejamento, em_andamento, finalizado, cancelado]
+
+    EventoDuracaoTipo:
+      type: string
+      enum: [curto, medio, longo]
+
+    Evento:
+      type: object
+      required:
+        - id
+        - orcamento_id
+        - cliente_id
+        - nome
+        - data_inicio
+        - data_fim
+        - status
+        - valor_previsto
+        - valor_realizado
+      properties:
+        id:
+          type: integer
+        orcamento_id:
+          type: integer
+        cliente_id:
+          type: integer
+          description: Derivado do orçamento vinculado
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        data_inicio:
+          type: string
+          format: date-time
+        data_fim:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/EventoStatus'
+        duracao_tipo:
+          allOf:
+            - $ref: '#/components/schemas/EventoDuracaoTipo'
+          nullable: true
+        centro_custo_id:
+          type: integer
+          nullable: true
+        valor_previsto:
+          type: number
+        valor_realizado:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateEventoRequest:
+      type: object
+      required: [orcamento_id, nome, data_inicio, data_fim]
+      properties:
+        orcamento_id:
+          type: integer
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        data_inicio:
+          type: string
+          format: date-time
+        data_fim:
+          type: string
+          format: date-time
+        duracao_tipo:
+          allOf:
+            - $ref: '#/components/schemas/EventoDuracaoTipo'
+          nullable: true
+        valor_previsto:
+          type: number
+          minimum: 0
+        valor_realizado:
+          type: number
+          minimum: 0
+
+    UpdateEventoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        data_inicio:
+          type: string
+          format: date-time
+        data_fim:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [planejamento, em_andamento, finalizado]
+        duracao_tipo:
+          allOf:
+            - $ref: '#/components/schemas/EventoDuracaoTipo'
+          nullable: true
+        valor_previsto:
+          type: number
+          minimum: 0
+        valor_realizado:
+          type: number
+          minimum: 0
+
+    CancelarEventoRequest:
+      type: object
+      properties:
+        motivo:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Motivo opcional registrado no activity log
+
+    EventoCronogramaEtapaStatus:
+      type: string
+      enum: [pendente, em_andamento, concluida, atrasada]
+
+    EventoCronogramaEtapa:
+      type: object
+      required: [id, evento_id, titulo, data_prevista, ordem, status]
+      properties:
+        id:
+          type: integer
+        evento_id:
+          type: integer
+        titulo:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        data_prevista:
+          type: string
+          format: date-time
+        ordem:
+          type: integer
+        responsavel_user_id:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EventoCronogramaEtapaStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateEventoCronogramaEtapaRequest:
+      type: object
+      required: [titulo, data_prevista]
+      properties:
+        titulo:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        data_prevista:
+          type: string
+          format: date-time
+        ordem:
+          type: integer
+          minimum: 1
+        responsavel_user_id:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EventoCronogramaEtapaStatus'
+
+    UpdateEventoCronogramaEtapaRequest:
+      type: object
+      properties:
+        titulo:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        data_prevista:
+          type: string
+          format: date-time
+        ordem:
+          type: integer
+          minimum: 1
+        responsavel_user_id:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/EventoCronogramaEtapaStatus'
+
+    CentroCusto:
+      type: object
+      required: [id, nome, ativo]
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        ativo:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateCentroCustoRequest:
+      type: object
+      required: [nome]
+      properties:
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        ativo:
+          type: boolean
+          default: true
+
+    UpdateCentroCustoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        ativo:
+          type: boolean
+
+    PaginatedCentrosCustoResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CentroCusto'
+
+    CentroCustoSummary:
+      type: object
+      required: [id, nome]
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+
+    EventoBudgetItem:
+      type: object
+      required: [id, evento_id, descricao, valor_previsto, valor_realizado]
+      properties:
+        id:
+          type: integer
+        evento_id:
+          type: integer
+        centro_custo_id:
+          type: integer
+          nullable: true
+        descricao:
+          type: string
+        valor_previsto:
+          type: number
+          format: double
+        valor_realizado:
+          type: number
+          format: double
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        centro_custo:
+          oneOf:
+            - $ref: '#/components/schemas/CentroCustoSummary'
+            - type: 'null'
+
+    CreateEventoBudgetItemRequest:
+      type: object
+      required: [descricao, valor_previsto]
+      properties:
+        descricao:
+          type: string
+        valor_previsto:
+          type: number
+          format: double
+          minimum: 0
+        valor_realizado:
+          type: number
+          format: double
+          minimum: 0
+        centro_custo_id:
+          type: integer
+          nullable: true
+
+    UpdateEventoBudgetItemRequest:
+      type: object
+      properties:
+        descricao:
+          type: string
+        valor_previsto:
+          type: number
+          format: double
+          minimum: 0
+        valor_realizado:
+          type: number
+          format: double
+          minimum: 0
+        centro_custo_id:
+          type: integer
+          nullable: true
+
+    EventoBudgetPorCentroCusto:
+      type: object
+      required: [centro_custo_id, valor_previsto, valor_realizado, variacao]
+      properties:
+        centro_custo_id:
+          type: integer
+          nullable: true
+        centro_custo_nome:
+          type: string
+          nullable: true
+        valor_previsto:
+          type: number
+          format: double
+        valor_realizado:
+          type: number
+          format: double
+        variacao:
+          type: number
+          format: double
+
+    EventoBudgetResumo:
+      type: object
+      required: [evento_id, valor_previsto, valor_realizado, variacao, itens, por_centro_custo]
+      properties:
+        evento_id:
+          type: integer
+        valor_previsto:
+          type: number
+          format: double
+        valor_realizado:
+          type: number
+          format: double
+        variacao:
+          type: number
+          format: double
+        itens:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoBudgetItem'
+        por_centro_custo:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoBudgetPorCentroCusto'
+
+    PaginatedEventosResponse:
+      type: object
+      required: [page, limit, total, data]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evento'
+
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Endereço não encontrado
+
+    ValidationErrorItem:
+      type: object
+      required: [path, message]
+      properties:
+        path:
+          type: string
+          example: cep
+        message:
+          type: string
+          example: CEP deve conter 8 dígitos
+
+    ValidationErrorResponse:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+          example: Dados inválidos
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationErrorItem'

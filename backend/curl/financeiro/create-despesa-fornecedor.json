@@ -1,0 +1,7 @@
+{
+  "evento_id": 1,
+  "tipo": "fornecedor",
+  "descricao": "Locacao de som",
+  "valor": 2500,
+  "fornecedor_id": 1
+}

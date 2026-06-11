@@ -1,0 +1,14 @@
+{
+  "nome": "Som e Luz Teste Ltda",
+  "cnpj": "11222333000181",
+  "email": "contato@someluz.test",
+  "telefone": "48999990001",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Teste",
+    "numero": "100",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

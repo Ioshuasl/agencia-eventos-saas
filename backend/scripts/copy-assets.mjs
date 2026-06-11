@@ -4,11 +4,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const srcAssets = path.join(root, 'src', 'assets');
-const distAssets = path.join(root, 'dist', 'assets');
 
-if (existsSync(srcAssets)) {
-  mkdirSync(distAssets, { recursive: true });
-  cpSync(srcAssets, distAssets, { recursive: true });
-  console.log('Assets copiados para dist/assets');
+function copyDir(relativePath, label) {
+  const src = path.join(root, 'src', relativePath);
+  const dist = path.join(root, 'dist', relativePath);
+  if (!existsSync(src)) return;
+  mkdirSync(dist, { recursive: true });
+  cpSync(src, dist, { recursive: true });
+  console.log(`${label} copiados para dist/${relativePath}`);
 }
+
+copyDir('assets', 'Assets');
+copyDir('docs', 'Docs OpenAPI');

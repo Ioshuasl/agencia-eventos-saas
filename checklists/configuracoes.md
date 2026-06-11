@@ -1,3 +1,4 @@
+> **DEPRECADO** � Nao editar. Fonte unica: vault Obsidian `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\`
 # Checklist — Configurações da empresa
 
 **Pasta sugerida:** `backend/src/modules/configuracoes/` *(criar módulo)*  
@@ -25,11 +26,11 @@
 
 ### CFG-02 — Regras de auto-cadastro e portais
 
-**RFs:** RF069a, RF069b, RF072a | **Depende:** TX-04
+**RFs:** RF069a, RF069b, RF072a | **Depende:** TX-04 ✅
 
-- [ ] `empresa_config_interface.ts` — flags `autocadastro_*_ativo`, portais
+- [x] `empresa_config_interface.ts` — flags `autocadastro_*_ativo`, portais (TX-04)
+- [x] `empresa_config_service.ts` — leitura de flags (TX-04)
 - [ ] `empresa_config_schema.ts`
-- [ ] `empresa_config_service.ts` — leitura/escrita admin
 - [ ] `empresa_config_controller.ts`
 - [ ] `PUT /api/configuracoes/autocadastro`
 - [ ] `PUT /api/configuracoes/portais`

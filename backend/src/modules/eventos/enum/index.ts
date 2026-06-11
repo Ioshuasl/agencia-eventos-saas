@@ -1,5 +1,15 @@
-/**
- * Barrel de enums do módulo `eventos`.
- * Reexportar de ./*_enum.js conforme forem criados (ver agent_backend.md).
- */
-export {};
+export {
+  EVENTO_STATUS,
+  EVENTO_STATUS_VALUES,
+  type EventoStatus,
+} from './evento_status_enum.js';
+export {
+  EVENTO_DURACAO_TIPO,
+  EVENTO_DURACAO_TIPO_VALUES,
+  type EventoDuracaoTipo,
+} from './evento_duracao_tipo_enum.js';
+export {
+  EVENTO_CRONOGRAMA_ETAPA_STATUS,
+  EVENTO_CRONOGRAMA_ETAPA_STATUS_VALUES,
+  type EventoCronogramaEtapaStatus,
+} from './evento_cronograma_etapa_status_enum.js';

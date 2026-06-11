@@ -4,7 +4,7 @@ import type { UsuarioAdminAttributes } from '../interfaces/usuario_admin_interfa
 
 export type UsuarioAdminCreationAttributes = Optional<
   UsuarioAdminAttributes,
-  'id' | 'created_at' | 'updated_at'
+  'id' | 'telefone' | 'cargo_id' | 'endereco_id' | 'created_at' | 'updated_at'
 >;
 
 export const UsuarioAdmin = sequelize.define<
@@ -39,6 +39,11 @@ export const UsuarioAdmin = sequelize.define<
       type: DataTypes.INTEGER,
       allowNull: true,
       references: { model: 'cargos', key: 'id' },
+    },
+    endereco_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: { model: 'enderecos', key: 'id' },
     },
   },
   {

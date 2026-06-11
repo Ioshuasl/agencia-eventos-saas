@@ -1,0 +1,21 @@
+{
+  "nome": "Maria Promotora Teste",
+  "cpf": "52998224725",
+  "telefone": "48999990001",
+  "tipo": "freelancer",
+  "funcao_padrao_id": 1,
+  "observacoes": "Cadastro assistido via API",
+  "pix_chave": "52998224725",
+  "pix_tipo": "cpf",
+  "banco": "Banco Teste",
+  "agencia": "1234",
+  "conta": "56789-0",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Teste",
+    "numero": "50",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "cliente_id": 5,
+  "nome_evento": "Evento Cronograma Test",
+  "descricao": "Teste EVT-03",
+  "itens": [
+    { "descricao": "Servico", "quantidade": 1, "valor_unitario": 100 }
+  ]
+}

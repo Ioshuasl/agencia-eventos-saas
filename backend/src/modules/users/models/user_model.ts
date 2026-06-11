@@ -1,10 +1,11 @@
 import { DataTypes, Model, type Optional } from 'sequelize';
 import sequelize from '../../../shared/config/database.js';
+import { USER_TIPO_VALUES } from '../enum/index.js';
 import type { UserAttributes } from '../interfaces/user_interface.js';
 
 export type UserCreationAttributes = Optional<
   UserAttributes,
-  'id' | 'created_at' | 'updated_at'
+  'id' | 'username' | 'senha_hash' | 'created_at' | 'updated_at'
 >;
 
 export const User = sequelize.define<Model<UserAttributes, UserCreationAttributes>>(
@@ -20,12 +21,17 @@ export const User = sequelize.define<Model<UserAttributes, UserCreationAttribute
       allowNull: false,
       unique: true,
     },
+    username: {
+      type: DataTypes.STRING(120),
+      allowNull: true,
+      unique: true,
+    },
     senha_hash: {
       type: DataTypes.STRING(255),
-      allowNull: false,
+      allowNull: true,
     },
     tipo: {
-      type: DataTypes.ENUM('ADMIN', 'MEMBRO'),
+      type: DataTypes.ENUM(...USER_TIPO_VALUES),
       allowNull: false,
     },
     ativo: {

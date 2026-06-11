@@ -1,3 +1,4 @@
+> **DEPRECADO** � Nao editar. Fonte unica: vault Obsidian `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\`
 # Checklist — Módulo `relatorios`
 
 **Pasta:** `backend/src/modules/relatorios/`  

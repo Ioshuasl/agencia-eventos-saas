@@ -1,3 +1,4 @@
+> **DEPRECADO** � Nao editar. Fonte unica: vault Obsidian `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\`
 # Checklist — Portais (implementação futura)
 
 **Status:** `[—]` — não entrar na fila ativa até concluir Fase 3–5 do backend admin.

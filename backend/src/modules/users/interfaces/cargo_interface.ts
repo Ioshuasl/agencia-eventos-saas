@@ -5,3 +5,15 @@ export interface CargoAttributes {
   created_at?: Date;
   updated_at?: Date;
 }
+
+export interface CreateCargoInput {
+  nome: string;
+}
+
+export interface UpdateCargoInput {
+  nome?: string;
+}
+
+export interface ListCargosFilters {
+  search?: string;
+}

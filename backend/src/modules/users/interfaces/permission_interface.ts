@@ -5,3 +5,15 @@ export interface PermissionAttributes {
   created_at?: Date;
   updated_at?: Date;
 }
+
+export interface CreatePermissionInput {
+  nome: string;
+}
+
+export interface UpdatePermissionInput {
+  nome?: string;
+}
+
+export interface ListPermissionsFilters {
+  search?: string;
+}

@@ -1,0 +1,2732 @@
+{
+  "info": {
+    "_postman_id": "f8e3c2b1-9a87-4654-b321-0a1b2c3d4e5f",
+    "name": "Oppus Apii",
+    "description": "Coleção da API Oppus (gestão de eventos).\n\n**Variáveis:** `baseUrl`, `token`, credenciais admin de dev.\n\n**Sync:** `npm run postman:sync` (one-shot) ou `npm run postman:watch` (automático ao salvar este arquivo).\n\nRequer `POSTMAN_API_KEY` em `backend/.env`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@oppus.local"
+    },
+    {
+      "key": "adminUsername",
+      "value": "admin"
+    },
+    {
+      "key": "adminPassword",
+      "value": "admin123"
+    },
+    {
+      "key": "adminCpf",
+      "value": "00000000000"
+    },
+    {
+      "key": "enderecoId",
+      "value": "1"
+    },
+    {
+      "key": "userId",
+      "value": "1"
+    },
+    {
+      "key": "cargoId",
+      "value": "1"
+    },
+    {
+      "key": "adminId",
+      "value": "1"
+    },
+    {
+      "key": "roleId",
+      "value": "1"
+    },
+    {
+      "key": "permissionId",
+      "value": "2"
+    },
+    {
+      "key": "activityLogId",
+      "value": "1"
+    },
+    {
+      "key": "checklistDiarioId",
+      "value": "1"
+    },
+    {
+      "key": "clientePfId",
+      "value": "1"
+    },
+    {
+      "key": "clientePjId",
+      "value": "2"
+    },
+    {
+      "key": "representanteId",
+      "value": "1"
+    },
+    {
+      "key": "orcamentoId",
+      "value": "1"
+    },
+    {
+      "key": "eventoId",
+      "value": "1"
+    },
+    {
+      "key": "orcamentoItemId",
+      "value": "1"
+    },
+    {
+      "key": "centroCustoId",
+      "value": "1"
+    },
+    {
+      "key": "budgetItemId",
+      "value": "1"
+    },
+    {
+      "key": "fornecedorId",
+      "value": "1"
+    },
+    {
+      "key": "funcaoId",
+      "value": "1"
+    },
+    {
+      "key": "membroId",
+      "value": "1"
+    },
+    {
+      "key": "membroTagId",
+      "value": "1"
+    },
+    {
+      "key": "receitaId",
+      "value": "1"
+    },
+    {
+      "key": "parcelaId",
+      "value": "1"
+    },
+    {
+      "key": "despesaId",
+      "value": "1"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /api",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api",
+              "host": ["{{baseUrl}}"],
+              "path": ["api"]
+            },
+            "description": "Raiz da API."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Health check."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /api/auth/login (email)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "  pm.test('token recebido', () => pm.expect(body.token).to.be.a('string'));",
+                  "  pm.test('tipo ADMIN', () => pm.expect(body.user.tipo).to.eql('ADMIN'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminEmail}}\",\n  \"senha\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login por e-mail. Salva `token` na variável da coleção."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/auth/login (username)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('token', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminUsername}}\",\n  \"senha\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/auth/login (CPF)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminCpf}}\",\n  \"senha\": \"{{adminPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/auth/login (credenciais inválidas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{adminUsername}}\",\n  \"senha\": \"senha-errada\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "GET /api/users/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "me"]
+            },
+            "description": "Perfil do usuário autenticado (JWT). Não exige permission `users:read`."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "tipo", "value": "ADMIN", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true },
+                { "key": "q", "value": "admin", "disabled": true }
+              ]
+            },
+            "description": "Lista paginada. Requer `users:read` ou permission `*`."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/:id/roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}", "roles"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/:id/roles",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role_ids\": [1]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}", "roles"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('userId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"membro.teste@oppus.local\",\n  \"username\": \"membro_teste\",\n  \"senha\": \"senha123\",\n  \"tipo\": \"MEMBRO\",\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/users/:id (desativar)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}"]
+            },
+            "description": "Soft delete (`ativo=false`). Não desativa o próprio usuário autenticado."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Cargos",
+      "item": [
+        {
+          "name": "GET /api/users/cargos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/cargos?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "cargos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Admin", "disabled": true }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/cargos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/cargos/{{cargoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "cargos", "{{cargoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users/cargos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('cargoId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Coordenador de Eventos\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/cargos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "cargos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/cargos/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Coordenador Senior\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/cargos/{{cargoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "cargos", "{{cargoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/users/cargos/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/cargos/{{cargoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "cargos", "{{cargoId}}"]
+            },
+            "description": "204 se livre; 409 se vinculado a admin (ex. cargo id=1 seed)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Usuários Admin",
+      "item": [
+        {
+          "name": "GET /api/users/admins",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/admins?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "admins"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Admin", "disabled": true },
+                { "key": "cargo_id", "value": "1", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/admins/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/admins/{{adminId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "admins", "{{adminId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users/admins",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('adminId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"coordenador@oppus.local\",\n  \"username\": \"coordenador\",\n  \"senha\": \"senha123\",\n  \"nome\": \"Coordenador Oppus\",\n  \"cpf\": \"12345678901\",\n  \"cargo_id\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/admins",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "admins"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/admins/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Coordenador Senior\",\n  \"telefone\": \"11999998888\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/admins/{{adminId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "admins", "{{adminId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/users/admins/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/admins/{{adminId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "admins", "{{adminId}}"]
+            },
+            "description": "204 — remove perfil e desativa user. 400 se tentar excluir a si mesmo (adminId=1 seed)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Permissions",
+      "item": [
+        {
+          "name": "GET /api/users/permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/permissions?page=1&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "permissions"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/permissions/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/permissions/{{permissionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "permissions", "{{permissionId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users/permissions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('permissionId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"eventos:read\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/permissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "permissions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/permissions/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"eventos:write\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/permissions/{{permissionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "permissions", "{{permissionId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/users/permissions/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/permissions/{{permissionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "permissions", "{{permissionId}}"]
+            },
+            "description": "204 se livre; 409 se vinculada a role."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Roles",
+      "item": [
+        {
+          "name": "GET /api/users/roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/roles?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "roles"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/roles/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "roles", "{{roleId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users/roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('roleId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"coordenador\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "roles"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/roles/:id/permissions",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permission_ids\": [2, 3, 4]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/roles/{{roleId}}/permissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "roles", "{{roleId}}", "permissions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/roles/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"coordenador_senior\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "roles", "{{roleId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/users/roles/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/roles/{{roleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "roles", "{{roleId}}"]
+            },
+            "description": "204 se livre; 409 se vinculada a usuários (ex. role id=1 seed)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Activity Log",
+      "item": [
+        {
+          "name": "GET /api/users/activity-log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/activity-log?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "activity-log"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "user_id", "value": "1", "disabled": true },
+                { "key": "entidade", "value": "auth", "disabled": true },
+                { "key": "acao", "value": "login", "disabled": true }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/activity-log/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/activity-log/{{activityLogId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "activity-log", "{{activityLogId}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Checklist Diário",
+      "item": [
+        {
+          "name": "GET /api/users/checklist-diario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/checklist-diario?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "checklist-diario"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "data", "value": "2026-06-06", "disabled": true },
+                { "key": "concluido", "value": "false", "disabled": true }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/users/checklist-diario/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/checklist-diario/{{checklistDiarioId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "checklist-diario", "{{checklistDiarioId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users/checklist-diario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('checklistDiarioId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data\": \"2026-06-06\",\n  \"descricao\": \"Revisar orçamentos pendentes\",\n  \"concluido\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/checklist-diario",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "checklist-diario"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/users/checklist-diario/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"concluido\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/checklist-diario/{{checklistDiarioId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "checklist-diario", "{{checklistDiarioId}}"]
+            },
+            "description": "Marca concluído — preenche `concluido_em`."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/users/checklist-diario/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/checklist-diario/{{checklistDiarioId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "checklist-diario", "{{checklistDiarioId}}"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Endereços",
+      "item": [
+        {
+          "name": "POST /api/enderecos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('enderecoId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cep\": \"88010000\",\n  \"logradouro\": \"Rua Felipe Schmidt\",\n  \"numero\": \"100\",\n  \"complemento\": null,\n  \"bairro\": \"Centro\",\n  \"cidade\": \"Florianópolis\",\n  \"uf\": \"SC\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/enderecos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "enderecos"]
+            },
+            "description": "Cria endereço. Atualiza `enderecoId` no test script."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/enderecos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/enderecos/{{enderecoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "enderecos", "{{enderecoId}}"]
+            },
+            "description": "Busca endereço por ID (seed id=1 Av. Paulista)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/enderecos/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"complemento\": \"Sala 202\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/enderecos/{{enderecoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "enderecos", "{{enderecoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/enderecos/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/enderecos/{{enderecoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "enderecos", "{{enderecoId}}"]
+            },
+            "description": "Remove endereço (204). Use ID de teste, não o seed id=1."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Clientes",
+      "item": [
+        {
+          "name": "POST /api/clientes (PF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('clientePfId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"PF\",\n  \"nome\": \"Maria Silva\",\n  \"cpf\": \"52998224725\",\n  \"email\": \"maria.cliente@example.com\",\n  \"telefone\": \"48999990000\",\n  \"classificacao\": \"corporativo\",\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua Felipe Schmidt\",\n    \"numero\": \"100\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianópolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            },
+            "description": "CLI-01 — cria cliente PF com endereço aninhado."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/clientes (PJ)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('clientePjId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"PJ\",\n  \"razao_social\": \"Eventos Floripa Ltda\",\n  \"nome_fantasia\": \"Eventos SC\",\n  \"cnpj\": \"11222333000181\",\n  \"classificacao\": \"artistico\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"]
+            },
+            "description": "CLI-01 — cria cliente PJ."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/clientes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "tipo", "value": "PF", "disabled": true },
+                { "key": "classificacao", "value": "corporativo", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true },
+                { "key": "q", "value": "maria", "disabled": true }
+              ]
+            },
+            "description": "CLI-03 — listagem paginada com filtros opcionais (tipo, classificacao, ativo, q)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/clientes/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePfId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePfId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/clientes/:id/historico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePfId}}/historico",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePfId}}", "historico"]
+            },
+            "description": "CLI-04 — histórico consolidado (orçamentos, eventos, alterações cadastrais)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/clientes/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telefone\": \"48988887777\",\n  \"classificacao\": \"social\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePfId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePfId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/clientes/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePjId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePjId}}"]
+            },
+            "description": "Remove cliente PJ de teste (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/clientes/:clienteId/representantes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePjId}}/representantes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePjId}}", "representantes"]
+            },
+            "description": "CLI-02 — lista representantes do cliente PJ."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/clientes/:clienteId/representantes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('representanteId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"João Representante\",\n  \"cpf\": \"39053344705\",\n  \"email\": \"joao@example.com\",\n  \"cargo\": \"Sócio\",\n  \"principal\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePjId}}/representantes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePjId}}", "representantes"]
+            },
+            "description": "CLI-02 — cria representante PJ."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/clientes/:clienteId/representantes/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePjId}}/representantes/{{representanteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePjId}}", "representantes", "{{representanteId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/clientes/:clienteId/representantes/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cargo\": \"Diretor\",\n  \"principal\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePjId}}/representantes/{{representanteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePjId}}", "representantes", "{{representanteId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/clientes/:clienteId/representantes/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/clientes/{{clientePjId}}/representantes/{{representanteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "clientes", "{{clientePjId}}", "representantes", "{{representanteId}}"]
+            },
+            "description": "Remove representante de teste (204)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Orçamentos",
+      "item": [
+        {
+          "name": "POST /api/orcamentos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('orcamentoId', String(body.id));",
+                  "  if (body.itens && body.itens.length) {",
+                  "    pm.collectionVariables.set('orcamentoItemId', String(body.itens[0].id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": {{clientePjId}},\n  \"nome_evento\": \"Convenção Anual 2026\",\n  \"descricao\": \"Orçamento preliminar\",\n  \"itens\": [\n    {\n      \"descricao\": \"Locação de espaço\",\n      \"quantidade\": 1,\n      \"valor_unitario\": 5000\n    },\n    {\n      \"descricao\": \"Coffee break\",\n      \"quantidade\": 100,\n      \"valor_unitario\": 25\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos"]
+            },
+            "description": "ORC-01 — cria orçamento com itens e recalcula valor_total."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/orcamentos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "cliente_id", "value": "{{clientePjId}}", "disabled": true },
+                { "key": "status", "value": "rascunho", "disabled": true },
+                { "key": "orcamento_raiz_id", "value": "1", "disabled": true },
+                { "key": "q", "value": "Convenção", "disabled": true }
+              ]
+            },
+            "description": "ORC-03 — listagem paginada com filtros opcionais."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/orcamentos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/orcamentos/:id/versionar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('orcamentoId', String(pm.response.json().nova_versao.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome_evento\": \"Convenção Anual 2026 (v2)\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/versionar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "versionar"]
+            },
+            "description": "ORC-02 — clona orçamento em nova versão rascunho."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/orcamentos/:id/versoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/versoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "versoes"]
+            },
+            "description": "ORC-02 — histórico de versões na cadeia."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/orcamentos/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome_evento\": \"Convenção Anual 2026 (rev.1)\",\n  \"descricao\": \"Atualização de escopo\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/orcamentos/:orcamentoId/itens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/itens",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "itens"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/orcamentos/:orcamentoId/itens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('orcamentoItemId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Equipe de apoio\",\n  \"quantidade\": 4,\n  \"valor_unitario\": 350\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/itens",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "itens"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/orcamentos/:orcamentoId/itens/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/itens/{{orcamentoItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "itens", "{{orcamentoItemId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/orcamentos/:orcamentoId/itens/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantidade\": 5,\n  \"valor_unitario\": 400\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/itens/{{orcamentoItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "itens", "{{orcamentoItemId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/orcamentos/:orcamentoId/itens/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/itens/{{orcamentoItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "itens", "{{orcamentoItemId}}"]
+            },
+            "description": "Remove item de teste (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/orcamentos/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}"]
+            },
+            "description": "Remove orçamento de teste (204)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Eventos",
+      "item": [
+        {
+          "name": "POST /api/eventos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('eventoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orcamento_id\": {{orcamentoId}},\n  \"nome\": \"Convenção Anual 2026 — Execução\",\n  \"descricao\": \"Evento vinculado ao orçamento\",\n  \"data_inicio\": \"2026-09-01T09:00:00.000Z\",\n  \"data_fim\": \"2026-09-03T18:00:00.000Z\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos"]
+            },
+            "description": "EVT-01 — cria evento vinculado a orçamento; infere duracao_tipo e valor_previsto."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "cliente_id", "value": "{{clientePjId}}", "disabled": true },
+                { "key": "orcamento_id", "value": "{{orcamentoId}}", "disabled": true },
+                { "key": "status", "value": "planejamento", "disabled": true },
+                { "key": "q", "value": "Convenção", "disabled": true }
+              ]
+            },
+            "description": "EVT-01 — listagem paginada com filtros opcionais."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/eventos/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"em_andamento\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}"]
+            },
+            "description": "Atualiza evento; registra mudança de status em evento_status_log."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/eventos/:id/cancelar",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Cliente desistiu do evento\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/cancelar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "cancelar"]
+            },
+            "description": "EVT-02 — cancela evento (RF007a); status cancelado + log em evento_status_log."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/cronograma",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/cronograma",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "cronograma"]
+            },
+            "description": "EVT-03 — listar etapas do cronograma (RF007b)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:eventoId/cronograma",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('cronogramaEtapaId', String(pm.response.json().id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Montagem de palco\",\n  \"descricao\": \"Setup inicial\",\n  \"data_prevista\": \"2026-08-30T08:00:00.000Z\",\n  \"ordem\": 1,\n  \"status\": \"pendente\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/cronograma",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "cronograma"]
+            },
+            "description": "EVT-03 — criar etapa do cronograma."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/eventos/:eventoId/cronograma/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"em_andamento\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/cronograma/{{cronogramaEtapaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "cronograma", "{{cronogramaEtapaId}}"]
+            },
+            "description": "EVT-03 — atualizar etapa do cronograma."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/eventos/:eventoId/cronograma/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/cronograma/{{cronogramaEtapaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "cronograma", "{{cronogramaEtapaId}}"]
+            },
+            "description": "EVT-03 — excluir etapa do cronograma."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/budget",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/budget",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "budget"]
+            },
+            "description": "EVT-04 — resumo previsto vs realizado e agrupamento por centro de custo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/budget/itens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/budget/itens",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "budget", "itens"]
+            },
+            "description": "EVT-04 — listar itens de budget do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:eventoId/budget/itens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('budgetItemId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Aluguel equipamento som\",\n  \"valor_previsto\": 15000,\n  \"valor_realizado\": 0,\n  \"centro_custo_id\": {{centroCustoId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/budget/itens",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "budget", "itens"]
+            },
+            "description": "EVT-04 — criar item de budget; sincroniza totais do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/budget/itens/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/budget/itens/{{budgetItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "budget", "itens", "{{budgetItemId}}"]
+            },
+            "description": "EVT-04 — buscar item de budget."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/eventos/:eventoId/budget/itens/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor_realizado\": 14500\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/budget/itens/{{budgetItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "budget", "itens", "{{budgetItemId}}"]
+            },
+            "description": "EVT-04 — atualizar item de budget."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/eventos/:eventoId/budget/itens/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/budget/itens/{{budgetItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "budget", "itens", "{{budgetItemId}}"]
+            },
+            "description": "EVT-04 — excluir item de budget."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/eventos/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}"]
+            },
+            "description": "Remove evento em planejamento (204)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Centros de Custo",
+      "item": [
+        {
+          "name": "POST /api/centros-custo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('centroCustoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Produção\",\n  \"descricao\": \"Custos de montagem e operação\",\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/centros-custo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "centros-custo"]
+            },
+            "description": "EVT-04 — criar centro de custo no catálogo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/centros-custo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/centros-custo?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "centros-custo"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Produ", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "EVT-04 — listar centros de custo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/centros-custo/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/centros-custo/{{centroCustoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "centros-custo", "{{centroCustoId}}"]
+            },
+            "description": "EVT-04 — buscar centro de custo por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/centros-custo/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Produção Atualizada\",\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/centros-custo/{{centroCustoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "centros-custo", "{{centroCustoId}}"]
+            },
+            "description": "EVT-04 — atualizar centro de custo."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/centros-custo/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/centros-custo/{{centroCustoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "centros-custo", "{{centroCustoId}}"]
+            },
+            "description": "EVT-04 — excluir centro de custo (204; falha se em uso)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Fornecedores",
+      "item": [
+        {
+          "name": "POST /api/fornecedores",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('fornecedorId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Som e Luz Eventos Ltda\",\n  \"cnpj\": \"11222333000181\",\n  \"email\": \"contato@someluz.test\",\n  \"telefone\": \"48999990001\",\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua Teste\",\n    \"numero\": \"100\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianopolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores"]
+            },
+            "description": "FOR-01 — criar fornecedor (RF040)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/fornecedores",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Som", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "FOR-01 — listar fornecedores."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/fornecedores/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}"]
+            },
+            "description": "FOR-01 — buscar fornecedor por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/fornecedores/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Som e Luz Atualizado Ltda\",\n  \"telefone\": \"48988880002\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}"]
+            },
+            "description": "FOR-01 — atualizar fornecedor."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/fornecedores/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}"]
+            },
+            "description": "FOR-01 — excluir fornecedor (204; bloqueado se user_id vinculado)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Equipe",
+      "item": [
+        {
+          "name": "POST /api/equipe/funcoes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('funcaoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Promotora\",\n  \"descricao\": \"Atuacao em acoes promocionais em campo\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/funcoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "funcoes"]
+            },
+            "description": "EQU-02 — criar função da equipe (RF010)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/funcoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/funcoes?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "funcoes"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Promo", "disabled": true }
+              ]
+            },
+            "description": "EQU-02 — listar funções da equipe."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/funcoes/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/funcoes/{{funcaoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "funcoes", "{{funcaoId}}"]
+            },
+            "description": "EQU-02 — buscar função por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/equipe/funcoes/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Supervisor\",\n  \"descricao\": \"Coordena equipe em campo\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/funcoes/{{funcaoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "funcoes", "{{funcaoId}}"]
+            },
+            "description": "EQU-02 — atualizar função."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/equipe/funcoes/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/funcoes/{{funcaoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "funcoes", "{{funcaoId}}"]
+            },
+            "description": "EQU-02 — excluir função (204; bloqueado se vinculada a membros)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/membro-tags",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('membroTagId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Disponivel fins de semana\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membro-tags",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membro-tags"]
+            },
+            "description": "EQU-01 — criar tag no catálogo (RF011c)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/membro-tags",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membro-tags?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membro-tags"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "EQU-01 — listar catálogo de tags."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/membros",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('membroId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria Promotora Teste\",\n  \"cpf\": \"52998224725\",\n  \"telefone\": \"48999990001\",\n  \"tipo\": \"freelancer\",\n  \"funcao_padrao_id\": {{funcaoId}},\n  \"pix_chave\": \"52998224725\",\n  \"pix_tipo\": \"cpf\",\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua Teste\",\n    \"numero\": \"50\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianopolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros"]
+            },
+            "description": "EQU-01 — criar membro (RF009/RF011a)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/membros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Maria", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "EQU-01 — listar membros."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/membros/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}"]
+            },
+            "description": "EQU-01 — buscar membro por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/equipe/membros/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telefone\": \"48988880002\",\n  \"pix_chave\": \"maria.teste@email.com\",\n  \"pix_tipo\": \"email\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}"]
+            },
+            "description": "EQU-01 — atualizar membro e dados bancários."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/equipe/membros/:id/tags",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tag_ids\": [{{membroTagId}}]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/tags",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "tags"]
+            },
+            "description": "EQU-01 — atribuir tags ao membro (RF011c)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/membros/:id/tags",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/tags",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "tags"]
+            },
+            "description": "EQU-01 — listar tags do membro."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/equipe/membros/:id/inativar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/inativar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "inativar"]
+            },
+            "description": "EQU-01 — inativar membro sem perder histórico (RF011b)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Financeiro",
+      "item": [
+        {
+          "name": "POST /api/receitas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('receitaId', String(body.id));",
+                  "  if (body.parcelas && body.parcelas[0]) {",
+                  "    pm.collectionVariables.set('parcelaId', String(body.parcelas[0].id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": {{eventoId}},\n  \"cliente_id\": {{clientePfId}},\n  \"orcamento_id\": {{orcamentoId}},\n  \"valor_total\": 10000,\n  \"parcelas\": [\n    { \"valor\": 5000, \"vencimento\": \"2026-07-15\" },\n    { \"valor\": 5000, \"vencimento\": \"2026-08-15\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/receitas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receitas"]
+            },
+            "description": "FIN-01a — criar receita com parcelas (RF044/RF045)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/receitas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/receitas?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receitas"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "evento_id", "value": "{{eventoId}}", "disabled": true },
+                { "key": "cliente_id", "value": "{{clientePfId}}", "disabled": true },
+                { "key": "status", "value": "pendente", "disabled": true }
+              ]
+            },
+            "description": "FIN-01a — listar receitas."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/receitas/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/receitas/{{receitaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receitas", "{{receitaId}}"]
+            },
+            "description": "FIN-01a — buscar receita por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/receitas/:id/parcelas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/receitas/{{receitaId}}/parcelas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receitas", "{{receitaId}}", "parcelas"]
+            },
+            "description": "FIN-01a — listar parcelas (RF046)."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/receitas/:id/parcelas/:parcelaId/pagar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/receitas/{{receitaId}}/parcelas/{{parcelaId}}/pagar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receitas", "{{receitaId}}", "parcelas", "{{parcelaId}}", "pagar"]
+            },
+            "description": "FIN-01a — marcar parcela como paga."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/receitas/:id/cancelar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/receitas/{{receitaId}}/cancelar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "receitas", "{{receitaId}}", "cancelar"]
+            },
+            "description": "FIN-01a — cancelar receita."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/despesas (equipe)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('despesaId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": {{eventoId}},\n  \"tipo\": \"equipe\",\n  \"descricao\": \"Diaria promotora evento\",\n  \"valor\": 350,\n  \"membro_id\": {{membroId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas"]
+            },
+            "description": "FIN-02 — despesa de equipe por evento."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/despesas (fornecedor)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": {{eventoId}},\n  \"tipo\": \"fornecedor\",\n  \"descricao\": \"Locacao de som\",\n  \"valor\": 2500,\n  \"fornecedor_id\": {{fornecedorId}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas"]
+            },
+            "description": "FIN-02 — despesa de fornecedor por evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/despesas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas?evento_id={{eventoId}}&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas"],
+              "query": [
+                { "key": "evento_id", "value": "{{eventoId}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "tipo", "value": "equipe", "disabled": true },
+                { "key": "status", "value": "pendente", "disabled": true }
+              ]
+            },
+            "description": "FIN-02 — listar despesas do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/despesas/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas/{{despesaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas", "{{despesaId}}"]
+            },
+            "description": "FIN-02 — buscar despesa por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/despesas/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Diaria promotora evento (ajuste)\",\n  \"valor\": 400\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas/{{despesaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas", "{{despesaId}}"]
+            },
+            "description": "FIN-02 — atualizar despesa."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/despesas/:id/pagar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas/{{despesaId}}/pagar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas", "{{despesaId}}", "pagar"]
+            },
+            "description": "FIN-02 — marcar despesa como paga."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/despesas/:id/cancelar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas/{{despesaId}}/cancelar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas", "{{despesaId}}", "cancelar"]
+            },
+            "description": "FIN-02 — cancelar despesa."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Configurações",
+      "item": [
+        {
+          "name": "GET /api/configuracoes/empresa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/empresa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "empresa"]
+            },
+            "description": "CFG-01 — dados da empresa (singleton)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/configuracoes/empresa",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razao_social\": \"Oppus Eventos Ltda\",\n  \"nome_fantasia\": \"Oppus\",\n  \"cnpj\": \"11222333000181\",\n  \"email\": \"contato@oppus.local\",\n  \"telefone\": \"4833334444\",\n  \"cor_primaria\": \"#1A2B3C\",\n  \"cor_secundaria\": \"#FFFFFF\",\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua da Empresa\",\n    \"numero\": \"50\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianopolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/empresa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "empresa"]
+            },
+            "description": "CFG-01 — atualizar dados, endereço e cores (RF066, RF067)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/configuracoes/empresa/logo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "logo",
+                  "type": "file",
+                  "src": [],
+                  "description": "PNG/JPEG/WebP/SVG — requer S3 configurado no backend"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/empresa/logo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "empresa", "logo"]
+            },
+            "description": "CFG-01 — upload logo para S3 (RF067). Selecione arquivo no campo logo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/configuracoes/autocadastro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/autocadastro",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "autocadastro"]
+            },
+            "description": "CFG-02 — flags de status inicial no auto-cadastro (RF069a)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/configuracoes/autocadastro",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"autocadastro_cliente_ativo\": true,\n  \"autocadastro_fornecedor_ativo\": false,\n  \"autocadastro_membro_ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/autocadastro",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "autocadastro"]
+            },
+            "description": "CFG-02 — atualizar regras de auto-cadastro (RF069a, RF072a)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/configuracoes/portais",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/portais",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "portais"]
+            },
+            "description": "CFG-02 — flags de habilitação dos portais (RF069b)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/configuracoes/portais",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal_cliente_habilitado\": true,\n  \"portal_fornecedor_habilitado\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/portais",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "portais"]
+            },
+            "description": "CFG-02 — habilitar/desabilitar portais futuros (RF069b)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

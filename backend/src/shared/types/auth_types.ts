@@ -1,4 +1,4 @@
-import type { UserTipo } from '../../modules/users/interfaces/user_interface.js';
+import type { UserTipo } from '../../modules/users/enum/index.js';
 
 /** Payload assinado no JWT (emitido por `auth_service` em USR-01). */
 export interface OppusJwtPayload {

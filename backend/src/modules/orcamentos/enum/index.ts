@@ -1,5 +1,5 @@
-/**
- * Barrel de enums do módulo `orcamentos`.
- * Reexportar de ./*_enum.js conforme forem criados (ver agent_backend.md).
- */
-export {};
+export {
+  ORCAMENTO_STATUS,
+  ORCAMENTO_STATUS_VALUES,
+  type OrcamentoStatus,
+} from './orcamento_status_enum.js';
