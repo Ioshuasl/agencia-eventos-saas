@@ -1,0 +1,9 @@
+{
+  "integracoes": [
+    {
+      "provedor": "bradesco",
+      "chave": "client_id",
+      "ativo": true
+    }
+  ]
+}

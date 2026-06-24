@@ -1,7 +1,7 @@
-# Agente Backend — Oppus
+# Agente Backend — Agência Eventos SaaS
 
 > **Fonte canônica (Obsidian):**  
-> `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\agente-backend.md`  
+> `C:\Users\ioshu\Brain\Pessoal\projetos\agencia-eventos-saas\agente-backend.md`  
 > Editar sempre no vault. Este arquivo espelha o essencial para quem está só no repo.
 
 ## Regra obrigatória
@@ -34,6 +34,26 @@ Por módulo: pasta na coleção, `{{baseUrl}}`, bearer `{{token}}`, test scripts
 
 Ver `agente-backend.md` no vault. Payloads fixos em **`backend/curl/<modulo>/`**.
 
+## ⛔ Documentação de endpoints no vault (obrigatório)
+
+Toda fatia com rotas HTTP **deve** incluir na slice (`roadmap/slices/OPPUS-*-*.md`) a seção **`## Endpoints`** — **um bloco por rota** com:
+
+| Campo | Conteúdo |
+|-------|----------|
+| **Endpoint** | `{MÉTODO} {path}` |
+| **Objetivo** | O que a rota faz (regra de negócio) |
+| **Path** | `{MÉTODO} {path}` |
+| **Query** | Parâmetros de query ou `—` |
+| **Body** | JSON de exemplo ou `—` |
+| **Resposta** | JSON de exemplo + status HTTP |
+| **Erros relevantes** | 401, 404, 409… ou `—` |
+
+Body/query alinhados ao Zod e a `backend/curl/`. Resposta alinhada ao OpenAPI e ao `curl.exe`.
+
+**Bloqueio:** não marcar slice `done` nem avançar `execucao.now` sem `## Endpoints` completo. Gate: `vault_endpoints`.
+
+Modelo completo: `agente-backend.md` no vault (seção *Documentação de endpoints na slice*).
+
 ## Comandos rápidos
 
 ```bash
@@ -49,5 +69,5 @@ Swagger: `http://localhost:3000/api/docs`
 ## Validar roadmap (vault)
 
 ```powershell
-pwsh -File "C:\Users\ioshu\Brain\Pessoal\projetos\oppus\roadmap\_scripts\validate_vault.ps1"
+pwsh -File "C:\Users\ioshu\Brain\Pessoal\projetos\agencia-eventos-saas\roadmap\_scripts\validate_vault.ps1"
 ```

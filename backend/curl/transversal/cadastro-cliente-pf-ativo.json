@@ -1,0 +1,17 @@
+{
+  "tipo": "PF",
+  "nome": "Auto Cadastro IDENT02 Ativo",
+  "cpf": "28625587834",
+  "email": "autocad.ident02.ativo@example.com",
+  "senha": "senha123",
+  "telefone": "48999991101",
+  "classificacao": "corporativo",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua IDENT02 Ativo",
+    "numero": "1",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

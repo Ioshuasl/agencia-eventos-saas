@@ -1,4 +1,5 @@
 import sequelize from '../../../shared/config/database.js';
+import type { Transaction } from 'sequelize';
 import { AppError } from '../../../shared/utils/app_error.js';
 import {
   buildPaginatedResult,
@@ -6,8 +7,7 @@ import {
   type PaginatedResult,
 } from '../../../shared/utils/pagination.js';
 import { enderecoRepository } from '../../enderecos/repositories/endereco_repository.js';
-import { USER_TIPO } from '../../users/enum/index.js';
-import { userRepository } from '../../users/repositories/user_repository.js';
+import { USER_TIPO, userService } from '../../users/users_public.js';
 import type {
   CreateMembroInput,
   ListMembrosFilters,
@@ -41,7 +41,69 @@ export class MembroService {
 
     await this.assertCpfAvailable(data.cpf);
 
-    return sequelize.transaction((transaction) => membroRepository.create(data, transaction));
+    return sequelize.transaction((transaction) => this.createInTransaction(data, transaction));
+  }
+
+  async createInTransaction(
+    data: CreateMembroInput,
+    transaction: Transaction,
+  ): Promise<MembroPublic> {
+    if (data.endereco_id != null && data.endereco) {
+      throw new AppError(400, 'Informe endereco_id ou endereco aninhado, não ambos');
+    }
+
+    if (data.endereco_id != null) {
+      await this.assertEnderecoExists(data.endereco_id);
+    }
+
+    if (data.funcao_padrao_id != null) {
+      await this.assertFuncaoExists(data.funcao_padrao_id);
+    }
+
+    if (data.user_id != null) {
+      await this.assertUserAvailableForMembro(data.user_id, undefined, transaction);
+    }
+
+    await this.assertCpfAvailable(data.cpf);
+
+    return membroRepository.create(data, transaction);
+  }
+
+  async updateAtivo(id: number, ativo: boolean, transaction?: Transaction): Promise<MembroPublic> {
+    const current = await this.findById(id);
+    const run = async (tx: Transaction) => {
+      const updated = await membroRepository.update(id, current, { ativo }, tx);
+      if (!updated) {
+        throw new AppError(404, 'Membro não encontrado');
+      }
+      if (updated.user_id != null) {
+        await userService.updateAtivo(updated.user_id, ativo, tx);
+      }
+      return updated;
+    };
+    if (transaction) {
+      return run(transaction);
+    }
+    return sequelize.transaction(run);
+  }
+
+  async vincularContaInTransaction(
+    id: number,
+    userId: number,
+    transaction: Transaction,
+  ): Promise<MembroPublic> {
+    await this.assertUserAvailableForMembro(userId, id, transaction);
+    const current = await this.findById(id);
+    const updated = await membroRepository.update(
+      id,
+      current,
+      { user_id: userId, ativo: true },
+      transaction,
+    );
+    if (!updated) {
+      throw new AppError(404, 'Membro não encontrado');
+    }
+    return updated;
   }
 
   async list(query: ListMembrosQuerySchema): Promise<PaginatedResult<MembroPublic>> {
@@ -102,11 +164,11 @@ export class MembroService {
     }
 
     if (data.ativo === false && updated.user_id != null) {
-      await userRepository.update(updated.user_id, { ativo: false });
+      await userService.updateAtivo(updated.user_id, false);
     }
 
     if (data.ativo === true && updated.user_id != null) {
-      await userRepository.update(updated.user_id, { ativo: true });
+      await userService.updateAtivo(updated.user_id, true);
     }
 
     return updated;
@@ -120,7 +182,7 @@ export class MembroService {
 
     const updated = await sequelize.transaction(async (transaction) => {
       if (current.user_id != null) {
-        await userRepository.update(current.user_id, { ativo: false }, transaction);
+        await userService.updateAtivo(current.user_id, false, transaction);
       }
       return membroRepository.setAtivo(id, false, transaction);
     });
@@ -177,11 +239,9 @@ export class MembroService {
   private async assertUserAvailableForMembro(
     userId: number,
     excludeMembroId?: number,
+    transaction?: Transaction,
   ): Promise<void> {
-    const user = await userRepository.findById(userId);
-    if (!user) {
-      throw new AppError(404, 'Usuário não encontrado');
-    }
+    const user = await userService.findById(userId, transaction);
 
     if (user.tipo !== USER_TIPO.MEMBRO) {
       throw new AppError(409, 'Usuário deve ser do tipo MEMBRO');

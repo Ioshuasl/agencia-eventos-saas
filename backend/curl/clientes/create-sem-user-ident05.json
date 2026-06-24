@@ -1,0 +1,15 @@
+{
+  "tipo": "PF",
+  "nome": "Cliente Vinculo IDENT05",
+  "cpf": "39053344705",
+  "email": "cliente.vinculo.ident05@example.com",
+  "telefone": "48999993005",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Vinculo IDENT05",
+    "numero": "5",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

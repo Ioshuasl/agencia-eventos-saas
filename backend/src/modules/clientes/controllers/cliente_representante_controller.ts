@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { ACTIVITY_ACAO, ACTIVITY_ENTIDADE, logUserActivity } from '../../users/helpers/activity_log_helper.js';
+import { ACTIVITY_ACAO, ACTIVITY_ENTIDADE, logUserActivity } from '../../users/users_public.js';
 import {
   clienteIdParamSchema,
   createClienteRepresentanteSchema,

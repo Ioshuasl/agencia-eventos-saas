@@ -1,0 +1,5 @@
+{
+  "field": "comprovante",
+  "sample_file": "curl/equipe/test-ponto.jpg",
+  "allowed_mime": ["application/pdf", "image/jpeg", "image/png", "image/webp"]
+}

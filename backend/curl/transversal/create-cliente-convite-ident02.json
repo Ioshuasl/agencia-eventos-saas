@@ -1,0 +1,15 @@
+{
+  "tipo": "PF",
+  "nome": "Cliente Convite IDENT02",
+  "cpf": "87748274070",
+  "email": "convite.assistido.ident02@example.com",
+  "telefone": "48999992002",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Convite IDENT02",
+    "numero": "6",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

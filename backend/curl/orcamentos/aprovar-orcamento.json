@@ -1,0 +1,14 @@
+{
+  "data_inicio": "2026-09-01",
+  "data_fim": "2026-09-03",
+  "parcelas": [
+    {
+      "valor": 3750,
+      "vencimento": "2026-09-15"
+    },
+    {
+      "valor": 3750,
+      "vencimento": "2026-10-15"
+    }
+  ]
+}

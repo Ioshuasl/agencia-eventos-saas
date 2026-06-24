@@ -1,7 +1,6 @@
 import sequelize from '../../../shared/config/database.js';
 import { AppError } from '../../../shared/utils/app_error.js';
-import { USER_TIPO } from '../../users/enum/index.js';
-import { userRepository } from '../../users/repositories/user_repository.js';
+import { USER_TIPO, userService } from '../../users/users_public.js';
 import { CLIENTE_TIPO } from '../enum/index.js';
 import type {
   ClienteRepresentanteAttributes,
@@ -25,6 +24,10 @@ export class ClienteRepresentanteService {
       throw new AppError(404, 'Representante não encontrado');
     }
     return representante;
+  }
+
+  async findByUserId(userId: number): Promise<ClienteRepresentanteAttributes | null> {
+    return clienteRepresentanteRepository.findByUserId(userId);
   }
 
   async create(
@@ -122,10 +125,7 @@ export class ClienteRepresentanteService {
     userId: number,
     excludeRepresentanteId?: number,
   ): Promise<void> {
-    const user = await userRepository.findById(userId);
-    if (!user) {
-      throw new AppError(404, 'Usuário não encontrado');
-    }
+    const user = await userService.findById(userId);
 
     if (user.tipo !== USER_TIPO.CLIENTE) {
       throw new AppError(409, 'Usuário deve ser do tipo CLIENTE');

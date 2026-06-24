@@ -1,6 +1,6 @@
 import sequelize from '../../../shared/config/database.js';
 import { AppError } from '../../../shared/utils/app_error.js';
-import { userRepository } from '../../users/repositories/user_repository.js';
+import { userService } from '../../users/users_public.js';
 import { EVENTO_CRONOGRAMA_ETAPA_STATUS } from '../enum/index.js';
 import type {
   CreateEventoCronogramaEtapaInput,
@@ -105,10 +105,7 @@ export class EventoCronogramaService {
   }
 
   private async assertResponsavelExists(userId: number): Promise<void> {
-    const user = await userRepository.findById(userId);
-    if (!user) {
-      throw new AppError(404, 'Usuário responsável não encontrado');
-    }
+    await userService.findById(userId);
   }
 }
 

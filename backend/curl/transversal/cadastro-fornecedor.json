@@ -1,0 +1,15 @@
+{
+  "nome": "Auto Cadastro Fornecedor Ltda",
+  "cnpj": "19131243000188",
+  "email": "autocad.fornecedor@example.com",
+  "senha": "senha123",
+  "telefone": "48999991002",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Fornecedor Auto",
+    "numero": "20",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "integracoes": [
+    {
+      "provedor": "evolution",
+      "chave": "api_url",
+      "valor": "http://127.0.0.1:59999",
+      "ativo": false
+    },
+    {
+      "provedor": "evolution",
+      "chave": "api_key",
+      "valor": "test-evolution-key",
+      "ativo": false
+    },
+    {
+      "provedor": "evolution",
+      "chave": "instance_name",
+      "valor": "oppus-test",
+      "ativo": false
+    }
+  ]
+}

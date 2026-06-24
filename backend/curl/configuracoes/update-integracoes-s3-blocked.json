@@ -1,0 +1,10 @@
+{
+  "integracoes": [
+    {
+      "provedor": "outro",
+      "chave": "aws_access_key_id",
+      "valor": "AKIA123",
+      "ativo": true
+    }
+  ]
+}

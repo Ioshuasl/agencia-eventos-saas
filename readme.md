@@ -1,8 +1,10 @@
-# Oppus
+# Agência Eventos SaaS
 
-Sistema de gestão de eventos, promotoras, fornecedores, financeiro e notificações. O repositório é um monorepo com **backend** (API REST) e **frontend** (SPA).
+Plataforma SaaS de gestão de eventos para agências — promotoras, fornecedores, financeiro, formulários dinâmicos e notificações. Monorepo com **backend** (API REST modular) em desenvolvimento ativo.
 
-> **Backend:** toda implementação, refatoração ou manutenção em `backend/` deve consultar o guia canônico no vault Obsidian: `C:\Users\ioshu\Brain\Pessoal\projetos\oppus\agente-backend.md` (espelho: [`agent_backend.md`](./agent_backend.md)).
+> **Repositório dedicado Oppus (cliente final):** https://github.com/Ioshuasl/oppus — branch `master`.
+
+> **Backend:** toda implementação, refatoração ou manutenção em `backend/` deve consultar o guia canônico no vault Obsidian: `C:\Users\ioshu\Brain\Pessoal\projetos\agencia-eventos-saas\agente-backend.md` (espelho: [`agent_backend.md`](./agent_backend.md)).
 
 ## Estrutura do repositório
 

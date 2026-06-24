@@ -1,0 +1,17 @@
+{
+  "tipo": "PF",
+  "nome": "Auto Cadastro Cliente Inativo",
+  "cpf": "52998224725",
+  "email": "autocad.cliente.inativo@example.com",
+  "senha": "senha123",
+  "telefone": "48999991099",
+  "classificacao": "corporativo",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Auto Cadastro Inativo",
+    "numero": "99",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

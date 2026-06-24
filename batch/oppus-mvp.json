@@ -1,12 +1,27 @@
 {
   "batch_id": "oppus-mvp",
   "version": "1.0.0",
-  "description": "Orquestração sequencial da trilha crítica MVP backend Oppus (admin). Fila derivada de 01-trilha-critica.md — não usar ordem numérica OPPUS.",
+  "description": "Orquestração Oppus backend — trilha crítica MVP (concluída) + trilha paralela (concluída) + backlog. Fontes: 01-trilha-critica.md, 02-trilha-paralela.md, 03-backlog.md.",
   "criado": "2026-06-11",
-  "atualizado": "2026-06-11",
+  "atualizado": "2026-06-20T03:09:26.079Z",
+  "sync_vault": {
+    "fonte": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/STATUS.yaml",
+    "planejamento": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/planejamento-tasks-sprints.md",
+    "backlog_doc": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/03-backlog.md",
+    "sincronizado_em": "2026-06-14T23:00:00.000Z",
+    "concluidas_total": 55,
+    "pendentes_total": 32,
+    "pendentes_oppus": [
+      "OPPUS-33", "OPPUS-37", "OPPUS-40", "OPPUS-43", "OPPUS-45", "OPPUS-49", "OPPUS-50", "OPPUS-51",
+      "OPPUS-54", "OPPUS-60", "OPPUS-62", "OPPUS-63", "OPPUS-64", "OPPUS-65", "OPPUS-66",
+      "OPPUS-68", "OPPUS-69", "OPPUS-73", "OPPUS-74", "OPPUS-75", "OPPUS-76", "OPPUS-77", "OPPUS-78",
+      "OPPUS-79", "OPPUS-80", "OPPUS-81", "OPPUS-82", "OPPUS-83", "OPPUS-84", "OPPUS-85", "OPPUS-86", "OPPUS-87"
+    ],
+    "nota": "32 slices status:backlog no STATUS.yaml. OPPUS-52 e OPPUS-58 removidos da fila (já done)."
+  },
   "repositorio": "c:\\Users\\ioshu\\oppus",
   "vault_root": "C:\\Users\\ioshu\\Brain\\Pessoal\\projetos\\oppus",
-  "fonte_fila": "roadmap/01-trilha-critica.md",
+  "fonte_fila": "roadmap/03-backlog.md",
   "status_yaml": "roadmap/STATUS.yaml",
   "plane": {
     "instancia": "iaxion",
@@ -21,33 +36,53 @@
     },
     "sync_automatico": false
   },
-  "anchor": "OPPUS-30",
+  "anchor": "OPPUS-31",
   "batch": {
-    "status": "ready",
-    "current": "OPPUS-30",
-    "started_at": null,
-    "completed_at": null,
-    "concluidas": 7,
-    "total": 21,
+    "status": "pending",
+    "current": null,
+    "started_at": "2026-06-14T23:30:00.000Z",
+    "completed_at": "2026-06-20T03:09:26.079Z",
+    "concluidas": 87,
+    "total": 87,
     "notas": [
-      "OPPUS-59 (EQU-06) injetado antes de OPPUS-46 (EVT-07) — pré-requisito explícito da slice EVT-07 ausente na fila #1–#20 original.",
-      "FIN-07 declara depends_on FIN-01–06; neste batch apenas FIN-01a, FIN-02 e FIN-04 precedem — gates devem validar escopo mínimo da slice."
-    ]
+      "OPPUS-59 (EQU-06) injetado antes de OPPUS-46 (EVT-07) — pré-requisito explícito de EVT-07, documentado na trilha crítica.",
+      "FIN-07 declara depends_on FIN-01–06; neste batch apenas FIN-01a, FIN-02 e FIN-04 precedem — gates devem validar escopo mínimo da slice.",
+      "Trilha crítica MVP concluída (21/21). Trilha paralela concluída (13/13).",
+      "Trilha ativa: backlog — 32 pendentes em execution_order_backlog (fonte: STATUS.yaml 2026-06-14).",
+      "Backlog já entregue fora da fila: OPPUS-52 (FIN-06), OPPUS-58 (FRM-06).",
+      "Cards bloqueados por cadeia (orquestrador valida depends_on): OPPUS-49→EQU-07, OPPUS-54→FRM-05, OPPUS-64…66→NTF-01, OPPUS-69→REL-02, OPPUS-80…83→IDENT-01, OPPUS-85…87→PRT-01."
+    ],
+    "fase": "pos-mvp",
+    "trilha_ativa": "backlog",
+    "concluidas_critica": 21,
+    "total_critica": 21,
+    "concluidas_paralela": 13,
+    "total_paralela": 13,
+    "concluidas_backlog": 32,
+    "total_backlog": 32
   },
   "skills_obrigatorias": [
     "C:/Users/ioshu/.cursor/skills/obsidian-vault/SKILL.md",
-    ".cursor/rules/oppus-backend-agente.mdc",
-    "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/agente-backend.md",
+    "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/agente-backend.md",
     "C:/Users/ioshu/Brain/env.md"
   ],
   "credenciais": {
     "fonte": "C:/Users/ioshu/Brain/env.md",
     "aplicar_em": "backend/.env",
-    "variaveis": ["POSTMAN_API_KEY", "DATABASE_URL", "JWT_SECRET", "PLANE_IAXION_API_KEY"],
-    "proibido_commitar": [".env", "env.md"]
+    "variaveis": [
+      "POSTMAN_API_KEY",
+      "DATABASE_URL",
+      "JWT_SECRET",
+      "PLANE_IAXION_API_KEY"
+    ],
+    "proibido_commitar": [
+      ".env",
+      "env.md"
+    ]
   },
   "gates": {
     "vault_slice": "Todos os checkboxes da slice marcados [x]",
+    "vault_endpoints": "Seção ## Endpoints na slice: cada rota com endpoint, objetivo, path, body/query e exemplo de resposta",
     "vault_evidencia_curl": "Seção ## Evidência curl preenchida na slice",
     "vault_status_yaml": "STATUS.yaml: slice done + execucao.now avançado",
     "vault_estado_codigo": "roadmap/estado-codigo-backend.md atualizado",
@@ -92,67 +127,385 @@
     "OPPUS-56"
   ],
   "cards": {
+    "OPPUS-1": {
+      "oppus_id": 1,
+      "slice_id": "TX-00",
+      "card_title": "TX-00 — Fase 0: kernel compartilhado",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "transversal",
+      "depends_on": [],
+      "rfs": [
+        "RNF011",
+        "RNF020"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-1-TX-00-kernel.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-10": {
+      "oppus_id": 10,
+      "slice_id": "USR-06",
+      "card_title": "USR-06 — Log de atividades",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-01"
+      ],
+      "rfs": [
+        "RF054a"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-10-USR-06-activity-log.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-11": {
+      "oppus_id": 11,
+      "slice_id": "USR-07",
+      "card_title": "USR-07 — Checklist diário pessoal (admin)",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-01"
+      ],
+      "rfs": [
+        "RF054b"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-11-USR-07-checklist-diario.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-12": {
+      "oppus_id": 12,
+      "slice_id": "CLI-01",
+      "card_title": "CLI-01 — CRUD cliente PF e PJ (interno)",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "clientes",
+      "depends_on": [
+        "TX-01",
+        "USR-02"
+      ],
+      "rfs": [
+        "RF001",
+        "RF001f"
+      ],
+      "modules_path": "backend/src/modules/clientes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-12-CLI-01-crud-cliente.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-13": {
+      "oppus_id": 13,
+      "slice_id": "CLI-02",
+      "card_title": "CLI-02 — Representantes PJ",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "clientes",
+      "depends_on": [
+        "CLI-01"
+      ],
+      "rfs": [
+        "RF001"
+      ],
+      "modules_path": "backend/src/modules/clientes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-13-CLI-02-representantes-pj.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-14": {
+      "oppus_id": 14,
+      "slice_id": "CLI-03",
+      "card_title": "CLI-03 — Listagens e consultas",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "clientes",
+      "depends_on": [
+        "CLI-01"
+      ],
+      "rfs": [
+        "RF001",
+        "RNF007"
+      ],
+      "modules_path": "backend/src/modules/clientes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-14-CLI-03-listagens.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-15": {
+      "oppus_id": 15,
+      "slice_id": "CLI-04",
+      "card_title": "CLI-04 — Histórico consolidado do cliente",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "clientes",
+      "depends_on": [
+        "CLI-01",
+        "ORC-01",
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF001a"
+      ],
+      "modules_path": "backend/src/modules/clientes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-15-CLI-04-historico.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-16": {
+      "oppus_id": 16,
+      "slice_id": "ORC-01",
+      "card_title": "ORC-01 — CRUD orçamento e itens",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "orcamentos",
+      "depends_on": [
+        "CLI-01",
+        "USR-02"
+      ],
+      "rfs": [
+        "RF002"
+      ],
+      "modules_path": "backend/src/modules/orcamentos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-16-ORC-01-crud-orcamento.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-17": {
+      "oppus_id": 17,
+      "slice_id": "ORC-02",
+      "card_title": "ORC-02 — Versionamento de orçamento",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "orcamentos",
+      "depends_on": [
+        "ORC-01"
+      ],
+      "rfs": [
+        "RF003"
+      ],
+      "modules_path": "backend/src/modules/orcamentos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-17-ORC-02-versionamento.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-18": {
+      "oppus_id": 18,
+      "slice_id": "ORC-03",
+      "card_title": "ORC-03 — Listagem, filtros e detalhe",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "orcamentos",
+      "depends_on": [
+        "ORC-01"
+      ],
+      "rfs": [
+        "RF002",
+        "RNF007"
+      ],
+      "modules_path": "backend/src/modules/orcamentos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-18-ORC-03-listagem.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-19": {
+      "oppus_id": 19,
+      "slice_id": "EVT-01",
+      "card_title": "EVT-01 — CRUD evento e vínculo orçamento",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "eventos",
+      "depends_on": [
+        "ORC-01"
+      ],
+      "rfs": [
+        "RF006",
+        "RF007"
+      ],
+      "modules_path": "backend/src/modules/eventos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-19-EVT-01-crud-evento.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-2": {
+      "oppus_id": 2,
+      "slice_id": "TX-01",
+      "card_title": "TX-01 — Endereços compartilhados",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "transversal",
+      "depends_on": [
+        "TX-00"
+      ],
+      "rfs": [
+        "RF001e"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-2-TX-01-enderecos.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
     "OPPUS-20": {
       "oppus_id": 20,
       "slice_id": "EVT-02",
       "card_title": "EVT-02 — Cancelamento + log de status",
       "status": "done",
-      "ordem_critica": 1,
       "trilha": "critica",
       "modulo": "eventos",
-      "operacao": "cancelar_evento",
-      "routes": ["POST /api/eventos/:id/cancelar"],
-      "tabelas": ["evento_status_logs"],
-      "rfs": ["RF006"],
-      "depends_on": ["EVT-01"],
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF006"
+      ],
       "modules_path": "backend/src/modules/eventos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-20-EVT-02-cancelamento-e-log-de-status.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-20-EVT-02-cancelamento-e-log-de-status.md",
       "anchor": false,
       "injected": false,
-      "gates": {}
+      "gates": {},
+      "ordem_critica": 1,
+      "routes": [
+        "POST /api/eventos/:id/cancelar"
+      ],
+      "tabelas": [
+        "evento_status_logs"
+      ],
+      "operacao": "cancelar_evento"
     },
     "OPPUS-21": {
       "oppus_id": 21,
       "slice_id": "EVT-03",
       "card_title": "EVT-03 — Cronograma e etapas",
       "status": "done",
-      "ordem_critica": 2,
       "trilha": "critica",
       "modulo": "eventos",
-      "operacao": "evento_cronograma",
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF007"
+      ],
+      "modules_path": "backend/src/modules/eventos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-21-EVT-03-cronograma-e-etapas.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {},
+      "ordem_critica": 2,
       "routes": [
         "GET /api/eventos/:id/cronograma",
         "POST /api/eventos/:id/cronograma/etapas",
         "PATCH /api/eventos/:id/cronograma/etapas/:etapaId"
       ],
-      "tabelas": ["evento_cronograma_etapas"],
-      "rfs": ["RF007"],
-      "depends_on": ["EVT-01"],
-      "modules_path": "backend/src/modules/eventos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-21-EVT-03-cronograma-e-etapas.md",
-      "anchor": false,
-      "injected": false,
-      "gates": {}
+      "tabelas": [
+        "evento_cronograma_etapas"
+      ],
+      "operacao": "evento_cronograma"
     },
     "OPPUS-22": {
       "oppus_id": 22,
       "slice_id": "EVT-04",
       "card_title": "EVT-04 — Budget e centros de custo",
       "status": "done",
-      "ordem_critica": 3,
       "trilha": "critica",
       "modulo": "eventos",
-      "operacao": "evento_budget",
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF007b"
+      ],
+      "modules_path": "backend/src/modules/eventos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-22-EVT-04-budget-e-centros-de-custo.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {},
+      "ordem_critica": 3,
       "routes": [
         "GET /api/eventos/:id/budget",
         "POST /api/eventos/:id/budget/itens",
         "POST /api/eventos/:id/centros-custo"
       ],
-      "tabelas": ["evento_budget_items", "centros_custo"],
-      "rfs": ["RF007b"],
-      "depends_on": ["EVT-01"],
-      "modules_path": "backend/src/modules/eventos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-22-EVT-04-budget-e-centros-de-custo.md",
+      "tabelas": [
+        "evento_budget_items",
+        "centros_custo"
+      ],
+      "operacao": "evento_budget"
+    },
+    "OPPUS-23": {
+      "oppus_id": 23,
+      "slice_id": "FOR-01",
+      "card_title": "FOR-01 — CRUD fornecedor",
+      "status": "done",
+      "trilha": "paralela",
+      "modulo": "fornecedores",
+      "depends_on": [
+        "TX-01",
+        "USR-02"
+      ],
+      "rfs": [
+        "RF040"
+      ],
+      "modules_path": "backend/src/modules/fornecedores",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-23-FOR-01-crud-fornecedor.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-24": {
+      "oppus_id": 24,
+      "slice_id": "CFG-01",
+      "card_title": "CFG-01 — Dados empresa e logo",
+      "status": "done",
+      "trilha": "paralela",
+      "modulo": "configuracoes",
+      "depends_on": [
+        "TX-00",
+        "TX-01"
+      ],
+      "rfs": [
+        "RF066",
+        "RF067"
+      ],
+      "modules_path": "backend/src/modules/configuracoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-24-CFG-01-dados-empresa-e-logo.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-25": {
+      "oppus_id": 25,
+      "slice_id": "CFG-02",
+      "card_title": "CFG-02 — Auto-cadastro e portais HTTP",
+      "status": "done",
+      "trilha": "paralela",
+      "modulo": "configuracoes",
+      "depends_on": [
+        "TX-04"
+      ],
+      "rfs": [
+        "RF069a",
+        "RF069b",
+        "RF072a"
+      ],
+      "modules_path": "backend/src/modules/configuracoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-25-CFG-02-auto-cadastro-e-portais-http.md",
       "anchor": false,
       "injected": false,
       "gates": {}
@@ -162,73 +515,133 @@
       "slice_id": "EQU-02",
       "card_title": "EQU-02 — Funções da equipe",
       "status": "done",
-      "ordem_critica": 4,
       "trilha": "critica",
       "modulo": "equipe",
-      "operacao": "funcao",
-      "routes": ["/api/equipe/funcoes"],
-      "tabelas": ["funcoes"],
-      "rfs": ["RF010"],
-      "depends_on": ["TX-00"],
+      "depends_on": [
+        "TX-00"
+      ],
+      "rfs": [
+        "RF010"
+      ],
       "modules_path": "backend/src/modules/equipe",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-26-EQU-02-funcoes.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-26-EQU-02-funcoes.md",
       "anchor": false,
       "injected": false,
-      "gates": {}
+      "gates": {},
+      "ordem_critica": 4,
+      "routes": [
+        "/api/equipe/funcoes"
+      ],
+      "tabelas": [
+        "funcoes"
+      ],
+      "operacao": "funcao"
     },
     "OPPUS-27": {
       "oppus_id": 27,
       "slice_id": "EQU-01",
       "card_title": "EQU-01 — CRUD membro da equipe",
       "status": "done",
-      "ordem_critica": 5,
       "trilha": "critica",
       "modulo": "equipe",
-      "operacao": "membro",
-      "routes": ["/api/equipe/membros"],
-      "tabelas": ["membros"],
-      "rfs": ["RF009", "RF010"],
-      "depends_on": ["EQU-02", "TX-01", "USR-02"],
+      "depends_on": [
+        "EQU-02",
+        "TX-01",
+        "USR-02"
+      ],
+      "rfs": [
+        "RF009",
+        "RF010"
+      ],
       "modules_path": "backend/src/modules/equipe",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-27-EQU-01-crud-membro.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-27-EQU-01-crud-membro.md",
       "anchor": false,
       "injected": false,
-      "gates": {}
+      "gates": {},
+      "ordem_critica": 5,
+      "routes": [
+        "/api/equipe/membros"
+      ],
+      "tabelas": [
+        "membros"
+      ],
+      "operacao": "membro"
     },
     "OPPUS-28": {
       "oppus_id": 28,
       "slice_id": "FIN-01a",
       "card_title": "FIN-01a — CRUD receitas e parcelas",
       "status": "done",
-      "ordem_critica": 6,
       "trilha": "critica",
       "modulo": "financeiro",
-      "operacao": "receita",
-      "routes": ["/api/financeiro/receitas"],
-      "tabelas": ["receitas", "receita_parcelas"],
-      "rfs": ["RF044", "RF045"],
-      "depends_on": ["EVT-01"],
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF044",
+        "RF045"
+      ],
       "modules_path": "backend/src/modules/financeiro",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-28-FIN-01a-receitas-crud.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-28-FIN-01a-receitas-crud.md",
       "anchor": false,
       "injected": false,
-      "gates": {}
+      "gates": {},
+      "ordem_critica": 6,
+      "routes": [
+        "/api/financeiro/receitas"
+      ],
+      "tabelas": [
+        "receitas",
+        "receita_parcelas"
+      ],
+      "operacao": "receita"
     },
     "OPPUS-29": {
       "oppus_id": 29,
       "slice_id": "FIN-02",
       "card_title": "FIN-02 — Despesas por evento",
       "status": "done",
-      "ordem_critica": 7,
       "trilha": "critica",
       "modulo": "financeiro",
-      "operacao": "despesa",
-      "routes": ["/api/financeiro/despesas"],
-      "tabelas": ["despesas"],
-      "rfs": ["RF047", "RF043"],
-      "depends_on": ["EVT-01"],
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF047",
+        "RF043"
+      ],
       "modules_path": "backend/src/modules/financeiro",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-29-FIN-02-despesas-por-evento.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-29-FIN-02-despesas-por-evento.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {},
+      "ordem_critica": 7,
+      "routes": [
+        "/api/financeiro/despesas"
+      ],
+      "tabelas": [
+        "despesas"
+      ],
+      "operacao": "despesa"
+    },
+    "OPPUS-3": {
+      "oppus_id": 3,
+      "slice_id": "TX-04",
+      "card_title": "TX-04 — `empresa_config` (flags de sistema)",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "transversal",
+      "depends_on": [
+        "TX-00",
+        "TX-01"
+      ],
+      "rfs": [
+        "RF072a",
+        "RF069a",
+        "RF069b"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-3-TX-04-empresa-config.md",
       "anchor": false,
       "injected": false,
       "gates": {}
@@ -237,394 +650,2570 @@
       "oppus_id": 30,
       "slice_id": "INT-01",
       "card_title": "INT-01 — Aprovar orçamento → evento + receita",
-      "status": "pending",
-      "ordem_critica": 8,
+      "status": "done",
       "trilha": "critica",
       "modulo": "orcamentos",
-      "operacao": "aprovar_orcamento",
-      "direcao": "cross-module",
-      "routes": ["POST /api/orcamentos/:id/aprovar"],
-      "tabelas": [],
-      "rfs": ["RF004", "RF005", "RF044", "RF045"],
-      "depends_on": ["ORC-03", "EVT-01", "FIN-01a"],
-      "modulos_envolvidos": ["orcamentos", "eventos", "financeiro"],
+      "depends_on": [
+        "ORC-03",
+        "EVT-01",
+        "FIN-01a"
+      ],
+      "rfs": [
+        "RF004",
+        "RF005",
+        "RF044",
+        "RF045"
+      ],
       "modules_path": "backend/src/modules/orcamentos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-30-INT-01-aprovar-orcamento.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-30-INT-01-aprovar-orcamento.md",
       "anchor": true,
-      "anchor_nota": "Padrão transação cross-module reutilizável (orçamento → evento + receita/parcelas)",
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 8,
+      "routes": [
+        "POST /api/orcamentos/:id/aprovar"
+      ],
+      "tabelas": [],
+      "operacao": "aprovar_orcamento",
+      "started_at": "2026-06-11T12:00:00.000Z",
+      "completed_at": "2026-06-11T22:46:44.000Z",
+      "anchor_nota": "Padrão transação cross-module reutilizável (orçamento → evento + receita/parcelas)",
+      "modulos_envolvidos": [
+        "orcamentos",
+        "eventos",
+        "financeiro"
+      ],
+      "direcao": "cross-module"
     },
     "OPPUS-31": {
       "oppus_id": 31,
       "slice_id": "FRM-01",
       "card_title": "FRM-01 — Templates e campos de formulário",
-      "status": "pending",
-      "ordem_critica": 9,
+      "status": "done",
       "trilha": "critica",
       "modulo": "formularios",
-      "operacao": "form_template",
-      "routes": ["/api/formularios/templates"],
-      "tabelas": ["form_templates", "form_fields"],
-      "rfs": ["RF018", "RF024", "RF025"],
-      "depends_on": ["USR-02"],
+      "depends_on": [
+        "USR-02"
+      ],
+      "rfs": [
+        "RF018",
+        "RF024",
+        "RF025"
+      ],
       "modules_path": "backend/src/modules/formularios",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-31-FRM-01-templates-e-campos.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-31-FRM-01-templates-e-campos.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 9,
+      "routes": [
+        "/api/formularios/templates"
+      ],
+      "tabelas": [
+        "form_templates",
+        "form_fields"
+      ],
+      "operacao": "form_template",
+      "started_at": "2026-06-12T00:00:00.000Z",
+      "completed_at": "2026-06-12T12:00:00.000Z"
+    },
+    "OPPUS-32": {
+      "oppus_id": 32,
+      "slice_id": "FRM-02",
+      "card_title": "FRM-02 — Duplicação e instâncias",
+      "status": "done",
+      "started_at": "2026-06-13T12:50:00.000Z",
+      "completed_at": "2026-06-13T15:35:00.000Z",
+      "trilha": "paralela",
+      "modulo": "formularios",
+      "depends_on": [
+        "FRM-01"
+      ],
+      "rfs": [
+        "RF019",
+        "RF020",
+        "RF021"
+      ],
+      "modules_path": "backend/src/modules/formularios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-32-FRM-02-duplicacao-e-instancias.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/formularios/templates/:id/duplicar",
+        "/api/formularios/templates/:id/instanciar"
+      ],
+      "operacao": "form_template_duplicar_instanciar"
+    },
+    "OPPUS-33": {
+      "oppus_id": 33,
+      "slice_id": "FRM-03",
+      "card_title": "FRM-03 — Formulários padrão",
+      "status": "done",
+      "started_at": "2026-06-14T23:30:00.000Z",
+      "completed_at": "2026-06-15T01:30:00.000Z",
+      "trilha": "backlog",
+      "modulo": "formularios",
+      "depends_on": [
+        "FRM-01"
+      ],
+      "rfs": [
+        "RF022",
+        "RF023"
+      ],
+      "modules_path": "backend/src/modules/formularios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-33-FRM-03-formularios-padrao.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/formularios/padroes",
+        "/api/formularios/padroes/:tipo/personalizar"
+      ],
+      "operacao": "formulario_padrao"
     },
     "OPPUS-34": {
       "oppus_id": 34,
       "slice_id": "EVT-05",
       "card_title": "EVT-05 — Membros no evento",
-      "status": "pending",
-      "ordem_critica": 10,
+      "status": "done",
       "trilha": "critica",
       "modulo": "eventos",
-      "operacao": "evento_membro",
-      "routes": ["/api/eventos/:id/membros"],
-      "tabelas": ["evento_membros"],
-      "rfs": ["RF009"],
-      "depends_on": ["EVT-01", "EQU-01"],
+      "depends_on": [
+        "EVT-01",
+        "EQU-01"
+      ],
+      "rfs": [
+        "RF009"
+      ],
       "modules_path": "backend/src/modules/eventos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-34-EVT-05-membros-no-evento.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-34-EVT-05-membros-no-evento.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 10,
+      "routes": [
+        "/api/eventos/:id/membros"
+      ],
+      "tabelas": [
+        "evento_membros"
+      ],
+      "operacao": "evento_membro",
+      "completed_at": "2026-06-12T02:08:00.000Z"
     },
     "OPPUS-35": {
       "oppus_id": 35,
       "slice_id": "EQU-04",
       "card_title": "EQU-04 — Diárias",
-      "status": "pending",
-      "ordem_critica": 11,
+      "status": "done",
       "trilha": "critica",
       "modulo": "equipe",
-      "operacao": "diaria",
+      "depends_on": [
+        "EVT-05",
+        "EQU-01"
+      ],
+      "rfs": [
+        "RF011",
+        "RF058"
+      ],
+      "modules_path": "backend/src/modules/equipe",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-35-EQU-04-diarias.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 11,
       "routes": [
         "/api/equipe/diarias",
         "GET /api/equipe/membros/:id/agenda"
       ],
-      "tabelas": ["diarias"],
-      "rfs": ["RF011", "RF058"],
-      "depends_on": ["EVT-05", "EQU-01"],
-      "modules_path": "backend/src/modules/equipe",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-35-EQU-04-diarias.md",
-      "anchor": false,
-      "injected": false,
-      "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+      "tabelas": [
+        "diarias"
+      ],
+      "operacao": "diaria",
+      "started_at": "2026-06-12T13:00:00.000Z",
+      "completed_at": "2026-06-12T14:00:00.000Z"
     },
     "OPPUS-36": {
       "oppus_id": 36,
       "slice_id": "FRM-04",
       "card_title": "FRM-04 — Versionamento de formulários",
-      "status": "pending",
-      "ordem_critica": 12,
+      "status": "done",
       "trilha": "critica",
       "modulo": "formularios",
-      "operacao": "form_version",
-      "routes": ["/api/formularios/templates/:id/versoes"],
-      "tabelas": ["form_versions", "form_version_fields"],
-      "rfs": ["RF026", "RF027", "RF028", "RF029"],
-      "depends_on": ["FRM-01"],
+      "depends_on": [
+        "FRM-01"
+      ],
+      "rfs": [
+        "RF026",
+        "RF027",
+        "RF028",
+        "RF029"
+      ],
       "modules_path": "backend/src/modules/formularios",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-36-FRM-04-versionamento.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-36-FRM-04-versionamento.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 12,
+      "routes": [
+        "/api/formularios/templates/:id/versoes"
+      ],
+      "tabelas": [
+        "form_versions",
+        "form_version_fields"
+      ],
+      "operacao": "form_version",
+      "completed_at": "2026-06-12T02:17:00.000Z"
+    },
+    "OPPUS-37": {
+      "oppus_id": 37,
+      "slice_id": "FRM-05",
+      "card_title": "FRM-05 — Respostas",
+      "status": "done",
+      "started_at": "2026-06-15T01:35:00.000Z",
+      "completed_at": "2026-06-15T01:45:00.000Z",
+      "trilha": "backlog",
+      "modulo": "formularios",
+      "depends_on": [
+        "FRM-04",
+        "EQU-05"
+      ],
+      "rfs": [
+        "RF030"
+      ],
+      "modules_path": "backend/src/modules/formularios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-37-FRM-05-respostas.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "POST /api/formularios/respostas",
+        "PUT /api/formularios/respostas/:id"
+      ],
+      "operacao": "form_response",
+      "completed_at": "2026-06-15T01:45:00.000Z"
     },
     "OPPUS-38": {
       "oppus_id": 38,
       "slice_id": "EQU-05",
       "card_title": "EQU-05 — Controle de ponto",
-      "status": "pending",
-      "ordem_critica": 13,
+      "status": "done",
       "trilha": "critica",
       "modulo": "equipe",
-      "operacao": "ponto",
-      "routes": ["/api/equipe/pontos"],
-      "tabelas": ["pontos"],
-      "rfs": ["RF012", "RF013", "RF014", "RF015", "RF016", "RF017", "RF059"],
-      "depends_on": ["EQU-04", "FRM-04"],
-      "depends_on_externo": ["storage S3"],
+      "depends_on": [
+        "EQU-04",
+        "FRM-04"
+      ],
+      "rfs": [
+        "RF012",
+        "RF013",
+        "RF014",
+        "RF015",
+        "RF016",
+        "RF017",
+        "RF059"
+      ],
       "modules_path": "backend/src/modules/equipe",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-38-EQU-05-controle-de-ponto.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-38-EQU-05-controle-de-ponto.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 13,
+      "routes": [
+        "/api/equipe/pontos"
+      ],
+      "tabelas": [
+        "pontos"
+      ],
+      "operacao": "ponto",
+      "started_at": "2026-06-12T15:00:00.000Z",
+      "completed_at": "2026-06-13T03:13:00.000Z",
+      "depends_on_externo": [
+        "storage S3"
+      ]
     },
     "OPPUS-39": {
       "oppus_id": 39,
       "slice_id": "CHK-01",
       "card_title": "CHK-01 — CRUD checklist por evento",
-      "status": "pending",
-      "ordem_critica": 14,
+      "status": "done",
       "trilha": "critica",
       "modulo": "checklist-evento",
-      "operacao": "checklist",
-      "routes": ["/api/checklists"],
-      "tabelas": ["checklists", "checklist_items"],
-      "rfs": ["RF055", "RF057"],
-      "depends_on": ["EVT-01", "USR-02"],
+      "depends_on": [
+        "EVT-01",
+        "USR-02"
+      ],
+      "rfs": [
+        "RF055",
+        "RF057"
+      ],
       "modules_path": "backend/src/modules/checklist",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-39-CHK-01-crud-checklist-evento.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-39-CHK-01-crud-checklist-evento.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 14,
+      "routes": [
+        "/api/checklists"
+      ],
+      "tabelas": [
+        "checklists",
+        "checklist_items"
+      ],
+      "operacao": "checklist",
+      "started_at": "2026-06-13T12:00:00.000Z",
+      "completed_at": "2026-06-13T14:00:08.000Z"
+    },
+    "OPPUS-4": {
+      "oppus_id": 4,
+      "slice_id": "USR-00",
+      "card_title": "USR-00 — Models e interfaces ACL",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "TX-00"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-4-USR-00-models-acl.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-40": {
+      "oppus_id": 40,
+      "slice_id": "CHK-02",
+      "card_title": "CHK-02 — Conclusão itens",
+      "status": "done",
+      "started_at": "2026-06-15T01:50:00.000Z",
+      "completed_at": "2026-06-15T02:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "checklist-evento",
+      "depends_on": [
+        "CHK-01"
+      ],
+      "rfs": [
+        "RF056"
+      ],
+      "modules_path": "backend/src/modules/checklist",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-40-CHK-02-conclusao-itens.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "PATCH /api/checklists/items/:id/concluir",
+        "PATCH /api/checklists/items/:id/reabrir"
+      ],
+      "operacao": "checklist_item_conclusao"
+    },
+    "OPPUS-41": {
+      "oppus_id": 41,
+      "slice_id": "FOR-02",
+      "card_title": "FOR-02 — Contatos",
+      "status": "done",
+      "started_at": "2026-06-13T12:26:37.431Z",
+      "completed_at": "2026-06-13T12:45:00.000Z",
+      "trilha": "paralela",
+      "modulo": "fornecedores",
+      "depends_on": [
+        "FOR-01"
+      ],
+      "rfs": [
+        "RF043a"
+      ],
+      "modules_path": "backend/src/modules/fornecedores",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-41-FOR-02-contatos.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/fornecedores/:id/contatos",
+        "POST /api/fornecedores/:id/contatos",
+        "GET /api/fornecedores/:id/contatos/:contatoId",
+        "PUT /api/fornecedores/:id/contatos/:contatoId",
+        "DELETE /api/fornecedores/:id/contatos/:contatoId"
+      ],
+      "operacao": "fornecedor_contato",
+      "tabelas": ["fornecedor_contatos"]
     },
     "OPPUS-42": {
       "oppus_id": 42,
       "slice_id": "EVT-06",
       "card_title": "EVT-06 — Fornecedores no evento",
-      "status": "pending",
-      "ordem_critica": 15,
+      "status": "done",
       "trilha": "critica",
       "modulo": "eventos",
-      "operacao": "evento_fornecedor",
-      "routes": ["/api/eventos/:id/fornecedores"],
-      "tabelas": ["evento_fornecedores"],
-      "rfs": ["RF041", "RF042", "RF043"],
-      "depends_on": ["EVT-01", "FOR-01"],
+      "depends_on": [
+        "EVT-01",
+        "FOR-01"
+      ],
+      "rfs": [
+        "RF041",
+        "RF042",
+        "RF043"
+      ],
       "modules_path": "backend/src/modules/eventos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-42-EVT-06-fornecedores-no-evento.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-42-EVT-06-fornecedores-no-evento.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 15,
+      "routes": [
+        "/api/eventos/:id/fornecedores"
+      ],
+      "tabelas": [
+        "evento_fornecedores"
+      ],
+      "operacao": "evento_fornecedor",
+      "started_at": "2026-06-13T15:00:00.000Z",
+      "completed_at": "2026-06-13T16:30:00.000Z"
     },
-    "OPPUS-59": {
-      "oppus_id": 59,
-      "slice_id": "EQU-06",
-      "card_title": "EQU-06 — Histórico do membro",
-      "status": "pending",
-      "ordem_critica": 15.5,
+    "OPPUS-43": {
+      "oppus_id": 43,
+      "slice_id": "FOR-04",
+      "card_title": "FOR-04 — Avaliações",
+      "status": "done",
+      "started_at": "2026-06-15T02:10:00.000Z",
+      "completed_at": "2026-06-15T02:25:00.000Z",
       "trilha": "backlog",
-      "modulo": "equipe",
-      "operacao": "membro_historico",
-      "routes": ["GET /api/equipe/membros/:id/historico"],
-      "tabelas": [],
-      "rfs": ["RF017", "RF011d"],
-      "depends_on": ["EQU-04", "EQU-05"],
-      "modules_path": "backend/src/modules/equipe",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-59-EQU-06-historico-membro.md",
+      "modulo": "fornecedores",
+      "depends_on": [
+        "FOR-01",
+        "EVT-06"
+      ],
+      "rfs": [
+        "RF043b",
+        "RF043c"
+      ],
+      "modules_path": "backend/src/modules/fornecedores",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-43-FOR-04-avaliacoes.md",
       "anchor": false,
-      "injected": true,
-      "injected_motivo": "Pré-requisito de EVT-07 (OPPUS-46); ausente na fila original #1–#20 da trilha crítica",
+      "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "POST /api/fornecedores/:id/avaliacoes",
+        "GET /api/fornecedores/:id/avaliacoes",
+        "GET /api/fornecedores/:id/historico"
+      ],
+      "operacao": "fornecedor_avaliacao"
+    },
+    "OPPUS-44": {
+      "oppus_id": 44,
+      "slice_id": "FIN-05",
+      "card_title": "FIN-05 — Plano de contas e NF",
+      "status": "done",
+      "started_at": "2026-06-13T13:35:00.000Z",
+      "completed_at": "2026-06-13T14:00:00.000Z",
+      "trilha": "paralela",
+      "modulo": "financeiro",
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF050a",
+        "RF050b",
+        "RF008a"
+      ],
+      "modules_path": "backend/src/modules/financeiro",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-44-FIN-05-plano-de-contas-e-nf.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "operacao": "plano_contas_notas_fiscais",
+      "tabelas": [
+        "plano_contas_categorias",
+        "notas_fiscais"
+      ]
+    },
+    "OPPUS-45": {
+      "oppus_id": 45,
+      "slice_id": "EVT-09",
+      "card_title": "EVT-09 — Notas fiscais no evento",
+      "status": "done",
+      "started_at": "2026-06-15T02:30:00.000Z",
+      "completed_at": "2026-06-15T02:45:00.000Z",
+      "trilha": "backlog",
+      "modulo": "eventos",
+      "depends_on": [
+        "FIN-05",
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF008a"
+      ],
+      "modules_path": "backend/src/modules/eventos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-45-EVT-09-notas-fiscais-no-evento.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/eventos/:eventoId/notas-fiscais",
+        "POST /api/eventos/:eventoId/notas-fiscais",
+        "GET /api/eventos/:eventoId/notas-fiscais/:id",
+        "PUT /api/eventos/:eventoId/notas-fiscais/:id",
+        "DELETE /api/eventos/:eventoId/notas-fiscais/:id",
+        "POST /api/eventos/:eventoId/notas-fiscais/:id/arquivo"
+      ],
+      "operacao": "evento_nota_fiscal"
     },
     "OPPUS-46": {
       "oppus_id": 46,
       "slice_id": "EVT-07",
       "card_title": "EVT-07 — Finalização do evento com regras",
-      "status": "pending",
-      "ordem_critica": 16,
+      "status": "done",
       "trilha": "critica",
       "modulo": "eventos",
-      "operacao": "finalizar_evento",
-      "routes": ["POST /api/eventos/:id/finalizar"],
-      "tabelas": [],
-      "rfs": ["RF008"],
-      "depends_on": ["EVT-01", "EQU-05", "EQU-06"],
+      "depends_on": [
+        "EVT-01",
+        "EQU-05",
+        "EQU-06"
+      ],
+      "rfs": [
+        "RF008"
+      ],
       "modules_path": "backend/src/modules/eventos",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-46-EVT-07-finalizacao-com-regras.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-46-EVT-07-finalizacao-com-regras.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 16,
+      "routes": [
+        "POST /api/eventos/:id/finalizar"
+      ],
+      "tabelas": [],
+      "operacao": "finalizar_evento",
+      "started_at": "2026-06-13T17:35:00.000Z",
+      "completed_at": "2026-06-13T18:30:00.000Z"
     },
     "OPPUS-47": {
       "oppus_id": 47,
       "slice_id": "FIN-04",
       "card_title": "FIN-04 — Pagamentos a membros",
-      "status": "pending",
-      "ordem_critica": 17,
+      "status": "done",
       "trilha": "critica",
       "modulo": "financeiro",
-      "operacao": "pagamento_membro",
-      "routes": ["/api/financeiro/pagamentos-membros"],
-      "tabelas": ["pagamentos_membros"],
-      "rfs": ["RF047", "RF048", "RF049"],
-      "depends_on": ["EQU-04", "EVT-07", "FIN-02"],
+      "depends_on": [
+        "EQU-04",
+        "EVT-07",
+        "FIN-02"
+      ],
+      "rfs": [
+        "RF047",
+        "RF048",
+        "RF049"
+      ],
       "modules_path": "backend/src/modules/financeiro",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-47-FIN-04-pagamentos-a-membros.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-47-FIN-04-pagamentos-a-membros.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 17,
+      "routes": [
+        "/api/financeiro/pagamentos-membros"
+      ],
+      "tabelas": [
+        "pagamentos_membros"
+      ],
+      "operacao": "pagamento_membro",
+      "started_at": "2026-06-13T18:35:00.000Z",
+      "completed_at": "2026-06-13T21:00:00.000Z"
+    },
+    "OPPUS-48": {
+      "oppus_id": 48,
+      "slice_id": "FIN-03",
+      "card_title": "FIN-03 — Despesas recorrentes",
+      "status": "done",
+      "started_at": "2026-06-13T13:00:00.000Z",
+      "completed_at": "2026-06-13T13:30:00.000Z",
+      "trilha": "paralela",
+      "modulo": "financeiro",
+      "depends_on": [
+        "FIN-02"
+      ],
+      "rfs": [
+        "RF050"
+      ],
+      "modules_path": "backend/src/modules/financeiro",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-48-FIN-03-despesas-recorrentes.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/financeiro/despesas-recorrentes",
+        "POST /api/financeiro/despesas-recorrentes",
+        "GET /api/financeiro/despesas-recorrentes/:id",
+        "PUT /api/financeiro/despesas-recorrentes/:id",
+        "DELETE /api/financeiro/despesas-recorrentes/:id"
+      ],
+      "operacao": "despesa_recorrente",
+      "tabelas": ["despesas_recorrentes"]
+    },
+    "OPPUS-49": {
+      "oppus_id": 49,
+      "slice_id": "FIN-08",
+      "card_title": "FIN-08 — Comprovantes upload",
+      "status": "done",
+      "started_at": "2026-06-15T04:10:00.000Z",
+      "completed_at": "2026-06-15T04:35:00.000Z",
+      "trilha": "backlog",
+      "modulo": "financeiro",
+      "depends_on": [
+        "FIN-02",
+        "EQU-07"
+      ],
+      "rfs": [
+        "RF061"
+      ],
+      "modules_path": "backend/src/modules/financeiro",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-49-FIN-08-comprovantes-upload.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/despesas/:id/comprovante",
+        "/api/equipe/despesas/:id/comprovante"
+      ],
+      "operacao": "comprovante_upload"
+    },
+    "OPPUS-5": {
+      "oppus_id": 5,
+      "slice_id": "USR-01",
+      "card_title": "USR-01 — Autenticação JWT e login multi-identificador",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-00",
+        "TX-00"
+      ],
+      "rfs": [
+        "RF054",
+        "RF054c",
+        "RF054d",
+        "RF012"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-5-USR-01-auth-jwt.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-50": {
+      "oppus_id": 50,
+      "slice_id": "EQU-07",
+      "card_title": "EQU-07 — Despesas em campo",
+      "status": "done",
+      "started_at": "2026-06-15T02:50:00.000Z",
+      "completed_at": "2026-06-15T03:10:00.000Z",
+      "trilha": "backlog",
+      "modulo": "equipe",
+      "depends_on": [
+        "FIN-03",
+        "EQU-01"
+      ],
+      "rfs": [
+        "RF061"
+      ],
+      "modules_path": "backend/src/modules/equipe",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-50-EQU-07-despesas-em-campo.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/equipe/despesas",
+        "/api/equipe/despesas/:id"
+      ],
+      "operacao": "despesa_campo"
+    },
+    "OPPUS-51": {
+      "oppus_id": 51,
+      "slice_id": "EQU-09",
+      "card_title": "EQU-09 — Pagamentos consulta",
+      "status": "done",
+      "started_at": "2026-06-15T03:15:00.000Z",
+      "completed_at": "2026-06-15T03:35:00.000Z",
+      "trilha": "backlog",
+      "modulo": "equipe",
+      "depends_on": [
+        "FIN-04",
+        "EVT-07"
+      ],
+      "rfs": [
+        "RF048",
+        "RF049"
+      ],
+      "modules_path": "backend/src/modules/equipe",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-51-EQU-09-pagamentos-consulta.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/equipe/pagamentos",
+        "/api/equipe/pagamentos/saldo",
+        "/api/equipe/pagamentos/:id"
+      ],
+      "operacao": "membro_pagamento_consulta"
+    },
+    "OPPUS-52": {
+      "oppus_id": 52,
+      "slice_id": "FIN-06",
+      "card_title": "FIN-06 — Movimentações consolidadas",
+      "status": "done",
+      "started_at": "2026-06-14T12:00:00.000Z",
+      "completed_at": "2026-06-14T14:30:00.000Z",
+      "trilha": "backlog",
+      "modulo": "financeiro",
+      "depends_on": [
+        "FIN-01a",
+        "FIN-02"
+      ],
+      "rfs": [
+        "RF050d"
+      ],
+      "modules_path": "backend/src/modules/financeiro",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-52-FIN-06-movimentacoes-consolidadas.md",
+      "anchor": false,
+      "injected": true,
+      "routes": [
+        "GET /api/financeiro/movimentacoes"
+      ],
+      "operacao": "movimentacao",
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
       }
     },
     "OPPUS-53": {
       "oppus_id": 53,
       "slice_id": "FIN-07",
       "card_title": "FIN-07 — Visão financeira por evento",
-      "status": "pending",
-      "ordem_critica": 18,
+      "status": "done",
       "trilha": "critica",
       "modulo": "financeiro",
-      "operacao": "financeiro_evento",
+      "depends_on": [
+        "FIN-01a",
+        "FIN-02",
+        "EVT-04"
+      ],
+      "rfs": [
+        "RF007c",
+        "RF050c"
+      ],
+      "modules_path": "backend/src/modules/financeiro",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-53-FIN-07-visao-por-evento.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 18,
       "routes": [
         "GET /api/financeiro/eventos/:id",
         "GET /api/financeiro/graficos"
       ],
       "tabelas": [],
-      "rfs": ["RF007c", "RF050c"],
-      "depends_on": ["FIN-01a", "FIN-02", "EVT-04"],
-      "depends_on_soft": ["FIN-03", "FIN-05", "FIN-06"],
-      "modules_path": "backend/src/modules/financeiro",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-53-FIN-07-visao-por-evento.md",
+      "operacao": "financeiro_evento",
+      "completed_at": "2026-06-13T22:30:00.000Z",
+      "depends_on_soft": [
+        "FIN-03",
+        "FIN-05",
+        "FIN-06"
+      ]
+    },
+    "OPPUS-54": {
+      "oppus_id": 54,
+      "slice_id": "EVT-08",
+      "card_title": "EVT-08 — Visão operacional",
+      "status": "done",
+      "started_at": "2026-06-19T12:30:00.000Z",
+      "completed_at": "2026-06-19T13:15:00.000Z",
+      "trilha": "backlog",
+      "modulo": "eventos",
+      "depends_on": [
+        "EVT-01",
+        "FRM-05",
+        "FIN-07",
+        "CHK-01"
+      ],
+      "rfs": [
+        "RF006",
+        "RF030"
+      ],
+      "modules_path": "backend/src/modules/eventos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-54-EVT-08-visao-operacional.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/eventos/:id/visao-operacional"
+      ],
+      "operacao": "evento_visao_operacional"
     },
     "OPPUS-55": {
       "oppus_id": 55,
       "slice_id": "DSH-01",
       "card_title": "DSH-01 — Dashboard operacional",
-      "status": "pending",
-      "ordem_critica": 19,
+      "status": "done",
       "trilha": "critica",
       "modulo": "dashboard",
-      "operacao": "dashboard_operacional",
-      "routes": ["GET /api/dashboard/operacional"],
-      "tabelas": [],
-      "rfs": ["RF062"],
-      "depends_on": ["EVT-01", "EQU-05"],
+      "depends_on": [
+        "EVT-01",
+        "EQU-05"
+      ],
+      "rfs": [
+        "RF062"
+      ],
       "modules_path": "backend/src/modules/dashboard",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-55-DSH-01-resumo-operacional.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-55-DSH-01-resumo-operacional.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
-      }
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 19,
+      "routes": [
+        "GET /api/dashboard/operacional"
+      ],
+      "tabelas": [],
+      "operacao": "dashboard_operacional",
+      "started_at": "2026-06-13T20:00:00.000Z",
+      "completed_at": "2026-06-13T22:00:00.000Z"
     },
     "OPPUS-56": {
       "oppus_id": 56,
       "slice_id": "DSH-02",
       "card_title": "DSH-02 — Dashboard financeiro e KPIs",
-      "status": "pending",
-      "ordem_critica": 20,
+      "status": "done",
       "trilha": "critica",
       "modulo": "dashboard",
-      "operacao": "dashboard_financeiro",
+      "depends_on": [
+        "FIN-07"
+      ],
+      "rfs": [
+        "RF062",
+        "RF063",
+        "RF065"
+      ],
+      "modules_path": "backend/src/modules/dashboard",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-56-DSH-02-resumo-financeiro-e-kpis.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 20,
       "routes": [
         "GET /api/dashboard/financeiro",
         "GET /api/dashboard/kpis"
       ],
       "tabelas": [],
-      "rfs": ["RF062", "RF063", "RF065"],
-      "depends_on": ["FIN-07"],
+      "operacao": "dashboard_financeiro",
+      "started_at": "2026-06-13T22:05:00.000Z",
+      "completed_at": "2026-06-13T23:00:00.000Z"
+    },
+    "OPPUS-57": {
+      "oppus_id": 57,
+      "slice_id": "DSH-03",
+      "card_title": "DSH-03 — Widgets personalizáveis",
+      "status": "done",
+      "trilha": "paralela",
+      "modulo": "dashboard",
+      "depends_on": [
+        "USR-02"
+      ],
+      "rfs": [
+        "RF064"
+      ],
       "modules_path": "backend/src/modules/dashboard",
-      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/oppus/roadmap/slices/OPPUS-56-DSH-02-resumo-financeiro-e-kpis.md",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-57-DSH-03-widgets-personalizaveis.md",
       "anchor": false,
       "injected": false,
       "gates": {
-        "vault_slice": false,
-        "vault_evidencia_curl": false,
-        "build": false,
-        "openapi": false,
-        "postman_local": false,
-        "postman_sync": false,
-        "curl": false
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/dashboard/widgets",
+        "PUT /api/dashboard/widgets"
+      ],
+      "tabelas": [
+        "dashboard_widgets_usuario"
+      ],
+      "operacao": "dashboard_widgets",
+      "started_at": "2026-06-13T12:02:03.075Z",
+      "completed_at": "2026-06-13T12:15:00.000Z"
+    },
+    "OPPUS-58": {
+      "oppus_id": 58,
+      "slice_id": "FRM-06",
+      "card_title": "FRM-06 — Consultas respostas",
+      "status": "done",
+      "trilha": "backlog",
+      "modulo": "formularios",
+      "depends_on": [
+        "FRM-05"
+      ],
+      "rfs": [
+        "RF031"
+      ],
+      "modules_path": "backend/src/modules/formularios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-58-FRM-06-consultas-respostas.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "build": true,
+        "openapi": true,
+        "postman": true,
+        "curl": true
+      },
+      "started_at": "2026-06-15T00:00:00.000Z",
+      "completed_at": "2026-06-15T00:20:00.000Z"
+    },
+    "OPPUS-59": {
+      "oppus_id": 59,
+      "slice_id": "EQU-06",
+      "card_title": "EQU-06 — Histórico do membro",
+      "status": "done",
+      "trilha": "backlog",
+      "modulo": "equipe",
+      "depends_on": [
+        "EQU-04",
+        "EQU-05"
+      ],
+      "rfs": [
+        "RF017",
+        "RF011d"
+      ],
+      "modules_path": "backend/src/modules/equipe",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-59-EQU-06-historico-membro.md",
+      "anchor": false,
+      "injected": true,
+      "gates": {
+        "vault_slice": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "ordem_critica": 15.5,
+      "routes": [
+        "GET /api/equipe/membros/:id/historico"
+      ],
+      "tabelas": [],
+      "operacao": "membro_historico",
+      "started_at": "2026-06-13T16:35:00.000Z",
+      "completed_at": "2026-06-13T17:30:00.000Z",
+      "injected_motivo": "Pré-requisito de OPPUS-46 (EVT-07); posição #9 na trilha crítica (OPPUS-59 antes de OPPUS-46)"
+    },
+    "OPPUS-6": {
+      "oppus_id": 6,
+      "slice_id": "USR-02",
+      "card_title": "USR-02 — CRUD usuário base (`users`)",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-01"
+      ],
+      "rfs": [
+        "RF051"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-6-USR-02-crud-users.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-60": {
+      "oppus_id": 60,
+      "slice_id": "EQU-08",
+      "card_title": "EQU-08 — App operacional",
+      "status": "done",
+      "started_at": "2026-06-15T03:40:00.000Z",
+      "completed_at": "2026-06-15T12:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "equipe",
+      "depends_on": [
+        "EQU-04",
+        "EQU-05",
+        "FRM-04"
+      ],
+      "rfs": [
+        "RF058",
+        "RF059",
+        "RF060"
+      ],
+      "modules_path": "backend/src/modules/equipe",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-60-EQU-08-app-operacional.md",
+      "anchor": false,
+      "injected": false,
+      "routes": [
+        "GET /api/equipe/app/dashboard"
+      ],
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
       }
+    },
+    "OPPUS-61": {
+      "oppus_id": 61,
+      "slice_id": "CFG-03",
+      "card_title": "CFG-03 — Integrações",
+      "status": "done",
+      "started_at": "2026-06-13T12:10:35.660Z",
+      "completed_at": "2026-06-13T12:25:00.000Z",
+      "trilha": "paralela",
+      "modulo": "configuracoes",
+      "depends_on": [
+        "CFG-01"
+      ],
+      "rfs": [
+        "RF068"
+      ],
+      "modules_path": "backend/src/modules/configuracoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-61-CFG-03-integracoes.md",
+      "anchor": false,
+      "injected": false,
+      "routes": [
+        "GET /api/configuracoes/integracoes",
+        "PUT /api/configuracoes/integracoes"
+      ],
+      "tabelas": [
+        "integracao_config"
+      ],
+      "operacao": "integracao_config",
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      }
+    },
+    "OPPUS-62": {
+      "oppus_id": 62,
+      "slice_id": "CFG-04",
+      "card_title": "CFG-04 — Painel segurança",
+      "status": "done",
+      "started_at": "2026-06-19T13:20:00.000Z",
+      "completed_at": "2026-06-19T14:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "configuracoes",
+      "depends_on": [
+        "CFG-01",
+        "USR-06"
+      ],
+      "rfs": [
+        "RF069"
+      ],
+      "modules_path": "backend/src/modules/configuracoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-62-CFG-04-painel-seguranca.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/configuracoes/seguranca"
+      ],
+      "operacao": "seguranca_painel"
+    },
+    "OPPUS-63": {
+      "oppus_id": 63,
+      "slice_id": "NTF-01",
+      "card_title": "NTF-01 — Evolution WhatsApp",
+      "status": "done",
+      "started_at": "2026-06-19T14:05:00.000Z",
+      "completed_at": "2026-06-19T14:30:00.000Z",
+      "trilha": "backlog",
+      "modulo": "notificacoes",
+      "depends_on": [
+        "CFG-03",
+        "TX-00"
+      ],
+      "rfs": [
+        "RF068"
+      ],
+      "modules_path": "backend/src/modules/notificacoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-63-NTF-01-evolution-whatsapp.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "POST /api/notificacoes/whatsapp/enviar"
+      ],
+      "operacao": "whatsapp_enviar"
+    },
+    "OPPUS-64": {
+      "oppus_id": 64,
+      "slice_id": "NTF-02",
+      "card_title": "NTF-02 — Alertas operacionais",
+      "status": "done",
+      "started_at": "2026-06-19T16:30:00.000Z",
+      "completed_at": "2026-06-19T17:15:00.000Z",
+      "trilha": "backlog",
+      "modulo": "notificacoes",
+      "depends_on": [
+        "EQU-05",
+        "CHK-01"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/notificacoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-64-NTF-02-alertas-operacionais.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/notificacoes/alertas/operacionais",
+        "POST /api/notificacoes/alertas/operacionais/executar"
+      ],
+      "operacao": "alerta_operacional"
+    },
+    "OPPUS-65": {
+      "oppus_id": 65,
+      "slice_id": "NTF-03",
+      "card_title": "NTF-03 — Alertas financeiros",
+      "status": "done",
+      "started_at": "2026-06-19T18:00:00.000Z",
+      "completed_at": "2026-06-19T19:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "notificacoes",
+      "depends_on": [
+        "FIN-01a"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/notificacoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-65-NTF-03-alertas-financeiros.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/notificacoes/alertas/financeiros",
+        "POST /api/notificacoes/alertas/financeiros/executar"
+      ],
+      "operacao": "alerta_financeiro"
+    },
+    "OPPUS-66": {
+      "oppus_id": 66,
+      "slice_id": "NTF-04",
+      "card_title": "NTF-04 — Orquestração cron",
+      "status": "done",
+      "started_at": "2026-06-19T19:15:00.000Z",
+      "completed_at": "2026-06-19T20:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "notificacoes",
+      "depends_on": [
+        "NTF-02",
+        "NTF-03"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/notificacoes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-66-NTF-04-orquestracao-cron.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "GET /api/notificacoes/cron/status",
+        "POST /api/notificacoes/cron/executar"
+      ],
+      "operacao": "notificacoes_cron"
+    },
+    "OPPUS-67": {
+      "oppus_id": 67,
+      "slice_id": "REL-01",
+      "card_title": "REL-01 — Export CSV",
+      "status": "done",
+      "started_at": "2026-06-14T19:00:00.000Z",
+      "completed_at": "2026-06-14T22:30:00.000Z",
+      "trilha": "paralela",
+      "modulo": "relatorios",
+      "depends_on": [
+        "FRM-06",
+        "FIN-06",
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF036"
+      ],
+      "modules_path": "backend/src/modules/relatorios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-67-REL-01-export-csv.md",
+      "anchor": false,
+      "injected": false,
+      "routes": [
+        "GET /api/relatorios/export"
+      ],
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      }
+    },
+    "OPPUS-68": {
+      "oppus_id": 68,
+      "slice_id": "REL-02",
+      "card_title": "REL-02 — Relatórios filtrados",
+      "status": "done",
+      "started_at": "2026-06-19T15:05:00.000Z",
+      "completed_at": "2026-06-19T16:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "relatorios",
+      "depends_on": [
+        "REL-01"
+      ],
+      "rfs": [
+        "RF037"
+      ],
+      "modules_path": "backend/src/modules/relatorios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-68-REL-02-relatorios-filtrados.md",
+      "anchor": false,
+      "injected": false,
+      "routes": [
+        "GET /api/relatorios"
+      ],
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      }
+    },
+    "OPPUS-69": {
+      "oppus_id": 69,
+      "slice_id": "REL-03",
+      "card_title": "REL-03 — Export PDF",
+      "status": "done",
+      "started_at": "2026-06-19T21:00:00.000Z",
+      "completed_at": "2026-06-19T22:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "relatorios",
+      "depends_on": [
+        "REL-02"
+      ],
+      "rfs": [
+        "RF036"
+      ],
+      "modules_path": "backend/src/modules/relatorios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-69-REL-03-export-pdf.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "POST /api/relatorios/pdf"
+      ],
+      "operacao": "pdf_relatorio"
+    },
+    "OPPUS-7": {
+      "oppus_id": 7,
+      "slice_id": "USR-03",
+      "card_title": "USR-03 — Usuários admin (`usuarios_admin`)",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-02"
+      ],
+      "rfs": [
+        "RF051",
+        "RF052"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-7-USR-03-usuarios-admin.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-70": {
+      "oppus_id": 70,
+      "slice_id": "USR-09",
+      "card_title": "USR-09 — Exportar API pública do módulo",
+      "status": "done",
+      "started_at": "2026-06-13T12:30:00.000Z",
+      "completed_at": "2026-06-13T12:45:00.000Z",
+      "trilha": "paralela",
+      "modulo": "users",
+      "depends_on": [
+        "USR-01",
+        "USR-02",
+        "USR-05"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-70-USR-09-export-publico.md",
+      "anchor": false,
+      "injected": false,
+      "operacao": "users_public_export",
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      }
+    },
+    "OPPUS-71": {
+      "oppus_id": 71,
+      "slice_id": "CLI-06",
+      "card_title": "CLI-06 — Exportar API pública do módulo",
+      "status": "done",
+      "started_at": "2026-06-13T12:50:00.000Z",
+      "completed_at": "2026-06-13T13:00:00.000Z",
+      "trilha": "paralela",
+      "modulo": "clientes",
+      "depends_on": [
+        "CLI-01",
+        "CLI-02"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/clientes",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-71-CLI-06-export-publico.md",
+      "anchor": false,
+      "injected": false,
+      "operacao": "clientes_public_export",
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      }
+    },
+    "OPPUS-72": {
+      "oppus_id": 72,
+      "slice_id": "ORC-05",
+      "card_title": "ORC-05 — Exportar API pública do módulo",
+      "status": "done",
+      "started_at": "2026-06-13T13:05:00.000Z",
+      "completed_at": "2026-06-13T13:15:00.000Z",
+      "trilha": "paralela",
+      "modulo": "orcamentos",
+      "depends_on": [
+        "ORC-01"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/orcamentos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-72-ORC-05-export-publico.md",
+      "anchor": false,
+      "injected": false,
+      "operacao": "orcamentos_public_export",
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      }
+    },
+    "OPPUS-73": {
+      "oppus_id": 73,
+      "slice_id": "EVT-10",
+      "card_title": "EVT-10 — Export API pública",
+      "status": "done",
+      "started_at": "2026-06-19T23:59:30.000Z",
+      "completed_at": "2026-06-20T00:15:00.000Z",
+      "trilha": "backlog",
+      "modulo": "eventos",
+      "depends_on": [
+        "EVT-01"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/eventos",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-73-EVT-10-export-api-publica.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
+      }
+    },
+    "OPPUS-74": {
+      "oppus_id": 74,
+      "slice_id": "EQU-10",
+      "card_title": "EQU-10 — Export API pública",
+      "status": "done",
+      "started_at": "2026-06-20T00:15:30.000Z",
+      "completed_at": "2026-06-20T00:45:00.000Z",
+      "trilha": "backlog",
+      "modulo": "equipe",
+      "depends_on": [
+        "EQU-04"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/equipe",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-74-EQU-10-export-api-publica.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
+      }
+    },
+    "OPPUS-75": {
+      "oppus_id": 75,
+      "slice_id": "FRM-07",
+      "card_title": "FRM-07 — Export API pública",
+      "status": "done",
+      "started_at": "2026-06-20T00:45:30.000Z",
+      "completed_at": "2026-06-20T01:10:00.000Z",
+      "trilha": "backlog",
+      "modulo": "formularios",
+      "depends_on": [
+        "FRM-05"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/formularios",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-75-FRM-07-export-api-publica.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
+      }
+    },
+    "OPPUS-76": {
+      "oppus_id": 76,
+      "slice_id": "FOR-05",
+      "card_title": "FOR-05 — Export API pública",
+      "status": "done",
+      "started_at": "2026-06-20T01:10:30.000Z",
+      "completed_at": "2026-06-20T01:35:00.000Z",
+      "trilha": "backlog",
+      "modulo": "fornecedores",
+      "depends_on": [
+        "FOR-01"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/fornecedores",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-76-FOR-05-export-api-publica.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
+      }
+    },
+    "OPPUS-77": {
+      "oppus_id": 77,
+      "slice_id": "FIN-09",
+      "card_title": "FIN-09 — Export API pública",
+      "status": "done",
+      "started_at": "2026-06-20T01:35:30.000Z",
+      "completed_at": "2026-06-20T02:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "financeiro",
+      "depends_on": [
+        "FIN-01a"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/financeiro",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-77-FIN-09-export-api-publica.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
+      }
+    },
+    "OPPUS-78": {
+      "oppus_id": 78,
+      "slice_id": "CHK-03",
+      "card_title": "CHK-03 — Export API pública",
+      "status": "done",
+      "started_at": "2026-06-20T02:00:30.000Z",
+      "completed_at": "2026-06-20T02:25:00.000Z",
+      "trilha": "backlog",
+      "modulo": "checklist-evento",
+      "depends_on": [
+        "CHK-01"
+      ],
+      "rfs": [],
+      "modules_path": "backend/src/modules/checklist",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-78-CHK-03-export-api-publica.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true,
+        "build": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true
+      }
+    },
+    "OPPUS-79": {
+      "oppus_id": 79,
+      "slice_id": "IDENT-01",
+      "card_title": "IDENT-01 — Auto-cadastro unificado",
+      "status": "done",
+      "started_at": "2026-06-19T18:00:00.000Z",
+      "completed_at": "2026-06-19T18:10:00.000Z",
+      "trilha": "backlog",
+      "modulo": "transversal",
+      "depends_on": [
+        "FOR-01",
+        "EQU-01"
+      ],
+      "rfs": [
+        "RF070",
+        "RF071",
+        "RF072",
+        "RF072a",
+        "RF072b",
+        "RF001b",
+        "RF001c",
+        "RF001d",
+        "RF040a",
+        "RF040b",
+        "RF040c",
+        "RF011e"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-79-IDENT-01-autocadastro-unificado.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/public/cadastro/cliente",
+        "/api/public/cadastro/fornecedor",
+        "/api/public/cadastro/membro",
+        "/api/public/cadastro/convite",
+        "/api/autocadastros",
+        "/api/autocadastros/:perfil/:id/aprovar",
+        "/api/autocadastros/:perfil/:id/rejeitar"
+      ],
+      "operacao": "autocadastro_unificado"
+    },
+    "OPPUS-8": {
+      "oppus_id": 8,
+      "slice_id": "USR-04",
+      "card_title": "USR-04 — Cargos",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-00"
+      ],
+      "rfs": [
+        "RF052"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-8-USR-04-cargos.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
+    },
+    "OPPUS-80": {
+      "oppus_id": 80,
+      "slice_id": "IDENT-02",
+      "card_title": "IDENT-02 — Auto-cadastro cliente",
+      "status": "done",
+      "started_at": "2026-06-19T18:15:00.000Z",
+      "completed_at": "2026-06-19T18:25:00.000Z",
+      "trilha": "backlog",
+      "modulo": "transversal",
+      "depends_on": [
+        "IDENT-01",
+        "CLI-01"
+      ],
+      "rfs": [
+        "RF001b",
+        "RF001c",
+        "RF001d"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-80-IDENT-02-autocadastro-cliente.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/public/cadastro/cliente",
+        "/api/public/cadastro/cliente/convite"
+      ],
+      "operacao": "autocadastro_cliente"
+    },
+    "OPPUS-81": {
+      "oppus_id": 81,
+      "slice_id": "IDENT-03",
+      "card_title": "IDENT-03 — Auto-cadastro fornecedor",
+      "status": "done",
+      "started_at": "2026-06-19T18:30:00.000Z",
+      "completed_at": "2026-06-19T18:40:00.000Z",
+      "trilha": "backlog",
+      "modulo": "transversal",
+      "depends_on": [
+        "IDENT-01",
+        "FOR-01"
+      ],
+      "rfs": [
+        "RF040a",
+        "RF040b",
+        "RF040c"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-81-IDENT-03-autocadastro-fornecedor.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/public/cadastro/fornecedor",
+        "/api/public/cadastro/fornecedor/convite"
+      ],
+      "operacao": "autocadastro_fornecedor"
+    },
+    "OPPUS-82": {
+      "oppus_id": 82,
+      "slice_id": "IDENT-04",
+      "card_title": "IDENT-04 — Auto-cadastro membro + fotos",
+      "status": "done",
+      "started_at": "2026-06-19T18:45:00.000Z",
+      "completed_at": "2026-06-19T19:00:00.000Z",
+      "trilha": "backlog",
+      "modulo": "transversal",
+      "depends_on": [
+        "IDENT-01",
+        "EQU-01"
+      ],
+      "rfs": [
+        "RF011e",
+        "RF011e1",
+        "RF011f",
+        "RF011g"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-82-IDENT-04-autocadastro-membro.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/public/cadastro/membro",
+        "/api/public/cadastro/membro/convite",
+        "/api/equipe/membros/:membroId/fotos",
+        "/api/equipe/membros/:membroId/fotos/:fotoId"
+      ],
+      "operacao": "autocadastro_membro_fotos"
+    },
+    "OPPUS-83": {
+      "oppus_id": 83,
+      "slice_id": "IDENT-05",
+      "card_title": "IDENT-05 — Vincular `users` ao perfil",
+      "status": "done",
+      "completed_at": "2026-06-20T02:40:00.000Z",
+      "started_at": "2026-06-19T19:10:00.000Z",
+      "trilha": "backlog",
+      "modulo": "transversal",
+      "depends_on": [
+        "IDENT-01"
+      ],
+      "rfs": [
+        "RF051",
+        "RF001c",
+        "RF040b",
+        "RF072"
+      ],
+      "modules_path": "backend/src/modules/transversal",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-83-IDENT-05-vincular-perfil.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "PATCH /api/users/:id/vincular-perfil",
+        "POST /api/users/vincular-perfil"
+      ],
+      "operacao": "vincular_perfil"
+    },
+      "oppus_id": 84,
+      "slice_id": "PRT-01",
+      "card_title": "PRT-01 — Middleware escopo CLIENTE / FORNECEDOR",
+      "status": "done",
+      "started_at": "2026-06-19T19:20:00.000Z",
+      "completed_at": "2026-06-19T19:35:00.000Z",
+      "trilha": "backlog",
+      "modulo": "portais",
+      "depends_on": [
+        "USR-01",
+        "USR-05"
+      ],
+      "rfs": [
+        "RF081",
+        "RF082"
+      ],
+      "modules_path": "backend/src/modules/portais",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-84-PRT-01-middleware-escopo-portais.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/portal/scope",
+        "/api/portal/cliente/me",
+        "/api/portal/fornecedor/me"
+      ],
+      "operacao": "portal_scope_middleware"
+    },
+    "OPPUS-85": {
+      "oppus_id": 85,
+      "slice_id": "PRT-02",
+      "card_title": "PRT-02 — Portal cliente (leitura v1)",
+      "status": "done",
+      "started_at": "2026-06-19T19:40:00.000Z",
+      "completed_at": "2026-06-19T19:55:00.000Z",
+      "trilha": "backlog",
+      "modulo": "portais",
+      "depends_on": [
+        "PRT-01",
+        "CLI-01",
+        "ORC-01",
+        "EVT-01",
+        "FIN-01a"
+      ],
+      "rfs": [
+        "RF073",
+        "RF074",
+        "RF075",
+        "RF076",
+        "RF077"
+      ],
+      "modules_path": "backend/src/modules/portais",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-85-PRT-02-portal-cliente-leitura-v1.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/portal/cliente/orcamentos",
+        "/api/portal/cliente/eventos",
+        "/api/portal/cliente/parcelas"
+      ],
+      "operacao": "portal_cliente_leitura"
+    },
+      "oppus_id": 86,
+      "slice_id": "PRT-03",
+      "card_title": "PRT-03 — Portal fornecedor (leitura v1)",
+      "status": "done",
+      "started_at": "2026-06-19T20:00:00.000Z",
+      "completed_at": "2026-06-19T20:15:00.000Z",
+      "trilha": "backlog",
+      "modulo": "portais",
+      "depends_on": [
+        "PRT-01",
+        "FOR-01",
+        "EVT-01"
+      ],
+      "rfs": [
+        "RF078",
+        "RF079",
+        "RF080"
+      ],
+      "modules_path": "backend/src/modules/portais",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-86-PRT-03-portal-fornecedor-leitura-v1.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "routes": [
+        "/api/portal/fornecedor/eventos",
+        "/api/portal/fornecedor/eventos/:eventoId",
+        "/api/portal/fornecedor/avaliacoes"
+      ],
+      "operacao": "portal_fornecedor_leitura"
+    },
+      "oppus_id": 87,
+      "slice_id": "PRT-04",
+      "card_title": "PRT-04 — Habilitação portais por `empresa_config`",
+      "status": "done",
+      "started_at": "2026-06-20T02:30:00.000Z",
+      "completed_at": "2026-06-20T03:09:26.079Z",
+      "trilha": "backlog",
+      "modulo": "portais",
+      "depends_on": [
+        "CFG-02",
+        "PRT-01"
+      ],
+      "rfs": [
+        "RF069b"
+      ],
+      "modules_path": "backend/src/modules/portais",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-87-PRT-04-habilitacao-portais-empresa-config.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {
+        "vault_slice": true,
+        "vault_endpoints": true,
+        "vault_evidencia_curl": true,
+        "vault_status_yaml": true,
+        "vault_estado_codigo": true,
+        "build": true,
+        "openapi": true,
+        "postman_local": true,
+        "postman_sync": true,
+        "curl": true
+      },
+      "operacao": "portal_habilitacao_middleware"
+    },
+      "oppus_id": 9,
+      "slice_id": "USR-05",
+      "card_title": "USR-05 — Roles, permissions e ACL",
+      "status": "done",
+      "trilha": "critica",
+      "modulo": "users",
+      "depends_on": [
+        "USR-02"
+      ],
+      "rfs": [
+        "RF053"
+      ],
+      "modules_path": "backend/src/modules/users",
+      "slice_vault": "C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/roadmap/slices/OPPUS-9-USR-05-roles-acl.md",
+      "anchor": false,
+      "injected": false,
+      "gates": {}
     }
-  }
+  },
+  "fontes": {
+    "critica": "roadmap/01-trilha-critica.md",
+    "paralela": "roadmap/02-trilha-paralela.md",
+    "backlog": "roadmap/03-backlog.md"
+  },
+  "trilhas": {
+    "critica": {
+      "doc": "roadmap/01-trilha-critica.md",
+      "status": "completed",
+      "execution_order": [
+        "OPPUS-20",
+        "OPPUS-21",
+        "OPPUS-22",
+        "OPPUS-26",
+        "OPPUS-27",
+        "OPPUS-28",
+        "OPPUS-29",
+        "OPPUS-30",
+        "OPPUS-31",
+        "OPPUS-34",
+        "OPPUS-35",
+        "OPPUS-36",
+        "OPPUS-38",
+        "OPPUS-39",
+        "OPPUS-42",
+        "OPPUS-59",
+        "OPPUS-46",
+        "OPPUS-47",
+        "OPPUS-53",
+        "OPPUS-55",
+        "OPPUS-56"
+      ],
+      "total": 21,
+      "concluidas": 21
+    },
+    "paralela": {
+      "doc": "roadmap/02-trilha-paralela.md",
+      "status": "completed",
+      "nota": "13/13 done — inclui OPPUS-67 REL-01 (2026-06-14)",
+      "execution_order": [
+        "OPPUS-23",
+        "OPPUS-24",
+        "OPPUS-25",
+        "OPPUS-57",
+        "OPPUS-61",
+        "OPPUS-70",
+        "OPPUS-71",
+        "OPPUS-72",
+        "OPPUS-41",
+        "OPPUS-32",
+        "OPPUS-48",
+        "OPPUS-44",
+        "OPPUS-67"
+      ],
+      "ready": [],
+      "done": [
+        "OPPUS-23",
+        "OPPUS-24",
+        "OPPUS-25",
+        "OPPUS-31",
+        "OPPUS-39",
+        "OPPUS-57",
+        "OPPUS-61",
+        "OPPUS-70",
+        "OPPUS-71",
+        "OPPUS-72",
+        "OPPUS-41",
+        "OPPUS-32",
+        "OPPUS-48",
+        "OPPUS-44",
+        "OPPUS-67"
+      ],
+      "apos_marcos": [],
+      "total": 13,
+      "concluidas": 13
+    },
+    "backlog": {
+      "doc": "roadmap/03-backlog.md",
+      "status": "completed",
+      "execution_order": [
+        "OPPUS-33",
+        "OPPUS-37",
+        "OPPUS-40",
+        "OPPUS-43",
+        "OPPUS-45",
+        "OPPUS-49",
+        "OPPUS-50",
+        "OPPUS-51",
+        "OPPUS-54",
+        "OPPUS-60",
+        "OPPUS-62",
+        "OPPUS-63",
+        "OPPUS-64",
+        "OPPUS-65",
+        "OPPUS-66",
+        "OPPUS-68",
+        "OPPUS-69",
+        "OPPUS-73",
+        "OPPUS-74",
+        "OPPUS-75",
+        "OPPUS-76",
+        "OPPUS-77",
+        "OPPUS-78",
+        "OPPUS-79",
+        "OPPUS-80",
+        "OPPUS-81",
+        "OPPUS-82",
+        "OPPUS-83",
+        "OPPUS-84",
+        "OPPUS-85",
+        "OPPUS-86",
+        "OPPUS-87"
+      ],
+      "done_fora_fila": [
+        "OPPUS-52",
+        "OPPUS-58"
+      ],
+      "ready_deps_ok": [
+        "OPPUS-33",
+        "OPPUS-37",
+        "OPPUS-40",
+        "OPPUS-43",
+        "OPPUS-45",
+        "OPPUS-50",
+        "OPPUS-51",
+        "OPPUS-60",
+        "OPPUS-62",
+        "OPPUS-63",
+        "OPPUS-68",
+        "OPPUS-73",
+        "OPPUS-74",
+        "OPPUS-75",
+        "OPPUS-76",
+        "OPPUS-77",
+        "OPPUS-78",
+        "OPPUS-79",
+        "OPPUS-84"
+      ],
+      "bloqueados_cadeia": [
+        "OPPUS-49",
+        "OPPUS-54",
+        "OPPUS-64",
+        "OPPUS-65",
+        "OPPUS-66",
+        "OPPUS-69",
+        "OPPUS-80",
+        "OPPUS-81",
+        "OPPUS-82",
+        "OPPUS-83",
+        "OPPUS-85",
+        "OPPUS-86",
+        "OPPUS-87"
+      ],
+      "grupos": {
+        "ident": [
+          "OPPUS-79",
+          "OPPUS-80",
+          "OPPUS-81",
+          "OPPUS-82",
+          "OPPUS-83"
+        ],
+        "portais": [
+          "OPPUS-84",
+          "OPPUS-85",
+          "OPPUS-86",
+          "OPPUS-87"
+        ],
+        "notificacoes": [
+          "OPPUS-63",
+          "OPPUS-64",
+          "OPPUS-65",
+          "OPPUS-66"
+        ],
+        "relatorios": [
+          "OPPUS-68",
+          "OPPUS-69"
+        ],
+        "exports": [
+          "OPPUS-73",
+          "OPPUS-74",
+          "OPPUS-75",
+          "OPPUS-76",
+          "OPPUS-77",
+          "OPPUS-78"
+        ]
+      },
+      "total": 32,
+      "concluidas": 32,
+      "concluidas_historico": 2
+    }
+  },
+  "execution_order_paralela": [
+    "OPPUS-23",
+    "OPPUS-24",
+    "OPPUS-25",
+    "OPPUS-57",
+    "OPPUS-61",
+    "OPPUS-70",
+    "OPPUS-71",
+    "OPPUS-72",
+    "OPPUS-41",
+    "OPPUS-32",
+    "OPPUS-48",
+    "OPPUS-44",
+    "OPPUS-67"
+  ],
+  "execution_order_backlog": [
+    "OPPUS-33",
+    "OPPUS-37",
+    "OPPUS-40",
+    "OPPUS-43",
+    "OPPUS-45",
+    "OPPUS-49",
+    "OPPUS-50",
+    "OPPUS-51",
+    "OPPUS-54",
+    "OPPUS-60",
+    "OPPUS-62",
+    "OPPUS-63",
+    "OPPUS-64",
+    "OPPUS-65",
+    "OPPUS-66",
+    "OPPUS-68",
+    "OPPUS-69",
+    "OPPUS-73",
+    "OPPUS-74",
+    "OPPUS-75",
+    "OPPUS-76",
+    "OPPUS-77",
+    "OPPUS-78",
+    "OPPUS-79",
+    "OPPUS-80",
+    "OPPUS-81",
+    "OPPUS-82",
+    "OPPUS-83",
+    "OPPUS-84",
+    "OPPUS-85",
+    "OPPUS-86",
+    "OPPUS-87"
+  ]
 }

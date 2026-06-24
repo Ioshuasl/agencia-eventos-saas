@@ -1,4 +1,6 @@
 import bcrypt from 'bcrypt';
+import type { Transaction } from 'sequelize';
+import sequelize from '../../../shared/config/database.js';
 import { AppError } from '../../../shared/utils/app_error.js';
 import {
   buildPaginatedResult,
@@ -16,18 +18,25 @@ import type { ListUsersQuerySchema } from '../schemas/user_schema.js';
 
 export class UserService {
   async create(data: CreateUserInput): Promise<UserPublic> {
+    return sequelize.transaction((transaction) => this.createInTransaction(data, transaction));
+  }
+
+  async createInTransaction(
+    data: CreateUserInput,
+    transaction: Transaction,
+  ): Promise<UserPublic> {
     await this.assertEmailAvailable(data.email);
     if (data.username) {
       await this.assertUsernameAvailable(data.username);
     }
 
     const senha_hash = await bcrypt.hash(data.senha, 10);
-    const user = await userRepository.create({ ...data, senha_hash });
+    const user = await userRepository.create({ ...data, senha_hash }, transaction);
     return toUserPublic(user);
   }
 
-  async findById(id: number): Promise<UserPublic> {
-    const user = await userRepository.findById(id);
+  async findById(id: number, transaction?: Transaction): Promise<UserPublic> {
+    const user = await userRepository.findById(id, transaction);
     if (!user) {
       throw new AppError(404, 'Usuário não encontrado');
     }
@@ -70,6 +79,13 @@ export class UserService {
       throw new AppError(404, 'Usuário não encontrado');
     }
     return toUserPublic(updated);
+  }
+
+  async updateAtivo(id: number, ativo: boolean, transaction?: Transaction): Promise<void> {
+    const updated = await userRepository.update(id, { ativo }, transaction);
+    if (!updated) {
+      throw new AppError(404, 'Usuário não encontrado');
+    }
   }
 
   async deactivate(id: number, actorId: number): Promise<UserPublic> {

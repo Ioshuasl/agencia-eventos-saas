@@ -5,7 +5,7 @@ import {
   type PaginatedResult,
 } from '../../../shared/utils/pagination.js';
 import { AppError } from '../../../shared/utils/app_error.js';
-import { clienteRepository } from '../../clientes/repositories/cliente_repository.js';
+import { clientesPublic } from '../../clientes/clientes_public.js';
 import { ORCAMENTO_STATUS } from '../enum/index.js';
 import type {
   CreateOrcamentoInput,
@@ -125,10 +125,7 @@ export class OrcamentoService {
   }
 
   private async assertClienteExists(clienteId: number): Promise<void> {
-    const cliente = await clienteRepository.findById(clienteId);
-    if (!cliente) {
-      throw new AppError(404, 'Cliente não encontrado');
-    }
+    const cliente = await clientesPublic.findById(clienteId);
     if (!cliente.ativo) {
       throw new AppError(409, 'Cliente inativo não pode receber orçamento');
     }

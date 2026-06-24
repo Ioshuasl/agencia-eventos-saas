@@ -1,4 +1,5 @@
 import sequelize from '../../../shared/config/database.js';
+import type { Transaction } from 'sequelize';
 import {
   buildPaginatedResult,
   parsePagination,
@@ -6,8 +7,7 @@ import {
 } from '../../../shared/utils/pagination.js';
 import { AppError } from '../../../shared/utils/app_error.js';
 import { enderecoRepository } from '../../enderecos/repositories/endereco_repository.js';
-import { USER_TIPO } from '../../users/enum/index.js';
-import { userRepository } from '../../users/repositories/user_repository.js';
+import { USER_TIPO, userService } from '../../users/users_public.js';
 import type {
   CreateFornecedorInput,
   FornecedorPublic,
@@ -33,7 +33,66 @@ export class FornecedorService {
 
     await this.assertCnpjAvailable(data.cnpj);
 
-    return sequelize.transaction((transaction) => fornecedorRepository.create(data, transaction));
+    return sequelize.transaction((transaction) => this.createInTransaction(data, transaction));
+  }
+
+  async createInTransaction(
+    data: CreateFornecedorInput,
+    transaction: Transaction,
+  ): Promise<FornecedorPublic> {
+    if (data.endereco_id != null && data.endereco) {
+      throw new AppError(400, 'Informe endereco_id ou endereco aninhado, não ambos');
+    }
+
+    if (data.endereco_id != null) {
+      await this.assertEnderecoExists(data.endereco_id);
+    }
+
+    if (data.user_id != null) {
+      await this.assertUserAvailableForFornecedor(data.user_id, undefined, transaction);
+    }
+
+    await this.assertCnpjAvailable(data.cnpj);
+
+    return fornecedorRepository.create(data, transaction);
+  }
+
+  async updateAtivo(
+    id: number,
+    ativo: boolean,
+    transaction?: Transaction,
+  ): Promise<FornecedorPublic> {
+    const current = await this.findById(id);
+    const run = async (tx: Transaction) => {
+      const updated = await fornecedorRepository.update(id, current, { ativo }, tx);
+      if (!updated) {
+        throw new AppError(404, 'Fornecedor não encontrado');
+      }
+      return updated;
+    };
+    if (transaction) {
+      return run(transaction);
+    }
+    return sequelize.transaction(run);
+  }
+
+  async vincularContaInTransaction(
+    id: number,
+    userId: number,
+    transaction: Transaction,
+  ): Promise<FornecedorPublic> {
+    await this.assertUserAvailableForFornecedor(userId, id, transaction);
+    const current = await this.findById(id);
+    const updated = await fornecedorRepository.update(
+      id,
+      current,
+      { user_id: userId, ativo: true },
+      transaction,
+    );
+    if (!updated) {
+      throw new AppError(404, 'Fornecedor não encontrado');
+    }
+    return updated;
   }
 
   async list(query: ListFornecedoresQuerySchema): Promise<PaginatedResult<FornecedorPublic>> {
@@ -58,6 +117,14 @@ export class FornecedorService {
       throw new AppError(404, 'Fornecedor não encontrado');
     }
     return fornecedor;
+  }
+
+  async findByUserId(userId: number): Promise<FornecedorPublic | null> {
+    const fornecedor = await fornecedorRepository.findByUserId(userId);
+    if (!fornecedor) {
+      return null;
+    }
+    return this.findById(fornecedor.id);
   }
 
   async update(id: number, data: UpdateFornecedorInput): Promise<FornecedorPublic> {
@@ -129,11 +196,9 @@ export class FornecedorService {
   private async assertUserAvailableForFornecedor(
     userId: number,
     excludeFornecedorId?: number,
+    transaction?: Transaction,
   ): Promise<void> {
-    const user = await userRepository.findById(userId);
-    if (!user) {
-      throw new AppError(404, 'Usuário não encontrado');
-    }
+    const user = await userService.findById(userId, transaction);
 
     if (user.tipo !== USER_TIPO.FORNECEDOR) {
       throw new AppError(409, 'Usuário deve ser do tipo FORNECEDOR');

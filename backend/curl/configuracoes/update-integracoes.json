@@ -1,0 +1,22 @@
+{
+  "integracoes": [
+    {
+      "provedor": "evolution",
+      "chave": "api_url",
+      "valor": "https://evolution.example.com",
+      "ativo": true
+    },
+    {
+      "provedor": "evolution",
+      "chave": "api_key",
+      "valor": "evolution-secret-key",
+      "ativo": true
+    },
+    {
+      "provedor": "openai",
+      "chave": "api_key",
+      "valor": "sk-test-openai",
+      "ativo": false
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "nome": "Promotora Sem Fotos",
+  "cpf": "52998224725",
+  "email": "promotora.sem.fotos@example.com",
+  "senha": "senha123",
+  "telefone": "48999991004",
+  "tipo": "freelancer",
+  "funcao_padrao_id": 2,
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Promotora Teste",
+    "numero": "40",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

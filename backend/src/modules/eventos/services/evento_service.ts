@@ -1,4 +1,5 @@
 import { differenceInCalendarDays } from 'date-fns';
+import type { Transaction } from 'sequelize';
 import sequelize from '../../../shared/config/database.js';
 import {
   buildPaginatedResult,
@@ -6,7 +7,7 @@ import {
   type PaginatedResult,
 } from '../../../shared/utils/pagination.js';
 import { AppError } from '../../../shared/utils/app_error.js';
-import { orcamentoService } from '../../orcamentos/services/orcamento_service.js';
+import { orcamentosPublic } from '../../orcamentos/orcamentos_public.js';
 import { EVENTO_STATUS } from '../enum/index.js';
 import {
   MAX_EVENTO_DURACAO_DIAS,
@@ -33,29 +34,64 @@ const CANCELLABLE_STATUSES = new Set<string>([
 
 export class EventoService {
   async create(data: CreateEventoInput): Promise<EventoPublic> {
-    const orcamento = await orcamentoService.findById(data.orcamento_id);
+    const orcamento = await orcamentosPublic.findById(data.orcamento_id);
     this.assertDatasValidas(data.data_inicio, data.data_fim);
+    await this.assertNoActiveEventoForOrcamento(data.orcamento_id);
 
-    const existing = await eventoRepository.findByOrcamentoId(data.orcamento_id);
-    if (existing && existing.status !== EVENTO_STATUS.CANCELADO) {
-      throw new AppError(409, 'Já existe evento vinculado a este orçamento');
-    }
-
-    const duracaoTipo = resolveDuracaoTipo(data.data_inicio, data.data_fim, data.duracao_tipo);
     const valorPrevisto = data.valor_previsto ?? orcamento.valor_total;
     const valorRealizado = data.valor_realizado ?? 0;
 
     return sequelize.transaction((transaction) =>
-      eventoRepository.create(
+      this.createInTransaction(
         {
           ...data,
-          status: EVENTO_STATUS.PLANEJAMENTO,
-          duracao_tipo: duracaoTipo,
           valor_previsto: valorPrevisto,
           valor_realizado: valorRealizado,
         },
         transaction,
+        orcamento.valor_total,
       ),
+    );
+  }
+
+  async assertNoActiveEventoForOrcamento(orcamentoId: number): Promise<void> {
+    const existing = await eventoRepository.findByOrcamentoId(orcamentoId);
+    if (existing && existing.status !== EVENTO_STATUS.CANCELADO) {
+      throw new AppError(409, 'Já existe evento vinculado a este orçamento');
+    }
+  }
+
+  async createInTransaction(
+    data: CreateEventoInput,
+    transaction: Transaction,
+    orcamentoValorTotal?: number,
+  ): Promise<EventoPublic> {
+    this.assertDatasValidas(data.data_inicio, data.data_fim);
+
+    const existing = await eventoRepository.findByOrcamentoId(data.orcamento_id, transaction);
+    if (existing && existing.status !== EVENTO_STATUS.CANCELADO) {
+      throw new AppError(409, 'Já existe evento vinculado a este orçamento');
+    }
+
+    let valorBase = orcamentoValorTotal;
+    if (valorBase === undefined) {
+      const orcamento = await orcamentosPublic.findById(data.orcamento_id);
+      valorBase = orcamento.valor_total;
+    }
+
+    const duracaoTipo = resolveDuracaoTipo(data.data_inicio, data.data_fim, data.duracao_tipo);
+    const valorPrevisto = data.valor_previsto ?? valorBase;
+    const valorRealizado = data.valor_realizado ?? 0;
+
+    return eventoRepository.create(
+      {
+        ...data,
+        status: EVENTO_STATUS.PLANEJAMENTO,
+        duracao_tipo: duracaoTipo,
+        valor_previsto: valorPrevisto,
+        valor_realizado: valorRealizado,
+      },
+      transaction,
     );
   }
 
@@ -83,6 +119,35 @@ export class EventoService {
     );
 
     return buildPaginatedResult(rows, count, pagination);
+  }
+
+  async listEmAndamento(limit = 500): Promise<EventoListItem[]> {
+    const { rows } = await eventoRepository.findAndCountAll(
+      { status: EVENTO_STATUS.EM_ANDAMENTO },
+      0,
+      limit,
+    );
+    return rows;
+  }
+
+  async listAtivos(limit = 500): Promise<EventoListItem[]> {
+    const [planejamento, emAndamento] = await Promise.all([
+      eventoRepository.findAndCountAll({ status: EVENTO_STATUS.PLANEJAMENTO }, 0, limit),
+      eventoRepository.findAndCountAll({ status: EVENTO_STATUS.EM_ANDAMENTO }, 0, limit),
+    ]);
+
+    return [...planejamento.rows, ...emAndamento.rows].sort((a, b) => b.id - a.id);
+  }
+
+  async countByStatus(
+    dataInicio?: string,
+    dataFim?: string,
+  ): Promise<Record<(typeof EVENTO_STATUS)[keyof typeof EVENTO_STATUS], number>> {
+    return eventoRepository.countByStatus(dataInicio, dataFim);
+  }
+
+  async countByMonth(dataInicio: string, dataFim: string): Promise<Map<string, number>> {
+    return eventoRepository.countByMonth(dataInicio, dataFim);
   }
 
   async update(id: number, data: UpdateEventoInput): Promise<EventoPublic> {
@@ -165,6 +230,14 @@ export class EventoService {
   }
 
   assertBudgetEditable(evento: EventoPublic): void {
+    this.assertEditable(evento);
+  }
+
+  assertMembrosEditable(evento: EventoPublic): void {
+    this.assertEditable(evento);
+  }
+
+  assertFornecedoresEditable(evento: EventoPublic): void {
     this.assertEditable(evento);
   }
 

@@ -35,6 +35,17 @@ const DEFAULT_PERMISSIONS = [
   'equipe:write',
   'financeiro:read',
   'financeiro:write',
+  'formularios:read',
+  'formularios:write',
+  'checklist:read',
+  'checklist:write',
+  'dashboard:read',
+  'dashboard:write',
+  'relatorios:read',
+  'notificacoes:read',
+  'notificacoes:write',
+  'autocadastros:read',
+  'autocadastros:write',
 ] as const;
 
 const ADMIN_ROLE_NAME = 'admin';

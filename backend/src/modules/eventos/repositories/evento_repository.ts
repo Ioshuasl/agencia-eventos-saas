@@ -1,4 +1,4 @@
-import { Op, type Transaction, type WhereOptions } from 'sequelize';
+import { Op, QueryTypes, type Transaction, type WhereOptions } from 'sequelize';
 import sequelize from '../../../shared/config/database.js';
 import { Orcamento } from '../../orcamentos/models/orcamento_model.js';
 import type {
@@ -9,7 +9,7 @@ import type {
   ListEventosFilters,
   UpdateEventoInput,
 } from '../interfaces/evento_interface.js';
-import type { EventoStatus } from '../enum/index.js';
+import { EVENTO_STATUS_VALUES, type EventoStatus } from '../enum/index.js';
 import { EventoStatusLog } from '../models/evento_status_log_model.js';
 import { EventoCronogramaEtapa } from '../models/evento_cronograma_etapa_model.js';
 import { EventoBudgetItem } from '../models/evento_budget_item_model.js';
@@ -84,13 +84,90 @@ function buildListWhere(filters: ListEventosFilters): WhereOptions {
   return { [Op.and]: conditions };
 }
 
+type CountByStatusRow = { status: EventoStatus; total: string | number };
+type CountByMonthRow = { periodo: string; total: string | number };
+
 export class EventoRepository {
+  async countByStatus(
+    dataInicio?: string,
+    dataFim?: string,
+  ): Promise<Record<EventoStatus, number>> {
+    const conditions: string[] = [];
+    const replacements: Record<string, string> = {};
+
+    if (dataInicio !== undefined) {
+      conditions.push('e.data_inicio >= :dataInicio');
+      replacements.dataInicio = dataInicio;
+    }
+    if (dataFim !== undefined) {
+      conditions.push('e.data_inicio <= :dataFim');
+      replacements.dataFim = dataFim;
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const rows = await sequelize.query<CountByStatusRow>(
+      `
+      SELECT e.status, COUNT(*) AS total
+      FROM eventos e
+      ${whereClause}
+      GROUP BY e.status
+      `,
+      {
+        replacements,
+        type: QueryTypes.SELECT,
+      },
+    );
+
+    const result = Object.fromEntries(
+      EVENTO_STATUS_VALUES.map((status) => [status, 0]),
+    ) as Record<EventoStatus, number>;
+
+    for (const row of rows) {
+      result[row.status] = toNumber(row.total);
+    }
+
+    return result;
+  }
+
+  async countByMonth(dataInicio: string, dataFim: string): Promise<Map<string, number>> {
+    const rows = await sequelize.query<CountByMonthRow>(
+      `
+      SELECT to_char(e.data_inicio, 'YYYY-MM') AS periodo,
+             COUNT(*) AS total
+      FROM eventos e
+      WHERE e.data_inicio BETWEEN :dataInicio AND :dataFim
+      GROUP BY 1
+      ORDER BY 1
+      `,
+      {
+        replacements: { dataInicio, dataFim },
+        type: QueryTypes.SELECT,
+      },
+    );
+
+    const map = new Map<string, number>();
+    for (const row of rows) {
+      map.set(row.periodo, toNumber(row.total));
+    }
+    return map;
+  }
+
   async findById(id: number, transaction?: Transaction): Promise<EventoPublic | null> {
     const row = (await Evento.findByPk(id, {
       include: [...includeOrcamento],
       transaction,
     })) as EventoRow | null;
     return row ? toPublic(row) : null;
+  }
+
+  async findByIds(ids: number[]): Promise<EventoAttributes[]> {
+    if (ids.length === 0) return [];
+    const rows = await Evento.findAll({
+      where: { id: { [Op.in]: ids } },
+      order: [['id', 'ASC']],
+    });
+    return rows.map(toEventoAttributes);
   }
 
   async findByOrcamentoId(

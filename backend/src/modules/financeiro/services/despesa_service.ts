@@ -1,13 +1,20 @@
 import sequelize from '../../../shared/config/database.js';
+import { getS3BucketName } from '../../../shared/config/s3.js';
+import {
+  StorageFolders,
+  deleteFromS3,
+  uploadToS3,
+  type MulterMemoryFile,
+} from '../../../shared/integrations/storage/index.js';
 import { AppError } from '../../../shared/utils/app_error.js';
 import {
   buildPaginatedResult,
   parsePagination,
   type PaginatedResult,
 } from '../../../shared/utils/pagination.js';
-import { eventoRepository } from '../../eventos/repositories/evento_repository.js';
-import { fornecedorRepository } from '../../fornecedores/repositories/fornecedor_repository.js';
-import { membroRepository } from '../../equipe/repositories/membro_repository.js';
+import { eventosPublic } from '../../eventos/eventos_public.js';
+import { fornecedoresPublic } from '../../fornecedores/fornecedores_public.js';
+import { equipePublic } from '../../equipe/equipe_public.js';
 import { DESPESA_STATUS, DESPESA_TIPO } from '../enum/index.js';
 import type {
   CreateDespesaInput,
@@ -21,6 +28,13 @@ import type {
   ListDespesasQuerySchema,
   UpdateDespesaSchema,
 } from '../schemas/despesa_schema.js';
+import { COMPROVANTE_ALLOWED_MIME_TYPES } from '../schemas/comprovante_schema.js';
+
+function isS3Configured(): boolean {
+  return Boolean(
+    getS3BucketName() && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY,
+  );
+}
 
 export class DespesaService {
   async create(data: CreateDespesaSchema): Promise<DespesaPublic> {
@@ -106,6 +120,62 @@ export class DespesaService {
     return updated;
   }
 
+  async uploadComprovante(id: number, file?: MulterMemoryFile): Promise<DespesaPublic> {
+    if (!file) {
+      throw new AppError(400, 'Arquivo é obrigatório — use campo multipart "comprovante"');
+    }
+
+    const allowedMimes = new Set<string>(COMPROVANTE_ALLOWED_MIME_TYPES);
+    if (!allowedMimes.has(file.mimetype)) {
+      throw new AppError(400, 'Arquivo deve ser PDF, JPEG, PNG ou WebP');
+    }
+
+    const current = await this.findById(id);
+    this.assertEditable(current);
+
+    if (!isS3Configured()) {
+      throw new AppError(
+        503,
+        'Armazenamento S3 não configurado — defina AWS_BUCKET_NAME e credenciais AWS',
+      );
+    }
+
+    const upload = await uploadToS3(file, StorageFolders.comprovantes);
+
+    try {
+      const updated = await sequelize.transaction(async (transaction) => {
+        const result = await despesaRepository.update(
+          id,
+          { comprovante_url: upload.url },
+          transaction,
+        );
+
+        if (!result) {
+          throw new AppError(404, 'Despesa não encontrada');
+        }
+
+        return result;
+      });
+
+      if (current.comprovante_url) {
+        try {
+          await deleteFromS3(current.comprovante_url);
+        } catch {
+          // Substituição segue mesmo com falha na remoção do arquivo anterior.
+        }
+      }
+
+      return updated;
+    } catch (error) {
+      try {
+        await deleteFromS3(upload.url);
+      } catch {
+        // Rollback best-effort do upload órfão.
+      }
+      throw error;
+    }
+  }
+
   async pagar(id: number): Promise<DespesaPublic> {
     const current = await this.findById(id);
     if (current.status === DESPESA_STATUS.CANCELADA) {
@@ -137,21 +207,18 @@ export class DespesaService {
 
   private async assertVinculosValidos(data: CreateDespesaSchema): Promise<void> {
     if (data.evento_id != null) {
-      const evento = await eventoRepository.findById(data.evento_id);
+      const evento = await eventosPublic.findByIdNullable(data.evento_id);
       if (!evento) {
         throw new AppError(404, 'Evento não encontrado');
       }
     }
 
     if (data.membro_id != null) {
-      const membro = await membroRepository.findById(data.membro_id);
-      if (!membro) {
-        throw new AppError(404, 'Membro não encontrado');
-      }
+      await equipePublic.findMembroById(data.membro_id);
     }
 
     if (data.fornecedor_id != null) {
-      const fornecedor = await fornecedorRepository.findById(data.fornecedor_id);
+      const fornecedor = await fornecedoresPublic.findByIdNullable(data.fornecedor_id);
       if (!fornecedor) {
         throw new AppError(404, 'Fornecedor não encontrado');
       }

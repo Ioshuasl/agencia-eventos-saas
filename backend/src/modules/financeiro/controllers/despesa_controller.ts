@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { ACTIVITY_ACAO, ACTIVITY_ENTIDADE, logUserActivity } from '../../users/helpers/activity_log_helper.js';
+import { uploadComprovanteParamSchema } from '../schemas/comprovante_schema.js';
 import {
   createDespesaSchema,
   despesaIdParamSchema,
@@ -76,6 +77,23 @@ export class DespesaController {
         acao: ACTIVITY_ACAO.DEACTIVATE,
         entidade: ACTIVITY_ENTIDADE.DESPESAS,
         entidade_id: despesa.id,
+      });
+      res.status(200).json(despesa);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  uploadComprovante = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = uploadComprovanteParamSchema.parse(req.params);
+      const despesa = await despesaService.uploadComprovante(id, req.file);
+      logUserActivity(req, {
+        userId: req.user!.id,
+        acao: ACTIVITY_ACAO.UPDATE,
+        entidade: ACTIVITY_ENTIDADE.DESPESAS,
+        entidade_id: despesa.id,
+        metadata: { acao: 'upload_comprovante' },
       });
       res.status(200).json(despesa);
     } catch (error) {

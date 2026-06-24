@@ -1,0 +1,16 @@
+{
+  "tipo": "PF",
+  "nome": "Maria Silva",
+  "cpf": "52998224725",
+  "email": "maria.cliente@example.com",
+  "telefone": "48999990000",
+  "classificacao": "corporativo",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Felipe Schmidt",
+    "numero": "100",
+    "bairro": "Centro",
+    "cidade": "Florianópolis",
+    "uf": "SC"
+  }
+}

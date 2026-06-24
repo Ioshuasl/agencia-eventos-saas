@@ -1,0 +1,15 @@
+{
+  "tipo": "PF",
+  "nome": "Cliente Convite Assistido",
+  "cpf": "86828517009",
+  "email": "convite.assistido@example.com",
+  "telefone": "48999992001",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Convite",
+    "numero": "5",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

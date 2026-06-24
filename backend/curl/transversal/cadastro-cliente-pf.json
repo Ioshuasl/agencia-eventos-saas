@@ -1,0 +1,17 @@
+{
+  "tipo": "PF",
+  "nome": "Auto Cadastro Cliente PF",
+  "cpf": "39053344705",
+  "email": "autocad.cliente.pf@example.com",
+  "senha": "senha123",
+  "telefone": "48999991001",
+  "classificacao": "corporativo",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Auto Cadastro",
+    "numero": "10",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "nome": "Checklist Entrada Evento v2",
+  "ativo": true,
+  "campos": [
+    { "label": "Nome", "tipo": "texto", "obrigatorio": true, "ordem": 0 },
+    { "label": "Documento", "tipo": "texto", "obrigatorio": false, "ordem": 1 }
+  ]
+}

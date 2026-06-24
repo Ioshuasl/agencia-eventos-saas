@@ -1,4 +1,5 @@
-import { Op, type Transaction, type WhereOptions } from 'sequelize';
+import { Op, QueryTypes, type Transaction, type WhereOptions } from 'sequelize';
+import sequelize from '../../../shared/config/database.js';
 import {
   RECEITA_PARCELA_STATUS,
   RECEITA_STATUS,
@@ -12,6 +13,7 @@ import type {
   ReceitaPublic,
   UpdateReceitaInput,
 } from '../interfaces/receita_interface.js';
+import type { FinanceiroAlertaParcela } from '../interfaces/financeiro_alerta_interface.js';
 import type {
   CreateReceitaParcelaInput,
   ReceitaParcelaAttributes,
@@ -62,6 +64,24 @@ const includeParcelas = [{ model: ReceitaParcela, as: 'parcelas', required: fals
 function todayDateOnly(): string {
   return new Date().toISOString().slice(0, 10);
 }
+
+function addDaysDateOnly(base: string, days: number): string {
+  const date = new Date(`${base}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+type ParcelaAlertaRow = {
+  parcela_id: number;
+  receita_id: number;
+  evento_id: number;
+  evento_nome: string | null;
+  cliente_id: number;
+  cliente_nome: string | null;
+  valor: string | number;
+  vencimento: string;
+  status: ReceitaParcelaStatus;
+};
 
 export function resolveParcelaStatus(
   status: ReceitaParcelaStatus,
@@ -136,6 +156,75 @@ export class ReceitaRepository {
     );
   }
 
+  async syncAllOverdueParcelas(transaction?: Transaction): Promise<void> {
+    const today = todayDateOnly();
+    await ReceitaParcela.update(
+      { status: RECEITA_PARCELA_STATUS.VENCIDO },
+      {
+        where: {
+          status: RECEITA_PARCELA_STATUS.PENDENTE,
+          vencimento: { [Op.lt]: today },
+        },
+        transaction,
+      },
+    );
+  }
+
+  async listParcelasAlerta(
+    diasAntecedencia: number,
+    transaction?: Transaction,
+  ): Promise<FinanceiroAlertaParcela[]> {
+    await this.syncAllOverdueParcelas(transaction);
+
+    const limite = addDaysDateOnly(todayDateOnly(), diasAntecedencia);
+    const rows = await sequelize.query<ParcelaAlertaRow>(
+      `
+      SELECT
+        rp.id AS parcela_id,
+        rp.receita_id,
+        r.evento_id,
+        e.nome AS evento_nome,
+        r.cliente_id,
+        COALESCE(cpf.nome, pj.razao_social) AS cliente_nome,
+        rp.valor,
+        rp.vencimento::text AS vencimento,
+        rp.status::text AS status
+      FROM receita_parcelas rp
+      INNER JOIN receitas r ON r.id = rp.receita_id
+      LEFT JOIN eventos e ON e.id = r.evento_id
+      LEFT JOIN clientes c ON c.id = r.cliente_id
+      LEFT JOIN clientes_pf cpf ON cpf.cliente_id = c.id
+      LEFT JOIN clientes_pj pj ON pj.cliente_id = c.id
+      WHERE r.status <> :receitaCancelada
+        AND rp.status IN (:statusPendente, :statusVencido)
+        AND rp.vencimento <= :limite
+      ORDER BY rp.vencimento ASC, rp.id ASC
+      `,
+      {
+        replacements: {
+          receitaCancelada: RECEITA_STATUS.CANCELADA,
+          statusPendente: RECEITA_PARCELA_STATUS.PENDENTE,
+          statusVencido: RECEITA_PARCELA_STATUS.VENCIDO,
+          limite,
+        },
+        type: QueryTypes.SELECT,
+        transaction,
+      },
+    );
+
+    return rows.map((row) => ({
+      parcela_id: row.parcela_id,
+      receita_id: row.receita_id,
+      evento_id: row.evento_id,
+      evento_nome: row.evento_nome,
+      cliente_id: row.cliente_id,
+      cliente_nome: row.cliente_nome,
+      valor: roundMoney(toNumber(row.valor)),
+      vencimento: String(row.vencimento),
+      status: row.status,
+    }));
+  }
+
   async syncReceitaStatus(receitaId: number, transaction?: Transaction): Promise<void> {
     const row = (await Receita.findByPk(receitaId, {
       include: [...includeParcelas],
@@ -182,6 +271,26 @@ export class ReceitaRepository {
 
     const row = await Receita.findOne({ where, transaction });
     return row ? toReceitaAttributes(row) : null;
+  }
+
+  async findAllByEventoId(eventoId: number): Promise<ReceitaPublic[]> {
+    const rows = await Receita.findAll({
+      where: {
+        evento_id: eventoId,
+        status: { [Op.ne]: RECEITA_STATUS.CANCELADA },
+      },
+      include: [...includeParcelas],
+      order: [['created_at', 'DESC']],
+    });
+
+    const publicRows: ReceitaPublic[] = [];
+    for (const row of rows as ReceitaRow[]) {
+      const id = toReceitaAttributes(row).id;
+      const synced = await this.findById(id);
+      if (synced) publicRows.push(synced);
+    }
+
+    return publicRows;
   }
 
   async findAndCountAll(

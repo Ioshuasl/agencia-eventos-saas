@@ -1,7 +1,7 @@
 import type { EnderecoAttributes } from '../../enderecos/interfaces/endereco_interface.js';
 import type { CreateEnderecoInput } from '../../enderecos/interfaces/endereco_interface.js';
 import type { MembroAttributes } from '../../users/interfaces/membro_interface.js';
-import type { MembroTipo, PixTipo } from '../../users/enum/index.js';
+import type { MembroTipo, PixTipo } from '../../users/users_public.js';
 import type { FuncaoAttributes } from './funcao_interface.js';
 import type { MembroTagAttributes } from './membro_tag_interface.js';
 

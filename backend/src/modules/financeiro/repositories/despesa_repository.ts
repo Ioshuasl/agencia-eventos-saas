@@ -83,6 +83,19 @@ export class DespesaRepository {
     return row ? toPublic(row) : null;
   }
 
+  async findAllByEventoId(eventoId: number): Promise<DespesaPublic[]> {
+    const rows = await Despesa.findAll({
+      where: {
+        evento_id: eventoId,
+        status: { [Op.ne]: DESPESA_STATUS.CANCELADA },
+      },
+      include: includeDetails,
+      order: [['created_at', 'DESC']],
+    });
+
+    return (rows as DespesaRow[]).map(toPublic);
+  }
+
   async findAndCountAll(
     filters: ListDespesasFilters,
     offset: number,

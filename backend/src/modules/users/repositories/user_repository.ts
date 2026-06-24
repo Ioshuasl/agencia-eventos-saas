@@ -37,8 +37,8 @@ export class UserRepository {
     return toAttributes(row);
   }
 
-  async findById(id: number): Promise<UserAttributes | null> {
-    const row = await User.findByPk(id);
+  async findById(id: number, transaction?: Transaction): Promise<UserAttributes | null> {
+    const row = await User.findByPk(id, { transaction });
     return row ? toAttributes(row) : null;
   }
 

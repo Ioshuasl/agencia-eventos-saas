@@ -1,0 +1,13 @@
+{
+  "nome": "Checklist Entrada Evento",
+  "tipo": "entrada",
+  "ativo": true,
+  "campos": [
+    { "label": "Nome completo", "tipo": "texto", "obrigatorio": true, "ordem": 0 },
+    { "label": "Idade", "tipo": "numero", "obrigatorio": false, "ordem": 1 },
+    { "label": "Data evento", "tipo": "data", "obrigatorio": true, "ordem": 2 },
+    { "label": "Turno", "tipo": "selecao", "obrigatorio": true, "ordem": 3 },
+    { "label": "Aceito termos", "tipo": "checkbox", "obrigatorio": true, "ordem": 4 },
+    { "label": "Foto crachá", "tipo": "imagem", "obrigatorio": false, "ordem": 5 }
+  ]
+}

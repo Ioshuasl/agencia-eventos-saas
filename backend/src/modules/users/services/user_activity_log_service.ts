@@ -24,6 +24,13 @@ export class UserActivityLogService {
     return log;
   }
 
+  async findCadastralForCliente(
+    clienteId: number,
+    representanteIds: number[],
+  ): Promise<UserActivityLogPublic[]> {
+    return userActivityLogRepository.findCadastralForCliente(clienteId, representanteIds);
+  }
+
   async list(
     query: ListActivityLogQuerySchema,
   ): Promise<PaginatedResult<UserActivityLogPublic>> {

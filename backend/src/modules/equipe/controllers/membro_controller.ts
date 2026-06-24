@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
-import { ACTIVITY_ACAO, ACTIVITY_ENTIDADE, logUserActivity } from '../../users/helpers/activity_log_helper.js';
+import { ACTIVITY_ACAO, ACTIVITY_ENTIDADE, logUserActivity } from '../../users/users_public.js';
+import { agendaMembroQuerySchema } from '../schemas/diaria_schema.js';
 import {
   createMembroSchema,
   listMembrosQuerySchema,
@@ -7,6 +8,7 @@ import {
   setMembroTagsSchema,
   updateMembroSchema,
 } from '../schemas/membro_schema.js';
+import { diariaService } from '../services/diaria_service.js';
 import { membroService } from '../services/membro_service.js';
 
 export class MembroController {
@@ -15,6 +17,17 @@ export class MembroController {
       const query = listMembrosQuerySchema.parse(req.query);
       const result = await membroService.list(query);
       res.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getAgenda = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = membroIdParamSchema.parse(req.params);
+      const query = agendaMembroQuerySchema.parse(req.query);
+      const agenda = await diariaService.getAgendaMembro(id, query);
+      res.status(200).json(agenda);
     } catch (error) {
       next(error);
     }

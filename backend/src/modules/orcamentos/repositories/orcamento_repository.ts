@@ -281,6 +281,27 @@ export class OrcamentoRepository {
       );
     }
   }
+
+  async markAsApproved(id: number, transaction: Transaction): Promise<OrcamentoPublic> {
+    const row = await Orcamento.findByPk(id, { transaction });
+    if (!row) {
+      throw new Error('Orçamento não encontrado na transação de aprovação');
+    }
+
+    await row.update(
+      {
+        status: ORCAMENTO_STATUS.APROVADO,
+        aprovado_em: new Date(),
+      },
+      { transaction },
+    );
+
+    const approved = await this.findById(id, transaction);
+    if (!approved) {
+      throw new Error('Falha ao carregar orçamento aprovado');
+    }
+    return approved;
+  }
 }
 
 export const orcamentoRepository = new OrcamentoRepository();

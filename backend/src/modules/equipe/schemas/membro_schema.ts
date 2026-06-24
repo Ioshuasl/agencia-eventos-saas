@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createEnderecoSchema } from '../../enderecos/schemas/endereco_schema.js';
-import { MEMBRO_TIPO_VALUES, PIX_TIPO_VALUES } from '../../users/enum/index.js';
+import { MEMBRO_TIPO_VALUES, PIX_TIPO_VALUES } from '../../users/users_public.js';
 
 export const cpfMembroSchema = z
   .string()

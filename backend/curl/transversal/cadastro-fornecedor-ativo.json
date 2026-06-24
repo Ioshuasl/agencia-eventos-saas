@@ -1,0 +1,15 @@
+{
+  "nome": "Auto Cadastro IDENT03 Ativo Ltda",
+  "cnpj": "27865757000198",
+  "email": "autocad.ident03.ativo@example.com",
+  "senha": "senha123",
+  "telefone": "48999991201",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua IDENT03 Ativo",
+    "numero": "21",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

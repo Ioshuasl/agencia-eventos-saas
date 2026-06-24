@@ -1,0 +1,15 @@
+{
+  "nome": "Auto Cadastro Fornecedor Inativo Ltda",
+  "cnpj": "33000167000101",
+  "email": "autocad.fornecedor.inativo@example.com",
+  "senha": "senha123",
+  "telefone": "48999991202",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Auto Cadastro Inativo",
+    "numero": "22",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

@@ -7,24 +7,29 @@
 import { config } from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  getDatabaseTarget,
+  isConnectionRefusedError,
+  isTcpPortOpen,
+  printDatabaseStartupHelp,
+} from '../src/shared/database/check_database_preflight.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(__dirname, '..', '.env') });
 
-function maskDatabaseUrl(url: string | undefined): string {
-  if (!url) return '(não definido — usando DB_HOST/DB_PORT/…)';
-  return url.replace(/:([^:@/]+)@/, ':***@');
-}
-
 async function main(): Promise<void> {
-  const { default: sequelize } = await import('../src/shared/config/database.js');
-
-  const target =
-    process.env.DATABASE_URL ??
-    `${process.env.DB_HOST ?? 'localhost'}:${process.env.DB_PORT ?? 5432}/${process.env.DB_NAME ?? 'oppus'}`;
+  const target = getDatabaseTarget();
 
   console.log('Testando conexão PostgreSQL…');
-  console.log(`  Alvo: ${maskDatabaseUrl(process.env.DATABASE_URL) || target}`);
+  console.log(`  Alvo: ${target.display}`);
+
+  const portOpen = await isTcpPortOpen(target.host, target.port);
+  if (!portOpen) {
+    await printDatabaseStartupHelp({ target });
+    process.exit(1);
+  }
+
+  const { default: sequelize } = await import('../src/shared/config/database.js');
 
   try {
     await sequelize.authenticate();
@@ -44,11 +49,13 @@ async function main(): Promise<void> {
     await sequelize.close();
     process.exit(0);
   } catch (error) {
-    console.error('Falha na conexão.');
-    console.error(error);
-    console.error('\nDicas:');
-    console.error('  1. Container rodando? Ver modelagem_db.md (docker run oppus-postgres)');
-    console.error('  2. Arquivo backend/.env existe e DATABASE_URL está correto?');
+    if (isConnectionRefusedError(error)) {
+      await printDatabaseStartupHelp({ target, sequelizeError: error });
+    } else {
+      console.error('Falha na conexão.');
+      console.error(error);
+      console.error('\nVerifique usuário, senha e nome do banco em backend/.env');
+    }
     process.exit(1);
   }
 }

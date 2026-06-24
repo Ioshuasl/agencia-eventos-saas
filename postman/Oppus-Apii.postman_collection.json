@@ -99,6 +99,10 @@
       "value": "1"
     },
     {
+      "key": "fornecedorContatoId",
+      "value": "1"
+    },
+    {
       "key": "funcaoId",
       "value": "1"
     },
@@ -107,7 +111,23 @@
       "value": "1"
     },
     {
+      "key": "eventoMembroId",
+      "value": "1"
+    },
+    {
+      "key": "eventoFornecedorId",
+      "value": "1"
+    },
+    {
       "key": "membroTagId",
+      "value": "1"
+    },
+    {
+      "key": "diariaId",
+      "value": "1"
+    },
+    {
+      "key": "pontoId",
       "value": "1"
     },
     {
@@ -120,6 +140,42 @@
     },
     {
       "key": "despesaId",
+      "value": "1"
+    },
+    {
+      "key": "despesaRecorrenteId",
+      "value": "1"
+    },
+    {
+      "key": "planoContasCategoriaId",
+      "value": "1"
+    },
+    {
+      "key": "planoContasSubcategoriaId",
+      "value": "2"
+    },
+    {
+      "key": "notaFiscalId",
+      "value": "1"
+    },
+    {
+      "key": "formTemplateId",
+      "value": "1"
+    },
+    {
+      "key": "formVersionId",
+      "value": "1"
+    },
+    {
+      "key": "checklistId",
+      "value": "1"
+    },
+    {
+      "key": "checklistItemId",
+      "value": "1"
+    },
+    {
+      "key": "formResponseId",
       "value": "1"
     }
   ],
@@ -385,6 +441,55 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "users", "{{userId}}", "roles"]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/users/vincular-perfil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('userId', String(pm.response.json().user.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfil\": \"cliente\",\n  \"perfil_id\": 1,\n  \"email\": \"vinculo.admin@example.com\",\n  \"senha\": \"senha123\",\n  \"username\": \"vinculo_admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/vincular-perfil",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "vincular-perfil"]
+            },
+            "description": "RF051 — cria `users` e vincula ao perfil. Requer `users:write`."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/users/:id/vincular-perfil",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfil\": \"cliente\",\n  \"perfil_id\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/vincular-perfil",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "{{userId}}", "vincular-perfil"]
+            },
+            "description": "RF051 — vincula usuário existente ao perfil. Requer `users:write`."
           },
           "response": []
         },
@@ -1397,6 +1502,39 @@
           "response": []
         },
         {
+          "name": "POST /api/orcamentos/:id/aprovar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('eventoId', String(body.evento.id));",
+                  "  pm.collectionVariables.set('receitaId', String(body.receita.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_inicio\": \"2026-09-01\",\n  \"data_fim\": \"2026-09-03\",\n  \"parcelas\": [\n    { \"valor\": 3750, \"vencimento\": \"2026-09-15\" },\n    { \"valor\": 3750, \"vencimento\": \"2026-10-15\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orcamentos/{{orcamentoId}}/aprovar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orcamentos", "{{orcamentoId}}", "aprovar"]
+            },
+            "description": "INT-01 — aprova orçamento, cria evento + receita (transação única)."
+          },
+          "response": []
+        },
+        {
           "name": "POST /api/orcamentos/:id/versionar",
           "event": [
             {
@@ -1632,6 +1770,20 @@
           "response": []
         },
         {
+          "name": "GET /api/eventos/:id/visao-operacional",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/visao-operacional",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "visao-operacional"]
+            },
+            "description": "EVT-08 — RF006, RF030 — visão operacional consolidada (evento, diárias, checklists, formulários, financeiro)."
+          },
+          "response": []
+        },
+        {
           "name": "PUT /api/eventos/:id",
           "request": {
             "method": "PUT",
@@ -1664,6 +1816,24 @@
               "path": ["api", "eventos", "{{eventoId}}", "cancelar"]
             },
             "description": "EVT-02 — cancela evento (RF007a); status cancelado + log em evento_status_log."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:id/finalizar",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/finalizar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "finalizar"]
+            },
+            "description": "EVT-07 — finaliza evento (RF008); exige diárias concluídas e pontos completos."
           },
           "response": []
         },
@@ -1741,6 +1911,310 @@
               "path": ["api", "eventos", "{{eventoId}}", "cronograma", "{{cronogramaEtapaId}}"]
             },
             "description": "EVT-03 — excluir etapa do cronograma."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/membros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/membros",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "membros"]
+            },
+            "description": "EVT-05 — listar membros vinculados ao evento (RF009)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:eventoId/membros",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('eventoMembroId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membro_id\": {{membroId}},\n  \"funcao_id\": {{funcaoId}},\n  \"valor_diaria_base\": 350,\n  \"status\": \"alocado\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/membros",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "membros"]
+            },
+            "description": "EVT-05 — vincular membro ao evento (RF009)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/membros/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/membros/{{eventoMembroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "membros", "{{eventoMembroId}}"]
+            },
+            "description": "EVT-05 — buscar vínculo membro–evento por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/eventos/:eventoId/membros/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor_diaria_base\": 400,\n  \"status\": \"confirmado\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/membros/{{eventoMembroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "membros", "{{eventoMembroId}}"]
+            },
+            "description": "EVT-05 — atualizar vínculo membro–evento."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/eventos/:eventoId/membros/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/membros/{{eventoMembroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "membros", "{{eventoMembroId}}"]
+            },
+            "description": "EVT-05 — remover membro do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/fornecedores",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/fornecedores",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "fornecedores"]
+            },
+            "description": "EVT-06 — listar fornecedores vinculados ao evento (RF041–RF043)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:eventoId/fornecedores",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('eventoFornecedorId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fornecedor_id\": {{fornecedorId}},\n  \"descricao\": \"Locacao de som e iluminacao\",\n  \"custo\": 2500,\n  \"rota_entrega\": \"Entrada principal — docas B\",\n  \"area\": \"Palco principal\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/fornecedores",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "fornecedores"]
+            },
+            "description": "EVT-06 — vincular fornecedor ao evento (RF041–RF043)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/fornecedores/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/fornecedores/{{eventoFornecedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "fornecedores", "{{eventoFornecedorId}}"]
+            },
+            "description": "EVT-06 — buscar vínculo fornecedor–evento por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/eventos/:eventoId/fornecedores/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Som e iluminacao — pacote premium\",\n  \"custo\": 3200,\n  \"rota_entrega\": \"Entrada lateral — docas A\",\n  \"area\": \"Palco e camarim\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/fornecedores/{{eventoFornecedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "fornecedores", "{{eventoFornecedorId}}"]
+            },
+            "description": "EVT-06 — atualizar vínculo fornecedor–evento."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/eventos/:eventoId/fornecedores/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/fornecedores/{{eventoFornecedorId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "fornecedores", "{{eventoFornecedorId}}"]
+            },
+            "description": "EVT-06 — remover fornecedor do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/notas-fiscais",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/notas-fiscais?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "notas-fiscais"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "EVT-09 — RF008a — listar notas fiscais do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:eventoId/notas-fiscais",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('eventoNotaFiscalId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"saida\",\n  \"numero\": \"NF-EVT-001\",\n  \"serie\": \"1\",\n  \"valor\": 2500,\n  \"emitida_em\": \"2026-06-14T10:00:00.000Z\",\n  \"status\": \"pendente\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/notas-fiscais",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "notas-fiscais"]
+            },
+            "description": "EVT-09 — RF008a — criar NF vinculada ao evento (evento_id do path)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/eventos/:eventoId/notas-fiscais/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/notas-fiscais/{{eventoNotaFiscalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "notas-fiscais", "{{eventoNotaFiscalId}}"]
+            },
+            "description": "EVT-09 — RF008a — detalhe da NF do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/eventos/:eventoId/notas-fiscais/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"emitida\",\n  \"valor\": 2600\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/notas-fiscais/{{eventoNotaFiscalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "notas-fiscais", "{{eventoNotaFiscalId}}"]
+            },
+            "description": "EVT-09 — RF008a — atualizar NF do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/eventos/:eventoId/notas-fiscais/:id/arquivo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "arquivo",
+                  "type": "file",
+                  "src": "backend/curl/equipe/test-ponto.jpg"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/notas-fiscais/{{eventoNotaFiscalId}}/arquivo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "notas-fiscais", "{{eventoNotaFiscalId}}", "arquivo"]
+            },
+            "description": "EVT-09 — RF008a — upload anexo da NF (requer S3 configurado)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/eventos/:eventoId/notas-fiscais/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/eventos/{{eventoId}}/notas-fiscais/{{eventoNotaFiscalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "eventos", "{{eventoId}}", "notas-fiscais", "{{eventoNotaFiscalId}}"]
+            },
+            "description": "EVT-09 — RF008a — excluir NF do evento."
           },
           "response": []
         },
@@ -2069,6 +2543,158 @@
             "description": "FOR-01 — excluir fornecedor (204; bloqueado se user_id vinculado)."
           },
           "response": []
+        },
+        {
+          "name": "GET /api/fornecedores/:id/contatos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/contatos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "contatos"]
+            },
+            "description": "FOR-02 — listar contatos do fornecedor (RF043a)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/fornecedores/:id/contatos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('fornecedorContatoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Maria Comercial\",\n  \"telefone\": \"48999990002\",\n  \"email\": \"maria@someluz.test\",\n  \"cargo\": \"Comercial\",\n  \"principal\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/contatos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "contatos"]
+            },
+            "description": "FOR-02 — criar contato do fornecedor (RF043a)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/fornecedores/:id/contatos/:contatoId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/contatos/{{fornecedorContatoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "contatos", "{{fornecedorContatoId}}"]
+            },
+            "description": "FOR-02 — buscar contato por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/fornecedores/:id/contatos/:contatoId",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cargo\": \"Gerente Comercial\",\n  \"principal\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/contatos/{{fornecedorContatoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "contatos", "{{fornecedorContatoId}}"]
+            },
+            "description": "FOR-02 — atualizar contato do fornecedor."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/fornecedores/:id/contatos/:contatoId",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/contatos/{{fornecedorContatoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "contatos", "{{fornecedorContatoId}}"]
+            },
+            "description": "FOR-02 — remover contato do fornecedor (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/fornecedores/:id/avaliacoes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('fornecedorAvaliacaoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": {{eventoId}},\n  \"nota\": 4,\n  \"comentario\": \"Entrega pontual e equipe preparada\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/avaliacoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "avaliacoes"]
+            },
+            "description": "FOR-04 — registrar avaliação do fornecedor após participação em evento (RF043b)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/fornecedores/:id/avaliacoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/avaliacoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "avaliacoes"]
+            },
+            "description": "FOR-04 — listar avaliações do fornecedor (RF043b)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/fornecedores/:id/historico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/historico",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "fornecedores", "{{fornecedorId}}", "historico"]
+            },
+            "description": "FOR-04 — histórico consolidado com eventos, avaliações, nota média e quantidade de projetos (RF043c)."
+          },
+          "response": []
         }
       ]
     },
@@ -2351,6 +2977,476 @@
             "description": "EQU-01 — inativar membro sem perder histórico (RF011b)."
           },
           "response": []
+        },
+        {
+          "name": "GET /api/equipe/membros/:id/agenda",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/agenda?data_inicio=2026-06-01&data_fim=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "agenda"],
+              "query": [
+                { "key": "data_inicio", "value": "2026-06-01" },
+                { "key": "data_fim", "value": "2026-12-31" }
+              ]
+            },
+            "description": "EQU-04 — agenda de diárias do membro (RF058)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/membros/:id/historico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/historico",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "historico"]
+            },
+            "description": "EQU-06 — histórico consolidado do membro (RF011d, RF017)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/membros/:id/fotos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/fotos?tipo=rosto",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "fotos"],
+              "query": [{ "key": "tipo", "value": "rosto" }]
+            },
+            "description": "IDENT-04 — listar fotos de cadastro por tipo (RF011f)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/membros/:id/fotos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('membroFotoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "tipo", "value": "rosto", "type": "text" },
+                { "key": "ordem", "value": "1", "type": "text" },
+                { "key": "foto", "type": "file", "src": "backend/curl/equipe/test-ponto.jpg" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/fotos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "fotos"]
+            },
+            "description": "IDENT-04 — adicionar/substituir foto de cadastro (RF011g)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/equipe/membros/:id/fotos/:fotoId",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/membros/{{membroId}}/fotos/{{membroFotoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "membros", "{{membroId}}", "fotos", "{{membroFotoId}}"]
+            },
+            "description": "IDENT-04 — remover foto de cadastro + S3 (RF011g)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/diarias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('diariaId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_membro_id\": {{eventoMembroId}},\n  \"data\": \"2026-06-15\",\n  \"hora_inicio\": \"08:00\",\n  \"hora_fim\": \"18:00\",\n  \"hora_intervalo_inicio\": \"12:00\",\n  \"hora_intervalo_fim\": \"13:00\",\n  \"valor\": 350,\n  \"tipo_pagamento\": \"diaria\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/diarias",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "diarias"]
+            },
+            "description": "EQU-04 — criar diária (RF011)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/diarias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/diarias?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "diarias"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "evento_membro_id", "value": "{{eventoMembroId}}", "disabled": true },
+                { "key": "membro_id", "value": "{{membroId}}", "disabled": true },
+                { "key": "data", "value": "2026-06-15", "disabled": true }
+              ]
+            },
+            "description": "EQU-04 — listar diárias com filtros opcionais."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/diarias/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/diarias/{{diariaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "diarias", "{{diariaId}}"]
+            },
+            "description": "EQU-04 — buscar diária por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/equipe/diarias/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 400,\n  \"tipo_pagamento\": \"cache\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/diarias/{{diariaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "diarias", "{{diariaId}}"]
+            },
+            "description": "EQU-04 — atualizar diária."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/equipe/diarias/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/diarias/{{diariaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "diarias", "{{diariaId}}"]
+            },
+            "description": "EQU-04 — excluir diária (204)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/pontos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('pontoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "foto",
+                  "type": "file",
+                  "src": [],
+                  "description": "Obrigatório para entrada e saída — PNG/JPEG"
+                },
+                {
+                  "key": "diaria_id",
+                  "value": "{{diariaId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "tipo",
+                  "value": "entrada",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/pontos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "pontos"]
+            },
+            "description": "EQU-05 — registrar ponto de entrada com foto (RF012, RF059)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/pontos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/pontos?page=1&limit=20&diaria_id={{diariaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "pontos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "diaria_id", "value": "{{diariaId}}" }
+              ]
+            },
+            "description": "EQU-05 — listar pontos com filtro diaria_id (RF017)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/pontos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/pontos/{{pontoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "pontos", "{{pontoId}}"]
+            },
+            "description": "EQU-05 — detalhe do ponto por ID (RF017)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/diarias/:id/pontos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/diarias/{{diariaId}}/pontos",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "diarias", "{{diariaId}}", "pontos"]
+            },
+            "description": "EQU-05 — listar pontos da diária (nested route, RF017)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/despesas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('despesaCampoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "comprovante",
+                  "type": "file",
+                  "src": [],
+                  "description": "Comprovante opcional — PNG/JPEG/PDF"
+                },
+                {
+                  "key": "evento_id",
+                  "value": "{{eventoId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "descricao",
+                  "value": "Reembolso transporte evento",
+                  "type": "text"
+                },
+                {
+                  "key": "valor",
+                  "value": "45.50",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/despesas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "despesas"]
+            },
+            "description": "EQU-07 — lançar despesa/reembolso em campo com comprovante (RF061)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/despesas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/despesas?page=1&limit=20&evento_id={{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "despesas"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "evento_id", "value": "{{eventoId}}" }
+              ]
+            },
+            "description": "EQU-07 — listar despesas do membro logado (RF061)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/despesas/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/despesas/{{despesaCampoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "despesas", "{{despesaCampoId}}"]
+            },
+            "description": "EQU-07 — consultar despesa do membro logado por ID (RF061)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/equipe/despesas/:id/comprovante",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "comprovante",
+                  "type": "file",
+                  "src": "backend/curl/equipe/test-ponto.jpg"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/despesas/{{despesaCampoId}}/comprovante",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "despesas", "{{despesaCampoId}}", "comprovante"]
+            },
+            "description": "FIN-08 — RF061 — membro anexa comprovante a despesa própria existente."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/pagamentos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/pagamentos?page=1&limit=20&evento_id={{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "pagamentos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "evento_id", "value": "{{eventoId}}" }
+              ]
+            },
+            "description": "EQU-09 — listar pagamentos do membro logado (RF048)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/pagamentos/saldo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/pagamentos/saldo?evento_id={{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "pagamentos", "saldo"],
+              "query": [{ "key": "evento_id", "value": "{{eventoId}}" }]
+            },
+            "description": "EQU-09 — saldo devedor consolidado do membro logado (RF049)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/pagamentos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/pagamentos/{{pagamentoMembroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "pagamentos", "{{pagamentoMembroId}}"]
+            },
+            "description": "EQU-09 — consultar pagamento do membro logado por ID (RF048)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/equipe/app/dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/equipe/app/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "equipe", "app", "dashboard"],
+              "query": [
+                { "key": "data", "value": "2026-06-15", "disabled": true },
+                { "key": "de", "value": "2026-06-01", "disabled": true },
+                { "key": "ate", "value": "2026-12-31", "disabled": true }
+              ]
+            },
+            "description": "EQU-08 — dashboard do app operacional: agenda, diária ativa e formulários pendentes (RF058–RF060)."
+          },
+          "response": []
         }
       ]
     },
@@ -2573,6 +3669,30 @@
           "response": []
         },
         {
+          "name": "POST /api/despesas/:id/comprovante",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "comprovante",
+                  "type": "file",
+                  "src": "backend/curl/equipe/test-ponto.jpg"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/despesas/{{despesaId}}/comprovante",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "despesas", "{{despesaId}}", "comprovante"]
+            },
+            "description": "FIN-08 — RF061 — upload de comprovante na despesa (S3 via env)."
+          },
+          "response": []
+        },
+        {
           "name": "PATCH /api/despesas/:id/pagar",
           "request": {
             "method": "PATCH",
@@ -2597,6 +3717,1461 @@
               "path": ["api", "despesas", "{{despesaId}}", "cancelar"]
             },
             "description": "FIN-02 — cancelar despesa."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/movimentacoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/movimentacoes?data_inicio=2026-01-01&data_fim=2026-12-31&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "movimentacoes"],
+              "query": [
+                { "key": "data_inicio", "value": "2026-01-01" },
+                { "key": "data_fim", "value": "2026-12-31" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "FIN-06 — RF050d — movimentações consolidadas (contas a pagar e a receber)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/eventos/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/eventos/{{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "eventos", "{{eventoId}}"]
+            },
+            "description": "FIN-07 — RF007c — visão financeira consolidada do evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/graficos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/graficos?data_inicio=2026-01-01&data_fim=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "graficos"],
+              "query": [
+                { "key": "data_inicio", "value": "2026-01-01" },
+                { "key": "data_fim", "value": "2026-12-31" }
+              ]
+            },
+            "description": "FIN-07 — RF050c — curva de caixa e margens operacionais."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/pagamentos-membros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/pagamentos-membros?evento_id={{eventoId}}&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "pagamentos-membros"],
+              "query": [
+                { "key": "evento_id", "value": "{{eventoId}}" },
+                { "key": "membro_id", "value": "{{membroId}}", "disabled": true },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "FIN-04 — listar pagamentos a membros por evento."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/financeiro/pagamentos-membros",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('pagamentoMembroId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membro_id\": {{membroId}},\n  \"evento_id\": {{eventoId}},\n  \"valor_total\": 500\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/pagamentos-membros",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "pagamentos-membros"]
+            },
+            "description": "FIN-04 — criar pagamento manual a membro."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/pagamentos-membros/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/pagamentos-membros/{{pagamentoMembroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "pagamentos-membros", "{{pagamentoMembroId}}"]
+            },
+            "description": "FIN-04 — buscar pagamento a membro."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/financeiro/pagamentos-membros/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor_total\": 550\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/pagamentos-membros/{{pagamentoMembroId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "pagamentos-membros", "{{pagamentoMembroId}}"]
+            },
+            "description": "FIN-04 — atualizar valor_total."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/financeiro/pagamentos-membros/:id/pagar",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 100\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/pagamentos-membros/{{pagamentoMembroId}}/pagar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "pagamentos-membros", "{{pagamentoMembroId}}", "pagar"]
+            },
+            "description": "FIN-04 — RF048 — registrar pagamento parcial."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/despesas-recorrentes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/despesas-recorrentes?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "despesas-recorrentes"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "periodicidade", "value": "mensal", "disabled": true },
+                { "key": "q", "value": "Aluguel", "disabled": true }
+              ]
+            },
+            "description": "FIN-03 — RF050 — listar despesas recorrentes."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/financeiro/despesas-recorrentes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('despesaRecorrenteId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Aluguel do escritório\",\n  \"valor\": 3500,\n  \"periodicidade\": \"mensal\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/despesas-recorrentes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "despesas-recorrentes"]
+            },
+            "description": "FIN-03 — RF050 — criar despesa recorrente."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/despesas-recorrentes/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/despesas-recorrentes/{{despesaRecorrenteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "despesas-recorrentes", "{{despesaRecorrenteId}}"]
+            },
+            "description": "FIN-03 — RF050 — buscar despesa recorrente por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/financeiro/despesas-recorrentes/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Aluguel do escritório (atualizado)\",\n  \"valor\": 3800,\n  \"periodicidade\": \"mensal\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/despesas-recorrentes/{{despesaRecorrenteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "despesas-recorrentes", "{{despesaRecorrenteId}}"]
+            },
+            "description": "FIN-03 — RF050 — atualizar despesa recorrente."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/financeiro/despesas-recorrentes/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/despesas-recorrentes/{{despesaRecorrenteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "despesas-recorrentes", "{{despesaRecorrenteId}}"]
+            },
+            "description": "FIN-03 — RF050 — excluir despesa recorrente."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/plano-contas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "tipo", "value": "receita", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true },
+                { "key": "formato", "value": "flat", "disabled": true }
+              ]
+            },
+            "description": "FIN-05 — RF050a — listar categorias do plano de contas."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/plano-contas (hierarquia)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas?formato=hierarquia&tipo=receita",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas"],
+              "query": [
+                { "key": "formato", "value": "hierarquia" },
+                { "key": "tipo", "value": "receita" }
+              ]
+            },
+            "description": "FIN-05 — RF050a — listar plano de contas em árvore."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/financeiro/plano-contas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('planoContasCategoriaId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Receitas de eventos\",\n  \"tipo\": \"receita\",\n  \"codigo\": \"1.1\",\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas"]
+            },
+            "description": "FIN-05 — RF050a — criar categoria raiz."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/financeiro/plano-contas (subcategoria)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('planoContasSubcategoriaId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Receitas de contratos\",\n  \"tipo\": \"receita\",\n  \"codigo\": \"1.1.1\",\n  \"pai_id\": {{planoContasCategoriaId}},\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas"]
+            },
+            "description": "FIN-05 — RF050a — criar subcategoria vinculada ao pai."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/plano-contas/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas/{{planoContasCategoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas", "{{planoContasCategoriaId}}"]
+            },
+            "description": "FIN-05 — RF050a — detalhe com filhos diretos."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/financeiro/plano-contas/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Receitas de eventos (atualizado)\",\n  \"ativo\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas/{{planoContasCategoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas", "{{planoContasCategoriaId}}"]
+            },
+            "description": "FIN-05 — RF050a — atualizar categoria."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/financeiro/plano-contas/:id (com filhos — 409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas/{{planoContasCategoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas", "{{planoContasCategoriaId}}"]
+            },
+            "description": "FIN-05 — RF050a — bloqueio ao excluir categoria com subcategorias."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/financeiro/plano-contas/:id (subcategoria)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas/{{planoContasSubcategoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas", "{{planoContasSubcategoriaId}}"]
+            },
+            "description": "FIN-05 — RF050a — excluir subcategoria sem filhos."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/financeiro/plano-contas/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/plano-contas/{{planoContasCategoriaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "plano-contas", "{{planoContasCategoriaId}}"]
+            },
+            "description": "FIN-05 — RF050a — excluir categoria raiz após remover filhos."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/notas-fiscais",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/notas-fiscais?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "notas-fiscais"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "evento_id", "value": "{{eventoId}}", "disabled": true },
+                { "key": "tipo", "value": "saida", "disabled": true },
+                { "key": "status", "value": "pendente", "disabled": true }
+              ]
+            },
+            "description": "FIN-05 — RF050b — listar notas fiscais."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/financeiro/notas-fiscais",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('notaFiscalId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": {{eventoId}},\n  \"tipo\": \"saida\",\n  \"numero\": \"12345\",\n  \"serie\": \"1\",\n  \"valor\": 1500,\n  \"emitida_em\": \"2026-06-13T10:00:00.000Z\",\n  \"status\": \"pendente\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/notas-fiscais",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "notas-fiscais"]
+            },
+            "description": "FIN-05 — RF050b — criar NF vinculada a evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/financeiro/notas-fiscais/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/notas-fiscais/{{notaFiscalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "notas-fiscais", "{{notaFiscalId}}"]
+            },
+            "description": "FIN-05 — RF050b — buscar NF por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/financeiro/notas-fiscais/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"emitida\",\n  \"valor\": 1600\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/notas-fiscais/{{notaFiscalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "notas-fiscais", "{{notaFiscalId}}"]
+            },
+            "description": "FIN-05 — RF050b — atualizar NF."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/financeiro/notas-fiscais/:id/arquivo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "arquivo",
+                  "type": "file",
+                  "src": "backend/curl/configuracoes/logo.png"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/notas-fiscais/{{notaFiscalId}}/arquivo",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "notas-fiscais", "{{notaFiscalId}}", "arquivo"]
+            },
+            "description": "FIN-05 — RF050b — upload de anexo NF (S3 via env)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/financeiro/notas-fiscais/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/financeiro/notas-fiscais/{{notaFiscalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "financeiro", "notas-fiscais", "{{notaFiscalId}}"]
+            },
+            "description": "FIN-05 — RF050b — excluir NF."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Formulários",
+      "item": [
+        {
+          "name": "GET /api/formularios/padroes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/padroes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "padroes"]
+            },
+            "description": "FRM-03 — RF022 listar catálogo de formulários padrão (entrada, saída, relatório) com campos."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/padroes/:tipo/personalizar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('formTemplatePersonalizadoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Entrada Evento Alpha\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/padroes/entrada/personalizar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "padroes", "entrada", "personalizar"]
+            },
+            "description": "FRM-03 — RF023 personalizar formulário padrão (cópia tipo custom a partir do padrão entrada)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/templates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('formTemplateId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Checklist Entrada Evento\",\n  \"tipo\": \"entrada\",\n  \"ativo\": true,\n  \"campos\": [\n    { \"label\": \"Nome completo\", \"tipo\": \"texto\", \"obrigatorio\": true, \"ordem\": 0 },\n    { \"label\": \"Idade\", \"tipo\": \"numero\", \"obrigatorio\": false, \"ordem\": 1 },\n    { \"label\": \"Data evento\", \"tipo\": \"data\", \"obrigatorio\": true, \"ordem\": 2 },\n    { \"label\": \"Turno\", \"tipo\": \"selecao\", \"obrigatorio\": true, \"ordem\": 3 },\n    { \"label\": \"Aceito termos\", \"tipo\": \"checkbox\", \"obrigatorio\": true, \"ordem\": 4 },\n    { \"label\": \"Foto crachá\", \"tipo\": \"imagem\", \"obrigatorio\": false, \"ordem\": 5 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates"]
+            },
+            "description": "FRM-01 — criar template com campos dinâmicos (RF018, RF024, RF025)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "q", "value": "Checklist", "disabled": true },
+                { "key": "ativo", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "FRM-01 — listar templates paginados."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/templates/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}"]
+            },
+            "description": "FRM-01 — buscar template com campos ordenados."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/formularios/templates/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Checklist Entrada Evento v2\",\n  \"campos\": [\n    { \"label\": \"Nome\", \"tipo\": \"texto\", \"obrigatorio\": true, \"ordem\": 0 },\n    { \"label\": \"Documento\", \"tipo\": \"texto\", \"obrigatorio\": false, \"ordem\": 1 }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}"]
+            },
+            "description": "FRM-01 — atualizar template e substituir campos."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/templates/:id/duplicar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('formTemplateDuplicadoId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Checklist Entrada Evento cópia\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/duplicar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "duplicar"]
+            },
+            "description": "FRM-02 — RF020 duplicar template (campos + metadados) como novo template independente."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/templates/:id/instanciar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('formTemplateInstanciaId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Checklist Entrada Evento instância\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/instanciar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "instanciar"]
+            },
+            "description": "FRM-02 — RF021/RF019 instanciar template independente com versão inicial para reuso."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/formularios/templates/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}"]
+            },
+            "description": "FRM-01 — excluir template (204; campos em cascata)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/templates/:templateId/versoes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('formVersionId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/versoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "versoes"]
+            },
+            "description": "FRM-04 — criar versão (copia campos do template ou versão anterior)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/templates/:templateId/versoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/versoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "versoes"]
+            },
+            "description": "FRM-04 — listar versões de um template."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/templates/:templateId/versoes/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/versoes/{{formVersionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "versoes", "{{formVersionId}}"]
+            },
+            "description": "FRM-04 — detalhe da versão com campos congelados."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/formularios/templates/:templateId/versoes/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contexto_tipo\": \"tipo_ponto\",\n  \"contexto_ref\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/versoes/{{formVersionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "versoes", "{{formVersionId}}"]
+            },
+            "description": "FRM-04 — RF026 associação contexto (409 se bloqueada)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/templates/:templateId/versoes/:id/publicar",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/versoes/{{formVersionId}}/publicar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "versoes", "{{formVersionId}}", "publicar"]
+            },
+            "description": "FRM-04 — RF028 publicar versão (bloqueia edição/exclusão)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/formularios/templates/:templateId/versoes/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/templates/{{formTemplateId}}/versoes/{{formVersionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "templates", "{{formTemplateId}}", "versoes", "{{formVersionId}}"]
+            },
+            "description": "FRM-04 — excluir versão (409 se bloqueada)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/formularios/respostas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('formResponseId', String(body.id));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form_version_id\": {{formVersionId}},\n  \"evento_id\": {{eventoId}},\n  \"diaria_id\": {{diariaId}},\n  \"itens\": [\n    { \"field_id\": 1, \"valor_texto\": \"Maria Silva\" },\n    { \"field_id\": 2, \"valor_numero\": 28 },\n    { \"field_id\": 3, \"valor_data\": \"2026-06-13\" },\n    { \"field_id\": 4, \"valor_texto\": \"Manhã\" },\n    { \"field_id\": 5, \"valor_booleano\": true }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/respostas",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "respostas"]
+            },
+            "description": "FRM-05 — RF060/RF038 submit completo (versão publicada, auditoria, vínculo ponto). Ajuste field_id conforme versão."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/respostas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/respostas?page=1&limit=20&evento_id={{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "respostas"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "evento_id", "value": "{{eventoId}}" }
+              ]
+            },
+            "description": "FRM-06 — RF030/RF031 listagem paginada com filtros."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/respostas/por-diaria",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/respostas/por-diaria?evento_id={{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "respostas", "por-diaria"],
+              "query": [{ "key": "evento_id", "value": "{{eventoId}}" }]
+            },
+            "description": "FRM-06 — RF033/RF034 respostas agrupadas por diária."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/formularios/respostas/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/respostas/{{formResponseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "respostas", "{{formResponseId}}"]
+            },
+            "description": "FRM-06 — RF035 detalhe amigável com campos_preenchidos."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/formularios/respostas/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form_version_id\": {{formVersionId}},\n  \"evento_id\": {{eventoId}},\n  \"diaria_id\": {{diariaId}},\n  \"itens\": [\n    { \"field_id\": 1, \"valor_texto\": \"Tentativa de edição\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/formularios/respostas/{{formResponseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "formularios", "respostas", "{{formResponseId}}"]
+            },
+            "description": "FRM-05 — RF039 bloqueio pós-envio (409 Resposta já enviada)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "GET /api/dashboard/operacional",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/operacional",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "operacional"]
+            },
+            "description": "DSH-01 — RF062 (parcial) — eventos ativos e status de equipes (completo/pendente/inconsistente)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/dashboard/financeiro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/financeiro",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "financeiro"]
+            },
+            "description": "DSH-02 — RF062 — saldo, pendências de recebimento e pagamento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/dashboard/kpis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/kpis?data_inicio=2026-01-01&data_fim=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "kpis"],
+              "query": [
+                { "key": "data_inicio", "value": "2026-01-01" },
+                { "key": "data_fim", "value": "2026-12-31" }
+              ]
+            },
+            "description": "DSH-02 — RF063, RF065 — volume de eventos, status, receita/despesa e margem média."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/dashboard/widgets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/widgets",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "widgets"]
+            },
+            "description": "DSH-03 — RF064 — layout de widgets do usuário autenticado (padrão se não salvo)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/dashboard/widgets",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"widgets\": [\n    {\n      \"widget_tipo\": \"kpis\",\n      \"posicao\": 1,\n      \"visivel\": true,\n      \"config\": { \"periodo\": \"mes_atual\" }\n    },\n    {\n      \"widget_tipo\": \"financeiro_resumo\",\n      \"posicao\": 2,\n      \"visivel\": true,\n      \"config\": null\n    },\n    {\n      \"widget_tipo\": \"eventos_mes\",\n      \"posicao\": 3,\n      \"visivel\": false,\n      \"config\": null\n    },\n    {\n      \"widget_tipo\": \"curva_caixa\",\n      \"posicao\": 4,\n      \"visivel\": true,\n      \"config\": null\n    },\n    {\n      \"widget_tipo\": \"pendencias\",\n      \"posicao\": 5,\n      \"visivel\": true,\n      \"config\": null\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/widgets",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "widgets"]
+            },
+            "description": "DSH-03 — RF064 — salvar layout personalizado (posição e visibilidade por usuário)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Relatórios",
+      "item": [
+        {
+          "name": "GET /api/relatorios (formularios)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios?dominio=formularios&data_inicio=2026-01-01&data_fim=2026-12-31&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios"],
+              "query": [
+                { "key": "dominio", "value": "formularios" },
+                { "key": "evento_id", "value": "{{eventoId}}", "disabled": true },
+                { "key": "user_id", "value": "1", "disabled": true },
+                { "key": "data_inicio", "value": "2026-01-01" },
+                { "key": "data_fim", "value": "2026-12-31" },
+                { "key": "template_tipo", "value": "entrada", "disabled": true },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "REL-02 — RF037 — relatório JSON filtrado de formulários."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/relatorios (financeiro)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios?dominio=financeiro&data_inicio=2026-01-01&data_fim=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios"],
+              "query": [
+                { "key": "dominio", "value": "financeiro" },
+                { "key": "evento_id", "value": "{{eventoId}}", "disabled": true },
+                { "key": "data_inicio", "value": "2026-01-01" },
+                { "key": "data_fim", "value": "2026-12-31" },
+                { "key": "tipo", "value": "receber", "disabled": true },
+                { "key": "status", "value": "pendente", "disabled": true },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "REL-02 — RF037 — relatório JSON filtrado financeiro."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/relatorios (operacional)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios?dominio=operacional&evento_id={{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios"],
+              "query": [
+                { "key": "dominio", "value": "operacional" },
+                { "key": "evento_id", "value": "{{eventoId}}" },
+                { "key": "data_inicio", "value": "2026-01-01", "disabled": true },
+                { "key": "data_fim", "value": "2026-12-31", "disabled": true },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "REL-02 — RF037 — relatório operacional (diárias × respostas por evento)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/relatorios/export (formularios)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/export?dataset=formularios&evento_id={{eventoId}}&data_inicio=2026-01-01&data_fim=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios", "export"],
+              "query": [
+                { "key": "dataset", "value": "formularios" },
+                { "key": "evento_id", "value": "{{eventoId}}", "disabled": true },
+                { "key": "user_id", "value": "1", "disabled": true },
+                { "key": "data_inicio", "value": "2026-01-01", "disabled": true },
+                { "key": "data_fim", "value": "2026-12-31", "disabled": true },
+                { "key": "template_tipo", "value": "entrada", "disabled": true }
+              ]
+            },
+            "description": "REL-01 — RF036 — export CSV de respostas de formulários (FRM-06)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/relatorios/export (financeiro)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/export?dataset=financeiro&data_inicio=2026-01-01&data_fim=2026-12-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios", "export"],
+              "query": [
+                { "key": "dataset", "value": "financeiro" },
+                { "key": "evento_id", "value": "{{eventoId}}", "disabled": true },
+                { "key": "data_inicio", "value": "2026-01-01" },
+                { "key": "data_fim", "value": "2026-12-31" },
+                { "key": "tipo", "value": "receber", "disabled": true },
+                { "key": "status", "value": "pendente", "disabled": true }
+              ]
+            },
+            "description": "REL-01 — RF036 — export CSV de movimentações financeiras (FIN-06)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/relatorios/pdf (formularios)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Content-Type application/pdf', function () {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dominio\": \"formularios\",\n  \"data_inicio\": \"2026-01-01\",\n  \"data_fim\": \"2026-12-31\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/pdf",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios", "pdf"]
+            },
+            "description": "REL-03 — RF036 — gera PDF de relatório filtrado (formulários)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/relatorios/pdf (financeiro)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dominio\": \"financeiro\",\n  \"data_inicio\": \"2026-01-01\",\n  \"data_fim\": \"2026-12-31\",\n  \"titulo\": \"Relatório Financeiro Oppus\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/pdf",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "relatorios", "pdf"]
+            },
+            "description": "REL-03 — RF036 — gera PDF de relatório financeiro filtrado."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Checklist",
+      "item": [
+        {
+          "name": "POST /api/checklists",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('checklistId', String(body.id));",
+                  "  if (body.itens && body.itens.length > 0) {",
+                  "    pm.collectionVariables.set('checklistItemId', String(body.itens[0].id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento_id\": {{eventoId}},\n  \"nome\": \"Montagem do palco\",\n  \"itens\": [\n    { \"descricao\": \"Instalar estrutura principal\" },\n    { \"descricao\": \"Conectar iluminação\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists"]
+            },
+            "description": "CHK-01 — criar checklist vinculado a evento com itens (RF055, RF057)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/checklists",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists?evento_id={{eventoId}}&page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists"],
+              "query": [
+                { "key": "evento_id", "value": "{{eventoId}}" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "CHK-01 — listar checklists com filtro por evento."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/checklists/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}"]
+            },
+            "description": "CHK-01 — buscar checklist com itens aninhados."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/checklists/:id",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Montagem do palco — revisado\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}"]
+            },
+            "description": "CHK-01 — atualizar nome do checklist."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/checklists/:id/itens",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}/itens",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}", "itens"]
+            },
+            "description": "CHK-01 — listar itens do checklist."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/checklists/:id/itens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('checklistItemId', String(body.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Testar sistema de som\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}/itens",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}", "itens"]
+            },
+            "description": "CHK-01 — criar item de checklist."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/checklists/:id/itens/:itemId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}/itens/{{checklistItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}", "itens", "{{checklistItemId}}"]
+            },
+            "description": "CHK-01 — buscar item por ID."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/checklists/:id/itens/:itemId",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Conectar iluminação LED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}/itens/{{checklistItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}", "itens", "{{checklistItemId}}"]
+            },
+            "description": "CHK-01 — atualizar descrição do item."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/checklists/:id/itens/:itemId",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}/itens/{{checklistItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}", "itens", "{{checklistItemId}}"]
+            },
+            "description": "CHK-01 — excluir item do checklist."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/checklists/items/:id/concluir",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/items/{{checklistItemId}}/concluir",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "items", "{{checklistItemId}}", "concluir"]
+            },
+            "description": "CHK-02 — marcar item concluído (RF056); registra concluido_por e concluido_em."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/checklists/items/:id/reabrir",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/items/{{checklistItemId}}/reabrir",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "items", "{{checklistItemId}}", "reabrir"]
+            },
+            "description": "CHK-02 — reabrir item; limpa concluido_por e concluido_em (RF056)."
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /api/checklists/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/checklists/{{checklistId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checklists", "{{checklistId}}"]
+            },
+            "description": "CHK-01 — excluir checklist e itens em cascata."
           },
           "response": []
         }
@@ -2723,6 +5298,508 @@
               "path": ["api", "configuracoes", "portais"]
             },
             "description": "CFG-02 — habilitar/desabilitar portais futuros (RF069b)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/configuracoes/integracoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/integracoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "integracoes"]
+            },
+            "description": "CFG-03 — listar integrações externas com valores sensíveis mascarados (RF068)."
+          },
+          "response": []
+        },
+        {
+          "name": "PUT /api/configuracoes/integracoes",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"integracoes\": [\n    {\n      \"provedor\": \"evolution\",\n      \"chave\": \"api_url\",\n      \"valor\": \"https://evolution.example.com\",\n      \"ativo\": true\n    },\n    {\n      \"provedor\": \"evolution\",\n      \"chave\": \"api_key\",\n      \"valor\": \"evolution-secret-key\",\n      \"ativo\": true\n    },\n    {\n      \"provedor\": \"openai\",\n      \"chave\": \"api_key\",\n      \"valor\": \"sk-test-openai\",\n      \"ativo\": false\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/integracoes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "integracoes"]
+            },
+            "description": "CFG-03 — upsert em lote; omitir valor ou enviar *** para preservar existente (RF068)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/configuracoes/seguranca",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/configuracoes/seguranca?logs_page=1&logs_limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "configuracoes", "seguranca"],
+              "query": [
+                { "key": "logs_page", "value": "1" },
+                { "key": "logs_limit", "value": "20" }
+              ]
+            },
+            "description": "CFG-04 — painel consolidado de segurança: regras de comportamento + logs recentes (RF069)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notificações",
+      "item": [
+        {
+          "name": "POST /api/notificacoes/whatsapp/enviar",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telefone\": \"5511999999999\",\n  \"mensagem\": \"Teste Oppus NTF-01\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/whatsapp/enviar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "whatsapp", "enviar"]
+            },
+            "description": "NTF-01 — RF068 — envia mensagem de texto via Evolution API (requer integração evolution ativa em CFG-03)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/notificacoes/alertas/operacionais",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/alertas/operacionais",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "alertas", "operacionais"]
+            },
+            "description": "NTF-02 — lista pendências operacionais em eventos em_andamento (preview, sem envio WhatsApp)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/notificacoes/alertas/operacionais/executar",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dry_run\": true,\n  \"telefone_destino\": \"5511999999999\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/alertas/operacionais/executar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "alertas", "operacionais", "executar"]
+            },
+            "description": "NTF-02 — executa alertas operacionais. dry_run=true preview; dry_run=false envia via Evolution (requer telefone_destino)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/notificacoes/alertas/financeiros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/alertas/financeiros?dias_antecedencia=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "alertas", "financeiros"],
+              "query": [{ "key": "dias_antecedencia", "value": "7" }]
+            },
+            "description": "NTF-03 — lista parcelas a vencer/vencidas e saldos devedores de membros (preview, sem envio WhatsApp)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/notificacoes/alertas/financeiros/executar",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dry_run\": true,\n  \"telefone_destino\": \"5511999999999\",\n  \"dias_antecedencia\": 7\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/alertas/financeiros/executar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "alertas", "financeiros", "executar"]
+            },
+            "description": "NTF-03 — executa alertas financeiros. dry_run=true preview; dry_run=false envia via Evolution (requer telefone_destino)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/notificacoes/cron/status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/cron/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "cron", "status"]
+            },
+            "description": "NTF-04 — status dos jobs node-cron (schedules, última execução, NOTIFICACOES_CRON_TELEFONE)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/notificacoes/cron/executar",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job\": \"operacional\",\n  \"dry_run\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notificacoes/cron/executar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notificacoes", "cron", "executar"]
+            },
+            "description": "NTF-04 — dispara job(s) cron manualmente. job=operacional|financeiro|todos; dry_run=true (padrão) preview."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auto-cadastro",
+      "item": [
+        {
+          "name": "POST /api/public/cadastro/cliente",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"PF\",\n  \"nome\": \"Auto Cadastro Cliente PF\",\n  \"cpf\": \"39053344705\",\n  \"email\": \"autocad.cliente.pf@example.com\",\n  \"senha\": \"senha123\",\n  \"telefone\": \"48999991001\",\n  \"classificacao\": \"corporativo\",\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua Auto Cadastro\",\n    \"numero\": \"10\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianopolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/cliente",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "cliente"]
+            },
+            "description": "IDENT-02 — auto-cadastro cliente PF/PJ + users (RF001b, RF001c)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/public/cadastro/cliente/convite",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfil_id\": 1,\n  \"email\": \"convite.cliente@example.com\",\n  \"senha\": \"senha123\",\n  \"username\": \"convitecliente\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/cliente/convite",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "cliente", "convite"]
+            },
+            "description": "IDENT-02 — aceitar convite cliente (RF001d). Rota canônica — perfil_id + credenciais, sem campo perfil."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/public/cadastro/fornecedor",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Auto Cadastro Fornecedor Ltda\",\n  \"cnpj\": \"19131243000188\",\n  \"email\": \"autocad.fornecedor@example.com\",\n  \"senha\": \"senha123\",\n  \"telefone\": \"48999991002\",\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua Fornecedor Auto\",\n    \"numero\": \"20\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianopolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/fornecedor",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "fornecedor"]
+            },
+            "description": "IDENT-03 — auto-cadastro fornecedor + users (RF040a, RF040b)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/public/cadastro/fornecedor/convite",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfil_id\": 1,\n  \"email\": \"convite.fornecedor@example.com\",\n  \"senha\": \"senha123\",\n  \"username\": \"convitefornecedor\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/fornecedor/convite",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "fornecedor", "convite"]
+            },
+            "description": "IDENT-03 — aceitar convite fornecedor (RF040c). Rota canônica — perfil_id + credenciais, sem campo perfil."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/public/cadastro/membro",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Auto Cadastro Membro\",\n  \"cpf\": \"15350946056\",\n  \"email\": \"autocad.membro@example.com\",\n  \"senha\": \"senha123\",\n  \"telefone\": \"48999991003\",\n  \"tipo\": \"freelancer\",\n  \"funcao_padrao_id\": 1,\n  \"endereco\": {\n    \"cep\": \"88010000\",\n    \"logradouro\": \"Rua Membro Auto\",\n    \"numero\": \"30\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Florianopolis\",\n    \"uf\": \"SC\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/membro",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "membro"]
+            },
+            "description": "IDENT-04 — auto-cadastro membro + users (RF011e). Promotora exige multipart com 3+ rosto e 3+ corpo_inteiro."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/public/cadastro/membro/convite",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfil_id\": 1,\n  \"email\": \"convite.membro@example.com\",\n  \"senha\": \"senha123\",\n  \"username\": \"convitemembro\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/membro/convite",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "membro", "convite"]
+            },
+            "description": "IDENT-04 — aceitar convite membro (RF001d via perfil membro)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/public/cadastro/convite",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"perfil\": \"cliente\",\n  \"perfil_id\": 1,\n  \"email\": \"convite.cliente@example.com\",\n  \"senha\": \"senha123\",\n  \"username\": \"convitecliente\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/public/cadastro/convite",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "public", "cadastro", "convite"]
+            },
+            "description": "IDENT-01 — aceitar convite (perfil sem user_id). Sem token ainda — perfil_id explícito."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/autocadastros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/autocadastros?perfil=cliente",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "autocadastros"],
+              "query": [{ "key": "perfil", "value": "cliente" }]
+            },
+            "description": "IDENT-01 RF072b — listar pendentes (ativo=false)."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/autocadastros/:perfil/:id/aprovar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/autocadastros/cliente/{{autocadastroClienteId}}/aprovar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "autocadastros", "cliente", "{{autocadastroClienteId}}", "aprovar"]
+            },
+            "description": "IDENT-01 — aprovar cadastro pendente."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /api/autocadastros/:perfil/:id/rejeitar",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/autocadastros/fornecedor/{{autocadastroFornecedorId}}/rejeitar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "autocadastros", "fornecedor", "{{autocadastroFornecedorId}}", "rejeitar"]
+            },
+            "description": "IDENT-01 — rejeitar (mantém inativo)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Portais",
+      "item": [
+        {
+          "name": "GET /api/portal/scope",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/scope",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "scope"]
+            },
+            "description": "PRT-01 — RF081 — escopo portal (cliente_id ou fornecedor_id) conforme user_tipo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/cliente/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/cliente/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "cliente", "me"]
+            },
+            "description": "PRT-01 — RF081 — escopo CLIENTE only; 403 para ADMIN/MEMBRO/FORNECEDOR."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/cliente/orcamentos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/cliente/orcamentos?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "cliente", "orcamentos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "PRT-02 — RF074 — orçamentos do cliente no escopo (login CLIENTE)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/cliente/eventos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/cliente/eventos?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "cliente", "eventos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "PRT-02 — RF075 — eventos de orçamentos aprovados do cliente no escopo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/cliente/parcelas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/cliente/parcelas?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "cliente", "parcelas"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "PRT-02 — RF076 — receitas/parcelas do cliente no escopo (somente leitura)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/fornecedor/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/fornecedor/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "fornecedor", "me"]
+            },
+            "description": "PRT-01 — RF081 — escopo FORNECEDOR only; 403 para ADMIN/MEMBRO/CLIENTE."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/fornecedor/eventos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/fornecedor/eventos?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "fornecedor", "eventos"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "PRT-03 — RF079 — eventos alocados ao fornecedor no escopo (login FORNECEDOR)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/fornecedor/eventos/:eventoId",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/fornecedor/eventos/{{eventoId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "fornecedor", "eventos", "{{eventoId}}"]
+            },
+            "description": "PRT-03 — RF079 — detalhe do evento com escopo/custos/rotas do vínculo."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/portal/fornecedor/avaliacoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portal/fornecedor/avaliacoes?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal", "fornecedor", "avaliacoes"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "PRT-03 — RF080 — avaliações recebidas pelo fornecedor (somente leitura)."
           },
           "response": []
         }

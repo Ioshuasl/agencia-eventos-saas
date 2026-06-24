@@ -1,6 +1,6 @@
-import { eventoRepository } from '../../eventos/repositories/evento_repository.js';
-import { orcamentoRepository } from '../../orcamentos/repositories/orcamento_repository.js';
-import { userActivityLogRepository } from '../../users/repositories/user_activity_log_repository.js';
+import { eventosPublic } from '../../eventos/eventos_public.js';
+import { orcamentosPublic } from '../../orcamentos/orcamentos_public.js';
+import { userActivityLogService } from '../../users/users_public.js';
 import type {
   ClienteHistoricoAlteracaoCadastral,
   ClienteHistoricoEventoResumo,
@@ -37,14 +37,14 @@ export class ClienteHistoricoService {
     const representantes = await clienteRepresentanteRepository.findByClienteId(clienteId);
     const representanteIds = representantes.map((item) => item.id);
 
-    const [{ rows: orcamentos }, { rows: eventos }, activityLogs] = await Promise.all([
-      orcamentoRepository.findAndCountAll(
-        { cliente_id: clienteId },
-        0,
-        HISTORICO_ORCAMENTOS_LIMIT,
-      ),
-      eventoRepository.findAndCountAll({ cliente_id: clienteId }, 0, HISTORICO_EVENTOS_LIMIT),
-      userActivityLogRepository.findCadastralForCliente(clienteId, representanteIds),
+    const [orcamentosResult, { rows: eventos }, activityLogs] = await Promise.all([
+      orcamentosPublic.list({
+        cliente_id: clienteId,
+        page: 1,
+        limit: HISTORICO_ORCAMENTOS_LIMIT,
+      }),
+      eventosPublic.listByClienteId(clienteId, 0, HISTORICO_EVENTOS_LIMIT),
+      userActivityLogService.findCadastralForCliente(clienteId, representanteIds),
     ]);
 
     const alteracoes_cadastrais: ClienteHistoricoAlteracaoCadastral[] = activityLogs.map(
@@ -61,7 +61,7 @@ export class ClienteHistoricoService {
 
     return {
       cliente_id: clienteId,
-      orcamentos,
+      orcamentos: orcamentosResult.data,
       eventos: eventos.map(toEventoResumo),
       alteracoes_cadastrais,
     };

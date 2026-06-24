@@ -1,0 +1,14 @@
+{
+  "nome": "Fornecedor Convite IDENT03 Ltda",
+  "cnpj": "45317828700103",
+  "email": "convite.assistido.ident03@example.com",
+  "telefone": "48999992003",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Convite IDENT03",
+    "numero": "23",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

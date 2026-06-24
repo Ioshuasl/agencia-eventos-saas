@@ -1,4 +1,4 @@
-import type { OrcamentoListItem } from '../../orcamentos/interfaces/orcamento_interface.js';
+import type { OrcamentoListItem } from '../../orcamentos/orcamentos_public.js';
 import type { UserActivityLogUserSummary } from '../../users/interfaces/user_activity_log_interface.js';
 
 /** Resumo de evento vinculado ao cliente (via orçamento) — populado quando EVT-01 estiver disponível. */

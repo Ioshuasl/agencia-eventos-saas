@@ -1,0 +1,9 @@
+{
+  "evento_id": 1,
+  "tipo": "saida",
+  "numero": "12345",
+  "serie": "1",
+  "valor": 1500,
+  "emitida_em": "2026-06-13T10:00:00.000Z",
+  "status": "pendente"
+}

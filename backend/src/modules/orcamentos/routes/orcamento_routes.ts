@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../../shared/middlewares/authenticate_middleware.js';
 import { authorize } from '../../../shared/middlewares/authorize_middleware.js';
+import { aprovarOrcamentoController } from '../controllers/aprovar_orcamento_controller.js';
 import { orcamentoController } from '../controllers/orcamento_controller.js';
 import { orcamentoItemRoutes } from './orcamento_item_routes.js';
 
@@ -10,6 +11,11 @@ orcamentoRoutes.use(authenticate);
 
 orcamentoRoutes.use('/:orcamentoId/itens', orcamentoItemRoutes);
 
+orcamentoRoutes.post(
+  '/:id/aprovar',
+  authorize('orcamentos:aprovar'),
+  aprovarOrcamentoController.aprovar,
+);
 orcamentoRoutes.post('/:id/versionar', authorize('orcamentos:write'), orcamentoController.versionar);
 orcamentoRoutes.get('/:id/versoes', authorize('orcamentos:read'), orcamentoController.listVersoes);
 orcamentoRoutes.get('/:id', authorize('orcamentos:read'), orcamentoController.getById);

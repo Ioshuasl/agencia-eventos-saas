@@ -3,6 +3,8 @@ import { authenticate } from '../../../shared/middlewares/authenticate_middlewar
 import { authorize } from '../../../shared/middlewares/authorize_middleware.js';
 import { upload } from '../../../shared/middlewares/upload_middleware.js';
 import { empresaConfigController } from '../controllers/empresa_config_controller.js';
+import { segurancaController } from '../controllers/seguranca_controller.js';
+import { integracaoConfigRoutes } from './integracao_config_routes.js';
 
 const configuracoesRoutes = Router();
 
@@ -46,5 +48,13 @@ configuracoesRoutes.put(
   authorize('configuracoes:write'),
   empresaConfigController.updatePortais,
 );
+
+configuracoesRoutes.get(
+  '/seguranca',
+  authorize('configuracoes:read'),
+  segurancaController.getPainel,
+);
+
+configuracoesRoutes.use('/integracoes', integracaoConfigRoutes);
 
 export { configuracoesRoutes };

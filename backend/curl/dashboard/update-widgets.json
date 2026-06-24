@@ -1,0 +1,34 @@
+{
+  "widgets": [
+    {
+      "widget_tipo": "financeiro_resumo",
+      "posicao": 2,
+      "visivel": true,
+      "config": null
+    },
+    {
+      "widget_tipo": "kpis",
+      "posicao": 1,
+      "visivel": true,
+      "config": { "periodo": "mes_atual" }
+    },
+    {
+      "widget_tipo": "eventos_mes",
+      "posicao": 3,
+      "visivel": false,
+      "config": null
+    },
+    {
+      "widget_tipo": "curva_caixa",
+      "posicao": 4,
+      "visivel": true,
+      "config": null
+    },
+    {
+      "widget_tipo": "pendencias",
+      "posicao": 5,
+      "visivel": true,
+      "config": null
+    }
+  ]
+}

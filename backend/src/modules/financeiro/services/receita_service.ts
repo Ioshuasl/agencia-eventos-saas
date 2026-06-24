@@ -1,3 +1,4 @@
+import type { Transaction } from 'sequelize';
 import sequelize from '../../../shared/config/database.js';
 import { AppError } from '../../../shared/utils/app_error.js';
 import {
@@ -5,9 +6,9 @@ import {
   parsePagination,
   type PaginatedResult,
 } from '../../../shared/utils/pagination.js';
-import { clienteRepository } from '../../clientes/repositories/cliente_repository.js';
-import { eventoRepository } from '../../eventos/repositories/evento_repository.js';
-import { orcamentoRepository } from '../../orcamentos/repositories/orcamento_repository.js';
+import { clientesPublic } from '../../clientes/clientes_public.js';
+import { eventosPublic } from '../../eventos/eventos_public.js';
+import { orcamentosPublic } from '../../orcamentos/orcamentos_public.js';
 import { RECEITA_STATUS } from '../enum/index.js';
 import type {
   CreateReceitaInput,
@@ -20,6 +21,7 @@ import type {
   ReceitaParcelaAttributes,
   UpdateReceitaParcelaInput,
 } from '../interfaces/receita_parcela_interface.js';
+import type { FinanceiroAlertaParcela } from '../interfaces/financeiro_alerta_interface.js';
 import { receitaRepository } from '../repositories/receita_repository.js';
 import type {
   CreateReceitaSchema,
@@ -37,7 +39,23 @@ function roundMoney(value: number): number {
 
 export class ReceitaService {
   async create(data: CreateReceitaSchema): Promise<ReceitaPublic> {
-    const evento = await eventoRepository.findById(data.evento_id);
+    const input = await this.prepareCreate(data);
+    return sequelize.transaction((transaction) => receitaRepository.create(input, transaction));
+  }
+
+  async createInTransaction(
+    data: CreateReceitaSchema,
+    transaction: Transaction,
+  ): Promise<ReceitaPublic> {
+    const input = await this.prepareCreate(data, transaction);
+    return receitaRepository.create(input, transaction);
+  }
+
+  private async prepareCreate(
+    data: CreateReceitaSchema,
+    transaction?: Transaction,
+  ): Promise<CreateReceitaInput> {
+    const evento = await eventosPublic.findByIdNullable(data.evento_id, transaction);
     if (!evento) {
       throw new AppError(404, 'Evento não encontrado');
     }
@@ -54,13 +72,10 @@ export class ReceitaService {
       throw new AppError(409, 'orcamento_id não corresponde ao evento informado');
     }
 
-    const cliente = await clienteRepository.findById(data.cliente_id);
-    if (!cliente) {
-      throw new AppError(404, 'Cliente não encontrado');
-    }
+    await clientesPublic.findById(data.cliente_id);
 
     if (orcamentoId != null) {
-      const orcamento = await orcamentoRepository.findById(orcamentoId);
+      const orcamento = await orcamentosPublic.findByIdNullable(orcamentoId, transaction);
       if (!orcamento) {
         throw new AppError(404, 'Orçamento não encontrado');
       }
@@ -69,7 +84,11 @@ export class ReceitaService {
       }
     }
 
-    const existing = await receitaRepository.findActiveByEventoId(data.evento_id);
+    const existing = await receitaRepository.findActiveByEventoId(
+      data.evento_id,
+      undefined,
+      transaction,
+    );
     if (existing) {
       throw new AppError(409, 'Já existe receita ativa para este evento');
     }
@@ -78,15 +97,13 @@ export class ReceitaService {
       this.assertParcelasSum(data.valor_total, data.parcelas);
     }
 
-    const input: CreateReceitaInput = {
+    return {
       evento_id: data.evento_id,
       cliente_id: data.cliente_id,
       orcamento_id: orcamentoId,
       valor_total: data.valor_total,
       parcelas: data.parcelas,
     };
-
-    return sequelize.transaction((transaction) => receitaRepository.create(input, transaction));
   }
 
   async list(query: ListReceitasQuerySchema): Promise<PaginatedResult<ReceitaPublic>> {
@@ -151,6 +168,10 @@ export class ReceitaService {
     }
 
     return updated;
+  }
+
+  async listParcelasAlerta(diasAntecedencia: number): Promise<FinanceiroAlertaParcela[]> {
+    return receitaRepository.listParcelasAlerta(diasAntecedencia);
   }
 
   async listParcelas(receitaId: number): Promise<ReceitaParcelaAttributes[]> {

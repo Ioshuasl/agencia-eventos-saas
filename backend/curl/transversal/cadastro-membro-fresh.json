@@ -1,0 +1,16 @@
+{
+  "nome": "Membro Curl Ident04 B",
+  "cpf": "60740702003",
+  "email": "membro.curl.ident04b@example.com",
+  "senha": "senha123",
+  "telefone": "48999992002",
+  "tipo": "freelancer",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Curl B",
+    "numero": "2",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}

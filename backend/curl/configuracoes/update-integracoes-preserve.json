@@ -1,0 +1,15 @@
+{
+  "integracoes": [
+    {
+      "provedor": "evolution",
+      "chave": "api_url",
+      "ativo": true
+    },
+    {
+      "provedor": "evolution",
+      "chave": "api_key",
+      "valor": "***",
+      "ativo": true
+    }
+  ]
+}

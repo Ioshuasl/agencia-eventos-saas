@@ -1,19 +1,50 @@
-# Prompt — Orquestração Oppus MVP Backend
+# Prompt — Orquestração Oppus Backend
 
 Copie o bloco abaixo para o agente orquestrador (sessão pai).  
-Batch: `batch/oppus-mvp.json`
+Batch: `batch/oppus-mvp.json` · Run completo: `batch/orquestracao-run-prompt.md`
+
+O batch cobre **três trilhas** (ver `trilhas` e `batch.trilha_ativa` no JSON):
+
+| `batch.trilha_ativa` | Fila no JSON | Fonte vault |
+|----------------------|--------------|-------------|
+| `critica` | `execution_order` | `01-trilha-critica.md` |
+| `paralela` | `execution_order_paralela` | `02-trilha-paralela.md` |
+| `backlog` | `execution_order_backlog` | `03-backlog.md` |
+
+**Estado atual (2026-06-14):** crítica **21/21 done** · paralela **13/13 done** · trilha ativa **`backlog`** · próximo **OPPUS-33** (`batch.current`)
+
+> **Fonte de verdade:** sempre `batch.trilha_ativa` e `execution_order_*` em `batch/oppus-mvp.json` — as seções abaixo são referência rápida, não substituem o JSON.
 
 ---
 
 ## Prompt (orquestrador)
 
 ```
-Orquestre o batch Oppus MVP backend definido em batch/oppus-mvp.json.
+Orquestre o batch Oppus backend definido em batch/oppus-mvp.json.
 
 Repositório: c:\Users\ioshu\oppus
-Vault: C:/Users/ioshu/Brain/Pessoal/projetos/oppus
+Vault: C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas
 
-Para cada OPPUS na execution_order com cards[OPPUS-n].status == "pending":
+─── RESOLVER FILA (antes de cada card) ───
+
+1. Leia batch/oppus-mvp.json.
+2. Trilha ativa: batch.trilha_ativa (critica | paralela | backlog).
+3. Fila da trilha:
+   - critica   → execution_order
+   - paralela  → execution_order_paralela
+   - backlog   → execution_order_backlog
+4. Cards executáveis na fila:
+   - status "pending" → sempre executar
+   - status "ready"   → executar **somente** se trilha_ativa == "paralela"
+   - status "done"    → pular
+5. Ordem: percorrer a fila da trilha ativa; primeiro card executável encontrado.
+
+Se a fila da trilha ativa estiver vazia (todos done):
+  - trilhas[trilha_ativa].status = "completed"
+  - Reportar conclusão da trilha e PARAR
+  - Não avançar trilha_ativa automaticamente — usuário define próxima trilha no JSON
+
+Para cada OPPUS executável na fila da trilha ativa:
 
 ─── 1. PREPARAR CARD ───
 
@@ -52,9 +83,10 @@ PROIBIDO disparar outro subagente até o atual concluir e passar todos os gates.
 Skills e credenciais OBRIGATÓRIAS do subagente (ler antes de codar):
 
   @c:\Users\ioshu\.cursor\skills\obsidian-vault\SKILL.md
-  @.cursor/rules/oppus-backend-agente.mdc
-  C:/Users/ioshu/Brain/Pessoal/projetos/oppus/agente-backend.md
+  C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/agente-backend.md
   C:/Users/ioshu/Brain/env.md
+
+  (Nota: .cursor/rules/oppus-backend-agente.mdc foi removido — fonte canônica é agente-backend.md no vault.)
 
 Credenciais (NUNCA commitar .env nem env.md):
 - backend/.env local — copiar valores necessários de env.md (POSTMAN_API_KEY, DATABASE_URL, JWT_SECRET, etc.)
@@ -87,10 +119,13 @@ Após TODOS os endpoints da slice:
   h) npm run build em backend/
   i) Vault:
      - marcar checkboxes [x] na slice
+     - adicionar seção ## Endpoints (um bloco por rota — ver agente-backend.md)
      - adicionar seção ## Evidência curl (tabela rota → HTTP → resultado)
      - status: done, atualizado: hoje
-     - STATUS.yaml: slice done + execucao.now → próximo da execution_order
+     - STATUS.yaml: slice done + execucao.now → próximo da fila da trilha ativa
      - estado-codigo-backend.md atualizado
+     - Se trilha paralela: atualizar 02-trilha-paralela.md se aplicável
+     - Se trilha backlog: atualizar 03-backlog.md se aplicável
 
 ─── 5. AGUARDAR CONCLUSÃO ───
 
@@ -103,6 +138,7 @@ Para cards[OPPUS-n], verificar gates em batch/oppus-mvp.json:
 | Gate | Critério |
 |------|----------|
 | vault_slice | Todos checkboxes [x] na slice |
+| vault_endpoints | Seção `## Endpoints` na slice: cada rota com endpoint, objetivo, path, body/query e exemplo de resposta |
 | vault_evidencia_curl | Seção ## Evidência curl preenchida |
 | openapi | Paths da slice presentes em backend/src/docs/openapi.yaml |
 | postman_local | Requests em postman/Oppus-Apii.postman_collection.json |
@@ -113,6 +149,7 @@ Para cards[OPPUS-n], verificar gates em batch/oppus-mvp.json:
 | vault_estado_codigo | estado-codigo-backend.md atualizado |
 
 Se depends_on não satisfeito → BLOCKER (não marcar done).
+Validar depends_on: cada slice_id em depends_on deve ter card correspondente com status "done" no batch (ou pré-requisito documentado como satisfeito).
 
 ─── 7. FINALIZAR CARD ───
 
@@ -121,6 +158,7 @@ Se TODOS os gates OK:
   - cards[OPPUS-n].gates = todos true
   - cards[OPPUS-n].completed_at = agora (ISO)
   - batch.concluidas += 1
+  - Incrementar contador da trilha (concluidas_paralela / concluidas_backlog conforme trilha_ativa)
   - Plane → "Feito" (se API disponível)
   - Persistir batch/oppus-mvp.json
 
@@ -129,21 +167,23 @@ Se algum gate falhar → BLOCKER. Parar orquestração. Reportar gate falho + ev
 ─── 8. PRÓXIMO CARD ───
 
 Somente após passo 7 OK:
-  - batch.current = próximo OPPUS pending na execution_order
+  - batch.current = próximo card executável na fila da trilha ativa
   - Repetir do passo 1
 
-Quando não houver mais pending:
-  - batch.status = "done"
-  - batch.completed_at = agora (ISO)
+Quando não houver mais executáveis na trilha ativa:
+  - trilhas[batch.trilha_ativa].status = "completed"
+  - batch.status = "pending" (aguardando próxima trilha) ou "done" se todas as trilhas alvo concluídas
+  - Reportar: trilha X concluída (N/N) · sugerir batch.trilha_ativa para próximo run
 
 ─── REGRAS GLOBAIS ───
 
 - Um subagente por vez. Nunca paralelizar cards.
-- Pular cards com status "done" na execution_order.
+- Pular cards "done". Na paralela, executar também "ready".
 - Não inventar escopo além da slice.
 - Não commitar .env, env.md, credenciais.
-- Pare em BLOCKER real. Continue automaticamente entre cards OK.
+- Pare em BLOCKER real. Continue automaticamente entre cards OK **na mesma trilha**.
 - Em conflito: vault (agente-backend.md + slice) prevalece sobre código legado.
+- Trocar trilha: editar batch.trilha_ativa no JSON antes de novo run (critica → paralela → backlog).
 ```
 
 ---
@@ -170,8 +210,7 @@ Implemente a fatia OPPUS-{n} ({slice_id}) do backend Oppus.
 
 ## Skills obrigatórias (ler ANTES de codar)
 @c:\Users\ioshu\.cursor\skills\obsidian-vault\SKILL.md
-@.cursor/rules/oppus-backend-agente.mdc
-C:/Users/ioshu/Brain/Pessoal/projetos/oppus/agente-backend.md
+C:/Users/ioshu/Brain/Pessoal/projetos/agencia-eventos-saas/agente-backend.md
 C:/Users/ioshu/Brain/env.md
 
 ## Credenciais
@@ -189,16 +228,18 @@ Para cada endpoint desta slice:
 Após todos os endpoints:
 6. npm run postman:sync (backend/)
 7. npm run build (backend/)
-8. Atualizar slice vault + STATUS.yaml + estado-codigo-backend.md
+8. Atualizar slice vault: [x] + ## Endpoints (obrigatório) + ## Evidência curl + STATUS.yaml + estado-codigo-backend.md
 
 ## Proibido
 - Pular openapi ou postman em endpoint novo/alterado
 - Rodar postman:sync sem editar JSON local antes
 - Marcar done sem curl.exe testado em cada rota
+- Marcar done sem ## Endpoints completo no vault (cada rota documentada)
 - Commitar .env ou env.md
 
 Retorne ao orquestrador:
 - Lista de endpoints entregues
+- Confirmação de ## Endpoints preenchido na slice
 - Tabela evidência curl
 - Gates atendidos (sim/não)
 - BLOCKER se houver
@@ -206,12 +247,52 @@ Retorne ao orquestrador:
 
 ---
 
+## Template — documentação de endpoints no vault (obrigatório)
+
+Cada slice concluída deve ter `## Endpoints` com um bloco por rota. Modelo (detalhe completo em `agente-backend.md`):
+
+```markdown
+### {MÉTODO} {path}
+
+**Endpoint:** `{MÉTODO} {path}`
+**Objetivo:** {descrição}
+**Path:** `{MÉTODO} {path}`
+**Query:** {params ou —}
+**Body:** {JSON ou —}
+**Resposta ({status}):** {JSON de exemplo}
+**Erros relevantes:** {404, 409… ou —}
+```
+
+---
+
 ## Fila atual (referência rápida)
 
-Próximo pending: **OPPUS-30** (INT-01 — anchor)
+Estado em `batch/oppus-mvp.json` · Run completo: **`batch/orquestracao-run-prompt.md`**
+
+### Trilha crítica — `completed` (21/21)
+
+Todas done. Fila: `execution_order`. Não reexecutar salvo reset manual de status.
+
+### Trilha paralela — `completed` (13/13)
+
+Todas done (inclui OPPUS-67 REL-01). Fila: `execution_order_paralela`. Não reexecutar salvo reset manual.
+
+### Trilha backlog — `active` ← **batch.trilha_ativa**
+
+Próximo: **OPPUS-33** FRM-03 (`batch.current`)
+
+| Status | Detalhe |
+|--------|---------|
+| **Pendentes** | 32 cards em `execution_order_backlog` |
+| **Done fora da fila** | OPPUS-52 (FIN-06), OPPUS-58 (FRM-06) — entregues antes do run backlog |
+| **Deps OK agora** | Ver `trilhas.backlog.ready_deps_ok` no JSON (19 cards) |
+| **Bloqueados por cadeia** | Ver `trilhas.backlog.bloqueados_cadeia` no JSON (13 cards) |
+
+Ordem sugerida (`execution_order_backlog`):
 
 ```
-OPPUS-30 → 31 → 34 → 35 → 36 → 38 → 39 → 42 → 59 → 46 → 47 → 53 → 55 → 56
+OPPUS-33 → 37 → 40 → 43 → 45 → 49 → 50 → 51 → 54 → 60 → 62 → 63 → 64 → 65 → 66
+→ 68 → 69 → 73 → 74 → 75 → 76 → 77 → 78 → 79 → 80 → 81 → 82 → 83 → 84 → 85 → 86 → 87
 ```
 
-Done (pular): OPPUS-20, 21, 22, 26, 27, 28, 29
+Grupos em `trilhas.backlog.grupos`: IDENT (79–83), PRT (84–87), NTF (63–66), REL (68–69), exports (73–78), demais operacionais.

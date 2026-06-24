@@ -1,4 +1,6 @@
+import { Membro } from '../../users/models/membro_model.js';
 import { User } from '../../users/models/user_model.js';
+import { Funcao } from '../../equipe/models/funcao_model.js';
 
 
 
@@ -15,6 +17,9 @@ import { EventoBudgetItem } from './evento_budget_item_model.js';
 
 
 import { EventoCronogramaEtapa } from './evento_cronograma_etapa_model.js';
+import { EventoMembro } from './evento_membro_model.js';
+import { EventoFornecedor } from './evento_fornecedor_model.js';
+import { Fornecedor } from '../../fornecedores/models/fornecedor_model.js';
 
 
 
@@ -118,6 +123,38 @@ export function associateEventosModels(): void {
 
 
 
+
+
+
+
+  Evento.hasMany(EventoMembro, { foreignKey: 'evento_id', as: 'membros' });
+
+
+
+  EventoMembro.belongsTo(Evento, { foreignKey: 'evento_id', as: 'evento' });
+
+
+
+  EventoMembro.belongsTo(Membro, { foreignKey: 'membro_id', as: 'membro' });
+
+
+
+  EventoMembro.belongsTo(Funcao, { foreignKey: 'funcao_id', as: 'funcao' });
+
+
+
+  Evento.hasMany(EventoFornecedor, { foreignKey: 'evento_id', as: 'fornecedores' });
+
+
+
+  EventoFornecedor.belongsTo(Evento, { foreignKey: 'evento_id', as: 'evento' });
+
+
+
+  EventoFornecedor.belongsTo(Fornecedor, { foreignKey: 'fornecedor_id', as: 'fornecedor' });
+
+
+
 }
 
 
@@ -134,7 +171,7 @@ associateEventosModels();
 
 
 
-export { Evento, EventoStatusLog, EventoCronogramaEtapa, CentroCusto, EventoBudgetItem };
+export { Evento, EventoStatusLog, EventoCronogramaEtapa, EventoMembro, EventoFornecedor, CentroCusto, EventoBudgetItem };
 
 
 

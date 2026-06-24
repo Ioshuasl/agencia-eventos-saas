@@ -1,0 +1,8 @@
+{
+  "evento_id": 1,
+  "nome": "Montagem do palco",
+  "itens": [
+    { "descricao": "Instalar estrutura principal" },
+    { "descricao": "Conectar iluminação" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "form_version_id": 1,
+  "evento_id": 1,
+  "diaria_id": 1,
+  "itens": [
+    { "field_id": 1, "valor_texto": "Maria Silva" },
+    { "field_id": 2, "valor_numero": 28 },
+    { "field_id": 3, "valor_data": "2026-06-13" },
+    { "field_id": 4, "valor_texto": "Manhã" },
+    { "field_id": 5, "valor_booleano": true }
+  ]
+}

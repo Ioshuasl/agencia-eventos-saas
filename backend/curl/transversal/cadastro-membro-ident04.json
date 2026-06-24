@@ -1,0 +1,16 @@
+{
+  "nome": "Auto Cadastro Membro Ident04",
+  "cpf": "86853251098",
+  "email": "autocad.membro.ident04@example.com",
+  "senha": "senha123",
+  "telefone": "48999991005",
+  "tipo": "freelancer",
+  "endereco": {
+    "cep": "88010000",
+    "logradouro": "Rua Membro Ident04",
+    "numero": "50",
+    "bairro": "Centro",
+    "cidade": "Florianopolis",
+    "uf": "SC"
+  }
+}
